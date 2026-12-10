@@ -5,7 +5,7 @@ const test = require('node:test');
 
 const root = path.resolve(__dirname, '..');
 const backend = fs.readFileSync(path.join(root, 'code.gs'), 'utf8');
-const frontend = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const frontend = require('./helpers/frontend-source.js');
 
 test('maintenance functions are not exposed to google.script.run', () => {
   assert.doesNotMatch(backend, /function removeLegacyEulerStreamCredentials\s*\(/);

@@ -4,7 +4,7 @@ const path = require('node:path');
 const test = require('node:test');
 
 const root = path.resolve(__dirname, '..');
-const frontend = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const frontend = require('./helpers/frontend-source.js');
 
 test('heavy libraries do not block first paint', () => {
   assert.doesNotMatch(frontend, /<script[^>]+src="[^"]*(xlsx|chart)[^"]*"[^>]*><\/script>/i);

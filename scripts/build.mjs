@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Builds the three files Apps Script runs from the smaller source parts:
 //   src/server/*.gs    -> code.gs     (joined in file-name order)
-//   src/client/*.html  -> index.html  (joined in file-name order)
+//   src/client/*.html  -> index.html  (joined in file-name order, then minified:
+//                                      scripts/minify-client.mjs)
 // Apps Script still receives one code.gs and one index.html, so copy-paste
 // deploys and the clasp workflow stay the same. Edit the parts, then run:
 //   npm run build            regenerate code.gs and index.html
@@ -9,13 +10,14 @@
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { minifyClient } from './minify-client.mjs';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const checkOnly = process.argv.includes('--check');
 
 export const TARGETS = [
   { dir: 'src/server', ext: '.gs', out: 'code.gs' },
-  { dir: 'src/client', ext: '.html', out: 'index.html' }
+  { dir: 'src/client', ext: '.html', out: 'index.html', minify: true }
 ];
 
 export async function assemble(target) {
@@ -23,7 +25,8 @@ export async function assemble(target) {
   const names = (await readdir(dir)).filter(name => name.endsWith(target.ext)).sort();
   if (!names.length) throw new Error('No ' + target.ext + ' files in ' + target.dir);
   const parts = await Promise.all(names.map(name => readFile(path.join(dir, name), 'utf8')));
-  return { names, content: parts.join('') };
+  const source = parts.join('');
+  return { names, source, content: target.minify ? minifyClient(source) : source };
 }
 
 async function main() {

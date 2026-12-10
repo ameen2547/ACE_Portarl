@@ -7,7 +7,7 @@ const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
 const backendSource = fs.readFileSync(path.join(root, 'code.gs'), 'utf8');
-const frontendSource = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const frontendSource = require('./helpers/frontend-source.js');
 
 function loadExportLogic() {
   const start = frontendSource.indexOf('// ACE_EXPORT_LOGIC_START');

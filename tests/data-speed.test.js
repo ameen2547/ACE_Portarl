@@ -10,7 +10,7 @@ const vm = require('node:vm');
 const { createSim, seedPortal } = require('./helpers/gas-sim.js');
 
 const root = path.resolve(__dirname, '..');
-const frontendSource = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const frontendSource = require('./helpers/frontend-source.js');
 const IP = '1.1.1.1';
 
 function portal(options) {

@@ -7,7 +7,7 @@ const vm = require('node:vm');
 
 const root = path.resolve(__dirname, '..');
 const backendSource = fs.readFileSync(path.join(root, 'code.gs'), 'utf8');
-const frontendSource = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+const frontendSource = require('./helpers/frontend-source.js');
 const MONTHS = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
 
 // Dates made inside the vm fail `instanceof Date` here, so detect them by shape.

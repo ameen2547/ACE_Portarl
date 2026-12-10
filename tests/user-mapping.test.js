@@ -6,7 +6,7 @@ const vm = require('node:vm');
 
 const projectRoot = path.resolve(__dirname, '..');
 const backendSource = fs.readFileSync(path.join(projectRoot, 'code.gs'), 'utf8');
-const frontendSource = fs.readFileSync(path.join(projectRoot, 'index.html'), 'utf8');
+const frontendSource = require('./helpers/frontend-source.js');
 const TODAY = '2026-10-30';
 
 // Dates created inside the vm context fail `instanceof Date` here, so detect
