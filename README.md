@@ -74,4 +74,11 @@
 
     npm test
 
+CSS ของ Tailwind ถูกคอมไพล์ไว้ล่วงหน้าและฝังอยู่ใน `<style id="ace-tailwind-static">` ของ index.html เมื่อเพิ่มหรือเปลี่ยนคลาส Tailwind ให้สร้าง CSS ใหม่ด้วย:
+
+    npm install
+    npm run build:tailwind
+
+ใช้ `npm run build:tailwind -- --check` เพื่อตรวจว่า CSS ยังตรงกับคลาสที่ใช้อยู่หรือไม่ โดยไม่แก้ไฟล์
+
 ผลและข้อจำกัดการทดสอบล่าสุดอยู่ใน `docs/TEST_REPORT_TH.md` การทดสอบแบบจำลองไม่แทนการทดสอบหน้า Web App และ Google Sheets จริง

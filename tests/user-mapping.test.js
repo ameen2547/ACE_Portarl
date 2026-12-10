@@ -9,6 +9,58 @@ const backendSource = fs.readFileSync(path.join(projectRoot, 'code.gs'), 'utf8')
 const frontendSource = fs.readFileSync(path.join(projectRoot, 'index.html'), 'utf8');
 const TODAY = '2026-10-30';
 
+// Dates created inside the vm context fail `instanceof Date` here, so detect
+// them by shape. Formats in UTC, which is enough for the patterns code.gs uses.
+function formatAppsScriptDate(value, _timeZone, pattern) {
+  if (!value || typeof value.getTime !== 'function') return String(value);
+  const date = new Date(value.getTime());
+  if (!pattern) return date.toISOString();
+  const pad = number => String(number).padStart(2, '0');
+  return String(pattern)
+    .replace(/yyyy/g, String(date.getUTCFullYear()))
+    .replace(/MM/g, pad(date.getUTCMonth() + 1))
+    .replace(/dd/g, pad(date.getUTCDate()))
+    .replace(/HH/g, pad(date.getUTCHours()))
+    .replace(/mm/g, pad(date.getUTCMinutes()))
+    .replace(/ss/g, pad(date.getUTCSeconds()));
+}
+
+// Minimal stand-ins for Apps Script services that code.gs touches at runtime.
+// Individual tests override what they need to observe.
+function appsScriptGlobals(overrides) {
+  const cacheStore = new Map();
+  const properties = new Map();
+  return Object.assign({
+    console,
+    Logger: { log: () => {} },
+    SpreadsheetApp: { getActiveSpreadsheet: () => ({ getId: () => 'test-spreadsheet', getSheetByName: () => null }) },
+    CacheService: {
+      getScriptCache: () => ({
+        get: key => cacheStore.has(key) ? cacheStore.get(key) : null,
+        getAll: keys => Object.fromEntries(keys.filter(key => cacheStore.has(key)).map(key => [key, cacheStore.get(key)])),
+        put: (key, value) => { cacheStore.set(key, value); },
+        putAll: entries => { Object.entries(entries).forEach(([key, value]) => cacheStore.set(key, value)); },
+        remove: key => { cacheStore.delete(key); },
+        removeAll: keys => { keys.forEach(key => cacheStore.delete(key)); }
+      })
+    },
+    PropertiesService: {
+      getScriptProperties: () => ({
+        getProperty: key => properties.has(key) ? properties.get(key) : null,
+        setProperty: (key, value) => properties.set(key, value),
+        deleteProperty: key => properties.delete(key)
+      })
+    },
+    LockService: {
+      getScriptLock: () => ({ tryLock: () => true, waitLock: () => {}, releaseLock: () => {} })
+    },
+    Utilities: {
+      formatDate: formatAppsScriptDate,
+      newBlob: text => ({ getBytes: () => Buffer.from(String(text), 'utf8') })
+    }
+  }, overrides || {});
+}
+
 function makeSheet(rows, sheetName, rangeSpecs) {
   return {
     getDataRange() {
@@ -23,6 +75,9 @@ function makeSheet(rows, sheetName, rangeSpecs) {
     },
     getLastRow() {
       return rows.length;
+    },
+    getLastColumn() {
+      return rows[0] ? rows[0].length : 0;
     }
   };
 }
@@ -31,24 +86,14 @@ function createHarness(liveRows, historyRows) {
   const properties = new Map();
   const rangeSpecs = [];
   let archiveCallCount = 0;
-  const context = {
-    console,
-    SpreadsheetApp: {
-      getActiveSpreadsheet: () => ({ getSheetByName: () => null })
-    },
+  const context = appsScriptGlobals({
     PropertiesService: {
       getScriptProperties: () => ({
         getProperty: key => properties.get(key) || null,
         setProperty: (key, value) => properties.set(key, value)
       })
-    },
-    LockService: {
-      getScriptLock: () => ({ tryLock: () => true, releaseLock: () => {} })
-    },
-    Utilities: {
-      formatDate: value => value instanceof Date ? value.toISOString() : String(value)
     }
-  };
+  });
 
   vm.createContext(context);
   vm.runInContext(backendSource, context, { filename: 'code.gs', timeout: 2000 });
@@ -176,8 +221,11 @@ test('User Mapping report returns only the requested 50-row page and computes wh
   }
   const harness = createHarness(live, [historyHeader]);
   harness.properties.set('ACE_USER_MAPPING_ARCHIVED_DATE', TODAY);
-  const first = harness.context.getUserMappingData('', 'ADMIN', 'admin-token', '127.0.0.1', 0, { reportMode: true, page: 1, pageSize: 50 });
-  const second = harness.context.getUserMappingData('', 'ADMIN', 'admin-token', '127.0.0.1', 0, { reportMode: true, page: 2, pageSize: 50 });
+  // Admin rows are only returned for the accounts sub-view; the overview
+  // sub-view gets summaries only.
+  const first = harness.context.getUserMappingData('', 'ADMIN', 'admin-token', '127.0.0.1', 0, { reportMode: true, page: 1, pageSize: 50, subview: 'userMap.accounts' });
+  const second = harness.context.getUserMappingData('', 'ADMIN', 'admin-token', '127.0.0.1', 0, { reportMode: true, page: 2, pageSize: 50, subview: 'userMap.accounts' });
+  const overview = harness.context.getUserMappingData('', 'ADMIN', 'admin-token', '127.0.0.1', 0, { reportMode: true, page: 1, pageSize: 50 });
 
   assert.equal(first.success, true);
   assert.equal(first.list.length, 50);
@@ -188,7 +236,10 @@ test('User Mapping report returns only the requested 50-row page and computes wh
   assert.equal(second.list.length, 50);
   assert.equal(second.list[0].tiktokId, '@user51');
   assert.equal(first.historyList.length, 0);
-  assert.equal(first.report.availableTeams.length, 2);
+  assert.equal(overview.success, true);
+  assert.equal(overview.list.length, 0);
+  assert.equal(overview.report.uniqueUserCount, 125);
+  assert.equal(overview.report.availableTeams.length, 2);
   assert.ok(harness.rangeSpecs.every(range => range.sheetName === 'User_Mapping' && range.columnCount === 10));
 });
 
@@ -236,11 +287,10 @@ test('Super Admin password lookup is role-gated, disambiguates accounts, audits 
     };
   }
   const sheets = { Admins: sheet(adminRows), 'vj mc all': sheet(vjRows), Logs: sheet(logRows) };
-  const context = {
-    console,
+  const context = appsScriptGlobals({
     Logger: { log: value => auditEntries.push(String(value)) },
-    SpreadsheetApp: { getActiveSpreadsheet: () => ({ getSheetByName: name => sheets[name] || null }) }
-  };
+    SpreadsheetApp: { getActiveSpreadsheet: () => ({ getId: () => 'test-spreadsheet', getSheetByName: name => sheets[name] || null }) }
+  });
   vm.createContext(context);
   vm.runInContext(backendSource, context, { filename: 'code.gs', timeout: 2000 });
   context.requireSession_ = token => ({ success: true, session: { userName: token === 'staff-token' ? 'Staff' : 'Admin', userType: 'ADMIN' } });
@@ -251,8 +301,11 @@ test('Super Admin password lookup is role-gated, disambiguates accounts, audits 
 
   const accountPage = context.getPasswordAccountPage('', 'ALL', 1, 50, 'admin-token', '127.0.0.1');
   assert.equal(accountPage.success, true);
-  assert.equal(accountPage.total, 3);
-  assert.equal(accountPage.accounts[2].credentialStatus, 'HASHED');
+  // Admin accounts are listed ahead of the 3 VJ/MC accounts.
+  assert.equal(accountPage.total, 5);
+  const hashedAccount = accountPage.accounts.find(account => account.username === '@hashed');
+  assert.equal(hashedAccount.credentialStatus, 'HASHED');
+  assert.equal(JSON.stringify(accountPage).includes('001234'), false);
   assert.equal(JSON.stringify(accountPage).includes('9876'), false);
   assert.equal(JSON.stringify(accountPage).includes(hashValue), false);
 
@@ -276,7 +329,7 @@ test('Super Admin password lookup is role-gated, disambiguates accounts, audits 
   assert.equal(allowed.team, 'Team B');
   assert.equal(allowed.role, 'MC');
   assert.equal(allowed.password, '2222');
-  const hashed = context.getVjPasswordForAdmin(accountPage.accounts[2], '001234', 'admin-token', '127.0.0.1', 'test');
+  const hashed = context.getVjPasswordForAdmin(hashedAccount, '001234', 'admin-token', '127.0.0.1', 'test');
   assert.equal(hashed.success, false);
   assert.match(hashed.message, /hash/);
   assert.equal(JSON.stringify(hashed).includes(hashValue), false);
@@ -315,7 +368,7 @@ test('frontend includes transient retry, bridge guard, and history continuation 
 test('frontend pages User Mapping and requests one selected account only after Super Admin re-authentication', () => {
   assert.ok(frontendSource.includes("reportMode: true"));
   assert.ok(frontendSource.includes('pageSize: USER_MAPPING_PAGE_SIZE'));
-  assert.ok(frontendSource.includes("{ historyOnly: true }"));
+  assert.match(frontendSource, /\{ historyOnly: true(, subview: [^}]+)? \}/);
   assert.ok(frontendSource.includes(".getUserMappingData(userName, state.userType, token, clientIpAddress, 0"));
   assert.ok(frontendSource.includes('.getVjPasswordForAdmin(selected, adminPin, currentAdminToken'));
   assert.ok(frontendSource.includes('.getPasswordAccountPage('));
@@ -334,16 +387,21 @@ test('legacy login still compares the stored password directly and does not forc
 
 test('login accepts the unchanged stored password and rejects a different password', () => {
   const accounts = [
-    ['Full Name', 'Stage Name', 'Team', 'Role', 'Shift', 'TikTok ID', 'Password'],
-    ['Kim Full', 'Kim', 'Team A', 'MC', '09:00-18:00', '@kim', '0042']
+    ['Full Name', 'Stage Name', 'Team', 'Role', 'Shift', 'TikTok ID', 'Password', 'Employee ID'],
+    ['Kim Full', 'Kim', 'Team A', 'MC', '09:00-18:00', '@kim', '0042', 'E001']
   ];
   const logs = [];
-  const context = {
-    console,
-    SpreadsheetApp: { getActiveSpreadsheet: () => ({ getSheetByName: name => name === 'vj mc all' ? {
-      getDataRange: () => ({ getValues: () => accounts })
+  const context = appsScriptGlobals({
+    SpreadsheetApp: { getActiveSpreadsheet: () => ({ getId: () => 'test-spreadsheet', getSheetByName: name => name === 'vj mc all' ? {
+      getDataRange: () => ({ getValues: () => accounts, getDisplayValues: () => accounts }),
+      getLastRow: () => accounts.length,
+      getLastColumn: () => accounts[0].length,
+      getRange: (row, column, rowCount, columnCount) => {
+        const slice = () => accounts.slice(row - 1, row - 1 + rowCount).map(values => values.slice(column - 1, column - 1 + columnCount));
+        return { getValues: slice, getDisplayValues: slice };
+      }
     } : null }) }
-  };
+  });
   vm.createContext(context);
   vm.runInContext(backendSource, context, { filename: 'code.gs', timeout: 2000 });
   context.isLoginRateLimited_ = () => false;
@@ -358,11 +416,18 @@ test('login accepts the unchanged stored password and rejects a different passwo
   context.issueSession_ = () => 'test-session';
   context.writeLog_ = (...entry) => logs.push(entry);
 
-  const accepted = context.verifyAndGetPersonalData('Kim', '0042', 'NOVEMBER 2026', '127.0.0.1', 'test-device', '');
-  const rejected = context.verifyAndGetPersonalData('Kim', '0043', 'NOVEMBER 2026', '127.0.0.1', 'test-device', '');
-  assert.equal(accepted.success, true);
+  context.loginTrackingEvaluate_ = () => ({ status: 'ACTIVE', policy: {} });
+  context.recordSuccessfulVjLogin_ = () => {};
+  context.getTeamProfileMap_ = () => ({});
+
+  // New logins are matched by Stage Name plus Employee ID.
+  const accepted = context.verifyAndGetPersonalData('Kim', '0042', 'NOVEMBER 2026', '127.0.0.1', 'test-device', '', '', 'E001');
+  const rejected = context.verifyAndGetPersonalData('Kim', '0043', 'NOVEMBER 2026', '127.0.0.1', 'test-device', '', '', 'E001');
+  const wrongEmployee = context.verifyAndGetPersonalData('Kim', '0042', 'NOVEMBER 2026', '127.0.0.1', 'test-device', '', '', 'E999');
+  assert.equal(accepted.success, true, accepted.message);
   assert.equal(accepted.sessionToken, 'test-session');
   assert.equal(rejected.success, false);
+  assert.equal(wrongEmployee.success, false);
   assert.equal(JSON.stringify(logs).includes('0042'), false);
 });
 
@@ -471,7 +536,7 @@ function createGiftReportHarness(giftRows, mappingRows, sessionType, sessionName
   const database = {
     getSheetByName: name => name === 'Gift_Details' ? giftSheet : (name === 'User_Mapping' ? mappingSheet : null)
   };
-  const context = { console, Logger: { log: () => {} } };
+  const context = appsScriptGlobals();
   vm.createContext(context);
   vm.runInContext(backendSource, context, { filename: 'code.gs', timeout: 2000 });
   context.requireSession_ = () => ({ success: true, session: { userName: sessionName, userType: sessionType } });
@@ -504,11 +569,14 @@ test('Gift_Details report joins TikTok ID to User_Mapping without changing the s
   assert.equal(result.list[0].mappedUserName, 'Mapped A');
   assert.equal(result.summaryByMapping[0].tiktokId, 'giver-c');
   assert.equal(harness.reads.databaseOpen, 1);
-  assert.equal(harness.reads.giftRead, 1);
+  // Gift_Details: one B:K header read, then data rows streamed in batches
+  // (a single batch at this size). User_Mapping A:J comes from the shared cache.
+  assert.equal(harness.reads.giftRead, 2);
   assert.equal(harness.reads.mappingRead, 1);
   assert.deepEqual(harness.reads.ranges, [
-    { type: 'giftRead', row: 1, column: 2, rowCount: gifts.length, columnCount: 10 },
-    { type: 'mappingRead', row: 1, column: 1, rowCount: mappings.length, columnCount: 5 }
+    { type: 'giftRead', row: 1, column: 2, rowCount: 1, columnCount: 10 },
+    { type: 'mappingRead', row: 1, column: 1, rowCount: mappings.length, columnCount: 10 },
+    { type: 'giftRead', row: 2, column: 2, rowCount: gifts.length - 1, columnCount: 10 }
   ]);
 });
 

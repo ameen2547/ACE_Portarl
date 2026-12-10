@@ -790,23 +790,6 @@ function invalidateLoginTrackingCache_() {
   cache.remove('ACE_LOGIN_ROSTER_V2');
 }
 
-function getOrCreateLoginTrackingSheet_() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet(), sheet = ss.getSheetByName(ACE_LOGIN_TRACKING_SHEET_);
-  if (!sheet) {
-    sheet = ss.insertSheet(ACE_LOGIN_TRACKING_SHEET_);
-    sheet.getRange(1, 1, 1, ACE_LOGIN_TRACKING_HEADERS_.length).setValues([ACE_LOGIN_TRACKING_HEADERS_]).setFontWeight('bold');
-    sheet.setFrozenRows(1);
-    // Copy the old tracker into the new named schema without modifying/deleting its source.
-    var old = ss.getSheetByName('ACE_Login_Tracking');
-    if (old && old.getLastRow() > 1) {
-      var oldRows = old.getRange(2, 1, old.getLastRow() - 1, Math.min(13, old.getLastColumn())).getValues();
-      var migrated = oldRows.map(function(o) { var n = new Array(ACE_LOGIN_TRACKING_HEADERS_.length).fill(''); n[0]=o[0];n[1]=o[1];n[2]=o[2];n[4]=o[3];n[5]=o[4];n[6]=o[5];n[15]=o[6];n[16]=o[7];n[7]=o[8];n[9]=o[9];n[17]=o[10];n[14]=o[11];n[18]=o[12];return n; });
-      if (migrated.length) sheet.getRange(2, 1, migrated.length, ACE_LOGIN_TRACKING_HEADERS_.length).setValues(migrated);
-    }
-  }
-  return sheet;
-}
-
 function loginTrackingAccountKey_(employeeId, stageName, team) {
   var id = cleanStr_(employeeId).toLowerCase();
   if (id) return 'EMP:' + id;
@@ -833,27 +816,6 @@ function getOrCreateLoginTrackingSheet_() {
   return sheet;
 }
 
-function loginTrackingReadMap_(sheet){
-  var rows=sheet&&sheet.getLastRow()>1?sheet.getRange(2,1,sheet.getLastRow()-1,ACE_LOGIN_TRACKING_HEADERS_.length).getValues():[],map=Object.create(null),rowNumbers=Object.create(null);
-  rows.forEach(function(row,i){var k=cleanStr_(row[0]);if(k){map[k]=row;rowNumbers[k]=i+2;}});return{rows:rows,map:map,rowNumbers:rowNumbers};
-}
-function loginTrackingFindRow_(sheet,key){return loginTrackingReadMap_(sheet).rowNumbers[key]||0;}
-function loginTrackingFindIdentityRow_(sheet,employeeId,stageName,team){return loginTrackingFindRow_(sheet,loginTrackingAccountKey_(employeeId,stageName,team));}
-function loginTrackingDate_(v){if(v instanceof Date&&!isNaN(v.getTime()))return v;if(!v)return null;var d=new Date(v);return isNaN(d.getTime())?null:d;}
-function loginTrackingInactive_(row,policy,now){
-  var l=loginTrackingDate_(row[6]),r=loginTrackingDate_(row[7]),c=loginTrackingDate_(row[17]),a=l;
-  if(r&&(!a||r>a))a=r;if(!a&&policy.startNeverLoggedIn)a=c;if(!a)return{anchor:null,elapsedMs:null,days:null,hours:null,minutes:null,seconds:null};
-  var ms=Math.max(0,now-a);return{anchor:a,elapsedMs:ms,days:Math.floor(ms/86400000),hours:Math.floor(ms%86400000/3600000),minutes:Math.floor(ms%3600000/60000),seconds:Math.floor(ms%60000/1000)};
-}
-function loginTrackingFormatDate_(v){var d=loginTrackingDate_(v);return d?Utilities.formatDate(d,'Asia/Bangkok',"yyyy-MM-dd'T'HH:mm:ssXXX"):'';}
-function loginTrackingNextReset_(anchor,policy){
-  if(!anchor)return null;
-  var days=Number(policy.maxInactiveDays)||30,threshold=new Date(anchor.getTime()+days*86400000),time=policy.dailyResetTime||'00:00';
-  var localDate=Utilities.formatDate(threshold,'Asia/Bangkok','yyyy-MM-dd'),result=new Date(localDate+'T'+time+':00+07:00');
-  // Never expire earlier than the full inactivity period; use the next configured reset.
-  if(!isNaN(result.getTime())&&result.getTime()<threshold.getTime())result=new Date(result.getTime()+86400000);
-  return isNaN(result.getTime())?threshold:result;
-}
 function loginTrackingTeamSetting_(policy,team){var k=normalizeAdminPermissionKey_(team);return(policy.disabledTeams||[]).find(function(x){return normalizeAdminPermissionKey_(x.team)===k;})||null;}
 function loginTrackingComputeState_(account,row,p,now){
   var result={policy:p,status:'ACTIVE',inactive:null,lastLogin:null,nextReset:null,reason:'',accountKey:''};if(!account)return result;
@@ -874,21 +836,6 @@ function loginTrackingComputeState_(account,row,p,now){
   result.nextReset=effectiveReset;
   if(status==='ACTIVE'&&stored==='AUTO_BLOCKED'&&!p.enabled)status='ACTIVE';else if(status==='ACTIVE'&&(stored==='AUTO_BLOCKED'||expired)){status='AUTO_BLOCKED';reason=reason||'ไม่ได้เข้าสู่ระบบติดต่อกันเกิน '+p.maxInactiveDays+' วัน';}
   result.status=status;result.reason=reason;result.storedStatus=stored;return result;
-}
-function loginTrackingEvaluate_(account,shouldBlock){
-  var p=getInactiveBlockPolicy_(),sheet=getOrCreateLoginTrackingSheet_(),all=loginTrackingReadMap_(sheet),key=loginTrackingAccountKey_(account&&account.employeeId,account&&account.stageName,account&&account.team),rn=all.rowNumbers[key],row=rn?all.map[key]:new Array(ACE_LOGIN_TRACKING_HEADERS_.length).fill(''),now=new Date(),result=loginTrackingComputeState_(account,row,p,now);
-  if(!rn&&shouldBlock&&result.status!=='ACTIVE'){
-    row[0]=key;row[1]=cleanStr_(account&&account.employeeId);row[2]=cleanStr_(account&&account.stageName);row[3]=cleanStr_(account&&account.fullName);row[4]=cleanStr_(account&&account.team);row[5]=cleanStr_(account&&account.role);row[8]=result.nextReset||'';row[9]=result.status;row[10]=result.reason;row[13]='SYSTEM';row[14]=now;row[15]=cleanStr_(account&&account.ipAddress);row[16]=cleanStr_(account&&account.deviceInfo).slice(0,250);row[17]=now;if(result.status==='AUTO_BLOCKED')row[18]=now;
-    sheet.getRange(sheet.getLastRow()+1,1,1,row.length).setValues([row]);
-    writeLog_('VJ',cleanStr_(account&&account.stageName),result.status==='AUTO_BLOCKED'?'AUTO_BLOCK':'LOGIN_ACCESS_DENIED',result.reason||result.status,cleanStr_(account&&account.ipAddress),cleanStr_(account&&account.deviceInfo));invalidateLoginTrackingCache_();return result;
-  }
-  if(rn&&shouldBlock&&result.status!==result.storedStatus){row[9]=result.status;row[10]=result.reason;row[14]=now;if(result.status==='AUTO_BLOCKED')row[18]=now;if(result.status==='ACTIVE')row[18]='';sheet.getRange(rn,1,1,row.length).setValues([row]);if(result.status==='AUTO_BLOCKED'&&result.storedStatus!=='AUTO_BLOCKED')writeLog_('VJ',cleanStr_(account.stageName),'AUTO_BLOCK','ระงับอัตโนมัติ: ไม่เข้าสู่ระบบเกิน '+p.maxInactiveDays+' วัน',cleanStr_(account.ipAddress),cleanStr_(account.deviceInfo));invalidateLoginTrackingCache_();}
-  return result;
-}
-function recordSuccessfulVjLogin_(account,ipAddress,deviceInfo){
-  var sheet=getOrCreateLoginTrackingSheet_(),all=loginTrackingReadMap_(sheet),key=loginTrackingAccountKey_(account.employeeId,account.stageName,account.team),rn=all.rowNumbers[key],row=rn?all.map[key]:new Array(ACE_LOGIN_TRACKING_HEADERS_.length).fill(''),now=new Date(),p=getInactiveBlockPolicy_();
-  row[0]=key;row[1]=cleanStr_(account.employeeId);row[2]=cleanStr_(account.stageName);row[3]=cleanStr_(account.fullName);row[4]=cleanStr_(account.team);row[5]=cleanStr_(account.role);row[6]=now;row[7]=now;row[8]=loginTrackingNextReset_(now,p);row[9]='ACTIVE';row[10]='';row[13]='SYSTEM';row[14]=now;row[15]=cleanStr_(ipAddress);row[16]=cleanStr_(deviceInfo).slice(0,250);if(!row[17])row[17]=now;row[18]='';
-  if(rn)sheet.getRange(rn,1,1,row.length).setValues([row]);else sheet.getRange(sheet.getLastRow()+1,1,1,row.length).setValues([row]);invalidateLoginTrackingCache_();
 }
 
 function loginTrackingReadMap_(sheet) {
