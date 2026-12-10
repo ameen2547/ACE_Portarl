@@ -80,6 +80,11 @@
       };
       // Background calls that should not flash the bar.
       var QUIET_CALLS = { touchSession: 1, translatePortalUiBatch: 1, recordAnnouncementRead: 1 };
+      var TRANSIENT_RETRY_DELAYS = [800, 2000, 4000];
+      var isTransientServerError = function (error) {
+        var text = String(error && error.message ? error.message : error || '');
+        return /reading from storage|อ่านจากพื้นที่เก็บข้อมูล|DEADLINE_EXCEEDED|Service unavailable|ไม่พร้อมให้บริการ/i.test(text);
+      };
       // Handlers are recorded on the proxy and attached to a fresh runner at call
       // time, so each server call ends the progress exactly once.
       var proxyRunner = function (root, state) {
@@ -95,18 +100,30 @@
               var tracked = !QUIET_CALLS[prop];
               var finished = false;
               var finish = function () { if (tracked && !finished) { finished = true; window.aceProgress.done(); } };
-              var runner = target.withSuccessHandler(function () {
-                finish();
-                if (typeof state.s === 'function') return state.s.apply(this, arguments);
-              }).withFailureHandler(function (error) {
-                finish();
-                if (typeof state.f === 'function') return state.f.apply(this, arguments);
-                console.error(prop + ' failed:', error);
-              });
-              if (state.hasU) runner = runner.withUserObject(state.u);
+              var args = Array.prototype.slice.call(arguments);
+              var attempt = 0;
+              var send = function () {
+                var runner = target.withSuccessHandler(function () {
+                  finish();
+                  if (typeof state.s === 'function') return state.s.apply(this, arguments);
+                }).withFailureHandler(function (error) {
+                  // Google sometimes fails to load the script before our code runs
+                  // ("server error while reading from storage", DEADLINE_EXCEEDED).
+                  // No server code ran, so retrying is safe.
+                  if (attempt < TRANSIENT_RETRY_DELAYS.length && isTransientServerError(error)) {
+                    setTimeout(send, TRANSIENT_RETRY_DELAYS[attempt++]);
+                    return;
+                  }
+                  finish();
+                  if (typeof state.f === 'function') return state.f.apply(this, arguments);
+                  console.error(prop + ' failed:', error);
+                });
+                if (state.hasU) runner = runner.withUserObject(state.u);
+                return runner[prop].apply(runner, args);
+              };
               if (tracked) window.aceProgress.start();
               try {
-                return runner[prop].apply(runner, arguments);
+                return send();
               } catch (error) {
                 finish();
                 throw error;
