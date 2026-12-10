@@ -12720,6 +12720,415 @@ function deleteUserMapRow(rowIndex) {
     aceInitRouting_();
     window.addEventListener('load', function() { if (window.Chart) aceApplyTheme(); });
   </script>
+  <script>
+    // =================================================================
+    // ส่งออกรายงานทุกหน้าเป็น PDF / Excel / Word
+    // - เก็บ "ตารางที่ผู้ใช้เห็นอยู่" ในหน้านั้น (จึงได้เฉพาะข้อมูลที่มีสิทธิ์ดูอยู่แล้ว)
+    //   รวมกับข้อมูลสรุปของหน้าที่แสดงเป็นการ์ด (KPI, ตรวจยอดรายวัน, คำขอลา ฯลฯ)
+    // - Excel สร้างในเบราว์เซอร์ด้วย SheetJS (โหลดเมื่อกดครั้งแรก)
+    // - PDF / Word ให้เซิร์ฟเวอร์สร้างผ่าน Google Docs (ฟอนต์ Sarabun อ่านภาษาไทยได้)
+    // =================================================================
+
+    // ACE_EXPORT_LOGIC_START (pure functions, covered by tests/report-export.test.js)
+    function aceExportCleanCell(value) {
+      if (value === null || value === undefined) return '';
+      if (typeof value === 'number') return isFinite(value) ? value : '';
+      return String(value).replace(/\s+/g, ' ').trim();
+    }
+
+    /** ตัดคอลัมน์ปุ่มกด (จัดการ / Action) และคอลัมน์ที่ว่างทั้งคอลัมน์ */
+    function aceExportDropActionColumns(section) {
+      var headers = section.headers || [], rows = section.rows || [];
+      var width = rows.reduce(function(m, r) { return Math.max(m, r.length); }, headers.length);
+      var keep = [];
+      for (var c = 0; c < width; c++) {
+        var head = String(headers[c] == null ? '' : headers[c]).trim();
+        if (/^(จัดการ|การจัดการ|ดำเนินการ|actions?|manage|เครื่องมือ)$/i.test(head)) continue;
+        var hasValue = rows.some(function(r) { return String(r[c] == null ? '' : r[c]).trim() !== ''; });
+        if (!head && !hasValue) continue;
+        keep.push(c);
+      }
+      return {
+        title: section.title || '',
+        note: section.note || '',
+        headers: keep.map(function(c) { return headers[c] == null ? '' : headers[c]; }),
+        rows: rows.map(function(r) { return keep.map(function(c) { return r[c] == null ? '' : r[c]; }); })
+      };
+    }
+
+    /** สร้างตารางจากรายการ object ตามคอลัมน์ที่กำหนด [[key, หัวตาราง, ฟังก์ชันจัดรูป?], ...] */
+    function aceExportObjectsSection(title, list, columns, note) {
+      return {
+        title: title,
+        note: note || '',
+        headers: columns.map(function(col) { return col[1]; }),
+        rows: (list || []).map(function(item) {
+          return columns.map(function(col) {
+            var raw = typeof col[0] === 'function' ? col[0](item) : item && item[col[0]];
+            return aceExportCleanCell(col[2] ? col[2](raw, item) : raw);
+          });
+        })
+      };
+    }
+
+    /** ชื่อชีต Excel: ไม่เกิน 31 ตัว ไม่มี []:*?/\ และไม่ซ้ำกัน */
+    function aceExportSheetName(name, used) {
+      var base = String(name || 'Sheet').replace(/[\[\]:*?\/\\]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 28) || 'Sheet';
+      var candidate = base, n = 2;
+      while (used[candidate.toLowerCase()]) { candidate = base.slice(0, 26) + ' ' + n; n++; }
+      used[candidate.toLowerCase()] = true;
+      return candidate;
+    }
+
+    /** แปลงรายงานเป็นรายการชีต [{ name, rows (array of arrays), cols }] */
+    function aceExportWorkbookSheets(spec) {
+      var used = {}, sheets = [];
+      var summary = [[spec.title || 'รายงาน']];
+      if (spec.subtitle) summary.push([spec.subtitle]);
+      summary.push([]);
+      (spec.meta || []).forEach(function(pair) { summary.push([pair[0], pair[1]]); });
+      if ((spec.sections || []).length > 1) {
+        summary.push([]);
+        summary.push(['ตารางในไฟล์', 'จำนวนแถว']);
+        spec.sections.forEach(function(section, index) { summary.push([section.title || 'ตาราง ' + (index + 1), section.rows.length]); });
+      }
+      sheets.push({ name: aceExportSheetName('สรุป', used), rows: summary, cols: [24, 40] });
+      (spec.sections || []).forEach(function(section, index) {
+        var rows = [];
+        if (section.title) rows.push([section.title]);
+        if (section.note) rows.push([section.note]);
+        rows.push(section.headers.slice());
+        section.rows.forEach(function(r) { rows.push(r.slice()); });
+        var cols = section.headers.map(function(h, c) {
+          var longest = String(h || '').length;
+          section.rows.slice(0, 200).forEach(function(r) { longest = Math.max(longest, String(r[c] == null ? '' : r[c]).length); });
+          return Math.min(48, Math.max(8, longest + 2));
+        });
+        sheets.push({ name: aceExportSheetName(section.title || 'ตาราง ' + (index + 1), used), rows: rows, cols: cols });
+      });
+      return sheets;
+    }
+
+    /** ตัวเลขในตาราง ("12,345", "85%") ให้ Excel เห็นเป็นตัวเลข */
+    function aceExportExcelValue(value) {
+      if (typeof value === 'number') return value;
+      var text = String(value == null ? '' : value).trim();
+      if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$|^-?\d+(\.\d+)?$/.test(text) && text.replace(/[^\d]/g, '').length < 16) return Number(text.replace(/,/g, ''));
+      return text;
+    }
+    // ACE_EXPORT_LOGIC_END
+
+    var aceExportCache_ = { adminLeave: null, vjDashboard: null };
+    var aceExportCurrent_ = { admin: 'overall', vj: 'perf' };
+    var ACE_EXPORT_ADMIN_VIEWS_ = ['overall', 'teamSummary', 'individual', 'kpiCompare', 'kpiReport', 'dailyReview', 'opSummary', 'attendance', 'summary', 'annStats', 'logs', 'userMap', 'assistantSummary', 'leaveRequests', 'loginTracker', 'accessControl'];
+    var ACE_EXPORT_VJ_VIEWS_ = { perf: 'vjViewPerf', att: 'vjViewAtt', userMap: 'vjViewUserMap', leave: 'vjViewLeave', assistantSummary: 'vjViewAssistantSummary' };
+    var ACE_EXPORT_VJ_LABELS_ = { perf: 'ผลงานและ KPI ของฉัน', att: 'ประวัติการเข้างาน', userMap: 'User Mapping / ของขวัญ', leave: 'คำขอลา / สลับกะ', assistantSummary: 'สรุปข้อมูลผู้ช่วย' };
+
+    function aceExportNum_(value) { var n = Number(String(value == null ? '' : value).replace(/[,\s]/g, '')); return isFinite(n) ? n : 0; }
+    function aceExportFmt_(value) { return aceExportNum_(value).toLocaleString(); }
+
+    function aceExportIsVisible_(node) {
+      if (!node || !node.isConnected) return false;
+      if (typeof node.checkVisibility === 'function') return node.checkVisibility();
+      return !!(node.offsetWidth || node.offsetHeight || node.getClientRects().length);
+    }
+
+    function aceExportCellText_(cell) {
+      var clone = cell.cloneNode(true);
+      Array.prototype.forEach.call(clone.querySelectorAll('button,select,input,textarea,script,style,svg,.sr-only,[aria-hidden="true"]'), function(n) { n.remove(); });
+      return aceExportCleanCell(clone.textContent);
+    }
+
+    /** หาหัวข้อที่อยู่ก่อนตาราง (h2–h5 ที่ใกล้ที่สุดในหน้าเดียวกัน) */
+    function aceExportTableTitle_(table, root, index) {
+      var caption = table.querySelector('caption');
+      if (caption && aceExportCleanCell(caption.textContent)) return aceExportCleanCell(caption.textContent);
+      if (table.getAttribute('aria-label')) return table.getAttribute('aria-label');
+      var node = table;
+      while (node && node !== root) {
+        var parent = node.parentElement; if (!parent) break;
+        var headings = parent.querySelectorAll('h2,h3,h4,h5');
+        for (var i = headings.length - 1; i >= 0; i--) {
+          var h = headings[i];
+          if (!table.contains(h) && (h.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING) && aceExportIsVisible_(h)) {
+            var text = aceExportCleanCell(h.textContent);
+            if (text) return text.slice(0, 120);
+          }
+        }
+        node = parent;
+      }
+      return 'ตาราง ' + (index + 1);
+    }
+
+    /** เก็บทุกตารางที่มองเห็นในหน้า (รวมตารางที่ต้องเลื่อนดู) */
+    function aceExportCollectTables_(root) {
+      var sections = [];
+      if (!root) return sections;
+      Array.prototype.forEach.call(root.querySelectorAll('table'), function(table, index) {
+        if (!aceExportIsVisible_(table) || table.closest('[data-export-skip]')) return;
+        var headRow = table.tHead && table.tHead.rows.length ? table.tHead.rows[table.tHead.rows.length - 1] : null;
+        var bodyRows = [];
+        Array.prototype.forEach.call(table.tBodies.length ? table.tBodies : [table], function(tbody) {
+          Array.prototype.forEach.call(tbody.rows, function(tr) { if (tr !== headRow && tr.parentElement !== table.tHead) bodyRows.push(tr); });
+        });
+        if (!headRow && bodyRows.length && Array.prototype.every.call(bodyRows[0].cells, function(c) { return c.tagName === 'TH'; })) headRow = bodyRows.shift();
+        var headers = headRow ? Array.prototype.map.call(headRow.cells, aceExportCellText_) : [];
+        var rows = [];
+        bodyRows.forEach(function(tr) {
+          if (!aceExportIsVisible_(tr)) return;
+          var cells = Array.prototype.map.call(tr.cells, aceExportCellText_);
+          // แถวข้อความ "ไม่มีข้อมูล" ที่กินทั้งแถว
+          if (tr.cells.length === 1 && (tr.cells[0].colSpan > 1 || headers.length > 1)) return;
+          if (cells.join('') === '') return;
+          rows.push(cells);
+        });
+        if (!rows.length) return;
+        sections.push(aceExportDropActionColumns({ title: aceExportTableTitle_(table, root, index), headers: headers, rows: rows }));
+      });
+      return sections;
+    }
+
+    /** ตัวกรองที่เลือกอยู่ในหน้า (เดือน ทีม ฯลฯ) ใส่เป็นข้อมูลประกอบรายงาน */
+    function aceExportCollectFilters_(root) {
+      var meta = [];
+      if (!root) return meta;
+      Array.prototype.forEach.call(root.querySelectorAll('select'), function(select) {
+        if (!aceExportIsVisible_(select) || select.closest('.ace-report-export-bar') || select.selectedIndex < 0) return;
+        var label = select.getAttribute('aria-label') || '';
+        if (!label && select.id) { var forLabel = root.querySelector('label[for="' + select.id + '"]'); if (forLabel) label = forLabel.textContent; }
+        if (!label && select.closest('label')) label = Array.prototype.filter.call(select.closest('label').childNodes, function(n) { return n.nodeType === 3; }).map(function(n) { return n.textContent; }).join(' ');
+        var value = aceExportCleanCell(select.options[select.selectedIndex] && select.options[select.selectedIndex].textContent);
+        label = aceExportCleanCell(label) || 'ตัวกรอง';
+        if (value && meta.length < 8) meta.push([label.slice(0, 60), value]);
+      });
+      return meta;
+    }
+
+    function aceExportDailySection_(daily, monthLabel, title) {
+      var info = typeof aceMonthInfo === 'function' ? aceMonthInfo(monthLabel || '', new Date()) : null;
+      var days = info ? info.daysInMonth : (daily || []).length;
+      var values = typeof aceDailyNumbers === 'function' ? aceDailyNumbers(daily, days) : (daily || []).map(aceExportNum_);
+      var running = 0, rows = [];
+      values.forEach(function(value, index) {
+        running += value;
+        var label = info ? String(index + 1).padStart(2, '0') + '/' + String(info.month + 1).padStart(2, '0') + '/' + info.year : 'วันที่ ' + (index + 1);
+        rows.push([label, value, running]);
+      });
+      return { title: title || 'ยอดเพชรรายวัน', headers: ['วันที่', 'ยอดเพชร', 'ยอดสะสม'], rows: rows };
+    }
+
+    function aceExportPersonKpi_(person, monthLabel) {
+      var target = aceExportNum_(person.targetDiamond), current = aceExportNum_(person.currentDiamond);
+      var meta = [['ชื่อ', person.stageName || person.vjName || '-'], ['ทีม', person.team || '-']];
+      if (person.fullName) meta.push(['ชื่อ-นามสกุล', person.fullName]);
+      if (person.shift) meta.push(['กะ', person.shift]);
+      meta.push(['ยอดเพชรเดือนนี้', aceExportFmt_(current)]);
+      meta.push(['เป้าหมาย', target ? aceExportFmt_(target) : '—']);
+      meta.push(['Achievement', target ? Math.round(current / target * 100) + '%' : '—']);
+      if (person.rank) meta.push(['อันดับ', person.rank + (person.totalVJs ? ' / ' + person.totalVJs : '')]);
+      if (typeof aceKpiForecast === 'function' && target > 0) {
+        var f = aceKpiForecast(person, monthLabel, new Date());
+        if (f.isCurrentMonth) { meta.push(['คาดการณ์สิ้นเดือน', aceExportFmt_(f.projected) + ' (' + f.projectedPercent + '%)']); if (f.neededPerDay) meta.push(['ต้องทำต่อวันเพื่อถึงเป้า', aceExportFmt_(f.neededPerDay)]); }
+      }
+      return { meta: meta, sections: [aceExportDailySection_(person.dailyEarnings, monthLabel)] };
+    }
+
+    /** ข้อมูลเพิ่มของหน้าที่แสดงเป็นการ์ด ไม่ใช่ตาราง */
+    var aceExportProviders_ = {
+      'admin:individual': function() {
+        var select = document.getElementById('admSelectVJIndividual'), name = select && select.value;
+        var vj = name && cachedAdminData && (cachedAdminData.vjList || []).find(function(item) { return item.vjName === name; });
+        return vj ? aceExportPersonKpi_(vj, cachedAdminData.month) : null;
+      },
+      'admin:dailyReview': function() {
+        if (typeof latestDailyReviewRows === 'undefined' || !latestDailyReviewRows || !latestDailyReviewRows.length) return null;
+        return { sections: [aceExportObjectsSection('ตรวจยอดรายวัน', latestDailyReviewRows, [['team', 'ทีม'], ['vjName', 'Stage Name'], ['fullName', 'ชื่อ-นามสกุล'], ['role', 'ตำแหน่ง'], ['employmentStatus', 'สถานะ'], ['dailyAmount', 'ยอดวันที่เลือก'], ['dailyTotal', 'รวมรายวัน'], ['monthly', 'ยอดเดือน'], ['target', 'เป้าหมาย'], ['achievement', 'Achievement (%)'], ['reconciliation', 'ผลตรวจ'], ['workDays', 'วันทำงาน'], ['leaveDays', 'วันลา']])] };
+      },
+      'admin:opSummary': function() {
+        var report = typeof latestOpSummaryReport !== 'undefined' ? latestOpSummaryReport : null;
+        if (!report) return null;
+        var sections = [aceExportObjectsSection('สรุปรายทีม', report.teams || [], [['team', 'ทีม'], ['members', 'สมาชิก'], ['active', 'ทำงานอยู่'], ['resigned', 'ลาออก'], ['vjCount', 'VJ'], ['mcCount', 'MC'], [function(t) { return (t.opMembers || []).map(function(m) { return m.stageName || m; }).join(', '); }, 'OP'], ['monthly', 'ยอดเดือน'], ['target', 'เป้าหมาย'], ['workDays', 'วันทำงาน'], ['leaveDays', 'วันลา']])];
+        if ((report.rows || []).length) sections.push(aceExportObjectsSection('รายชื่อสมาชิก', report.rows, [['team', 'ทีม'], ['vjName', 'Stage Name'], ['fullName', 'ชื่อ-นามสกุล'], ['role', 'ตำแหน่ง'], ['employmentStatus', 'สถานะ'], ['monthly', 'ยอดเดือน'], ['target', 'เป้าหมาย'], ['achievement', 'Achievement (%)']]));
+        return { meta: report.month ? [['เดือน', report.month]] : [], sections: sections };
+      },
+      'admin:kpiReport': function() {
+        var teams = typeof latestKpiReportTeamRows_ !== 'undefined' ? latestKpiReportTeamRows_ : [], people = typeof latestKpiReportPeopleRows_ !== 'undefined' ? latestKpiReportPeopleRows_ : [];
+        if (!(teams || []).length && !(people || []).length) return null;
+        return { sections: [
+          aceExportObjectsSection('อันดับทีม', teams.map(function(t, i) { return Object.assign({ _rank: i + 1 }, t); }), [['_rank', 'อันดับ'], ['team', 'ทีม'], ['members', 'สมาชิก'], ['monthly', 'ยอดเดือน'], ['target', 'เป้าหมาย'], [function(t) { return aceExportNum_(t.target) ? Math.round(aceExportNum_(t.monthly) / aceExportNum_(t.target) * 100) : ''; }, 'Achievement (%)']]),
+          aceExportObjectsSection('อันดับบุคคล', people.map(function(p, i) { return Object.assign({ _rank: i + 1 }, p); }), [['_rank', 'อันดับ'], ['vjName', 'Stage Name'], ['team', 'ทีม'], ['role', 'ตำแหน่ง'], ['monthly', 'ยอดเดือน'], ['target', 'เป้าหมาย'], ['achievement', 'Achievement (%)']])
+        ] };
+      },
+      'admin:leaveRequests': function() {
+        var res = aceExportCache_.adminLeave; if (!res || !(res.list || []).length) return null;
+        var c = res.counts || {};
+        return { meta: [['รอพิจารณา', c.PENDING || 0], ['อนุมัติ', c.APPROVED || 0], ['ไม่อนุมัติ', c.REJECTED || 0], ['ยกเลิก', c.CANCELLED || 0]], sections: [aceExportLeaveSection_(res.list, true)] };
+      },
+      'vj:leave': function() {
+        var res = typeof aceLeaveState_ !== 'undefined' && aceLeaveState_.data; if (!res || !(res.list || []).length) return null;
+        return { sections: [aceExportLeaveSection_(res.list, false)] };
+      },
+      'vj:perf': function() {
+        var res = aceExportCache_.vjDashboard, p = res && res.personalData;
+        return p ? aceExportPersonKpi_(p, res.month) : null;
+      }
+    };
+
+    function aceExportLeaveSection_(list, withPerson) {
+      var columns = [['createdAt', 'วันที่ยื่น'], [function(r) { return r.type === 'SWAP' ? 'สลับกะ' : (r.leaveType || 'ลา'); }, 'ประเภท'], ['startDate', 'เริ่ม'], ['endDate', 'สิ้นสุด'], ['days', 'จำนวนวัน'], ['swapWith', 'สลับกับ'], ['reason', 'เหตุผล'], ['statusLabel', 'สถานะ'], ['reviewedBy', 'ผู้พิจารณา'], ['reviewNote', 'หมายเหตุ']];
+      if (withPerson) columns = [['stageName', 'Stage Name'], ['team', 'ทีม'], ['employeeId', 'รหัสพนักงาน']].concat(columns);
+      return aceExportDropActionColumns(aceExportObjectsSection('คำขอลา / สลับกะ', list, columns));
+    }
+
+    function aceExportViewInfo_(scope, key) {
+      if (scope === 'vj') return { root: document.getElementById(ACE_EXPORT_VJ_VIEWS_[key]), label: ACE_EXPORT_VJ_LABELS_[key] || key };
+      var root = document.getElementById('admView' + key.charAt(0).toUpperCase() + key.slice(1));
+      var label = (typeof adminPermissionViewLabels !== 'undefined' && adminPermissionViewLabels[key]) || '';
+      var tab = document.getElementById('admTab' + key.charAt(0).toUpperCase() + key.slice(1));
+      if (!label && tab) label = aceExportCleanCell(tab.textContent).replace(/^[^\wก-๙]+/, '');
+      return { root: root, label: label || key };
+    }
+
+    /** รวบรวมรายงานของหน้าที่เปิดอยู่ */
+    function aceBuildCurrentReportSpec_(scope, key) {
+      var info = aceExportViewInfo_(scope, key);
+      if (!info.root) return null;
+      var extra = null;
+      try { extra = aceExportProviders_[scope + ':' + key] ? aceExportProviders_[scope + ':' + key]() : null; } catch (providerErr) { console.warn('export provider', providerErr); }
+      var meta = [];
+      var month = scope === 'admin' ? (cachedAdminData && cachedAdminData.month) || (document.getElementById('monthSelect') || {}).value : (aceExportCache_.vjDashboard && aceExportCache_.vjDashboard.month);
+      if (month) meta.push(['เดือนข้อมูล', month]);
+      if (scope === 'vj' && currentSessionVJ) meta.push(['ผู้ใช้', currentSessionVJ]);
+      if (scope === 'admin' && typeof currentAdminUser !== 'undefined' && currentAdminUser) meta.push(['ผู้ส่งออก', String(currentAdminUser)]);
+      meta = meta.concat(aceExportCollectFilters_(info.root).filter(function(pair) { return !meta.some(function(m) { return m[1] === pair[1]; }); }));
+      if (extra && extra.meta) meta = meta.concat(extra.meta);
+      var sections = (extra && extra.sections || []).filter(function(s) { return s && s.rows && s.rows.length; });
+      var tables = aceExportCollectTables_(info.root);
+      // ไม่ใส่ตารางเดิมซ้ำถ้า provider ให้ตารางชื่อเดียวกันแล้ว
+      tables.forEach(function(t) { if (!sections.some(function(s) { return s.title === t.title; })) sections.push(t); });
+      return { title: 'รายงาน' + info.label, subtitle: 'ACE Content Portal · ' + (scope === 'vj' ? 'หน้า VJ / MC' : 'หน้าผู้ดูแล'), meta: meta.map(function(p) { return [aceExportCleanCell(p[0]), aceExportCleanCell(p[1])]; }), sections: sections };
+    }
+
+    function aceExportSetStatus_(bar, text, tone) {
+      var node = bar && bar.querySelector('.ace-report-export-status'); if (!node) return;
+      node.textContent = text || '';
+      node.className = 'ace-report-export-status text-[11px] ' + (tone === 'error' ? 'text-rose-600' : tone === 'success' ? 'text-emerald-600' : 'text-slate-500');
+    }
+
+    function aceExportFileBase_(spec) {
+      var stamp = new Date(), pad = function(n) { return String(n).padStart(2, '0'); };
+      return String(spec.title || 'ACE_Report').replace(/[\\\/:*?"<>|#%]/g, ' ').replace(/\s+/g, '_').slice(0, 80) + '_' + stamp.getFullYear() + pad(stamp.getMonth() + 1) + pad(stamp.getDate()) + '_' + pad(stamp.getHours()) + pad(stamp.getMinutes());
+    }
+
+    function aceExportExcelFile_(spec, bar) {
+      if (typeof XLSX === 'undefined') { aceExportSetStatus_(bar, 'โหลดเครื่องมือสร้าง Excel ไม่สำเร็จ กรุณาลองใหม่', 'error'); return; }
+      var wb = XLSX.utils.book_new();
+      aceExportWorkbookSheets(spec).forEach(function(sheet) {
+        var ws = XLSX.utils.aoa_to_sheet(sheet.rows.map(function(r) { return r.map(aceExportExcelValue); }));
+        ws['!cols'] = sheet.cols.map(function(w) { return { wch: w }; });
+        XLSX.utils.book_append_sheet(wb, ws, sheet.name);
+      });
+      writeWorkbookForDevice(wb, aceExportFileBase_(spec) + '.xlsx');
+      aceExportSetStatus_(bar, 'สร้างไฟล์ Excel แล้ว · ' + spec.sections.length + ' ตาราง', 'success');
+    }
+
+    function aceExportBase64Blob_(base64, mimeType) {
+      var binary = atob(base64), bytes = new Uint8Array(binary.length);
+      for (var i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      return new Blob([bytes], { type: mimeType });
+    }
+
+    /** ปุ่มส่งออก: format = 'pdf' | 'excel' | 'word' */
+    function aceExportCurrentReport(format, scope, key, button) {
+      scope = scope || (currentSessionVJ ? 'vj' : 'admin');
+      key = key || aceExportCurrent_[scope];
+      var bar = button && button.closest ? button.closest('.ace-report-export-bar') : null;
+      var spec = aceBuildCurrentReportSpec_(scope, key);
+      if (!spec || (!spec.sections.length)) { aceExportSetStatus_(bar, 'ยังไม่มีข้อมูลในหน้านี้ให้ส่งออก · รอให้ข้อมูลโหลดเสร็จหรือเลือกตัวกรองก่อน', 'error'); return; }
+      if (format === 'excel') { aceExportExcelFile_(spec, bar); return; }
+      var token = scope === 'vj' ? currentSessionToken : currentAdminToken;
+      if (!token || !hasAppsScriptBridge()) { aceExportSetStatus_(bar, 'กรุณาเข้าสู่ระบบผ่าน Google Apps Script ก่อนส่งออก', 'error'); return; }
+      var label = format === 'pdf' ? 'PDF' : 'Word';
+      aceExportSetStatus_(bar, 'กำลังสร้างไฟล์ ' + label + '… อาจใช้เวลา 5–20 วินาที', 'loading');
+      var buttons = bar ? bar.querySelectorAll('button') : [];
+      Array.prototype.forEach.call(buttons, function(b) { b.disabled = true; });
+      var done = function() { Array.prototype.forEach.call(buttons, function(b) { b.disabled = false; }); };
+      google.script.run.withSuccessHandler(function(res) {
+        done();
+        if (!res || !res.success) { aceExportSetStatus_(bar, (res && res.message) || 'สร้างไฟล์ไม่สำเร็จ', 'error'); return; }
+        saveExportFile(aceExportBase64Blob_(res.base64, res.mimeType), res.fileName);
+        aceExportSetStatus_(bar, 'สร้างไฟล์ ' + label + ' แล้ว · ' + spec.sections.length + ' ตาราง', 'success');
+      }).withFailureHandler(function(error) {
+        done();
+        aceExportSetStatus_(bar, 'สร้างไฟล์ไม่สำเร็จ: ' + String(error && error.message || 'เชื่อมต่อไม่ได้'), 'error');
+      }).exportReportDocument(spec, format === 'pdf' ? 'pdf' : 'docx', token, clientIpAddress);
+    }
+
+    function aceEnsureExportBar_(scope, key) {
+      var info = aceExportViewInfo_(scope, key);
+      if (!info.root || info.root.querySelector(':scope > .ace-report-export-bar')) return;
+      var bar = document.createElement('div');
+      bar.className = 'ace-report-export-bar mb-3 flex flex-wrap items-center gap-2 rounded-2xl border border-violet-100 bg-violet-50/60 px-3 py-2';
+      bar.setAttribute('data-export-skip', '');
+      var title = document.createElement('span');
+      title.className = 'mr-auto text-xs font-bold text-violet-900';
+      title.textContent = '📤 ส่งออกรายงานหน้านี้';
+      bar.appendChild(title);
+      [['pdf', 'PDF', 'bg-rose-600 hover:bg-rose-700'], ['excel', 'Excel', 'bg-emerald-600 hover:bg-emerald-700'], ['word', 'Word', 'bg-sky-600 hover:bg-sky-700']].forEach(function(cfg) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'min-h-9 rounded-lg px-3 py-1.5 text-xs font-bold text-white disabled:opacity-50 ' + cfg[2];
+        b.textContent = cfg[1];
+        b.setAttribute('aria-label', 'ส่งออก' + info.label + 'เป็น ' + cfg[1]);
+        b.addEventListener('click', function() { aceExportCurrentReport(cfg[0], scope, key, b); });
+        if (cfg[0] === 'excel') b.addEventListener('pointerover', function() { if (window.aceLoadLib) aceLoadLib('xlsx').catch(function() {}); }, { once: true });
+        bar.appendChild(b);
+      });
+      var status = document.createElement('p');
+      status.className = 'ace-report-export-status w-full text-[11px] text-slate-500';
+      status.setAttribute('role', 'status');
+      bar.appendChild(status);
+      info.root.insertBefore(bar, info.root.firstChild);
+    }
+
+    // Excel ต้องรอ SheetJS (โหลดเมื่อใช้)
+    ['aceExportExcelFile_'].forEach(function(name){
+      if (typeof window[name] === 'function') window[name] = aceWithLib('xlsx', window[name]);
+    });
+
+    (function wireAceReportExport() {
+      var originalSwitchAdminTab = switchAdminTab;
+      switchAdminTab = function(tab) {
+        var result = originalSwitchAdminTab.apply(this, arguments);
+        if (ACE_EXPORT_ADMIN_VIEWS_.indexOf(tab) >= 0) { aceExportCurrent_.admin = tab; aceEnsureExportBar_('admin', tab); }
+        return result;
+      };
+      var originalSwitchVJTab = switchVJTab;
+      switchVJTab = function(tab) {
+        var result = originalSwitchVJTab.apply(this, arguments);
+        if (ACE_EXPORT_VJ_VIEWS_[tab]) { aceExportCurrent_.vj = tab; aceEnsureExportBar_('vj', tab); }
+        return result;
+      };
+      var originalRenderVJDashboard = renderVJDashboard;
+      renderVJDashboard = function(res) {
+        aceExportCache_.vjDashboard = res || null;
+        var result = originalRenderVJDashboard.apply(this, arguments);
+        aceEnsureExportBar_('vj', 'perf');
+        return result;
+      };
+      var originalRenderLeaveAdmin = renderLeaveRequestsForAdmin;
+      renderLeaveRequestsForAdmin = function(res) {
+        aceExportCache_.adminLeave = res || null;
+        return originalRenderLeaveAdmin.apply(this, arguments);
+      };
+      var originalRenderAdmin = typeof renderAdminDashboard === 'function' ? renderAdminDashboard : null;
+      if (originalRenderAdmin) renderAdminDashboard = function() {
+        var result = originalRenderAdmin.apply(this, arguments);
+        aceEnsureExportBar_('admin', aceExportCurrent_.admin || 'overall');
+        return result;
+      };
+    })();
+  </script>
   <div id="teamProfileEditModal" class="fixed inset-0 z-[120] hidden flex items-center justify-center bg-slate-950/50 p-3 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="teamProfileEditHeading" onclick="if(event.target===this)closeTeamProfileEdit()" onkeydown="if(event.key==='Escape')closeTeamProfileEdit()">
     <section class="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl sm:p-6">
       <header class="flex items-start justify-between gap-3"><div><h2 id="teamProfileEditHeading" class="text-base font-extrabold text-slate-900">แก้โปรไฟล์ทีม</h2><p id="teamProfileEditName" class="mt-1 text-xs text-slate-500"></p></div><button type="button" onclick="closeTeamProfileEdit()" aria-label="ปิดหน้าต่างแก้ไข" class="grid h-9 w-9 place-items-center rounded-xl bg-slate-100 text-lg font-bold text-slate-600">×</button></header>

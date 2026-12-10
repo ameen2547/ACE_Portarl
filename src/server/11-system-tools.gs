@@ -358,6 +358,8 @@ function aceSetupPermissions() {
   lines.push('อีเมลที่ส่งได้วันนี้: ' + MailApp.getRemainingDailyQuota());
   lines.push('Trigger เดิม: ' + ScriptApp.getProjectTriggers().length);
   ScriptApp.getOAuthToken();
+  // DocumentApp: ใช้สร้างไฟล์ PDF / Word ตอนส่งออกรายงาน (ขอสิทธิ์ Google Docs)
+  lines.push('Google Docs (ส่งออก PDF/Word): ' + (typeof DocumentApp !== 'undefined' && DocumentApp.ParagraphHeading ? 'OK' : 'ไม่พร้อม'));
   try { UrlFetchApp.fetch('https://www.google.com/generate_204', { muteHttpExceptions: true }); lines.push('UrlFetch: OK'); } catch (fetchErr) { lines.push('UrlFetch: ' + aceErrorText_(fetchErr)); }
   var backup = aceReadBackupSettings_();
   if (backup.enabled) aceGetBackupFolder_(backup);
