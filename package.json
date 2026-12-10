@@ -10,8 +10,7 @@
     "build:tailwind": "node ./scripts/build-tailwind.mjs"
   },
   "devDependencies": {
-    "autoprefixer": "^10.6.2",
     "postcss": "^8.5.32",
-    "tailwindcss": "^3.4.17"
+    "tailwindcss": "3.4.17"
   }
 }
