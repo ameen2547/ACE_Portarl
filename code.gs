@@ -2305,11 +2305,24 @@ function getPortalLoginContent() {
   try {
     var raw = PropertiesService.getScriptProperties().getProperty(ACE_PORTAL_CONTENT_KEY_);
     var content = normalizePortalContent_(raw ? JSON.parse(raw) : getPortalContentDefaults_());
-    content.backgroundAvailable = !!PropertiesService.getScriptProperties().getProperty(ACE_PORTAL_BACKGROUND_FILE_KEY_);
+    var backgroundFileId = PropertiesService.getScriptProperties().getProperty(ACE_PORTAL_BACKGROUND_FILE_KEY_);
+    content.backgroundAvailable = !!backgroundFileId;
+    // Opaque version tag so browsers can reuse a cached copy of the background
+    // instead of downloading ~400 KB on every visit. A new upload changes it.
+    content.backgroundVersion = backgroundFileId ? portalBackgroundVersion_(backgroundFileId) : '';
     content.activeTheme = getActivePortalTheme_(content);
     return content;
   } catch (err) {
     return getPortalContentDefaults_();
+  }
+}
+
+function portalBackgroundVersion_(fileId) {
+  try {
+    var digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, 'ace-bg:' + fileId);
+    return digest.slice(0, 8).map(function(b) { return ('0' + (b & 255).toString(16)).slice(-2); }).join('');
+  } catch (err) {
+    return 'v1';
   }
 }
 

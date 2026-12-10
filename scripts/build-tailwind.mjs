@@ -6,11 +6,13 @@
 // Usage:
 //   npm run build:tailwind            regenerate the block in place
 //   npm run build:tailwind -- --check exit 1 if the block is out of date
+// The output is minified with esbuild.
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import postcss from 'postcss';
 import tailwindcss from 'tailwindcss';
+import { transform } from 'esbuild';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const indexPath = path.join(projectRoot, 'index.html');
@@ -36,7 +38,10 @@ const result = await postcss([
   tailwindcss({ content: [{ raw: scanSource, extension: 'html' }] })
 ]).process('@tailwind base;\n@tailwind components;\n@tailwind utilities;\n', { from: undefined });
 
-const nextCss = '\n' + result.css.trim() + '\n\n';
+// Minify: the page is served as one file, so every byte here is downloaded
+// and parsed before first paint.
+const minified = await transform(result.css, { loader: 'css', minify: true, target: ['chrome90', 'safari14', 'firefox90'] });
+const nextCss = '\n' + minified.code.trim() + '\n';
 const currentCss = html.slice(cssStart, cssEnd);
 if (nextCss === currentCss) {
   console.log('Tailwind CSS in index.html is up to date.');
