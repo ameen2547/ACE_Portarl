@@ -264,15 +264,15 @@
       } finally { aceRestoringPreferences=false; }
       var view=String(prefs.activeView||'');
       try { var requestedView=new URL(window.location.href).searchParams.get('view');if(requestedView==='userMap'||requestedView==='topUsers'){view='userMap';if(requestedView==='topUsers')window.acePendingTopUsersScroll_=true;} } catch(ignoreRoute) {}
-      if(type==='admin'&&view&&['overall','team','teamSummary','individual','kpiCompare','version','portalContent','accessControl','password','loginTracker','attendance','summary','annCreate','annStats','logs','userMap','assistantSummary','employeeHistory','staffReport','accountSound','tiktokLive','leaveRequests','systemTools'].indexOf(view)!==-1&&(!(view==='password'||view==='portalContent'||view==='loginTracker'||view==='systemTools')||currentAdminRole==='SUPER_ADMIN'))switchAdminTab(view);
-      else if(type==='vj'&&view&&['perf','att','leave','ann','userMap','assistantSummary'].indexOf(view)!==-1)switchVJTab(view);
+      if(type==='admin'&&view&&['overall','team','teamSummary','individual','kpiCompare','version','portalContent','accessControl','password','loginTracker','attendance','summary','annCreate','annStats','logs','userMap','assistantSummary','employeeHistory','staffReport','accountSound','tiktokLive','leaveRequests','systemTools','vjRanking','shiftCalendar'].indexOf(view)!==-1&&(!(view==='password'||view==='portalContent'||view==='loginTracker'||view==='systemTools')||currentAdminRole==='SUPER_ADMIN'))switchAdminTab(view);
+      else if(type==='vj'&&view&&['perf','att','leave','ann','userMap','assistantSummary','ranking','shifts','profile'].indexOf(view)!==-1)switchVJTab(view);
       acePreferenceRestoreIdentity_=acePreferenceIdentity_(type,name);
       saveAceUserPreferences_();
       return true;
     }
     function aceGetActivePortalView_(type) {
-      if(type==='admin'){var adminViews=['overall','team','teamSummary','individual','kpiCompare','version','portalContent','accessControl','password','attendance','summary','annCreate','annStats','logs','userMap','assistantSummary','employeeHistory','staffReport','accountSound','tiktokLive','leaveRequests','systemTools'];for(var i=0;i<adminViews.length;i++){var node=document.getElementById('admView'+adminViews[i].charAt(0).toUpperCase()+adminViews[i].slice(1));if(node&&!node.classList.contains('hidden'))return adminViews[i];}return 'overall';}
-      var vjViews=['perf','att','leave','ann','userMap','assistantSummary'];for(var j=0;j<vjViews.length;j++){var vjNode=document.getElementById('vjView'+vjViews[j].charAt(0).toUpperCase()+vjViews[j].slice(1));if(vjViews[j]==='perf')vjNode=document.getElementById('vjViewPerf');if(vjNode&&!vjNode.classList.contains('hidden'))return vjViews[j];}return 'perf';
+      if(type==='admin'){var adminViews=['overall','team','teamSummary','individual','kpiCompare','version','portalContent','accessControl','password','attendance','summary','annCreate','annStats','logs','userMap','assistantSummary','employeeHistory','staffReport','accountSound','tiktokLive','leaveRequests','systemTools','vjRanking','shiftCalendar'];for(var i=0;i<adminViews.length;i++){var node=document.getElementById('admView'+adminViews[i].charAt(0).toUpperCase()+adminViews[i].slice(1));if(node&&!node.classList.contains('hidden'))return adminViews[i];}return 'overall';}
+      var vjViews=['perf','att','leave','ann','userMap','assistantSummary','ranking','shifts','profile'];for(var j=0;j<vjViews.length;j++){var vjNode=document.getElementById('vjView'+vjViews[j].charAt(0).toUpperCase()+vjViews[j].slice(1));if(vjViews[j]==='perf')vjNode=document.getElementById('vjViewPerf');if(vjNode&&!vjNode.classList.contains('hidden'))return vjViews[j];}return 'perf';
     }
     function initAceUserPreferenceMemory_() {
       document.addEventListener('change',function(event){

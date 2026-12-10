@@ -377,5 +377,173 @@ test('aceSetupPermissions asks for every service and installs saved triggers', (
   const message = context.aceSetupPermissions();
   assert.match(message, /สำรองข้อมูลอัตโนมัติ: เปิด/);
   assert.match(message, /รายงานอีเมล: เปิด/);
-  assert.equal(created.length, 2);
+  assert.match(message, /อีเมลเตือนก่อนถูกล็อก: ติดตั้งแล้ว/);
+  assert.equal(created.length, 3, 'backup + email report + lock warning');
+});
+
+// ---------- Team features: ranking, shift calendar, profile, password reset, lock warnings ----------
+function vjRosterSheet() {
+  return makeSheet([
+    ['Name', 'Stage Name', 'Team', 'Role', 'x', 'Shift', 'x', 'TikTok', 'x', 'x', 'x', 'PIN', 'Employment Status', 'Employee ID'],
+    ['Alice A', 'Alice', 'Red', 'VJ', '', '10:00-18:00', '', 'alice', '', '', '', '1234', 'ทำงานอยู่', 'E1'],
+    ['Bob B', 'Bob', 'Red', 'VJ', '', '18:00-02:00', '', 'bob', '', '', '', '5678', 'ทำงานอยู่', 'E2'],
+    ['Cara C', 'Cara', 'Blue', 'VJ', '', '10:00-18:00', '', 'cara', '', '', '', '9999', 'ทำงานอยู่', 'E3']
+  ], 'vj mc all');
+}
+
+function loadTeamBackend() {
+  const mails = [];
+  const env = loadBackend({
+    MailApp: { sendEmail: m => mails.push(m), getRemainingDailyQuota: () => 100 },
+    ScriptApp: { getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/X/exec' }) }
+  });
+  env.sheets['vj mc all'] = vjRosterSheet();
+  env.mails = mails;
+  return env;
+}
+
+test('VJ ranking hides every score except the viewer\'s own', () => {
+  const { context } = loadBackend();
+  const list = [
+    { vjName: 'Cara', team: 'Blue', currentDiamond: 900, targetDiamond: 1000, progressPercent: 90 },
+    { vjName: 'Alice', team: 'Red', currentDiamond: 500, targetDiamond: 1000, progressPercent: 50 },
+    { vjName: 'Bob', team: 'Red', currentDiamond: 300, targetDiamond: 1000, progressPercent: 30 }
+  ];
+  const prev = [{ vjName: 'Bob', team: 'Red' }, { vjName: 'Alice', team: 'Red' }];
+  const vj = context.aceBuildRankingRows_(list, prev, { stageName: 'Bob', team: 'Red' }, false);
+  const byName = Object.fromEntries(vj.rows.map(r => [r.stageName, r]));
+  assert.equal(byName.Cara.currentDiamond, undefined);
+  assert.equal(byName.Alice.currentDiamond, undefined, 'teammate score hidden');
+  assert.equal(byName.Alice.isTeammate, true);
+  assert.equal(byName.Alice.teamRank, 1);
+  assert.equal(byName.Bob.isMe, true);
+  assert.equal(byName.Bob.currentDiamond, 300);
+  assert.equal(byName.Bob.teamRank, 2);
+  assert.equal(byName.Bob.movement, 1 - 3);
+  assert.equal(byName.Cara.movement, null);
+  assert.equal(vj.me.rank, 3);
+  const admin = context.aceBuildRankingRows_(list, prev, null, true);
+  assert.equal(admin.rows[0].currentDiamond, 900);
+});
+
+test('shift calendar merges approved leave, swaps and daily overrides', () => {
+  const { context } = loadBackend();
+  const roster = [
+    { stageName: 'Alice', team: 'Red', shift: '10:00-18:00', isMe: true },
+    { stageName: 'Bob', team: 'Red', shift: '18:00-02:00' }
+  ];
+  const requests = [
+    { type: 'LEAVE', stageName: 'Alice', leaveType: 'ลาป่วย', startDate: '2026-12-30', endDate: '2027-01-02' },
+    { type: 'SWAP', stageName: 'Alice', swapWith: 'Bob', ownShift: '10:00-18:00', swapShift: '18:00-02:00', startDate: '2026-12-05', endDate: '2026-12-05' },
+    { type: 'SWAP', stageName: 'Bob', swapWith: 'Alice', startDate: '2026-12-10', endDate: '2026-12-10' }
+  ];
+  const overrides = [{ date: '2026-12-10', stageName: 'Bob', shift: 'OFF', note: '' }, { date: '2026-12-11', stageName: 'Nobody', shift: 'OFF' }];
+  const cal = context.aceBuildShiftCalendar_('2026-12', roster, overrides, requests, {});
+  assert.equal(cal.daysInMonth, 31);
+  assert.equal(cal.firstWeekday, 2, '1 Dec 2026 is a Tuesday');
+  assert.deepEqual(JSON.parse(JSON.stringify(cal.changes['2026-12-30'].map(c => [c.name, c.kind, c.label]))), [['Alice', 'LEAVE', 'ลา']], 'VJs do not see the leave type');
+  assert.ok(cal.changes['2026-12-31']);
+  assert.equal(cal.changes['2027-01-01'], undefined, 'days outside the month are dropped');
+  assert.deepEqual(JSON.parse(JSON.stringify(cal.changes['2026-12-05'].map(c => [c.name, c.shift]))), [['Alice', '18:00-02:00'], ['Bob', '10:00-18:00']]);
+  assert.deepEqual(JSON.parse(JSON.stringify(cal.changes['2026-12-10'].map(c => [c.name, c.kind]))), [['Alice', 'SWAP'], ['Bob', 'OFF']], 'override replaces Bob\'s swap that day');
+  assert.equal(cal.changes['2026-12-11'], undefined);
+  const adminCal = context.aceBuildShiftCalendar_('2026-12', roster, [], requests, { showLeaveType: true });
+  assert.equal(adminCal.changes['2026-12-30'][0].label, 'ลาป่วย');
+  assert.equal(context.aceBuildShiftCalendar_('bad', roster, [], [], {}), null);
+
+  const start = frontendSource.indexOf('// ACE_TEAM_PURE_START');
+  const end = frontendSource.indexOf('// ACE_TEAM_PURE_END');
+  const f = {}; vm.createContext(f); vm.runInContext(frontendSource.slice(start, end), f);
+  const day = f.aceShiftDayRoster(cal, '2026-12-05', '');
+  assert.deepEqual(JSON.parse(JSON.stringify(day.shifts.map(g => [g.shift, g.people.map(p => p.name)]))), [['10:00-18:00', ['Bob']], ['18:00-02:00', ['Alice']]]);
+  const leaveDay = f.aceShiftDayRoster(cal, '2026-12-30', 'Red');
+  assert.deepEqual([...leaveDay.away.map(p => p.name)], ['Alice']);
+  assert.equal(f.aceShiftDayBadges(cal, '2026-12-30', '').leave, 1);
+  assert.equal(f.aceShiftDayBadges(cal, '2026-12-30', '').mine, true);
+  assert.equal(f.aceShiftDayBadges(cal, '2026-12-30', 'Blue').leave, 0);
+  assert.equal(f.aceIsResetToken('a'.repeat(64)), true);
+  assert.equal(f.aceIsResetToken('a'.repeat(63)), false);
+});
+
+test('password reset emails a single-use link and never the old PIN', () => {
+  const env = loadTeamBackend();
+  const { context, sheets, mails } = env;
+  sheets.VJ_Profiles = makeSheet([context.ACE_PROFILE_HEADERS_.slice(), ['EMP:e2', 'E2', 'Bob', 'Red', '', '', '', 'bob@example.com', '', '', '', '']], 'VJ_Profiles');
+
+  const noEmail = context.requestPasswordReset('Alice', 'E1', '1.1.1.1', 'test');
+  const unknown = context.requestPasswordReset('Nobody', 'E9', '1.1.1.1', 'test');
+  const ok = context.requestPasswordReset('Bob', 'E2', '1.1.1.1', 'test');
+  assert.equal(noEmail.message, ok.message, 'same answer whether or not the account has an email');
+  assert.equal(unknown.message, ok.message);
+  assert.equal(mails.length, 1);
+  assert.equal(mails[0].to, 'bob@example.com');
+  assert.ok(!mails[0].htmlBody.includes('5678'), 'old PIN is never emailed');
+  const token = mails[0].htmlBody.match(/reset=([a-f0-9]{64})/)[1];
+  assert.equal(context.checkPasswordResetToken(token).stageName, 'Bob');
+
+  assert.match(context.completePasswordReset(token, '4321', '9999', '', '').message, /ไม่ตรงกัน/);
+  assert.match(context.completePasswordReset(token, '12', '12', '', '').message, /4–32/);
+  const done = context.completePasswordReset(token, '4321', '4321', '', '');
+  assert.equal(done.success, true);
+  assert.equal(sheets['vj mc all'].rows[2][11], '4321');
+  assert.equal(context.completePasswordReset(token, '0000', '0000', '', '').success, false, 'token works once');
+  assert.equal(sheets['vj mc all'].rows[2][11], '4321');
+  assert.equal(context.completePasswordReset('z'.repeat(64), '0000', '0000', '', '').success, false);
+
+  // a new request replaces the previous token; per-account hourly limit is 3
+  context.requestPasswordReset('Bob', 'E2', '', '');
+  const first = mails[mails.length - 1].htmlBody.match(/reset=([a-f0-9]{64})/)[1];
+  context.requestPasswordReset('Bob', 'E2', '', '');
+  const second = mails[mails.length - 1].htmlBody.match(/reset=([a-f0-9]{64})/)[1];
+  assert.equal(context.checkPasswordResetToken(first).success, false);
+  assert.equal(context.checkPasswordResetToken(second).success, true);
+  const before = mails.length;
+  context.requestPasswordReset('Bob', 'E2', '', '');
+  assert.equal(mails.length, before, 'fourth request in an hour sends nothing');
+});
+
+test('profile validation blocks formulas, bad emails and unsafe avatar links', () => {
+  const { context } = loadBackend();
+  assert.ok(context.aceValidateProfilePayload_({ nickname: 'Bee', email: 'b@x.co', phone: '+66 81-234-5678', avatarUrl: 'https://img.example/a.png', lineId: 'bee.01' }).values);
+  assert.match(context.aceValidateProfilePayload_({ nickname: '=IMPORTXML("x")' }).error, /ไม่อนุญาต/);
+  assert.match(context.aceValidateProfilePayload_({ email: 'nope' }).error, /อีเมล/);
+  assert.match(context.aceValidateProfilePayload_({ avatarUrl: 'javascript:alert(1)' }).error, /https/);
+  assert.match(context.aceValidateProfilePayload_({ phone: 'call me' }).error, /เบอร์/);
+  assert.match(context.aceValidateProfilePayload_({ bio: 'x'.repeat(301) }).error, /ยาวเกิน/);
+  assert.equal(context.aceValidateProfilePayload_({ password: '1' }).values.password, undefined, 'password is not a profile field');
+});
+
+test('wrong PIN messages count down the attempts left before lockout', () => {
+  const { context } = loadBackend();
+  for (let i = 0; i < 5; i++) context.recordLoginFailure_('VJ', 'bob');
+  assert.match(context.aceLoginFailureMessage_('ผิด', 'VJ', 'bob'), /เหลืออีก 3 ครั้งก่อนถูกล็อก 15 นาที/);
+  for (let i = 0; i < 3; i++) context.recordLoginFailure_('VJ', 'bob');
+  assert.match(context.aceLoginFailureMessage_('ผิด', 'VJ', 'bob'), /พักการเข้าสู่ระบบ 15 นาที/);
+  assert.match(context.aceLoginFailureMessage_('ผิด', 'VJ', 'alice'), /เหลืออีก 8 ครั้ง$/);
+});
+
+test('accounts close to the inactivity block are found for warning emails', () => {
+  const { context } = loadBackend();
+  const policy = context.getInactiveBlockPolicy_();
+  policy.enabled = true; policy.maxInactiveDays = 10; policy.warningDays = 2; policy.dailyResetTime = '00:00';
+  const now = new Date('2026-12-10T12:00:00+07:00');
+  const row = days => { const r = new Array(context.ACE_LOGIN_TRACKING_HEADERS_.length).fill(''); r[6] = new Date(now.getTime() - days * 86400000); return r; };
+  const roster = [{ stageName: 'Near', team: 'Red', employeeId: 'E1' }, { stageName: 'Fresh', team: 'Red', employeeId: 'E2' }, { stageName: 'Gone', team: 'Red', employeeId: 'E3' }];
+  const map = { 'EMP:e1': row(9), 'EMP:e2': row(1), 'EMP:e3': row(12) };
+  const near = context.aceFindAccountsNearLock_(roster, map, policy, now);
+  assert.deepEqual([...near.map(n => n.account.stageName)], ['Near']);
+  policy.enabled = false; policy.autoBlockEnabled = false;
+  assert.equal(context.aceFindAccountsNearLock_(roster, map, policy, now).length, 0);
+});
+
+test('team feature screens are wired and their server functions exist', () => {
+  for (const id of ['vjViewRanking', 'vjViewShifts', 'vjViewProfile', 'admViewVjRanking', 'admViewShiftCalendar', 'acePasswordResetModal']) assert.ok(frontendSource.includes('id="' + id + '"'), id);
+  assert.match(backendSource, /ACE_ADMIN_VIEW_KEYS_ = \[[^\]]*'vjRanking'/);
+  assert.match(frontendSource, /vjRanking:'/);
+  const start = frontendSource.indexOf('// ACE team features');
+  const block = frontendSource.slice(start, frontendSource.indexOf('</script>', start));
+  const names = new Set([...block.matchAll(/aceCall_\('([A-Za-z0-9_]+)'/g)].map(m => m[1]));
+  assert.ok(names.size >= 7);
+  for (const name of names) assert.match(backendSource, new RegExp('^function ' + name + '\\(', 'm'), name);
+  assert.ok(!/saveMyProfile[^\n]*(password|pin\s*:)/i.test(block), 'profile form never sends a password field');
 });

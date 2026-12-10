@@ -1053,6 +1053,7 @@ function recordModuleUsage(sessionToken, ipAddress, moduleKey, deviceInfo) {
   if (!auth.success) return auth;
   var moduleLabels = {
     leave: 'ลางาน / สลับกะ', leaveRequests: 'คำขอลา / สลับกะ', systemTools: 'เครื่องมือระบบ',
+    ranking: 'อันดับ VJ ประจำเดือน', shifts: 'ปฏิทินกะงาน', profile: 'โปรไฟล์ของฉัน', vjRanking: 'อันดับ VJ ประจำเดือน', shiftCalendar: 'ปฏิทินกะงาน',
     perf: 'KPI / ภาพรวมส่วนตัว', userMap: 'User Mapping', att: 'เวลาเข้าออก',
     ann: 'ประกาศข่าวสาร', assistantSummary: 'ผู้ช่วย AI', overall: 'ยอดรวมทั้งหมด',
     team: 'รายทีม', teamSummary: 'สรุปทีม', individual: 'รายบุคคล',

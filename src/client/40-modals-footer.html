@@ -1,3 +1,21 @@
+  <div id="acePasswordResetModal" class="fixed inset-0 z-[130] hidden items-center justify-center bg-slate-950/50 p-3 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="acePasswordResetTitle" onclick="if(event.target===this)closeAcePasswordReset()">
+    <section class="w-full max-w-md rounded-3xl bg-white p-5 shadow-2xl">
+      <div class="flex items-start justify-between gap-3"><div><h2 id="acePasswordResetTitle" class="text-lg font-extrabold text-slate-900">🔑 ลืมรหัสผ่าน</h2><p class="mt-1 text-xs text-slate-500">ระบบจะส่งลิงก์ตั้งรหัสใหม่ไปที่อีเมลในโปรไฟล์ของคุณ ไม่มีการส่งรหัสเดิมทางอีเมล</p></div><button type="button" onclick="closeAcePasswordReset()" aria-label="ปิด" class="min-h-10 min-w-10 rounded-xl bg-slate-100 text-lg font-bold text-slate-600">×</button></div>
+      <form id="acePwResetRequestForm" class="mt-4 space-y-3" onsubmit="event.preventDefault(); submitAcePasswordResetRequest();">
+        <p class="text-xs text-slate-600">บัญชี: <b id="acePwResetAccount">-</b></p>
+        <p class="text-[11px] text-slate-500">เลือกชื่อ VJ ในหน้าเข้าสู่ระบบก่อน แล้วกดส่งลิงก์</p>
+        <button type="submit" class="min-h-11 w-full rounded-xl bg-indigo-600 px-4 text-sm font-bold text-white">ส่งลิงก์ไปที่อีเมล</button>
+        <button type="button" onclick="showAcePasswordResetStep('code')" class="w-full text-xs font-bold text-indigo-600 underline">มีรหัสรีเซ็ตจากอีเมลแล้ว</button>
+      </form>
+      <form id="acePwResetCodeForm" class="mt-4 hidden space-y-3" onsubmit="event.preventDefault(); submitAcePasswordResetComplete();">
+        <label class="block text-xs font-bold text-slate-700">รหัสรีเซ็ตจากอีเมล<input id="acePwResetToken" autocomplete="one-time-code" class="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 px-3 font-mono text-xs"></label>
+        <label class="block text-xs font-bold text-slate-700">รหัสผ่านใหม่ (4–32 ตัว ไม่มีช่องว่าง)<input id="acePwResetNew" type="password" autocomplete="new-password" class="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 px-3"></label>
+        <label class="block text-xs font-bold text-slate-700">ยืนยันรหัสผ่านใหม่<input id="acePwResetConfirm" type="password" autocomplete="new-password" class="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 px-3"></label>
+        <button type="submit" class="min-h-11 w-full rounded-xl bg-emerald-600 px-4 text-sm font-bold text-white">ตั้งรหัสผ่านใหม่</button>
+      </form>
+      <p id="acePwResetStatus" class="mt-3 text-xs leading-relaxed text-slate-600" role="status" aria-live="polite"></p>
+    </section>
+  </div>
   <div id="teamProfileEditModal" class="fixed inset-0 z-[120] hidden flex items-center justify-center bg-slate-950/50 p-3 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="teamProfileEditHeading" onclick="if(event.target===this)closeTeamProfileEdit()" onkeydown="if(event.key==='Escape')closeTeamProfileEdit()">
     <section class="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl sm:p-6">
       <header class="flex items-start justify-between gap-3"><div><h2 id="teamProfileEditHeading" class="text-base font-extrabold text-slate-900">แก้โปรไฟล์ทีม</h2><p id="teamProfileEditName" class="mt-1 text-xs text-slate-500"></p></div><button type="button" onclick="closeTeamProfileEdit()" aria-label="ปิดหน้าต่างแก้ไข" class="grid h-9 w-9 place-items-center rounded-xl bg-slate-100 text-lg font-bold text-slate-600">×</button></header>

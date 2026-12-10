@@ -9,7 +9,8 @@ function verifyAndGetPersonalData(vjStageName, inputPassword, selectedMonth, ipA
     var targetName = cleanStr_(vjStageName).toLowerCase();
     var targetEmployeeId = cleanStr_(employeeId);
     if (isNewLogin) {
-      if (!targetName || isLoginRateLimited_('VJ', targetName)) return { success: false, message: 'เข้าสู่ระบบไม่สำเร็จ กรุณารอสักครู่แล้วลองใหม่' };
+      if (!targetName) return { success: false, message: 'เข้าสู่ระบบไม่สำเร็จ กรุณารอสักครู่แล้วลองใหม่' };
+      if (isLoginRateLimited_('VJ', targetName)) return { success: false, code: 'RATE_LIMITED', message: aceLockedOutMessage_() };
       var permCheck = checkAccessPermission_(vjStageName, ipAddress);
       if (!permCheck.allowed) return { success: false, code: 'LOCKED', message: '⛔ ' + permCheck.reason };
     } else {
@@ -53,7 +54,7 @@ function verifyAndGetPersonalData(vjStageName, inputPassword, selectedMonth, ipA
       if (isNewLogin && (!storedPin || !targetPass || storedPin !== targetPass)) {
         recordLoginFailure_('VJ', targetName);
         writeLog_('VJ', vjStageName, 'LOGIN_FAILED', 'รหัสผ่านไม่ถูกต้อง', ipAddress, deviceInfo);
-        return { success: false, message: 'ชื่อบัญชีหรือรหัสผ่านไม่ถูกต้อง' };
+        return { success: false, message: aceLoginFailureMessage_('ชื่อบัญชีหรือรหัสผ่านไม่ถูกต้อง', 'VJ', targetName) };
       }
       userProfile = {
         stageName: cleanStr_(vjValues[i][stageIdx]) || cleanStr_(vjStageName),
@@ -70,7 +71,7 @@ function verifyAndGetPersonalData(vjStageName, inputPassword, selectedMonth, ipA
     if (!userProfile) {
       if (isNewLogin) recordLoginFailure_('VJ', targetName);
       writeLog_('VJ', vjStageName, 'LOGIN_FAILED', matchingIdentityCount > 1 ? 'พบบัญชี Stage Name และ Employee ID ซ้ำ ต้องตรวจสอบข้อมูล' : 'ไม่พบบัญชีที่ตรงกับ Stage Name และ Employee ID', ipAddress, deviceInfo);
-      return { success: false, message: 'ชื่อบัญชีหรือรหัสผ่านไม่ถูกต้อง' };
+      return { success: false, message: isNewLogin ? aceLoginFailureMessage_('ชื่อบัญชีหรือรหัสผ่านไม่ถูกต้อง', 'VJ', targetName) : 'ชื่อบัญชีหรือรหัสผ่านไม่ถูกต้อง' };
     }
     if (isResignedStatus_(userProfile.employmentStatus)) {
       writeLog_('VJ', vjStageName, 'LOGIN_DENIED_RESIGNED', 'ปฏิเสธการเข้าใช้งานบัญชีที่สิ้นสุดการทำงาน', ipAddress, deviceInfo);
@@ -330,7 +331,8 @@ function getAdminDashboardData(adminName, adminPin, selectedMonth, ipAddress, de
     var session = null;
     var targetName = cleanStr_(adminName).toLowerCase();
     if (isNewLogin) {
-      if (!targetName || isLoginRateLimited_('ADMIN', targetName)) return { success: false, message: 'เข้าสู่ระบบไม่สำเร็จ กรุณารอสักครู่แล้วลองใหม่' };
+      if (!targetName) return { success: false, message: 'เข้าสู่ระบบไม่สำเร็จ กรุณารอสักครู่แล้วลองใหม่' };
+      if (isLoginRateLimited_('ADMIN', targetName)) return { success: false, code: 'RATE_LIMITED', message: aceLockedOutMessage_() };
       var permission = checkAccessPermission_(adminName, ipAddress);
       if (!permission.allowed) return { success: false, message: '⛔ ' + permission.reason };
     } else {
@@ -371,7 +373,7 @@ function getAdminDashboardData(adminName, adminPin, selectedMonth, ipAddress, de
       if (!actualAdminName) {
         recordLoginFailure_('ADMIN', targetName);
         writeLog_('ADMIN', adminName, 'LOGIN_FAILED', 'บัญชี Admin หรือรหัสผ่านไม่ถูกต้อง', ipAddress, deviceInfo);
-        return { success: false, message: 'บัญชี Admin หรือรหัสผ่านไม่ถูกต้อง' };
+        return { success: false, message: aceLoginFailureMessage_('บัญชี Admin หรือรหัสผ่านไม่ถูกต้อง', 'ADMIN', targetName) };
       }
       adminName = actualAdminName;
       clearLoginFailures_('ADMIN', targetName);

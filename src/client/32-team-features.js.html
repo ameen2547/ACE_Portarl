@@ -1,0 +1,389 @@
+  <script>
+    // ACE team features: อันดับ VJ ประจำเดือน, ปฏิทินกะงาน, โปรไฟล์ของฉัน, ลืมรหัสผ่าน
+    // ACE_TEAM_PURE_START
+    /** รายชื่อคนเข้ากะของวันหนึ่ง (รวมลา/สลับกะ/แก้กะรายวัน) จัดกลุ่มตามกะ */
+    function aceShiftDayRoster(calendar, dateKey, teamFilter) {
+      var changes = {};
+      ((calendar && calendar.changes && calendar.changes[dateKey]) || []).forEach(function(c) { changes[String(c.name).toLowerCase()] = c; });
+      var groups = {}, away = [];
+      ((calendar && calendar.people) || []).forEach(function(p) {
+        if (teamFilter && p.team !== teamFilter) return;
+        var c = changes[String(p.stageName).toLowerCase()];
+        var entry = { name: p.stageName, team: p.team, isMe: !!p.isMe, kind: c ? c.kind : 'NORMAL', note: c ? c.label : '' };
+        if (c && (c.kind === 'LEAVE' || c.kind === 'OFF')) { away.push(entry); return; }
+        var shift = (c && c.shift) || p.shift || '-';
+        (groups[shift] = groups[shift] || []).push(entry);
+      });
+      var shifts = Object.keys(groups).sort().map(function(s) { return { shift: s, people: groups[s] }; });
+      return { shifts: shifts, away: away };
+    }
+    /** นับการเปลี่ยนแปลงของวัน (สำหรับป้ายในช่องปฏิทิน) */
+    function aceShiftDayBadges(calendar, dateKey, teamFilter) {
+      var out = { leave: 0, swap: 0, change: 0, mine: false };
+      var teams = {};
+      ((calendar && calendar.people) || []).forEach(function(p) { teams[String(p.stageName).toLowerCase()] = p; });
+      ((calendar && calendar.changes && calendar.changes[dateKey]) || []).forEach(function(c) {
+        var p = teams[String(c.name).toLowerCase()];
+        if (!p || (teamFilter && p.team !== teamFilter)) return;
+        if (c.kind === 'LEAVE' || c.kind === 'OFF') out.leave++; else if (c.kind === 'SWAP') out.swap++; else out.change++;
+        if (p.isMe) out.mine = true;
+      });
+      return out;
+    }
+    function aceMonthKey(date) { var d = date || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
+    function aceIsResetToken(value) { return /^[a-f0-9]{64}$/.test(String(value || '').trim().toLowerCase()); }
+    // ACE_TEAM_PURE_END
+
+    var aceTeam_ = { ranking: {}, shift: {}, shiftDay: {}, profile: null, profileLoadedFor: '' };
+    var ACE_VJ_TEAM_VIEWS_ = { ranking: 'vjViewRanking', shifts: 'vjViewShifts', profile: 'vjViewProfile' };
+    var ACE_ADMIN_TEAM_VIEWS_ = { vjRanking: 'admViewVjRanking', shiftCalendar: 'admViewShiftCalendar' };
+
+    function aceTeamToken_(scope) { return scope === 'admin' ? currentAdminToken : currentSessionToken; }
+    function aceTeamId_(scope, suffix) { return (scope === 'admin' ? 'adm' : 'vj') + suffix; }
+    function aceAvatar_(src, name, size) {
+      var img = aceEl_('img', 'flex-none rounded-full object-cover border border-slate-200 ' + (size || 'h-9 w-9'));
+      img.alt = ''; img.loading = 'lazy';
+      var fallback = 'https://ui-avatars.com/api/?name=' + encodeURIComponent(name || 'VJ') + '&background=e0e7ff&color=3730a3&bold=true';
+      img.onerror = function() { this.onerror = null; this.src = fallback; };
+      img.src = /^https:\/\//i.test(src || '') ? src : fallback;
+      return img;
+    }
+    function aceMovement_(row) {
+      if (row.movement === null || row.movement === undefined) return aceEl_('span', 'text-[10px] font-bold text-sky-600', 'ใหม่');
+      if (row.movement > 0) return aceEl_('span', 'text-[10px] font-bold text-emerald-600', '▲' + row.movement);
+      if (row.movement < 0) return aceEl_('span', 'text-[10px] font-bold text-rose-600', '▼' + Math.abs(row.movement));
+      return aceEl_('span', 'text-[10px] font-bold text-slate-400', '–');
+    }
+
+    // ---------------- 🏅 อันดับ VJ ประจำเดือน ----------------
+    function loadAceRanking(scope) {
+      var sel = document.getElementById(aceTeamId_(scope, 'RankingMonth'));
+      var month = (sel && sel.value) || (document.getElementById('monthSelect') || {}).value || '';
+      aceCall_('getMonthlyVjRanking', [month, aceTeamToken_(scope), clientIpAddress], function(res) { renderAceRanking(scope, res); }, aceTeamId_(scope, 'RankingBody'), 'กำลังโหลดอันดับ...');
+    }
+    function renderAceRanking(scope, res) {
+      aceTeam_.ranking[scope] = res;
+      var sel = document.getElementById(aceTeamId_(scope, 'RankingMonth'));
+      if (sel) {
+        sel.replaceChildren();
+        (res.months || []).forEach(function(m) { var o = aceEl_('option', '', m); o.value = m; sel.appendChild(o); });
+        sel.value = res.month;
+      }
+      var body = document.getElementById(aceTeamId_(scope, 'RankingBody'));
+      if (!body) return;
+      body.replaceChildren();
+      var rows = res.rows || [];
+      if (!rows.length) { body.appendChild(aceEl_('p', 'rounded-2xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-400', 'ยังไม่มีข้อมูลอันดับเดือนนี้')); return; }
+      if (res.me) {
+        var me = res.me;
+        var card = aceEl_('div', 'rounded-3xl bg-gradient-to-br from-indigo-600 to-violet-700 p-5 text-white shadow-lg');
+        card.appendChild(aceEl_('p', 'text-xs font-bold text-indigo-100', 'อันดับของคุณ · ' + res.month));
+        var big = aceEl_('div', 'mt-2 flex flex-wrap items-end gap-3');
+        big.appendChild(aceEl_('span', 'text-4xl font-black', '#' + me.rank));
+        big.appendChild(aceEl_('span', 'pb-1 text-sm text-indigo-100', 'จาก ' + aceFmt_(res.total) + ' คน · อันดับในทีม #' + me.teamRank + '/' + me.teamSize));
+        card.appendChild(big);
+        card.appendChild(aceEl_('p', 'mt-2 text-sm font-bold', '💎 ' + aceFmt_(me.currentDiamond) + ' / ' + aceFmt_(me.targetDiamond) + ' (' + (me.progressPercent || 0) + '%)'));
+        if (me.movement !== null && me.movement !== undefined && res.prevMonth) card.appendChild(aceEl_('p', 'mt-1 text-xs text-indigo-100', me.movement > 0 ? '▲ ขึ้นมา ' + me.movement + ' อันดับจาก ' + res.prevMonth : (me.movement < 0 ? '▼ ลดลง ' + Math.abs(me.movement) + ' อันดับจาก ' + res.prevMonth : 'อันดับเท่าเดิมจาก ' + res.prevMonth)));
+        body.appendChild(card);
+      }
+      var podium = aceEl_('div', 'grid grid-cols-3 gap-2');
+      rows.slice(0, 3).forEach(function(r, i) {
+        var box = aceEl_('div', 'flex flex-col items-center rounded-2xl border p-3 text-center ' + ['border-amber-300 bg-amber-50', 'border-slate-300 bg-slate-50', 'border-orange-300 bg-orange-50'][i]);
+        box.appendChild(aceEl_('span', 'text-2xl', ['🥇', '🥈', '🥉'][i]));
+        box.appendChild(aceAvatar_(r.profilePic, r.stageName, 'h-12 w-12 mt-1'));
+        box.appendChild(aceEl_('p', 'mt-1 w-full truncate text-xs font-extrabold text-slate-800', r.stageName));
+        box.appendChild(aceEl_('p', 'w-full truncate text-[10px] text-slate-500', r.team));
+        if (r.currentDiamond !== undefined) box.appendChild(aceEl_('p', 'text-[11px] font-bold text-indigo-700', '💎 ' + aceFmt_(r.currentDiamond)));
+        podium.appendChild(box);
+      });
+      body.appendChild(podium);
+      if (res.viewerType === 'VJ' && res.me) {
+        var mates = rows.filter(function(r) { return r.isTeammate || r.isMe; }).sort(function(a, b) { return a.teamRank - b.teamRank; });
+        var teamBox = aceEl_('section', 'rounded-3xl border border-indigo-100 bg-white p-4 shadow-sm');
+        teamBox.appendChild(aceEl_('h4', 'text-sm font-extrabold text-slate-800', '👥 อันดับเพื่อนในทีม ' + res.me.team));
+        teamBox.appendChild(aceEl_('p', 'mt-0.5 text-[11px] text-slate-500', 'แสดงเฉพาะอันดับ ไม่แสดงยอดของเพื่อน'));
+        var ul = aceEl_('ol', 'mt-3 space-y-1.5');
+        mates.forEach(function(r) { ul.appendChild(aceRankRow_(r, true)); });
+        teamBox.appendChild(ul);
+        body.appendChild(teamBox);
+      }
+      var all = aceEl_('section', 'rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm');
+      var head = aceEl_('div', 'flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between');
+      head.appendChild(aceEl_('h4', 'text-sm font-extrabold text-slate-800', '📋 อันดับทั้งหมด'));
+      var tools = aceEl_('div', 'flex flex-wrap gap-2');
+      var search = aceEl_('input', 'min-h-9 rounded-xl border border-slate-200 px-3 text-xs'); search.type = 'search'; search.placeholder = 'ค้นหาชื่อ / ทีม'; search.setAttribute('aria-label', 'ค้นหาในอันดับ');
+      var team = aceEl_('select', 'min-h-9 rounded-xl border border-slate-200 bg-white px-2 text-xs'); team.setAttribute('aria-label', 'กรองทีม');
+      var any = aceEl_('option', '', 'ทุกทีม'); any.value = ''; team.appendChild(any);
+      (res.teams || []).forEach(function(t) { var o = aceEl_('option', '', t); o.value = t; team.appendChild(o); });
+      tools.appendChild(search); tools.appendChild(team); head.appendChild(tools); all.appendChild(head);
+      var list = aceEl_('ol', 'mt-3 space-y-1.5'); all.appendChild(list);
+      function draw() {
+        var q = search.value.trim().toLowerCase(), t = team.value;
+        list.replaceChildren();
+        rows.filter(function(r) { return (!t || r.team === t) && (!q || (r.stageName + ' ' + r.team).toLowerCase().indexOf(q) >= 0); }).slice(0, 300).forEach(function(r) { list.appendChild(aceRankRow_(r, false)); });
+        if (!list.children.length) list.appendChild(aceEl_('li', 'text-xs text-slate-400', 'ไม่พบรายชื่อ'));
+      }
+      search.oninput = draw; team.onchange = draw; draw();
+      body.appendChild(all);
+    }
+    function aceRankRow_(r, teamMode) {
+      var li = aceEl_('li', 'flex items-center gap-3 rounded-2xl px-3 py-2 ' + (r.isMe ? 'bg-indigo-50 ring-1 ring-indigo-200' : 'bg-slate-50'));
+      li.appendChild(aceEl_('span', 'w-12 flex-none text-center text-sm font-black text-slate-700', '#' + (teamMode ? r.teamRank : r.rank)));
+      li.appendChild(aceAvatar_(r.profilePic, r.stageName));
+      var who = aceEl_('div', 'min-w-0 flex-1');
+      who.appendChild(aceEl_('p', 'truncate text-xs font-extrabold text-slate-800', r.stageName + (r.isMe ? ' (คุณ)' : '')));
+      who.appendChild(aceEl_('p', 'truncate text-[10px] text-slate-500', teamMode ? 'อันดับรวม #' + r.rank : r.team + ' · ในทีม #' + r.teamRank));
+      li.appendChild(who);
+      if (r.currentDiamond !== undefined) li.appendChild(aceEl_('span', 'flex-none text-[11px] font-bold text-indigo-700', '💎 ' + aceFmt_(r.currentDiamond)));
+      li.appendChild(aceMovement_(r));
+      return li;
+    }
+
+    // ---------------- 📅 ปฏิทินกะงาน ----------------
+    function loadAceShiftCalendar(scope) {
+      var input = document.getElementById(aceTeamId_(scope, 'ShiftMonth'));
+      if (input && !input.value) input.value = aceMonthKey();
+      aceCall_('getShiftCalendar', [input ? input.value : aceMonthKey(), aceTeamToken_(scope), clientIpAddress], function(res) {
+        aceTeam_.shift[scope] = res;
+        var today = new Date(), todayKey = aceMonthKey(today) + '-' + String(today.getDate()).padStart(2, '0');
+        aceTeam_.shiftDay[scope] = todayKey.slice(0, 7) === res.month ? todayKey : res.month + '-01';
+        var teamSel = document.getElementById(aceTeamId_(scope, 'ShiftTeam'));
+        if (teamSel) {
+          var keep = teamSel.value, teams = [];
+          (res.people || []).forEach(function(p) { if (teams.indexOf(p.team) < 0) teams.push(p.team); });
+          teamSel.replaceChildren();
+          var all = aceEl_('option', '', 'ทุกทีม'); all.value = ''; teamSel.appendChild(all);
+          teams.forEach(function(t) { var o = aceEl_('option', '', t); o.value = t; teamSel.appendChild(o); });
+          var mine = (res.people || []).filter(function(p) { return p.isMe; })[0];
+          teamSel.value = teams.indexOf(keep) >= 0 ? keep : (mine ? mine.team : '');
+        }
+        renderAceShiftCalendar(scope);
+      }, aceTeamId_(scope, scope === 'admin' ? 'ShiftBody' : 'ShiftsBody'), 'กำลังโหลดปฏิทิน...');
+    }
+    function renderAceShiftCalendar(scope) {
+      var cal = aceTeam_.shift[scope];
+      var body = document.getElementById(aceTeamId_(scope, scope === 'admin' ? 'ShiftBody' : 'ShiftsBody'));
+      if (!cal || !body) return;
+      var team = (document.getElementById(aceTeamId_(scope, 'ShiftTeam')) || {}).value || '';
+      body.replaceChildren();
+      var summary = aceEl_('div', 'rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm');
+      var mine = (cal.people || []).filter(function(p) { return p.isMe; })[0];
+      if (mine) summary.appendChild(aceEl_('p', 'mb-2 text-sm font-extrabold text-indigo-700', '⏱️ กะปกติของคุณ: ' + mine.shift + ' · ทีม ' + mine.team));
+      var chips = aceEl_('div', 'flex flex-wrap gap-2');
+      var counts = {};
+      (cal.people || []).forEach(function(p) { if (!team || p.team === team) counts[p.shift] = (counts[p.shift] || 0) + 1; });
+      Object.keys(counts).sort().forEach(function(s) { chips.appendChild(aceEl_('span', 'rounded-full bg-slate-100 px-3 py-1 text-[11px] font-bold text-slate-700', s + ' · ' + counts[s] + ' คน')); });
+      summary.appendChild(chips);
+      body.appendChild(summary);
+      var grid = aceEl_('div', 'grid grid-cols-7 gap-1 rounded-3xl border border-slate-200/80 bg-white p-3 shadow-sm');
+      ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'].forEach(function(d) { grid.appendChild(aceEl_('div', 'py-1 text-center text-[10px] font-bold text-slate-500', d)); });
+      for (var b = 0; b < cal.firstWeekday; b++) grid.appendChild(aceEl_('div'));
+      var now = new Date(), todayKey = aceMonthKey(now) + '-' + String(now.getDate()).padStart(2, '0');
+      for (var day = 1; day <= cal.daysInMonth; day++) {
+        (function(day) {
+          var key = cal.month + '-' + String(day).padStart(2, '0');
+          var badge = aceShiftDayBadges(cal, key, team);
+          var selected = aceTeam_.shiftDay[scope] === key;
+          var btn = aceEl_('button', 'flex min-h-14 flex-col items-center rounded-xl border p-1 text-[11px] ' + (selected ? 'border-indigo-500 bg-indigo-50' : 'border-slate-100 hover:bg-slate-50') + (key === todayKey ? ' ring-2 ring-amber-300' : ''));
+          btn.type = 'button';
+          btn.setAttribute('aria-label', 'วันที่ ' + day + (badge.leave ? ' ลา ' + badge.leave : '') + (badge.swap ? ' สลับกะ ' + badge.swap : ''));
+          btn.appendChild(aceEl_('span', 'font-extrabold ' + (badge.mine ? 'text-indigo-700' : 'text-slate-700'), String(day) + (badge.mine ? '•' : '')));
+          if (badge.leave) btn.appendChild(aceEl_('span', 'mt-0.5 rounded bg-rose-100 px-1 text-[9px] font-bold text-rose-700', 'ลา ' + badge.leave));
+          if (badge.swap) btn.appendChild(aceEl_('span', 'mt-0.5 rounded bg-amber-100 px-1 text-[9px] font-bold text-amber-700', 'สลับ ' + badge.swap));
+          if (badge.change) btn.appendChild(aceEl_('span', 'mt-0.5 rounded bg-sky-100 px-1 text-[9px] font-bold text-sky-700', 'เปลี่ยน ' + badge.change));
+          btn.onclick = function() { aceTeam_.shiftDay[scope] = key; renderAceShiftCalendar(scope); };
+          grid.appendChild(btn);
+        })(day);
+      }
+      body.appendChild(grid);
+      var dayKey = aceTeam_.shiftDay[scope];
+      var roster = aceShiftDayRoster(cal, dayKey, team);
+      var detail = aceEl_('section', 'rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm');
+      detail.appendChild(aceEl_('h4', 'text-sm font-extrabold text-slate-800', '🗓️ ' + dayKey + (team ? ' · ทีม ' + team : '')));
+      roster.shifts.forEach(function(g) {
+        var block = aceEl_('div', 'mt-3');
+        block.appendChild(aceEl_('p', 'text-xs font-bold text-slate-600', '⏱️ ' + g.shift + ' (' + g.people.length + ' คน)'));
+        var wrap = aceEl_('div', 'mt-1 flex flex-wrap gap-1.5');
+        g.people.forEach(function(p) {
+          var cls = p.isMe ? 'bg-indigo-600 text-white' : (p.kind === 'SWAP' ? 'bg-amber-100 text-amber-800' : (p.kind === 'SHIFT' ? 'bg-sky-100 text-sky-800' : 'bg-slate-100 text-slate-700'));
+          var chip = aceEl_('span', 'rounded-full px-2.5 py-1 text-[11px] font-bold ' + cls, p.name + (team ? '' : ' · ' + p.team) + (p.note ? ' (' + p.note + ')' : ''));
+          wrap.appendChild(chip);
+        });
+        block.appendChild(wrap); detail.appendChild(block);
+      });
+      if (roster.away.length) {
+        var away = aceEl_('div', 'mt-3');
+        away.appendChild(aceEl_('p', 'text-xs font-bold text-rose-700', '🏖️ ลา / หยุด (' + roster.away.length + ' คน)'));
+        var aw = aceEl_('div', 'mt-1 flex flex-wrap gap-1.5');
+        roster.away.forEach(function(p) { aw.appendChild(aceEl_('span', 'rounded-full bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-700', p.name + ' · ' + (p.note || 'ลา'))); });
+        away.appendChild(aw); detail.appendChild(away);
+      }
+      if (!roster.shifts.length && !roster.away.length) detail.appendChild(aceEl_('p', 'mt-2 text-xs text-slate-400', 'ไม่มีรายชื่อในตัวกรองนี้'));
+      body.appendChild(detail);
+    }
+
+    // ---------------- 👤 โปรไฟล์ของฉัน ----------------
+    var ACE_PROFILE_INPUTS_ = { nickname: 'vjProfileNickname', displayName: 'vjProfileDisplayName', phone: 'vjProfilePhone', email: 'vjProfileEmail', lineId: 'vjProfileLineId', avatarUrl: 'vjProfileAvatarUrl', bio: 'vjProfileBio' };
+    function loadAceProfile() {
+      aceCall_('getMyProfile', [currentSessionToken, clientIpAddress], renderAceProfile, 'vjProfileStatus', 'กำลังโหลด...');
+    }
+    function renderAceProfile(res) {
+      aceTeam_.profile = res;
+      var locked = document.getElementById('vjProfileLocked');
+      if (locked) {
+        locked.replaceChildren();
+        [['Stage Name', res.locked.stageName], ['Employee ID', res.locked.employeeId], ['ทีม', res.locked.team], ['ตำแหน่ง', res.locked.role], ['กะ', res.locked.shift], ['ชื่อในระบบ', res.locked.fullName], ['TikTok', res.locked.tiktok || '-'], ['รหัสผ่าน', '🔒 แก้ไม่ได้ที่นี่']].forEach(function(pair) {
+          var box = aceEl_('div', 'rounded-xl bg-slate-50 p-2');
+          box.appendChild(aceEl_('dt', 'text-[10px] text-slate-500', '🔒 ' + pair[0]));
+          box.appendChild(aceEl_('dd', 'truncate font-bold text-slate-800', pair[1] || '-'));
+          locked.appendChild(box);
+        });
+      }
+      Object.keys(ACE_PROFILE_INPUTS_).forEach(function(k) { var el = document.getElementById(ACE_PROFILE_INPUTS_[k]); if (el) el.value = (res.profile && res.profile[k]) || ''; });
+      var pin = document.getElementById('vjProfileCurrentPin'); if (pin) pin.value = '';
+      updateAceProfilePinField();
+      aceSetText_('vjProfileStatus', res.message || (res.profile && res.profile.updatedAt ? 'แก้ไขล่าสุด ' + res.profile.updatedAt : ''));
+      aceApplyProfileOverlay_(res.profile);
+    }
+    function updateAceProfilePinField() {
+      var email = (document.getElementById('vjProfileEmail') || {}).value || '';
+      var original = (aceTeam_.profile && aceTeam_.profile.profile && aceTeam_.profile.profile.email) || '';
+      var wrap = document.getElementById('vjProfilePinWrap');
+      if (wrap) wrap.classList.toggle('hidden', email.trim().toLowerCase() === original.trim().toLowerCase());
+    }
+    function saveAceProfile() {
+      var payload = {};
+      Object.keys(ACE_PROFILE_INPUTS_).forEach(function(k) { payload[k] = (document.getElementById(ACE_PROFILE_INPUTS_[k]) || {}).value || ''; });
+      var pin = (document.getElementById('vjProfileCurrentPin') || {}).value || '';
+      aceCall_('saveMyProfile', [payload, pin, currentSessionToken, clientIpAddress, clientDeviceInfo], renderAceProfile, 'vjProfileStatus', 'กำลังบันทึก...');
+    }
+    function aceApplyProfileOverlay_(profile) {
+      if (!profile) return;
+      if (/^https:\/\//i.test(profile.avatarUrl || '')) {
+        ['myAvatar', 'aceSidebarAvatar'].forEach(function(id) { var img = document.getElementById(id); if (img) img.src = profile.avatarUrl; });
+      }
+      var full = document.getElementById('myFullName');
+      if (full && (profile.displayName || profile.nickname)) full.textContent = (profile.displayName || full.textContent) + (profile.nickname ? ' · ชื่อเล่น ' + profile.nickname : '');
+    }
+
+    // ---------------- 🔑 ลืมรหัสผ่าน ----------------
+    function aceResetSelectedAccount_() {
+      var sel = document.getElementById('vjLoginSelect');
+      var opt = sel && sel.selectedOptions ? sel.selectedOptions[0] : null;
+      return { stageName: sel ? sel.value : '', employeeId: opt && opt.dataset ? (opt.dataset.employeeId || '') : '' };
+    }
+    function openAcePasswordReset(token) {
+      var modal = document.getElementById('acePasswordResetModal');
+      if (!modal) return;
+      var acc = aceResetSelectedAccount_();
+      aceSetText_('acePwResetAccount', acc.stageName ? acc.stageName + (acc.employeeId ? ' · ' + acc.employeeId : '') : 'ยังไม่ได้เลือกชื่อ VJ');
+      aceSetText_('acePwResetStatus', '');
+      modal.classList.remove('hidden'); modal.classList.add('flex');
+      showAcePasswordResetStep(token ? 'code' : 'request');
+      if (token) { var t = document.getElementById('acePwResetToken'); if (t) t.value = token; }
+    }
+    function closeAcePasswordReset() {
+      var modal = document.getElementById('acePasswordResetModal');
+      if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+    }
+    function showAcePasswordResetStep(step) {
+      var req = document.getElementById('acePwResetRequestForm'), code = document.getElementById('acePwResetCodeForm');
+      if (req) req.classList.toggle('hidden', step !== 'request');
+      if (code) code.classList.toggle('hidden', step !== 'code');
+    }
+    function submitAcePasswordResetRequest() {
+      var acc = aceResetSelectedAccount_();
+      if (!acc.stageName) { aceSetText_('acePwResetStatus', 'กรุณาปิดหน้าต่างนี้ แล้วเลือกชื่อ VJ ของคุณในหน้าเข้าสู่ระบบก่อน'); return; }
+      aceCall_('requestPasswordReset', [acc.stageName, acc.employeeId, clientIpAddress, clientDeviceInfo], function(res) {
+        aceSetText_('acePwResetStatus', res.message || 'ส่งคำขอแล้ว');
+        showAcePasswordResetStep('code');
+      }, 'acePwResetStatus', 'กำลังส่งคำขอ...');
+    }
+    function submitAcePasswordResetComplete() {
+      var token = ((document.getElementById('acePwResetToken') || {}).value || '').trim().toLowerCase();
+      if (!aceIsResetToken(token)) { aceSetText_('acePwResetStatus', 'รหัสรีเซ็ตไม่ถูกต้อง กรุณาคัดลอกจากอีเมลให้ครบ 64 ตัว'); return; }
+      var pw = (document.getElementById('acePwResetNew') || {}).value || '', confirmPw = (document.getElementById('acePwResetConfirm') || {}).value || '';
+      aceCall_('completePasswordReset', [token, pw, confirmPw, clientIpAddress, clientDeviceInfo], function(res) {
+        ['acePwResetToken', 'acePwResetNew', 'acePwResetConfirm'].forEach(function(id) { var el = document.getElementById(id); if (el) el.value = ''; });
+        aceSetText_('acePwResetStatus', '✅ ' + res.message);
+        setTimeout(function() { closeAcePasswordReset(); var input = document.getElementById('vjPasswordInput'); if (input) input.focus(); }, 1800);
+      }, 'acePwResetStatus', 'กำลังบันทึกรหัสผ่านใหม่...');
+    }
+    function aceCheckResetLink_() {
+      if (!window.google || !google.script || !google.script.url) return;
+      try {
+        google.script.url.getLocation(function(loc) {
+          var token = loc && loc.parameter ? String(loc.parameter.reset || '').toLowerCase() : '';
+          if (!aceIsResetToken(token)) return;
+          openAcePasswordReset(token);
+          aceCall_('checkPasswordResetToken', [token], function(res) { aceSetText_('acePwResetStatus', 'ตั้งรหัสผ่านใหม่สำหรับบัญชี ' + res.stageName); }, 'acePwResetStatus', 'กำลังตรวจสอบลิงก์...');
+        });
+      } catch (ignore) {}
+    }
+
+    // ---------------- Wiring ----------------
+    (function wireAceTeamFeatures() {
+      function hideAll(selector) { document.querySelectorAll(selector).forEach(function(el) { el.classList.add('hidden'); }); }
+      var previousVJ = switchVJTab;
+      switchVJTab = function(tab) {
+        if (!ACE_VJ_TEAM_VIEWS_[tab]) {
+          Object.keys(ACE_VJ_TEAM_VIEWS_).forEach(function(k) { var el = document.getElementById(ACE_VJ_TEAM_VIEWS_[k]); if (el) el.classList.add('hidden'); });
+          return previousVJ.apply(this, arguments);
+        }
+        hideAll('#personalDashboardSection [id^="vjView"]');
+        document.querySelectorAll('#vjNavigationTabs button').forEach(function(b) { b.className = 'flex-1 min-w-[120px] py-2.5 rounded-xl font-bold text-xs text-slate-600 hover:bg-slate-100'; });
+        var view = document.getElementById(ACE_VJ_TEAM_VIEWS_[tab]); if (view) view.classList.remove('hidden');
+        updateAceVjNavigation(tab);
+        recordPortalModuleView(tab);
+        if (tab === 'ranking') loadAceRanking('vj');
+        if (tab === 'shifts') loadAceShiftCalendar('vj');
+        if (tab === 'profile') loadAceProfile();
+        aceRoutePush_('vj', tab);
+        saveAceUserPreferences_();
+      };
+      var previousAdmin = switchAdminTab;
+      switchAdminTab = function(tab) {
+        if (!ACE_ADMIN_TEAM_VIEWS_[tab]) {
+          Object.keys(ACE_ADMIN_TEAM_VIEWS_).forEach(function(k) { var el = document.getElementById(ACE_ADMIN_TEAM_VIEWS_[k]); if (el) el.classList.add('hidden'); });
+          return previousAdmin.apply(this, arguments);
+        }
+        var views = currentAdminAllowedViews || [];
+        if (tab === 'vjRanking' && currentAdminRole !== 'SUPER_ADMIN' && views.indexOf('vjRanking') < 0 && views.indexOf('overall') < 0) { showCustomAlert('บัญชีนี้ไม่มีสิทธิ์เข้าถึงส่วนนี้', 'ไม่มีสิทธิ์เข้าถึง'); return; }
+        hideAll('[id^="admView"]');
+        var view = document.getElementById(ACE_ADMIN_TEAM_VIEWS_[tab]); if (view) view.classList.remove('hidden');
+        if (typeof updateAceAdminNavigation === 'function') updateAceAdminNavigation(tab);
+        recordPortalModuleView(tab);
+        if (tab === 'vjRanking') loadAceRanking('admin');
+        if (tab === 'shiftCalendar') loadAceShiftCalendar('admin');
+        aceRoutePush_('admin', tab);
+        saveAceUserPreferences_();
+      };
+      var previousMore = getAceMoreMenuItems;
+      getAceMoreMenuItems = function() {
+        var items = previousMore.apply(this, arguments);
+        var at = Math.max(0, items.length - 3);
+        if (currentAdminUser && !currentSessionVJ) {
+          var add = [{ icon: '📅', label: 'ปฏิทินกะงาน', view: 'shiftCalendar' }];
+          var views = currentAdminAllowedViews || [];
+          if (currentAdminRole === 'SUPER_ADMIN' || views.indexOf('vjRanking') >= 0 || views.indexOf('overall') >= 0) add.unshift({ icon: '🏅', label: 'อันดับ VJ ประจำเดือน', view: 'vjRanking' });
+          items.splice.apply(items, [at, 0].concat(add));
+        } else if (currentSessionVJ) {
+          items.splice(1, 0, { icon: '🏅', label: 'อันดับ VJ ประจำเดือน', view: 'ranking' }, { icon: '📅', label: 'ปฏิทินกะงาน', view: 'shifts' }, { icon: '👤', label: 'โปรไฟล์ของฉัน', view: 'profile' });
+        }
+        return items;
+      };
+      // ใช้รูป/ชื่อจากโปรไฟล์บนหน้าแดชบอร์ด (โหลดครั้งเดียวต่อการเข้าสู่ระบบ)
+      var previousRender = renderVJDashboard;
+      renderVJDashboard = function(res) {
+        var result = previousRender.apply(this, arguments);
+        try {
+          if (currentSessionToken && aceTeam_.profileLoadedFor !== currentSessionToken) {
+            aceTeam_.profileLoadedFor = currentSessionToken;
+            if (hasAppsScriptBridge()) google.script.run.withSuccessHandler(function(p) { if (p && p.success) { aceTeam_.profile = p; aceApplyProfileOverlay_(p.profile); } }).withFailureHandler(function() {}).getMyProfile(currentSessionToken, clientIpAddress);
+          } else if (aceTeam_.profile) aceApplyProfileOverlay_(aceTeam_.profile.profile);
+        } catch (error) { aceReportError_('client', 'renderVJDashboard.profile', error && error.message, ''); }
+        return result;
+      };
+    })();
+    aceCheckResetLink_();
+  </script>

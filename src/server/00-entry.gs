@@ -3,13 +3,20 @@
  * ระบบตรวจสอบข้อมูล VJ/MC & Admin + IP/Device Tracking + Access Control + Dynamic Version Update Management
  */
 
+var ACE_APP_ICON_URL_ = 'https://i.postimg.cc/brCBjNLY/424dd7460a4a5bc4c2f6af9bf82404f6.png';
+
 function doGet(e) {
   try {
     // The HTML page contains no Apps Script template tags; serve it as plain HTML
     // to avoid unnecessary template evaluation inside the sandboxed iframe.
-    return HtmlService.createHtmlOutputFromFile('index')
-      .setTitle('ACE Content - ระบบตรวจสอบข้อมูล VJ/MC & Admin')
-      .addMetaTag('viewport', 'width=device-width, initial-scale=1.0');
+    var output = HtmlService.createHtmlOutputFromFile('index')
+      .setTitle('ACE Content Portal')
+      .addMetaTag('viewport', 'width=device-width, initial-scale=1.0, viewport-fit=cover');
+    // ไอคอน + โหมดเต็มจอเมื่อเพิ่มลงหน้าจอหลักบนมือถือ (Apps Script อนุญาตเฉพาะ meta บางตัว จึงลองทีละตัว)
+    try { output.setFaviconUrl(ACE_APP_ICON_URL_); } catch (ignoreIcon) {}
+    try { output.addMetaTag('mobile-web-app-capable', 'yes'); } catch (ignoreMeta1) {}
+    try { output.addMetaTag('apple-mobile-web-app-capable', 'yes'); } catch (ignoreMeta2) {}
+    return output;
   } catch (error) {
     aceLog_('Web app rendering failed: ' + error.toString());
     return HtmlService.createHtmlOutput('ไม่สามารถโหลดระบบได้ในขณะนี้ กรุณาติดต่อผู้ดูแลระบบ');

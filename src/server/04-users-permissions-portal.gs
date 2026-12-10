@@ -295,7 +295,7 @@ function requireSuperAdminSession_(sessionToken, ipAddress) {
 // Admins and business data schemas remain unchanged. No permission rows means
 // legacy access (all modules/teams); explicit CUSTOM mode is deny-by-default.
 var ACE_ADMIN_PERMISSION_HEADERS_ = ['Admin_Username', 'Rule_Type', 'Rule_Key', 'Allowed', 'Updated_By', 'Updated_At'];
-var ACE_ADMIN_VIEW_KEYS_ = ['overall','team','teamSummary','individual','kpiCompare','kpiReport','dailyReview','opSummary','staffReport','version','portalContent','accessControl','password','attendance','summary','annCreate','annStats','logs','userMap','assistantSummary','employeeHistory','accountSound','tiktokLive','legacyCompetition','leaveRequests','systemTools'];
+var ACE_ADMIN_VIEW_KEYS_ = ['overall','team','teamSummary','individual','kpiCompare','kpiReport','dailyReview','opSummary','staffReport','version','portalContent','accessControl','password','attendance','summary','annCreate','annStats','logs','userMap','assistantSummary','employeeHistory','accountSound','tiktokLive','legacyCompetition','leaveRequests','systemTools','vjRanking'];
 var ACE_ADMIN_SUBVIEW_KEYS_ = ['userMap.overview','userMap.accounts','userMap.teams','userMap.history','userMap.gifts','userMap.manage','logs.records','attendance.records','attendance.manage','summary.attendance','dailyReview.records','opSummary.teams','kpiReport.summary','staffReport.summary','annCreate.create','annStats.analytics','team.profiles','team.manage','team.summary','overall.kpi','overall.rankings','individual.profiles','accountSound.records','tiktokLive.report'];
 
 function normalizeAdminPermissionKey_(value) {

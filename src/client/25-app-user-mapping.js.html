@@ -1880,19 +1880,19 @@ function deleteUserMapRow(rowIndex) {
       var portalContentTab = document.getElementById('admTabPortalContent');
       if (portalContentTab) portalContentTab.classList.toggle('hidden', !admin || currentAdminRole !== 'SUPER_ADMIN');
       var groups = admin ? [
-        { title:'ภาพรวมและรายงาน', items:[['📊','ยอดทั้งหมด','overall'],['👥','รายทีม','team'],['👤','รายบุคคล','individual'],['📈','เปรียบเทียบ KPI','kpiCompare'],['🎯','สรุปและรายงาน KPI','kpiReport'],['📑','รายงาน VJ','staffReport'],['🧾','ตรวจยอดรายวัน','dailyReview'],['🧑‍💼','สรุปงาน OP รายทีม','opSummary'],['🎥','TikTok LIVE · VJ','tiktokLive'],['🤖','สรุปข้อมูลผู้ช่วย','assistantSummary']] },
+        { title:'ภาพรวมและรายงาน', items:[['📊','ยอดทั้งหมด','overall'],['👥','รายทีม','team'],['👤','รายบุคคล','individual'],['📈','เปรียบเทียบ KPI','kpiCompare'],['🎯','สรุปและรายงาน KPI','kpiReport'],['📑','รายงาน VJ','staffReport'],['🧾','ตรวจยอดรายวัน','dailyReview'],['🧑‍💼','สรุปงาน OP รายทีม','opSummary'],['🎥','TikTok LIVE · VJ','tiktokLive'],['🤖','สรุปข้อมูลผู้ช่วย','assistantSummary'],['🏅','อันดับ VJ ประจำเดือน','vjRanking'],['📅','ปฏิทินกะงาน','shiftCalendar']] },
         { title:'ระบบแข่งขัน', items:[['🏆','ACE STAR LEGACY · Season 5','legacyCompetition']] },
         { title:'จัดการข้อมูล', items:(currentAdminRole === 'SUPER_ADMIN' ? [['🔑','รหัสผ่านและประวัติ','password']] : []).concat([['🗂️','ประวัติพนักงาน','employeeHistory'],['🎵','Account Sound','accountSound'],['📱','User Mapping','userMap'],['⏱️','บันทึกเวลา','attendance'],['📝','คำขอลา / สลับกะ','leaveRequests'],['📈','สรุปเข้างาน','summary']]) },
         { title:'ประกาศข่าวสาร', items:[['📢','สร้างประกาศ','annCreate'],['📊','สถิติประกาศ','annStats']] },
         { title:'ระบบและความปลอดภัย', items:[['🔒','ล็อก ID / IP','accessControl']].concat(currentAdminRole === 'SUPER_ADMIN' ? [['🛡️','ติดตาม Login & คุมสิทธิ์','loginTracker']] : []).concat([['⚙️','ตั้งค่าเวอร์ชัน','version']]).concat(currentAdminRole === 'SUPER_ADMIN' ? [['🎨','ข้อความและแอนิเมชัน','portalContent']] : []).concat([['📜','ประวัติ Log','logs']]).concat(currentAdminRole === 'SUPER_ADMIN' ? [['🧰','เครื่องมือระบบ','systemTools']] : []) }
       ] : (vj ? [
-        { title:'ภาพรวม', items:[['📊','ยอด Target KPI','perf']] },
-        { title:'ข้อมูลของฉัน', items:[['📱','User Mapping','userMap'],['⏱️','เวลาเข้าออก','att'],['📝','ลางาน / สลับกะ','leave'],['📢','ประกาศข่าวสาร','ann'],['🤖','สรุปข้อมูลผู้ช่วย','assistantSummary']] }
+        { title:'ภาพรวม', items:[['📊','ยอด Target KPI','perf'],['🏅','อันดับ VJ ประจำเดือน','ranking'],['📅','ปฏิทินกะงาน','shifts']] },
+        { title:'ข้อมูลของฉัน', items:[['👤','โปรไฟล์ของฉัน','profile'],['📱','User Mapping','userMap'],['⏱️','เวลาเข้าออก','att'],['📝','ลางาน / สลับกะ','leave'],['📢','ประกาศข่าวสาร','ann'],['🤖','สรุปข้อมูลผู้ช่วย','assistantSummary']] }
       ] : []);
       if (admin) {
         var allowedAdminViews = new Set(currentAdminAllowedViews || []);
         if (currentAdminRole === 'SUPER_ADMIN') Object.keys(adminPermissionViewLabels).forEach(function(key){allowedAdminViews.add(key);});
-        groups.forEach(function(group){group.items=group.items.filter(function(item){return allowedAdminViews.has(item[2]) && !((item[2]==='password'||item[2]==='portalContent'||item[2]==='loginTracker')&&currentAdminRole!=='SUPER_ADMIN');});});
+        groups.forEach(function(group){group.items=group.items.filter(function(item){return (item[2]==='shiftCalendar'||allowedAdminViews.has(item[2])) && !((item[2]==='password'||item[2]==='portalContent'||item[2]==='loginTracker')&&currentAdminRole!=='SUPER_ADMIN');});});
       }
       var logoutButton=document.getElementById('aceSidebarLogout'); if(logoutButton) logoutButton.classList.toggle('hidden', !(admin || vj));
       nav.innerHTML = '';
@@ -1914,7 +1914,7 @@ function deleteUserMapRow(rowIndex) {
         });
       });
       var activeView = admin ? (document.querySelector('#adminDashboardSection section[id^="admView"]:not(.hidden)') || {}).id : '';
-      var visibleVjView = vj ? ['userMap','perf','att','leave','ann','assistantSummary'].filter(function(key){ var el=document.getElementById('vjView'+key.charAt(0).toUpperCase()+key.slice(1)); return el && !el.classList.contains('hidden'); })[0] : '';
+      var visibleVjView = vj ? ['userMap','perf','att','leave','ann','assistantSummary','ranking','shifts','profile'].filter(function(key){ var el=document.getElementById('vjView'+key.charAt(0).toUpperCase()+key.slice(1)); return el && !el.classList.contains('hidden'); })[0] : '';
       var activeKey = activeView ? activeView.replace('admView','').replace(/^./,function(c){return c.toLowerCase();}) : visibleVjView;
       var activeButton=nav.querySelector('[data-view="'+activeKey+'"]');
       if(activeButton) { activeButton.classList.add('active'); activeButton.setAttribute('aria-current','page'); }
