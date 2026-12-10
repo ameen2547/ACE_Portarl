@@ -17,8 +17,9 @@ function getOrCreateAccessControlSheet_() {
 
 function checkAccessPermission_(userName, ipAddress) {
   try {
+    // ถูกเรียกทุกครั้งที่มีคำขอ: อ่านผ่านแคช (ล้างทันทีเมื่อบันทึกสิทธิ์หรือแก้ชีตเอง)
     var sheet = getOrCreateAccessControlSheet_();
-    var data = sheet.getDataRange().getValues();
+    var data = getCachedSheetValues_(sheet, 'access_control', 0, 300);
     if (data.length <= 1) return { allowed: true };
     var headers = data[0].map(function(h) { return cleanStr_(h).toUpperCase().replace(/\s+/g, '_'); });
     function col(name, fallback) { var n = headers.indexOf(name); return n >= 0 ? n : fallback; }
@@ -51,7 +52,7 @@ function checkAccessPermission_(userName, ipAddress) {
 function getAccessControlList_() {
   try {
     var sheet = getOrCreateAccessControlSheet_();
-    var data = sheet.getDataRange().getValues();
+    var data = getCachedSheetValues_(sheet, 'access_control', 0, 300);
     var list = [];
     if (!data.length) return { success: true, list: list };
     var headers = data[0].map(function(h) { return cleanStr_(h).toUpperCase().replace(/\s+/g, '_'); });
@@ -111,6 +112,7 @@ function updateAccessRulesBatch(items, status, reason, adminName, ipAddress, dev
     });
     if(data.length>1)sheet.getRange(1,1,data.length,width).setValues(data);
     if(added.length)sheet.getRange(sheet.getLastRow()+1,1,added.length,width).setValues(added);
+    aceTouchSheet_(sheet);
     appendSystemLogRows_(logRows);
     return {success:true,updated:normalized.length,message:'อัปเดตสิทธิ์ '+normalized.length+' รายการเรียบร้อยแล้ว'};
   } catch(err) {
@@ -205,7 +207,7 @@ function getKPIMap_(selectedMonth, spreadsheet, dataOverride) {
     var sheet = ss.getSheetByName('KPI_Targets') || ss.getSheetByName('kpi_targets') || ss.getSheetByName('KPI Targets');
     if (!sheet) return kpiMap;
 
-    var data = dataOverride || getCachedSheetValues_(sheet, 'kpi_targets', 1000, 30);
+    var data = dataOverride || getCachedSheetValues_(sheet, 'kpi_targets', 1000, 120);
     if (data.length <= 1) return kpiMap;
 
     var hRow = data[0];

@@ -32,11 +32,32 @@ function aceLeaveRowToObject_(row, rowIndex) {
   };
 }
 
-function aceReadLeaveRequests_() {
+/**
+ * อ่านคำขอทั้งหมด: ปกติอ่านผ่านแคช (หน้าเวลาเข้างาน ปฏิทินกะ และรายการคำขอ)
+ * fresh=true ใช้ตอนจะเขียน (อยู่ใน lock) เพื่อให้เลขแถวและสถานะเป็นค่าล่าสุดจริง
+ */
+function aceReadLeaveRequests_(fresh) {
   var sheet = aceGetLeaveSheet_(false);
-  if (!sheet || sheet.getLastRow() < 2) return [];
-  var rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, ACE_LEAVE_HEADERS_.length).getValues();
+  if (!sheet) return [];
+  var rows;
+  if (fresh) {
+    var lastRow = sheet.getLastRow();
+    if (lastRow < 2) return [];
+    rows = sheet.getRange(2, 1, lastRow - 1, ACE_LEAVE_HEADERS_.length).getValues();
+  } else {
+    rows = getCachedSheetValues_(sheet, 'leave_requests', ACE_LEAVE_HEADERS_.length, 300).slice(1);
+  }
   return rows.map(function(row, i) { return aceLeaveRowToObject_(row, i + 2); }).filter(function(r) { return r.id; });
+}
+
+/** ห่อ endpoint: Error ที่ไม่คาดคิดถูกบันทึก และผู้ใช้ได้ข้อความภาษาไทยแทนหน้าจอค้าง */
+function aceSafeEndpoint_(label, work) {
+  try {
+    return work();
+  } catch (err) {
+    aceCaptureServerError_(err, label);
+    return { success: false, message: label + 'ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง' };
+  }
 }
 
 /** รายชื่อพนักงานจากชีต vj mc all (หาแถวหัวตารางอัตโนมัติ) */
@@ -44,7 +65,7 @@ function aceReadRoster_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sheet = ss.getSheetByName('vj mc all') || ss.getSheetByName('VJ MC ALL') || ss.getSheetByName('vj_mc_all');
   if (!sheet) return [];
-  var rows = getCachedSheetValues_(sheet, 'vj_roster', 14, 30) || [];
+  var rows = getCachedSheetValues_(sheet, 'vj_roster', 14, 120) || [];
   var headerRow = 0, idx = { stage: 1, name: 0, team: 2, role: 3, shift: 5, status: 12, employeeId: 13 };
   for (var r = 0; r < Math.min(rows.length, 5); r++) {
     var found = false;
@@ -89,6 +110,10 @@ function aceLeaveForClient_(r) {
 }
 
 function getMyLeaveRequests(sessionToken, ipAddress) {
+  return aceSafeEndpoint_('โหลดคำขอ', function() { return getMyLeaveRequestsImpl_(sessionToken, ipAddress); });
+}
+
+function getMyLeaveRequestsImpl_(sessionToken, ipAddress) {
   var auth = requireSession_(sessionToken, 'VJ', ipAddress);
   if (!auth.success) return auth;
   var session = auth.session;
@@ -125,6 +150,10 @@ function aceValidateLeavePayload_(payload, todayKey) {
 }
 
 function submitLeaveRequest(payload, sessionToken, ipAddress, deviceInfo) {
+  return aceSafeEndpoint_('ส่งคำขอ', function() { return submitLeaveRequestImpl_(payload, sessionToken, ipAddress, deviceInfo); });
+}
+
+function submitLeaveRequestImpl_(payload, sessionToken, ipAddress, deviceInfo) {
   var auth = requireSession_(sessionToken, 'VJ', ipAddress);
   if (!auth.success) return auth;
   var session = auth.session;
@@ -145,7 +174,7 @@ function submitLeaveRequest(payload, sessionToken, ipAddress, deviceInfo) {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(5000)) return { success: false, message: 'มีผู้ใช้งานพร้อมกันจำนวนมาก กรุณาลองใหม่' };
   try {
-    var existing = aceReadLeaveRequests_().filter(function(r) { return aceIsOwnLeave_(r, session) && (r.status === 'PENDING' || r.status === 'APPROVED'); });
+    var existing = aceReadLeaveRequests_(true).filter(function(r) { return aceIsOwnLeave_(r, session) && (r.status === 'PENDING' || r.status === 'APPROVED'); });
     var overlap = existing.filter(function(r) { return r.startDate <= end && r.endDate >= start; })[0];
     if (overlap) return { success: false, message: 'มีคำขอ' + (overlap.type === 'SWAP' ? 'สลับกะ' : 'ลา') + 'ในช่วงวันที่นี้แล้ว (' + overlap.statusLabel + ')' };
     if (existing.filter(function(r) { return r.status === 'PENDING'; }).length >= 10) return { success: false, message: 'มีคำขอรออนุมัติครบ 10 รายการแล้ว' };
@@ -154,6 +183,7 @@ function submitLeaveRequest(payload, sessionToken, ipAddress, deviceInfo) {
     var now = Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss');
     // เก็บวันที่เป็นข้อความเพื่อไม่ให้ Sheets แปลงเป็นเวลาท้องถิ่น
     sheet.appendRow([id, now, session.employeeId || '', session.userName, team, type, type === 'LEAVE' ? cleanStr_(payload.leaveType) : '', "'" + start, "'" + end, swapWith, me.shift || '-', swapShift, cleanStr_(payload.reason), 'PENDING', '', '', '']);
+    aceTouchSheet_(sheet);
     writeLog_('VJ', session.userName, type === 'SWAP' ? 'SHIFT_SWAP_REQUESTED' : 'LEAVE_REQUESTED', (type === 'SWAP' ? 'ขอสลับกะกับ ' + swapWith : cleanStr_(payload.leaveType)) + ' ' + start + (end !== start ? ' ถึง ' + end : ''), ipAddress, deviceInfo);
   } finally {
     lock.releaseLock();
@@ -164,16 +194,21 @@ function submitLeaveRequest(payload, sessionToken, ipAddress, deviceInfo) {
 }
 
 function cancelLeaveRequest(requestId, sessionToken, ipAddress, deviceInfo) {
+  return aceSafeEndpoint_('ยกเลิกคำขอ', function() { return cancelLeaveRequestImpl_(requestId, sessionToken, ipAddress, deviceInfo); });
+}
+
+function cancelLeaveRequestImpl_(requestId, sessionToken, ipAddress, deviceInfo) {
   var auth = requireSession_(sessionToken, 'VJ', ipAddress);
   if (!auth.success) return auth;
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(5000)) return { success: false, message: 'กรุณาลองใหม่อีกครั้ง' };
   try {
-    var request = aceReadLeaveRequests_().filter(function(r) { return r.id === cleanStr_(requestId); })[0];
+    var request = aceReadLeaveRequests_(true).filter(function(r) { return r.id === cleanStr_(requestId); })[0];
     if (!request || !aceIsOwnLeave_(request, auth.session)) return { success: false, message: 'ไม่พบคำขอนี้' };
     if (request.status !== 'PENDING') return { success: false, message: 'ยกเลิกได้เฉพาะคำขอที่รออนุมัติ' };
     var sheet = aceGetLeaveSheet_(false);
     sheet.getRange(request.rowIndex, 14, 1, 4).setValues([['CANCELLED', auth.session.userName, Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss'), 'ผู้ยื่นยกเลิกเอง']]);
+    aceTouchSheet_(sheet);
     writeLog_('VJ', auth.session.userName, 'LEAVE_REQUEST_CANCELLED', 'ยกเลิกคำขอ ' + request.id, ipAddress, deviceInfo);
   } finally {
     lock.releaseLock();
@@ -184,6 +219,10 @@ function cancelLeaveRequest(requestId, sessionToken, ipAddress, deviceInfo) {
 }
 
 function getLeaveRequestsForAdmin(options, sessionToken, ipAddress) {
+  return aceSafeEndpoint_('โหลดคำขอ', function() { return getLeaveRequestsForAdminImpl_(options, sessionToken, ipAddress); });
+}
+
+function getLeaveRequestsForAdminImpl_(options, sessionToken, ipAddress) {
   var auth = requireAdminView_(sessionToken, ipAddress, 'leaveRequests');
   if (!auth.success) return auth;
   options = options && typeof options === 'object' ? options : {};
@@ -207,6 +246,10 @@ function getLeaveRequestsForAdmin(options, sessionToken, ipAddress) {
 }
 
 function reviewLeaveRequest(requestId, decision, note, sessionToken, ipAddress, deviceInfo) {
+  return aceSafeEndpoint_('บันทึกผลการพิจารณา', function() { return reviewLeaveRequestImpl_(requestId, decision, note, sessionToken, ipAddress, deviceInfo); });
+}
+
+function reviewLeaveRequestImpl_(requestId, decision, note, sessionToken, ipAddress, deviceInfo) {
   var auth = requireAdminView_(sessionToken, ipAddress, 'leaveRequests');
   if (!auth.success) return auth;
   decision = cleanStr_(decision).toUpperCase();
@@ -216,12 +259,13 @@ function reviewLeaveRequest(requestId, decision, note, sessionToken, ipAddress, 
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(5000)) return { success: false, message: 'กรุณาลองใหม่อีกครั้ง' };
   try {
-    var request = aceReadLeaveRequests_().filter(function(r) { return r.id === cleanStr_(requestId); })[0];
+    var request = aceReadLeaveRequests_(true).filter(function(r) { return r.id === cleanStr_(requestId); })[0];
     if (!request) return { success: false, message: 'ไม่พบคำขอนี้' };
     if (!adminTeamAllowed_(auth.policy, request.team) || !adminVjAllowed_(auth.policy, request.stageName, request.team)) return { success: false, message: 'บัญชีนี้ไม่มีสิทธิ์จัดการคำขอของทีมนี้' };
     if (request.status !== 'PENDING') return { success: false, message: 'คำขอนี้ถูกดำเนินการไปแล้ว (' + request.statusLabel + ')' };
     var status = decision === 'APPROVE' ? 'APPROVED' : 'REJECTED';
     aceGetLeaveSheet_(false).getRange(request.rowIndex, 14, 1, 4).setValues([[status, auth.session.userName, Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss'), note]]);
+    aceTouchSheet_(aceGetLeaveSheet_(false));
     writeLog_('ADMIN', auth.session.userName, status === 'APPROVED' ? 'LEAVE_REQUEST_APPROVED' : 'LEAVE_REQUEST_REJECTED', request.stageName + ' · ' + (request.type === 'SWAP' ? 'สลับกะกับ ' + request.swapWith : request.leaveType) + ' ' + request.startDate + (request.endDate !== request.startDate ? ' ถึง ' + request.endDate : ''), ipAddress, deviceInfo);
   } finally {
     lock.releaseLock();

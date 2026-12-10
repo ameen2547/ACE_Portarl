@@ -68,7 +68,7 @@ function loadBackend(extra) {
   const context = Object.assign({
     console,
     Logger: { log: () => {} },
-    SpreadsheetApp: { getActiveSpreadsheet: () => ({ getSheetByName: () => null, insertSheet: () => ({ getDataRange: () => ({ getValues: () => [] }), appendRow() {}, setFrozenRows() {}, getLastRow: () => 0, getRange: () => ({ setValues() {}, setFontWeight() { return this; }, setBackground() { return this; } }) }) }) },
+    SpreadsheetApp: { getActiveSpreadsheet: () => ({ getSheetByName: () => null, insertSheet: () => ({ getDataRange: () => ({ getValues: () => [] }), appendRow() {}, setFrozenRows() {}, getLastRow: () => 0, getLastColumn: () => 0, getName: () => 'Access_Control', getRange: () => ({ setValues() {}, setFontWeight() { return this; }, setBackground() { return this; } }) }) }) },
     CacheService: { getScriptCache: () => ({ get: k => cache.has(k) ? cache.get(k) : null, put: (k, v) => cache.set(k, v), remove: k => cache.delete(k) }) },
     PropertiesService: { getScriptProperties: () => ({ getProperty: () => null, setProperty() {} }) },
     LockService: { getScriptLock: () => ({ tryLock: () => true, releaseLock() {} }) },

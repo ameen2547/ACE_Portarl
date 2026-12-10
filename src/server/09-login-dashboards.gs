@@ -25,8 +25,15 @@ function verifyAndGetPersonalData(vjStageName, inputPassword, selectedMonth, ipA
     var vjSheet = ss.getSheetByName('vj mc all') || ss.getSheetByName('VJ MC ALL') || ss.getSheetByName('vj_mc_all');
     var targetPass = cleanStr_(inputPassword);
     if (!vjSheet) return { success: false, message: 'ไม่พบข้อมูลบัญชีผู้ใช้' };
-    var vjLastRow = vjSheet.getLastRow();
-    var vjValues = vjLastRow ? vjSheet.getRange(1, 1, vjLastRow, Math.min(14, Math.max(13, vjSheet.getLastColumn()))).getValues() : [];
+    var vjValues;
+    if (isNewLogin) {
+      // ตรวจรหัสผ่าน: อ่านชีตสดเสมอ (แคชไม่มีคอลัมน์ PIN)
+      var vjLastRow = vjSheet.getLastRow();
+      vjValues = vjLastRow ? vjSheet.getRange(1, 1, vjLastRow, Math.min(14, Math.max(13, vjSheet.getLastColumn()))).getValues() : [];
+    } else {
+      // กลับเข้าเว็บด้วยเซสชันเดิม: ไม่ต้องใช้ PIN จึงอ่านผ่านแคชได้
+      vjValues = getCachedSheetValues_(vjSheet, 'vj_roster', 14, 120);
+    }
     var hRow = vjValues[0] || [];
     var stageIdx = 1, passIdx = -1, nameIdx = 0, teamIdx = 2, roleIdx = 3, shiftIdx = 5, tiktokIdx = 7, employmentStatusIdx = 12, employeeIdIdx = 13;
     for (var c = 0; c < hRow.length; c++) {
@@ -193,7 +200,7 @@ function getTeamProfileMap_(spreadsheet) {
     var lastRow = sheet.getLastRow();
     if (lastRow < 2 || sheet.getLastColumn() < 2) return result;
     // Team Data uses column A for team name and column B for the team profile.
-    var values = getCachedSheetValues_(sheet, 'team_profile_map', 2, 30, true);
+    var values = getCachedSheetValues_(sheet, 'team_profile_map', 2, 300, true);
     var firstDataRow = 0;
     var firstTeamValue = cleanStr_(values[0] && values[0][0]).toUpperCase().replace(/[\s_-]+/g, '');
     var firstProfileValue = cleanStr_(values[0] && values[0][1]).toUpperCase().replace(/[\s_-]+/g, '');
@@ -255,7 +262,7 @@ function getAdminEmployeeHistoryData(selectedMonth, sessionToken, ipAddress, vjO
 
     var sheet = ss.getSheetByName('vj mc all') || ss.getSheetByName('VJ MC ALL') || ss.getSheetByName('vj_mc_all');
     if (!sheet) return { success: true, month: selectedMonth, availableMonths: months, resignedCount: 0, workingCount: 0, unknownCount: 0, scoredEmployeeCount: 0, totalDiamonds: 0, roleSummary: [], list: [] };
-    var rows = getCachedSheetValues_(sheet, 'vj_roster', 14, 30) || [];
+    var rows = getCachedSheetValues_(sheet, 'vj_roster', 14, 120) || [];
     var headerRow = -1, bestScore = 0;
     for (var r = 0; r < Math.min(rows.length, 5); r++) {
       var headerScore = 0;

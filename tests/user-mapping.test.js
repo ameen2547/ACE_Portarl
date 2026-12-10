@@ -348,6 +348,7 @@ test('Super Admin password lookup is role-gated, disambiguates accounts, audits 
   assert.equal(context.isStoredPasswordHash_('pbkdf2_sha256$600000$salt$digest', false), true);
 
   adminRows.push(['Admin', '008888', 'ADMIN']);
+  context.aceResetExecutionMemo_(); // a later request after the sheet was edited
   assert.equal(context.getAdminSecurityContext_('Admin').role, 'ADMIN', 'duplicate Admin names must fail closed');
   assert.equal(context.getPasswordAccountPage('', 'ALL', 1, 50, 'admin-token', '127.0.0.1').success, false);
   assert.equal(context.getVjPasswordForAdmin(duplicateKim, '001234', 'admin-token', '127.0.0.1', 'test').success, false);

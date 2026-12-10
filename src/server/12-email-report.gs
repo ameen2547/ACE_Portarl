@@ -311,6 +311,10 @@ function aceSendReport_(settings, todayKey, actor) {
     var blob = aceBuildReportExcel_(data, 'ACE-Report-' + data.period.start + '_' + data.period.end);
     if (blob) options.attachments = [blob];
   }
+  // MailApp นับโควตาตามจำนวนผู้รับ: ถ้าไม่พอ แจ้งเหตุผลให้ชัดแทน Error ภาษาอังกฤษ
+  var mailQuota = -1;
+  try { mailQuota = MailApp.getRemainingDailyQuota(); } catch (ignore) {}
+  if (mailQuota >= 0 && mailQuota < settings.recipients.length) throw new Error('โควตาอีเมลของวันนี้เหลือ ' + mailQuota + ' ฉบับ ไม่พอส่งถึงผู้รับ ' + settings.recipients.length + ' คน');
   MailApp.sendEmail(options);
   settings.lastSentAt = Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss');
   settings.lastSentKey = todayKey;
@@ -326,8 +330,9 @@ function runAceScheduledReport() {
   var settings = aceReadReportSettings_();
   var todayKey = aceDateKey_(new Date());
   if (!aceReportIsDue_(settings, todayKey)) return { success: false, message: 'ยังไม่ถึงรอบส่ง' };
-  var lock = LockService.getScriptLock();
-  if (!lock.tryLock(1000)) return { success: false, message: 'กำลังส่งรายงานอยู่' };
+  // trigger ทำงานเบื้องหลัง: รอคิวได้นาน (ผู้ใช้อาจกำลังบันทึกข้อมูลอยู่) แทนการข้ามรอบส่งทั้งวัน
+  var lock = aceAcquireJob_('REPORT', 600, 30000);
+  if (!lock) return { success: false, message: 'กำลังส่งรายงานอยู่' };
   try {
     settings = aceReadReportSettings_();
     if (!aceReportIsDue_(settings, todayKey)) return { success: false, message: 'ส่งไปแล้ววันนี้' };
@@ -403,8 +408,8 @@ function sendReportNowForAdmin(sessionToken, ipAddress, deviceInfo) {
   if (!auth.success) return auth;
   var settings = aceReadReportSettings_();
   if (!settings.recipients.length) return { success: false, message: 'กรุณาบันทึกอีเมลผู้รับก่อน' };
-  var lock = LockService.getScriptLock();
-  if (!lock.tryLock(3000)) return { success: false, message: 'กำลังส่งรายงานอยู่' };
+  var lock = aceAcquireJob_('REPORT', 600, 5000);
+  if (!lock) return { success: false, message: 'กำลังส่งรายงานอยู่' };
   try {
     var keep = settings.lastSentKey;
     aceSendReport_(settings, aceDateKey_(new Date()), auth.session.userName);

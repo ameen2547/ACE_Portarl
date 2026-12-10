@@ -11,7 +11,7 @@ function getVJListForLogin_(spreadsheet) {
     if (!vjSheet) return { success: false, message: 'ไม่พบชีต vj mc all ในสเปรดชีตหลัก', vjList: [] };
     // Employee ID is stored in column N in the current roster; keep the read
     // bounded to A:N so same-stage-name accounts remain distinguishable.
-    var vjValues = getCachedSheetValues_(vjSheet, 'vj_roster', 14, 30);
+    var vjValues = getCachedSheetValues_(vjSheet, 'vj_roster', 14, 120);
     if (!vjValues || vjValues.length < 2) return { success: true, vjList: [] };
 
     // Some workbook copies have a title row before the headers. Find the actual header row.
@@ -68,7 +68,7 @@ function getTeamProfileManagementData(sessionToken, ipAddress) {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var sheet = ss.getSheetByName('Team Data') || ss.getSheetByName('team data');
     if (!sheet || sheet.getLastRow() < 1 || sheet.getLastColumn() < 2) return { success: true, teams: [] };
-    var values = getCachedSheetValues_(sheet, 'team_profile_map', 2, 30, true);
+    var values = getCachedSheetValues_(sheet, 'team_profile_map', 2, 300, true);
     var first = values[0] || [];
     var firstA = cleanStr_(first[0]).toUpperCase().replace(/[\s_-]+/g, '');
     var firstB = cleanStr_(first[1]).toUpperCase().replace(/[\s_-]+/g, '');
@@ -168,10 +168,14 @@ function getAdminNames_(spreadsheet) {
 function getAdminSecurityContext_(adminName, spreadsheet, includeCurrentPin) {
   var ss = spreadsheet || SpreadsheetApp.getActiveSpreadsheet();
   var sheet = ss.getSheetByName('Admins') || ss.getSheetByName('admins') || ss.getSheetByName('ADMINS');
-  if (!sheet || sheet.getLastRow() < 2) return { admins: [], nameIdx: 0, pinIdx: 1, roleIdx: -1, role: 'ADMIN' };
-  var lastRow = sheet.getLastRow();
-  var lastColumn = sheet.getLastColumn();
-  var headers = sheet.getRange(1, 1, 1, lastColumn).getDisplayValues()[0] || [];
+  // อ่านทั้งชีตครั้งเดียวผ่านแคช (คอลัมน์ PIN ถูกตัดออกจากแคชแล้ว) แทนการอ่าน 4-5 ช่วงทุกคำขอ
+  // ถ้าต้องตรวจ PIN ปัจจุบัน อ่านชีตสดเพื่อให้เลขแถวตรงแน่นอน
+  var adminRows = !sheet ? [] : (includeCurrentPin
+    ? (sheet.getLastRow() ? sheet.getRange(1, 1, sheet.getLastRow(), Math.max(1, sheet.getLastColumn())).getDisplayValues() : [])
+    : getCachedSheetValues_(sheet, 'admins', 0, 300, true));
+  if (!sheet || adminRows.length < 2) return { admins: [], nameIdx: 0, pinIdx: 1, roleIdx: -1, role: 'ADMIN' };
+  var lastRow = adminRows.length;
+  var headers = adminRows[0] || [];
   var nameIdx = 0, pinIdx = 1, roleIdx = -1, employeeIdIdx = -1;
   for (var i = 0; i < headers.length; i++) {
     var key = cleanStr_(headers[i]).toUpperCase().replace(/[\s_-]+/g, '');
@@ -186,9 +190,10 @@ function getAdminSecurityContext_(adminName, spreadsheet, includeCurrentPin) {
   var matchingAdminRole = '';
   var matchingAdminEmployeeId = '';
   var rowCount = lastRow - 1;
-  var names = sheet.getRange(2, nameIdx + 1, rowCount, 1).getDisplayValues();
-  var roles = roleIdx >= 0 ? sheet.getRange(2, roleIdx + 1, rowCount, 1).getDisplayValues() : [];
-  var employeeIds = employeeIdIdx >= 0 ? sheet.getRange(2, employeeIdIdx + 1, rowCount, 1).getDisplayValues() : [];
+  var column = function(index) { return adminRows.slice(1).map(function(row) { return [index >= 0 && index < row.length ? row[index] : '']; }); };
+  var names = column(nameIdx);
+  var roles = roleIdx >= 0 ? column(roleIdx) : [];
+  var employeeIds = employeeIdIdx >= 0 ? column(employeeIdIdx) : [];
   var admins = [];
   for (var r = 0; r < rowCount; r++) {
     var rowName = cleanStr_(names[r][0]);
@@ -225,7 +230,7 @@ function resolveEmployeeIdForName_(accountName, spreadsheet) {
   var sheet = ss.getSheetByName('vj mc all') || ss.getSheetByName('VJ MC ALL') || ss.getSheetByName('vj_mc_all');
   if (!sheet || sheet.getLastRow() < 2) return '';
   // Read display values so formatted IDs (including leading zeroes) stay intact.
-  var rows = getCachedSheetValues_(sheet, 'vj_roster', 14, 30, true) || [];
+  var rows = getCachedSheetValues_(sheet, 'vj_roster', 14, 120, true) || [];
   var headerRow = -1, bestScore = 0;
   for (var r = 0; r < Math.min(rows.length, 5); r++) {
     var score = 0;
@@ -319,7 +324,7 @@ function readAdminPermissionPolicy_(adminName, ss) {
   if (!normalizedName) return policy;
   var sheet = (ss || SpreadsheetApp.getActiveSpreadsheet()).getSheetByName('Admin_Permissions');
   if (!sheet || sheet.getLastRow() < 2) return policy;
-  var permissionRows = getCachedSheetValues_(sheet, 'admin_permissions_v3', 6, 10, true);
+  var permissionRows = getCachedSheetValues_(sheet, 'admin_permissions_v3', 6, 120, true);
   var rows = permissionRows;
   var header = rows[0].map(function(v){ return cleanStr_(v).toUpperCase().replace(/[\s-]+/g, '_'); });
   function ix(name, fallback) { var i = header.indexOf(name); return i < 0 ? fallback : i; }
@@ -453,10 +458,8 @@ function saveAdminPermissionSettings(payload, sessionToken, ipAddress, deviceInf
     }
     if(last>1)sheet.getRange(2,1,last-1,6).clearContent();
     if(kept.length)sheet.getRange(2,1,kept.length,6).setValues(kept);
-    var permissionCacheKey='ACE_READ_V2_'+ss.getId()+'_admin_permissions_v3_display_'+last+'_6';
-    var permissionChunkKeys=[];
-    for(var cacheChunk=0;cacheChunk<Math.ceil(last/60);cacheChunk++)permissionChunkKeys.push(permissionCacheKey+'_c'+cacheChunk);
-    CacheService.getScriptCache().removeAll([permissionCacheKey].concat(permissionChunkKeys));
+    // เดิมลบคีย์แคชรุ่น V2 ซึ่งไม่ตรงกับคีย์ที่ใช้จริง สิทธิ์ใหม่จึงยังไม่มีผลทันที
+    aceTouchSheet_(sheet);
     writeLog_('ADMIN',by,'ADMIN_PERMISSION_UPDATED','ปรับสิทธิ์ Admin '+matches[0].name+' เป็น '+mode+' (เมนู '+views.length+', ทีม '+teams.length+')',ipAddress,deviceInfo);
     return {success:true,message:'บันทึกสิทธิ์ของ '+matches[0].name+' แล้ว'};
   } catch(e) { return {success:false,message:'บันทึกสิทธิ์ไม่สำเร็จ'}; }

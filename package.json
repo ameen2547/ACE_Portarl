@@ -8,7 +8,8 @@
     "gas:push:dev": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/upload-dev.ps1",
     "gas:release:prod": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/release-prod.ps1",
     "build": "node ./scripts/build.mjs",
-    "build:tailwind": "node ./scripts/build-tailwind.mjs"
+    "build:tailwind": "node ./scripts/build-tailwind.mjs",
+    "bench": "node ./scripts/bench-data.cjs"
   },
   "devDependencies": {
     "esbuild": "^0.25.12",

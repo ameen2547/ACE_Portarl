@@ -94,6 +94,7 @@ function createAnnouncement(data, adminName, ipAddress, deviceInfo, sessionToken
       adminName || 'Admin',
       'ACTIVE'
     ]);
+    aceTouchSheet_(sheets.annSheet);
     if (startsAt || endsAt) {
       PropertiesService.getScriptProperties().setProperty('ACE_ANN_SCHEDULE_' + id, JSON.stringify({
         startsAt: startsAt ? startsAt.getTime() : 0,
@@ -111,10 +112,11 @@ function createAnnouncement(data, adminName, ipAddress, deviceInfo, sessionToken
 function getActiveAnnouncements_(userName, userType) {
   try {
     var sheets = getOrCreateAnnouncementSheets_();
-    var annData = sheets.annSheet.getDataRange().getValues();
+    // ทุกการเปิดแดชบอร์ดเรียกฟังก์ชันนี้: อ่านผ่านแคช (ล้างเมื่อสร้างประกาศ/กดอ่าน)
+    var annData = getCachedSheetValues_(sheets.annSheet, 'announcements', 0, 300);
     if (annData.length <= 1) return { success: true, list: [] };
 
-    var readsData = sheets.readSheet.getDataRange().getValues();
+    var readsData = getCachedSheetValues_(sheets.readSheet, 'announcement_reads', 0, 300);
     var readMap = Object.create(null);
     for (var r = 1; r < readsData.length; r++) {
       if (cleanStr_(readsData[r][2]).toLowerCase() === cleanStr_(userName).toLowerCase()) {
@@ -204,6 +206,7 @@ function recordAnnouncementRead(announcementId, userName, userType, acknowledged
         monthYearStr
       ]);
     }
+    aceTouchSheet_(sheets.readSheet);
     return { success: true };
   } catch (err) {
     aceCaptureServerError_(err); return { success: false, message: err.toString() };

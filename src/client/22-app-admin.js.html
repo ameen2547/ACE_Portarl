@@ -11,11 +11,9 @@
       if (!isAuto && !pin) { showCustomAlert('โปรดกรอกรหัสผ่าน Admin', 'ข้อมูลไม่สมบูรณ์'); return; }
       if (isAuto && !currentAdminToken) { clearSession(); return; }
 
-      showLoading('กำลังเข้าสู่ระบบ Admin...');
-      google.script.run
-        .withSuccessHandler(function(res) {
-          hideLoading();
-          if (res.success) {
+      // แสดงแดชบอร์ดล่าสุดที่เคยโหลดไว้ทันทีตอนกลับเข้าเว็บ แล้วอัปเดตเมื่อเซิร์ฟเวอร์ตอบ
+      var renderedFromSnapshot = false;
+      var applyAdminResult = function(res, fromCache) {
             currentAdminUser = admName;
             currentAdminEmployeeId = res.adminEmployeeId || '';
             currentAdminToken = res.sessionToken || currentAdminToken;
@@ -39,7 +37,7 @@
               populateVersionSettingForm(res.systemVersionInfo);
             }
 
-            saveSession('admin', admName, currentAdminToken, res.sessionExpiresInSeconds);
+            if (!fromCache) saveSession('admin', admName, currentAdminToken, res.sessionExpiresInSeconds);
 
             document.getElementById('loginSection').classList.add('hidden');
             document.getElementById('adminDashboardSection').classList.remove('hidden');
@@ -53,14 +51,27 @@
             // Keep sign-in responsive: attendance, announcement analytics and
             // access rules are fetched only when an admin opens a page that uses them.
             // Retention maintenance is intentionally off the login critical path.
-            if (currentAdminRole === 'SUPER_ADMIN') window.setTimeout(function(){initializeSystemLogRetentionInBackground_(currentAdminToken);}, 1800);
             renderAceSidebar();
-            aceApplyAuthenticatedPreferences_('admin',admName);
+            if (fromCache) { aceShowSnapshotNotice_(res); return; }
+            aceHideSnapshotNotice_();
+            if (currentAdminRole === 'SUPER_ADMIN') window.setTimeout(function(){initializeSystemLogRetentionInBackground_(currentAdminToken);}, 1800);
+            if (!renderedFromSnapshot) aceApplyAuthenticatedPreferences_('admin',admName);
             recordPortalModuleView(aceGetActivePortalView_('admin'));
             if (!isAuto) showPortalToast('ACE Content Portal', 'เข้าสู่ระบบแล้ว · ยินดีต้อนรับ ' + admName, 'success');
             else if (previousAdminMonth && previousAdminMonth !== res.month) showPortalToast('ACE Content Portal', 'กำลังแสดงข้อมูลเดือน ' + (res.month || month), 'success');
             checkAndShowAnnouncementsPopup(currentAnnouncements, admName, 'ADMIN');
             maybeShowMobileInstallNotice();
+      };
+      var snapshot = isAuto ? aceReadDashboardSnapshot_('admin', admName, month) : null;
+      if (snapshot) { applyAdminResult(snapshot, true); renderedFromSnapshot = true; }
+      else showLoading('กำลังเข้าสู่ระบบ Admin...');
+
+      google.script.run
+        .withSuccessHandler(function(res) {
+          hideLoading();
+          if (res.success) {
+            aceSaveDashboardSnapshot_('admin', admName, res.month || month, res);
+            applyAdminResult(res, false);
           } else {
             clearSession();
             if (isAuto) {
@@ -76,7 +87,11 @@
         })
         .withFailureHandler(function(err) {
           hideLoading();
-          if (isAuto) { clearSession(); currentAdminUser = ''; }
+          if (isAuto && renderedFromSnapshot && currentAdminToken) {
+            // เครือข่ายสะดุด: คงข้อมูลเดิมไว้แทนการเด้งออกจากระบบ
+            aceSnapshotNoticeFailed_();
+            showPortalToast('ACE Content Portal', 'อัปเดตข้อมูลไม่สำเร็จ · แสดงข้อมูลล่าสุดที่บันทึกไว้', 'error');
+          } else if (isAuto) { clearSession(); currentAdminUser = ''; }
           else showCustomAlert('เข้าสู่ระบบไม่สำเร็จ: ' + (err && err.message ? err.message : err), 'เกิดข้อผิดพลาด');
         })
         .getAdminDashboardData(admName, isAuto ? '' : pin, month, clientIpAddress, clientDeviceInfo, isAuto ? currentAdminToken : '', isMobilePortalClient() ? 'mobile' : 'desktop', true);

@@ -19,7 +19,7 @@ function getAllMonthData_(selectedMonth, sharedContext) {
   var vjProfileMap = sharedContext && sharedContext.vjProfileMap ? sharedContext.vjProfileMap : {};
 
   if (vjSheet && !(sharedContext && sharedContext.vjProfileMap)) {
-    var vjValues = getCachedSheetValues_(vjSheet, 'vj_roster', 14, 30);
+    var vjValues = getCachedSheetValues_(vjSheet, 'vj_roster', 14, 120);
     var hRow = vjValues[0] || [];
     var nameIdx = 0, stageIdx = 1, teamIdx = 2, roleIdx = 3, shiftIdx = 5, tiktokIdx = 7, statusIdx = 12, employeeIdIdx = 13;
 
@@ -63,7 +63,7 @@ function getAllMonthData_(selectedMonth, sharedContext) {
     if (sharedContext) sharedContext.vjProfileMap = vjProfileMap;
   }
 
-  var mData = getCachedSheetValues_(monthSheet, 'month_' + selectedMonth, 37, 25);
+  var mData = getCachedSheetValues_(monthSheet, 'month_' + selectedMonth, 37, 90);
   var rawList = [];
   var ignoreKeywords = [
     'total', 'grand total', 'รวม', 'ยอดรวม', 'สรุป', 'สรุปยอด',
@@ -165,7 +165,7 @@ function getOperationalOpRosterByTeam_(spreadsheet, policy) {
   var result = Object.create(null);
   var sheet = spreadsheet.getSheetByName('OP_Team_Config') || spreadsheet.getSheetByName('OP Team Config');
   if (!sheet || sheet.getLastRow() < 2) return result;
-  var values = getCachedSheetValues_(sheet, 'op_team_config', 6, 60);
+  var values = getCachedSheetValues_(sheet, 'op_team_config', 6, 300);
   if (!values || values.length < 2) return result;
   var headers = (values[0] || []).map(function(value) { return cleanStr_(value).toUpperCase().replace(/[\s_-]+/g, ''); });
   var index = { team: headers.indexOf('TEAM'), name: headers.indexOf('OPNAME'), isDefault: headers.indexOf('ISDEFAULT'), active: headers.indexOf('ACTIVE') };

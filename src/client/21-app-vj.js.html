@@ -14,11 +14,9 @@
       if (!isAuto && !pass) { showCustomAlert('โปรดกรอกรหัสผ่าน', 'ข้อมูลไม่สมบูรณ์'); return; }
       if (isAuto && !currentSessionToken) { clearSession(); return; }
 
-      showLoading(isAuto ? 'กำลังโหลดข้อมูลเดือนที่เลือก...' : 'กำลังตรวจสอบข้อมูล VJ...');
-      google.script.run
-        .withSuccessHandler(function(res) {
-          hideLoading();
-          if (res.success) {
+      // แสดงข้อมูลล่าสุดที่เคยโหลดไว้ทันทีตอนกลับเข้าเว็บ แล้วอัปเดตเมื่อเซิร์ฟเวอร์ตอบ
+      var renderedFromSnapshot = false;
+      var applyVjResult = function(res, fromCache) {
             currentSessionVJ = vjName;
             currentSessionToken = res.sessionToken || currentSessionToken;
             // Prevent a stale Admin identity from leaking Admin navigation into a VJ session.
@@ -37,7 +35,7 @@
               updateMobileVersionNotice(res.systemVersionInfo);
             }
 
-            saveSession('vj', vjName, currentSessionToken, res.sessionExpiresInSeconds, res.personalData && res.personalData.employeeId);
+            if (!fromCache) saveSession('vj', vjName, currentSessionToken, res.sessionExpiresInSeconds, res.personalData && res.personalData.employeeId);
 
             document.getElementById('loginSection').classList.add('hidden');
             document.getElementById('personalDashboardSection').classList.remove('hidden');
@@ -46,15 +44,28 @@
             hideKPITopHeaderBar();
             renderVJDashboard(res);
             renderLoginTrackingUserNotice_(res.loginTrackingNotice || null);
-            refreshLoginTrackingNotice_();
+            if (!fromCache) refreshLoginTrackingNotice_();
             renderAceSidebar();
-            aceApplyAuthenticatedPreferences_('vj',vjName);
+            if (fromCache) { aceShowSnapshotNotice_(res); return; }
+            aceHideSnapshotNotice_();
+            if (!renderedFromSnapshot) aceApplyAuthenticatedPreferences_('vj',vjName);
             recordPortalModuleView(aceGetActivePortalView_('vj'));
             if (!isAuto) showPortalToast('ACE Content Portal', 'เข้าสู่ระบบแล้ว · ยินดีต้อนรับ ' + vjName, 'success');
             else if (previousMonth && previousMonth !== res.month) showPortalToast('ACE Content Portal', 'กำลังแสดงข้อมูลเดือน ' + (res.month || month), 'success');
-            if (res.attendanceOnly) switchVJTab('att');
+            if (res.attendanceOnly && !renderedFromSnapshot) switchVJTab('att');
             checkAndShowAnnouncementsPopup(currentAnnouncements, vjName, 'VJ');
             maybeShowMobileInstallNotice();
+      };
+      var snapshot = isAuto ? aceReadDashboardSnapshot_('vj', vjName, month) : null;
+      if (snapshot) { applyVjResult(snapshot, true); renderedFromSnapshot = true; }
+      else showLoading(isAuto ? 'กำลังโหลดข้อมูลเดือนที่เลือก...' : 'กำลังตรวจสอบข้อมูล VJ...');
+
+      google.script.run
+        .withSuccessHandler(function(res) {
+          hideLoading();
+          if (res.success) {
+            aceSaveDashboardSnapshot_('vj', vjName, res.month || month, res);
+            applyVjResult(res, false);
           } else {
             if (res && ['AUTO_BLOCKED','MANUAL_BLOCKED','TEAM_DISABLED','SCHEDULED_OFF','LOCKED'].indexOf(res.code) >= 0) {
               clearSession();
@@ -88,6 +99,7 @@
         .withFailureHandler(function(err) {
           hideLoading();
           if (isAuto && cachedVJData && currentSessionToken) {
+            aceSnapshotNoticeFailed_();
             var monthSelect = document.getElementById('monthSelect');
             if (monthSelect && previousMonth) monthSelect.value = previousMonth;
             showPortalToast('ACE Content Portal', 'โหลดข้อมูลเดือนไม่สำเร็จ · คงข้อมูลเดิมไว้ กรุณาลองอีกครั้ง', 'error');

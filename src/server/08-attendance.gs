@@ -73,7 +73,7 @@ function getVJShiftMap_(selectedMonth, attendanceSpreadsheet) {
 
     var vjSheet = ss.getSheetByName('vj mc all') || ss.getSheetByName('VJ MC ALL') || ss.getSheetByName('vj_mc_all');
     if (vjSheet) {
-      var vValues = getCachedSheetValues_(vjSheet, 'vj_roster', 13, 30);
+      var vValues = getCachedSheetValues_(vjSheet, 'vj_roster', 13, 120);
       var hRow = vValues[0] || [];
       var stageIdx = 1, teamIdx = 2, shiftIdx = 8;
       for (var c = 0; c < hRow.length; c++) {
@@ -97,7 +97,7 @@ function getVJShiftMap_(selectedMonth, attendanceSpreadsheet) {
     if (selectedMonth) {
       var monthSheet = ss.getSheetByName(selectedMonth);
       if (monthSheet) {
-        var mValues = getCachedSheetValues_(monthSheet, 'month_' + selectedMonth, 37, 25);
+        var mValues = getCachedSheetValues_(monthSheet, 'month_' + selectedMonth, 37, 90);
         for (var r = 1; r < mValues.length; r++) {
           var team = cleanStr_(mValues[r][0]);
           var shift = cleanStr_(mValues[r][1]);
@@ -119,7 +119,7 @@ function getVJShiftMap_(selectedMonth, attendanceSpreadsheet) {
     var attendanceSs = attendanceSpreadsheet || getAttendanceSourceSpreadsheet_();
     var settingsSheet = attendanceSs.getSheetByName('Shift_Settings');
     if (settingsSheet) {
-      var settings = getCachedSheetValues_(settingsSheet, 'shift_settings', 20, 30);
+      var settings = getCachedSheetValues_(settingsSheet, 'shift_settings', 20, 300);
       var sh = (settings[0] || []).map(function(v) { return cleanStr_(v).toUpperCase().replace(/[\s_-]+/g, ''); });
       var teamCol = sh.indexOf('TEAM'), startCol = sh.indexOf('WORKSTART'), endCol = sh.indexOf('WORKEND');
       if (teamCol >= 0 && startCol >= 0 && endCol >= 0) {
@@ -319,7 +319,29 @@ function getAttendanceRecords_(selectedMonth, targetVJName) {
   }
 }
 
+// บันทึกเวลาเข้า–ออกงานผ่านคิว (LockService) เพื่อไม่ให้แอดมินสองคนเขียนแถวเดียวกัน/เพิ่มแถวซ้ำ
+// แล้วล้างแคชของชีตทันทีเพื่อให้ทุกคนเห็นค่าใหม่
 function uploadBulkAttendance(recordsArray, adminName, selectedMonth, ipAddress, deviceInfo, sessionToken) {
+  return aceAttendanceWrite_(function() { return aceUploadBulkAttendanceLocked_(recordsArray, adminName, selectedMonth, ipAddress, deviceInfo, sessionToken); });
+}
+
+function saveSingleAttendanceRecord(recordData, adminName, selectedMonth, ipAddress, deviceInfo, sessionToken) {
+  return aceAttendanceWrite_(function() { return aceSaveSingleAttendanceRecordLocked_(recordData, adminName, selectedMonth, ipAddress, deviceInfo, sessionToken); });
+}
+
+function aceAttendanceWrite_(work) {
+  var lock = aceTryScriptLock_(20000);
+  if (!lock) return { success: false, code: 'BUSY', message: ACE_BUSY_MESSAGE_ };
+  try {
+    var result = work();
+    if (result && result.success) aceTouchSheet_(getOrCreateAttendanceSheet_());
+    return result;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function aceUploadBulkAttendanceLocked_(recordsArray, adminName, selectedMonth, ipAddress, deviceInfo, sessionToken) {
   try {
     var auth = requireAdminSubview_(sessionToken, ipAddress, 'attendance', 'attendance.manage');
     if (!auth.success) return auth;
@@ -405,7 +427,7 @@ function uploadBulkAttendance(recordsArray, adminName, selectedMonth, ipAddress,
   }
 }
 
-function saveSingleAttendanceRecord(recordData, adminName, selectedMonth, ipAddress, deviceInfo, sessionToken) {
+function aceSaveSingleAttendanceRecordLocked_(recordData, adminName, selectedMonth, ipAddress, deviceInfo, sessionToken) {
   try {
     var auth = requireAdminSubview_(sessionToken, ipAddress, 'attendance', 'attendance.manage');
     if (!auth.success) return auth;

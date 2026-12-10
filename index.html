@@ -4832,11 +4832,9 @@
       if (!isAuto && !pass) { showCustomAlert('โปรดกรอกรหัสผ่าน', 'ข้อมูลไม่สมบูรณ์'); return; }
       if (isAuto && !currentSessionToken) { clearSession(); return; }
 
-      showLoading(isAuto ? 'กำลังโหลดข้อมูลเดือนที่เลือก...' : 'กำลังตรวจสอบข้อมูล VJ...');
-      google.script.run
-        .withSuccessHandler(function(res) {
-          hideLoading();
-          if (res.success) {
+      // แสดงข้อมูลล่าสุดที่เคยโหลดไว้ทันทีตอนกลับเข้าเว็บ แล้วอัปเดตเมื่อเซิร์ฟเวอร์ตอบ
+      var renderedFromSnapshot = false;
+      var applyVjResult = function(res, fromCache) {
             currentSessionVJ = vjName;
             currentSessionToken = res.sessionToken || currentSessionToken;
             // Prevent a stale Admin identity from leaking Admin navigation into a VJ session.
@@ -4855,7 +4853,7 @@
               updateMobileVersionNotice(res.systemVersionInfo);
             }
 
-            saveSession('vj', vjName, currentSessionToken, res.sessionExpiresInSeconds, res.personalData && res.personalData.employeeId);
+            if (!fromCache) saveSession('vj', vjName, currentSessionToken, res.sessionExpiresInSeconds, res.personalData && res.personalData.employeeId);
 
             document.getElementById('loginSection').classList.add('hidden');
             document.getElementById('personalDashboardSection').classList.remove('hidden');
@@ -4864,15 +4862,28 @@
             hideKPITopHeaderBar();
             renderVJDashboard(res);
             renderLoginTrackingUserNotice_(res.loginTrackingNotice || null);
-            refreshLoginTrackingNotice_();
+            if (!fromCache) refreshLoginTrackingNotice_();
             renderAceSidebar();
-            aceApplyAuthenticatedPreferences_('vj',vjName);
+            if (fromCache) { aceShowSnapshotNotice_(res); return; }
+            aceHideSnapshotNotice_();
+            if (!renderedFromSnapshot) aceApplyAuthenticatedPreferences_('vj',vjName);
             recordPortalModuleView(aceGetActivePortalView_('vj'));
             if (!isAuto) showPortalToast('ACE Content Portal', 'เข้าสู่ระบบแล้ว · ยินดีต้อนรับ ' + vjName, 'success');
             else if (previousMonth && previousMonth !== res.month) showPortalToast('ACE Content Portal', 'กำลังแสดงข้อมูลเดือน ' + (res.month || month), 'success');
-            if (res.attendanceOnly) switchVJTab('att');
+            if (res.attendanceOnly && !renderedFromSnapshot) switchVJTab('att');
             checkAndShowAnnouncementsPopup(currentAnnouncements, vjName, 'VJ');
             maybeShowMobileInstallNotice();
+      };
+      var snapshot = isAuto ? aceReadDashboardSnapshot_('vj', vjName, month) : null;
+      if (snapshot) { applyVjResult(snapshot, true); renderedFromSnapshot = true; }
+      else showLoading(isAuto ? 'กำลังโหลดข้อมูลเดือนที่เลือก...' : 'กำลังตรวจสอบข้อมูล VJ...');
+
+      google.script.run
+        .withSuccessHandler(function(res) {
+          hideLoading();
+          if (res.success) {
+            aceSaveDashboardSnapshot_('vj', vjName, res.month || month, res);
+            applyVjResult(res, false);
           } else {
             if (res && ['AUTO_BLOCKED','MANUAL_BLOCKED','TEAM_DISABLED','SCHEDULED_OFF','LOCKED'].indexOf(res.code) >= 0) {
               clearSession();
@@ -4906,6 +4917,7 @@
         .withFailureHandler(function(err) {
           hideLoading();
           if (isAuto && cachedVJData && currentSessionToken) {
+            aceSnapshotNoticeFailed_();
             var monthSelect = document.getElementById('monthSelect');
             if (monthSelect && previousMonth) monthSelect.value = previousMonth;
             showPortalToast('ACE Content Portal', 'โหลดข้อมูลเดือนไม่สำเร็จ · คงข้อมูลเดิมไว้ กรุณาลองอีกครั้ง', 'error');
@@ -5967,11 +5979,9 @@
       if (!isAuto && !pin) { showCustomAlert('โปรดกรอกรหัสผ่าน Admin', 'ข้อมูลไม่สมบูรณ์'); return; }
       if (isAuto && !currentAdminToken) { clearSession(); return; }
 
-      showLoading('กำลังเข้าสู่ระบบ Admin...');
-      google.script.run
-        .withSuccessHandler(function(res) {
-          hideLoading();
-          if (res.success) {
+      // แสดงแดชบอร์ดล่าสุดที่เคยโหลดไว้ทันทีตอนกลับเข้าเว็บ แล้วอัปเดตเมื่อเซิร์ฟเวอร์ตอบ
+      var renderedFromSnapshot = false;
+      var applyAdminResult = function(res, fromCache) {
             currentAdminUser = admName;
             currentAdminEmployeeId = res.adminEmployeeId || '';
             currentAdminToken = res.sessionToken || currentAdminToken;
@@ -5995,7 +6005,7 @@
               populateVersionSettingForm(res.systemVersionInfo);
             }
 
-            saveSession('admin', admName, currentAdminToken, res.sessionExpiresInSeconds);
+            if (!fromCache) saveSession('admin', admName, currentAdminToken, res.sessionExpiresInSeconds);
 
             document.getElementById('loginSection').classList.add('hidden');
             document.getElementById('adminDashboardSection').classList.remove('hidden');
@@ -6009,14 +6019,27 @@
             // Keep sign-in responsive: attendance, announcement analytics and
             // access rules are fetched only when an admin opens a page that uses them.
             // Retention maintenance is intentionally off the login critical path.
-            if (currentAdminRole === 'SUPER_ADMIN') window.setTimeout(function(){initializeSystemLogRetentionInBackground_(currentAdminToken);}, 1800);
             renderAceSidebar();
-            aceApplyAuthenticatedPreferences_('admin',admName);
+            if (fromCache) { aceShowSnapshotNotice_(res); return; }
+            aceHideSnapshotNotice_();
+            if (currentAdminRole === 'SUPER_ADMIN') window.setTimeout(function(){initializeSystemLogRetentionInBackground_(currentAdminToken);}, 1800);
+            if (!renderedFromSnapshot) aceApplyAuthenticatedPreferences_('admin',admName);
             recordPortalModuleView(aceGetActivePortalView_('admin'));
             if (!isAuto) showPortalToast('ACE Content Portal', 'เข้าสู่ระบบแล้ว · ยินดีต้อนรับ ' + admName, 'success');
             else if (previousAdminMonth && previousAdminMonth !== res.month) showPortalToast('ACE Content Portal', 'กำลังแสดงข้อมูลเดือน ' + (res.month || month), 'success');
             checkAndShowAnnouncementsPopup(currentAnnouncements, admName, 'ADMIN');
             maybeShowMobileInstallNotice();
+      };
+      var snapshot = isAuto ? aceReadDashboardSnapshot_('admin', admName, month) : null;
+      if (snapshot) { applyAdminResult(snapshot, true); renderedFromSnapshot = true; }
+      else showLoading('กำลังเข้าสู่ระบบ Admin...');
+
+      google.script.run
+        .withSuccessHandler(function(res) {
+          hideLoading();
+          if (res.success) {
+            aceSaveDashboardSnapshot_('admin', admName, res.month || month, res);
+            applyAdminResult(res, false);
           } else {
             clearSession();
             if (isAuto) {
@@ -6032,7 +6055,11 @@
         })
         .withFailureHandler(function(err) {
           hideLoading();
-          if (isAuto) { clearSession(); currentAdminUser = ''; }
+          if (isAuto && renderedFromSnapshot && currentAdminToken) {
+            // เครือข่ายสะดุด: คงข้อมูลเดิมไว้แทนการเด้งออกจากระบบ
+            aceSnapshotNoticeFailed_();
+            showPortalToast('ACE Content Portal', 'อัปเดตข้อมูลไม่สำเร็จ · แสดงข้อมูลล่าสุดที่บันทึกไว้', 'error');
+          } else if (isAuto) { clearSession(); currentAdminUser = ''; }
           else showCustomAlert('เข้าสู่ระบบไม่สำเร็จ: ' + (err && err.message ? err.message : err), 'เกิดข้อผิดพลาด');
         })
         .getAdminDashboardData(admName, isAuto ? '' : pin, month, clientIpAddress, clientDeviceInfo, isAuto ? currentAdminToken : '', isMobilePortalClient() ? 'mobile' : 'desktop', true);
@@ -7531,16 +7558,30 @@
       }).getVjPasswordForAdmin(selected, adminPin, currentAdminToken, clientIpAddress, clientDeviceInfo);
     }
 
-    function renderAdminAttendanceTable(records) {
+    // ทั้งเดือนอาจมีหลายพันแถว: วาดทีละ 200 แถวพร้อมปุ่ม "แสดงเพิ่ม" แทนการสร้างทุกแถวในครั้งเดียว
+    var ACE_ATTENDANCE_PAGE_SIZE_ = 200;
+    function renderAdminAttendanceTable(records, keepCount) {
       var tbody = document.getElementById('admAttendanceTbody');
       tbody.innerHTML = '';
+      var table = tbody.closest ? tbody.closest('table') : null;
+      window.aceAttendanceAllRows_ = records || [];
+      window.aceAttendancePaged_ = false;
+      if (table) table.removeAttribute('data-export-skip');
 
       if (!records || records.length === 0) {
         tbody.innerHTML = '<tr><td colspan="10" class="p-4 text-center text-slate-400">ไม่พบข้อมูลเวลาสแกนนิ้วประจำเดือนนี้</td></tr>';
         return;
       }
 
-      records.forEach(function(r) {
+      var limit = Math.max(ACE_ATTENDANCE_PAGE_SIZE_, Number(keepCount) || 0);
+      var visible = records.length > limit ? records.slice(0, limit) : records;
+      if (visible.length < records.length) {
+        // ส่งออกรายงานใช้ข้อมูลครบจาก provider แทนตารางที่แสดงบางส่วน
+        window.aceAttendancePaged_ = true;
+        if (table) table.setAttribute('data-export-skip', 'paged');
+      }
+      var fragment = document.createDocumentFragment();
+      visible.forEach(function(r) {
         var tr = document.createElement('tr');
         var stClass = r.status === 'ตรงเวลา' ? 'bg-emerald-100 text-emerald-800' : (r.status === 'สาย' ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800');
         tr.className = "hover:bg-slate-50 transition";
@@ -7559,8 +7600,18 @@
         var actionCell = document.createElement('td'); actionCell.className = 'p-3 text-center';
         var editButton = document.createElement('button'); editButton.type = 'button'; editButton.className = 'text-purple-600 hover:text-purple-800 font-bold underline'; editButton.textContent = 'แก้ไข';
         editButton.addEventListener('click', function() { editAttendanceRow(r); }); actionCell.appendChild(editButton); tr.appendChild(actionCell);
-        tbody.appendChild(tr);
+        fragment.appendChild(tr);
       });
+      if (visible.length < records.length) {
+        var moreRow = document.createElement('tr');
+        var moreCell = document.createElement('td'); moreCell.colSpan = 10; moreCell.className = 'p-3 text-center';
+        var moreButton = document.createElement('button'); moreButton.type = 'button';
+        moreButton.className = 'px-4 py-2 rounded-xl bg-indigo-50 text-indigo-700 font-bold hover:bg-indigo-100';
+        moreButton.textContent = 'แสดงเพิ่มอีก ' + Math.min(ACE_ATTENDANCE_PAGE_SIZE_, records.length - visible.length).toLocaleString() + ' แถว (แสดง ' + visible.length.toLocaleString() + ' จาก ' + records.length.toLocaleString() + ')';
+        moreButton.addEventListener('click', function() { renderAdminAttendanceTable(records, visible.length + ACE_ATTENDANCE_PAGE_SIZE_); });
+        moreCell.appendChild(moreButton); moreRow.appendChild(moreCell); fragment.appendChild(moreRow);
+      }
+      tbody.appendChild(fragment);
     }
 
     function filterAdminAttendanceTable() {
@@ -13563,13 +13614,193 @@ function deleteUserMapRow(rowIndex) {
         try {
           if (currentSessionToken && aceTeam_.profileLoadedFor !== currentSessionToken) {
             aceTeam_.profileLoadedFor = currentSessionToken;
-            if (hasAppsScriptBridge()) google.script.run.withSuccessHandler(function(p) { if (p && p.success) { aceTeam_.profile = p; aceApplyProfileOverlay_(p.profile); } }).withFailureHandler(function() {}).getMyProfile(currentSessionToken, clientIpAddress);
+            if (hasAppsScriptBridge()) aceCall_('getMyProfile', [currentSessionToken, clientIpAddress], function(p) { if (p && p.success) { aceTeam_.profile = p; aceApplyProfileOverlay_(p.profile); } });
           } else if (aceTeam_.profile) aceApplyProfileOverlay_(aceTeam_.profile.profile);
         } catch (error) { aceReportError_('client', 'renderVJDashboard.profile', error && error.message, ''); }
         return result;
       };
     })();
     aceCheckResetLink_();
+  </script>
+  <script>
+    // =====================================================================
+    // ⚡ โหลดข้อมูลเร็วขึ้นฝั่งหน้าเว็บ
+    // 1) กลับเข้าเว็บ: แสดงแดชบอร์ดล่าสุดที่เคยโหลดไว้ทันที (เก็บในที่เดียวกับเซสชัน
+    //    หมดอายุ 12 ชม. ลบทิ้งเมื่อออกจากระบบ) แล้วอัปเดตเมื่อเซิร์ฟเวอร์ตอบ
+    // 2) หน้าที่อ่านอย่างเดียว (อันดับ ปฏิทินกะ โปรไฟล์ คำขอลา): จำผลไว้ในหน่วยความจำ
+    //    เปิดซ้ำได้ทันที และโหลดใหม่เบื้องหลังเมื่อข้อมูลเก่ากว่าที่กำหนด
+    //    บันทึกข้อมูลแล้วล้างหน้าที่เกี่ยวข้องให้อัตโนมัติ
+    // =====================================================================
+    // ACE_SPEED_LOGIC_START
+    var ACE_SNAPSHOT_KEY_ = 'ace_dash_snapshot_v1';
+    var ACE_SNAPSHOT_MAX_AGE_MS_ = 12 * 60 * 60 * 1000;
+    var ACE_SNAPSHOT_MAX_CHARS_ = 2000000;
+    // อายุข้อมูลที่ถือว่า "สด" (มิลลิวินาที): เกินนี้แสดงของเดิมก่อนแล้วโหลดใหม่เบื้องหลัง
+    var ACE_CALL_CACHE_RULES_ = {
+      getMonthlyVjRanking: 120000,
+      getShiftCalendar: 120000,
+      getMyProfile: 120000,
+      getMyLeaveRequests: 60000,
+      getLeaveRequestsForAdmin: 30000
+    };
+    // บันทึกแล้วต้องล้างหน้าไหนบ้าง
+    var ACE_CALL_CACHE_INVALIDATES_ = {
+      saveMyProfile: ['getMyProfile'],
+      submitLeaveRequest: ['getMyLeaveRequests', 'getShiftCalendar', 'getLeaveRequestsForAdmin'],
+      cancelLeaveRequest: ['getMyLeaveRequests', 'getShiftCalendar', 'getLeaveRequestsForAdmin'],
+      reviewLeaveRequest: ['getLeaveRequestsForAdmin', 'getShiftCalendar', 'getMyLeaveRequests']
+    };
+    var ACE_CALL_CACHE_KEEP_MS_ = 10 * 60 * 1000;
+
+    /** ตัดสินใจจากอายุแคช: 'miss' โหลดใหม่, 'fresh' ใช้ของเดิม, 'stale' ใช้ของเดิมแล้วโหลดใหม่เบื้องหลัง */
+    function aceCallCacheDecision(entry, freshMs, now) {
+      if (!entry || !freshMs) return 'miss';
+      var age = now - entry.at;
+      if (age < 0 || age > ACE_CALL_CACHE_KEEP_MS_) return 'miss';
+      return age <= freshMs ? 'fresh' : 'stale';
+    }
+
+    /** แดชบอร์ดที่เก็บไว้ใช้ได้ไหม: ผู้ใช้/ประเภท/เดือนต้องตรง และอายุไม่เกินกำหนด */
+    function aceSnapshotUsable(record, type, user, month, now) {
+      if (!record || !record.data || record.type !== type) return false;
+      if (String(record.user || '').toLowerCase() !== String(user || '').toLowerCase()) return false;
+      if (month && record.month !== month) return false;
+      var age = now - Number(record.savedAt || 0);
+      return age >= 0 && age <= ACE_SNAPSHOT_MAX_AGE_MS_;
+    }
+    // ACE_SPEED_LOGIC_END
+
+    var aceCallCache_ = {};
+
+    function aceSnapshotStorage_() {
+      // ใช้ที่เก็บเดียวกับเซสชัน: ถ้าเซสชันไม่จำในเครื่อง (ปิดแท็บแล้วหาย) แดชบอร์ดก็เช่นกัน
+      try { if (localStorage.getItem('ace_session')) return localStorage; } catch (ignore) {}
+      try { return sessionStorage; } catch (ignore) { return null; }
+    }
+
+    function aceReadDashboardSnapshot_(type, user, month) {
+      try {
+        var store = aceSnapshotStorage_();
+        var raw = store && store.getItem(ACE_SNAPSHOT_KEY_);
+        if (!raw) return null;
+        var record = JSON.parse(raw);
+        if (!aceSnapshotUsable(record, type, user, month, Date.now())) return null;
+        var data = record.data;
+        data.__aceSnapshotAt = record.savedAt;
+        return data;
+      } catch (ignore) { return null; }
+    }
+
+    function aceSaveDashboardSnapshot_(type, user, month, res) {
+      try {
+        if (!res || !res.success) return;
+        var copy = {};
+        Object.keys(res).forEach(function(k) { if (k !== 'sessionToken' && k.indexOf('__ace') !== 0) copy[k] = res[k]; });
+        var text = JSON.stringify({ type: type, user: user, month: month || res.month || '', savedAt: Date.now(), data: copy });
+        aceClearDashboardSnapshot_();
+        if (text.length > ACE_SNAPSHOT_MAX_CHARS_) return;
+        var store = aceSnapshotStorage_();
+        if (store) store.setItem(ACE_SNAPSHOT_KEY_, text);
+      } catch (ignore) {
+        aceClearDashboardSnapshot_();
+      }
+    }
+
+    function aceClearDashboardSnapshot_() {
+      try { localStorage.removeItem(ACE_SNAPSHOT_KEY_); } catch (ignore) {}
+      try { sessionStorage.removeItem(ACE_SNAPSHOT_KEY_); } catch (ignore) {}
+    }
+
+    function aceSnapshotNoticeEl_() {
+      var el = document.getElementById('aceSnapshotNotice');
+      if (el) return el;
+      el = document.createElement('div');
+      el.id = 'aceSnapshotNotice';
+      el.setAttribute('role', 'status');
+      el.setAttribute('aria-live', 'polite');
+      el.style.cssText = 'position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:9998;padding:6px 14px;border-radius:9999px;font-size:12px;font-weight:600;background:rgba(15,23,42,.88);color:#fff;box-shadow:0 6px 20px rgba(15,23,42,.25);pointer-events:none;max-width:92vw;text-align:center';
+      document.body.appendChild(el);
+      return el;
+    }
+
+    function aceShowSnapshotNotice_(res) {
+      var el = aceSnapshotNoticeEl_();
+      var at = res && res.__aceSnapshotAt ? new Date(res.__aceSnapshotAt) : null;
+      var time = at ? at.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) : '';
+      el.textContent = '⚡ แสดงข้อมูลล่าสุด' + (time ? 'เมื่อ ' + time + ' น.' : '') + ' · กำลังอัปเดต…';
+      el.style.display = 'block';
+    }
+
+    function aceHideSnapshotNotice_() {
+      var el = document.getElementById('aceSnapshotNotice');
+      if (el) el.style.display = 'none';
+    }
+
+    function aceSnapshotNoticeFailed_() {
+      var el = document.getElementById('aceSnapshotNotice');
+      if (!el || el.style.display === 'none') return;
+      el.textContent = '⚠️ อัปเดตไม่สำเร็จ · กำลังแสดงข้อมูลที่บันทึกไว้';
+      window.setTimeout(aceHideSnapshotNotice_, 6000);
+    }
+
+    (function() {
+      // ออกจากระบบ/เซสชันหมดอายุ: ลบแดชบอร์ดที่เก็บไว้ และแคชในหน่วยความจำ
+      if (typeof clearSession === 'function') {
+        var previousClear = clearSession;
+        clearSession = function() {
+          aceClearDashboardSnapshot_();
+          aceCallCache_ = {};
+          aceHideSnapshotNotice_();
+          return previousClear.apply(this, arguments);
+        };
+      }
+
+      if (typeof aceCall_ !== 'function') return;
+      var previousCall = aceCall_;
+      aceCall_ = function(fn, args, onSuccess, statusId, busyText) {
+        var invalidates = ACE_CALL_CACHE_INVALIDATES_[fn];
+        if (invalidates) {
+          Object.keys(aceCallCache_).forEach(function(key) {
+            if (invalidates.indexOf(key.split('|')[0]) >= 0) delete aceCallCache_[key];
+          });
+        }
+        var freshMs = ACE_CALL_CACHE_RULES_[fn];
+        if (!freshMs) return previousCall.apply(this, arguments);
+        var key = fn + '|' + JSON.stringify(args || []);
+        var entry = aceCallCache_[key];
+        var decision = aceCallCacheDecision(entry, freshMs, Date.now());
+        if (decision !== 'miss') {
+          if (statusId) aceSetText_(statusId, '');
+          try { onSuccess(entry.res, false); } catch (renderErr) { console.warn('render cached', fn, renderErr); }
+          if (decision === 'fresh') return;
+          // ข้อมูลเริ่มเก่า: โหลดใหม่เงียบ ๆ แล้ววาดใหม่เฉพาะเมื่อมีอะไรเปลี่ยน
+          return previousCall.call(this, fn, args, function(res, failed) {
+            if (failed) return;
+            var text = JSON.stringify(res);
+            aceCallCache_[key] = { at: Date.now(), res: res, text: text };
+            if (text !== entry.text) onSuccess(res, false);
+          }, null, '');
+        }
+        return previousCall.call(this, fn, args, function(res, failed) {
+          if (!failed && res && res.success !== false) aceCallCache_[key] = { at: Date.now(), res: res, text: JSON.stringify(res) };
+          if (failed) { if (onSuccess && onSuccess.length > 1) onSuccess(res, true); return; }
+          onSuccess(res, false);
+        }, statusId, busyText);
+      };
+    })();
+
+    // ตารางเวลาเข้า–ออกงานแสดงทีละหน้า: ส่งออก PDF/Excel/Word ยังได้ครบทุกแถวที่กรองอยู่
+    if (typeof aceExportProviders_ !== 'undefined') {
+      aceExportProviders_['admin:attendance'] = function() {
+        var rows = window.aceAttendanceAllRows_ || [];
+        if (!rows.length || !window.aceAttendancePaged_) return null;
+        return { sections: [aceExportObjectsSection('เวลาเข้า–ออกงาน', rows, [
+          ['date', 'วันที่'], ['vjName', 'VJ'], ['team', 'ทีม'], ['scheduledShift', 'กะ'], ['clockIn', 'เข้า'], ['clockOut', 'ออก'],
+          [function(r) { return Number(r.workHours || 0) + ' ชม.'; }, 'ชั่วโมงงาน'],
+          [function(r) { return Number(r.lateMinutes || 0) > 0 ? Number(r.lateMinutes) + ' น.' : '-'; }, 'สาย'], ['status', 'สถานะ']
+        ])] };
+      };
+    }
   </script>
   <div id="acePasswordResetModal" class="fixed inset-0 z-[130] hidden items-center justify-center bg-slate-950/50 p-3 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="acePasswordResetTitle" onclick="if(event.target===this)closeAcePasswordReset()">
     <section class="w-full max-w-md rounded-3xl bg-white p-5 shadow-2xl">

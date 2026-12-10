@@ -243,8 +243,8 @@ function runAceNightlyBackup() {
   var props = PropertiesService.getScriptProperties();
   var last = Number(props.getProperty('ACE_BACKUP_LAST_AUTO_RUN') || 0);
   if (Date.now() - last < 20 * 60 * 60 * 1000) return { success: false, message: 'สำรองข้อมูลไปแล้ววันนี้' };
-  var lock = LockService.getScriptLock();
-  if (!lock.tryLock(1000)) return { success: false, message: 'กำลังสำรองข้อมูลอยู่' };
+  var lock = aceAcquireJob_('BACKUP', 1800, 30000);
+  if (!lock) return { success: false, message: 'กำลังสำรองข้อมูลอยู่' };
   try {
     props.setProperty('ACE_BACKUP_LAST_AUTO_RUN', String(Date.now()));
     aceRunBackup_(settings, 'SYSTEM');
@@ -330,8 +330,8 @@ function saveBackupSettingsForAdmin(payload, sessionToken, ipAddress, deviceInfo
 function runBackupNowForAdmin(sessionToken, ipAddress, deviceInfo) {
   var auth = requireSuperAdminSession_(sessionToken, ipAddress);
   if (!auth.success) return auth;
-  var lock = LockService.getScriptLock();
-  if (!lock.tryLock(3000)) return { success: false, message: 'มีการสำรองข้อมูลอยู่ กรุณารอสักครู่' };
+  var lock = aceAcquireJob_('BACKUP', 1800, 5000);
+  if (!lock) return { success: false, message: 'มีการสำรองข้อมูลอยู่ กรุณารอสักครู่' };
   try {
     var settings = aceReadBackupSettings_();
     var outcome = aceRunBackup_(settings, auth.session.userName);
@@ -372,6 +372,8 @@ function aceSetupPermissions() {
   // อีเมลเตือนก่อนบัญชี VJ ถูกระงับเพราะไม่เข้าใช้งาน (ทุกวัน 09:00 ทำงานเฉพาะเมื่อเปิดระงับอัตโนมัติ)
   aceSyncDailyTrigger_(ACE_LOCK_WARNING_TRIGGER_HANDLER_, true, 9);
   lines.push('อีเมลเตือนก่อนถูกล็อก: ติดตั้งแล้ว ทุกวัน 09:00 (' + (getInactiveBlockPolicy_().enabled ? 'ระงับอัตโนมัติเปิดอยู่' : 'ระงับอัตโนมัติปิดอยู่ จะยังไม่ส่ง') + ')');
+  // ล้างแคชข้อมูลทันทีเมื่อมีการแทรก/ลบแถว คอลัมน์ หรือชีต (การแก้เซลล์ใช้ onEdit อยู่แล้ว)
+  try { lines.push('ล้างแคชเมื่อโครงสร้างชีตเปลี่ยน (onChange): ' + aceEnsureChangeTrigger_()); } catch (changeErr) { lines.push('ล้างแคชเมื่อโครงสร้างชีตเปลี่ยน: ' + aceErrorText_(changeErr)); }
   lines.push('ลิงก์เว็บแอปสำหรับอีเมลรีเซ็ตรหัสผ่าน: ' + (aceWebAppUrl_() || 'ยังไม่ได้ Deploy เป็นเว็บแอป'));
   var message = 'ตั้งค่าสิทธิ์เรียบร้อย\n' + lines.join('\n');
   console.log(message);

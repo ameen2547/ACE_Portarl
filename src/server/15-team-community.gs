@@ -45,12 +45,20 @@ function aceVjSheet_() {
 }
 
 /** หาแถวบัญชี VJ จาก Stage Name + Employee ID (อ่านสดจากชีต ไม่ใช้แคช เพราะต้องตรวจ/เขียนรหัสผ่าน) */
-function aceFindVjAccount_(stageName, employeeId) {
+function aceFindVjAccount_(stageName, employeeId, useCache) {
   var sheet = aceVjSheet_();
   var stageKey = cleanStr_(stageName).toLowerCase(), idKey = cleanStr_(employeeId).toLowerCase();
-  if (!sheet || !stageKey || sheet.getLastRow() < 2) return null;
-  var lastColumn = sheet.getLastColumn();
-  var values = sheet.getRange(1, 1, sheet.getLastRow(), lastColumn).getValues();
+  if (!sheet || !stageKey) return null;
+  var values;
+  if (useCache) {
+    // แสดงโปรไฟล์อย่างเดียว ไม่ต้องใช้ PIN: อ่านผ่านแคช (pin จะเป็นค่าว่าง)
+    values = getCachedSheetValues_(sheet, 'vj_roster_full', 0, 120);
+  } else {
+    var lastRow = sheet.getLastRow();
+    if (lastRow < 2) return null;
+    values = sheet.getRange(1, 1, lastRow, sheet.getLastColumn()).getValues();
+  }
+  if (values.length < 2) return null;
   var headers = values[0] || [];
   var schema = getVJAccountSchema_(headers.map(function(h) { return cleanStr_(h); }));
   var statusIdx = 12, emailIdx = -1, shiftIdx = 5, employeeIdx = schema.employeeId >= 0 ? schema.employeeId : 13;
@@ -113,10 +121,20 @@ function aceGetProfileSheet_(createIfMissing) {
 
 function aceProfileKey_(employeeId, stageName, team) { return loginTrackingAccountKey_(employeeId, stageName, team); }
 
-function aceReadProfiles_() {
+function aceReadProfiles_(fresh) {
   var sheet = aceGetProfileSheet_(false), map = Object.create(null);
-  if (!sheet || sheet.getLastRow() < 2) return map;
-  sheet.getRange(2, 1, sheet.getLastRow() - 1, ACE_PROFILE_HEADERS_.length).getValues().forEach(function(row, i) {
+  if (!sheet) return map;
+  var rows;
+  if (fresh) {
+    var lastRow = sheet.getLastRow();
+    rows = lastRow > 1 ? sheet.getRange(2, 1, lastRow - 1, ACE_PROFILE_HEADERS_.length).getValues() : [];
+  } else {
+    rows = getCachedSheetValues_(sheet, 'vj_profiles', ACE_PROFILE_HEADERS_.length, 300).slice(1).map(function(row) {
+      while (row.length < ACE_PROFILE_HEADERS_.length) row.push('');
+      return row;
+    });
+  }
+  rows.forEach(function(row, i) {
     var key = cleanStr_(row[0]);
     if (key) map[key] = { rowNumber: i + 2, row: row };
   });
@@ -137,15 +155,15 @@ function aceAccountEmail_(account, profiles) {
   return aceIsEmail_(email) ? email : '';
 }
 
-function aceSessionAccount_(session) {
-  return aceFindVjAccount_(session.userName, session.employeeId);
+function aceSessionAccount_(session, useCache) {
+  return aceFindVjAccount_(session.userName, session.employeeId, useCache);
 }
 
 function getMyProfile(sessionToken, ipAddress) {
   try {
     var auth = requireSession_(sessionToken, 'VJ', ipAddress);
     if (!auth.success) return auth;
-    var account = aceSessionAccount_(auth.session);
+    var account = aceSessionAccount_(auth.session, true);
     if (!account) return { success: false, message: 'ไม่พบบัญชีของคุณในชีตรายชื่อ กรุณาติดต่อแอดมิน' };
     var entry = aceReadProfiles_()[aceProfileKey_(account.employeeId, account.stageName, account.team)];
     var profile = aceProfileFromRow_(entry ? entry.row : null);
@@ -191,11 +209,11 @@ function saveMyProfile(payload, currentPin, sessionToken, ipAddress, deviceInfo)
     var account = aceSessionAccount_(auth.session);
     if (!account) return { success: false, message: 'ไม่พบบัญชีของคุณในชีตรายชื่อ กรุณาติดต่อแอดมิน' };
     var key = aceProfileKey_(account.employeeId, account.stageName, account.team);
-    var lock = LockService.getScriptLock();
-    lock.waitLock(10000);
+    var lock = aceTryScriptLock_(10000);
+    if (!lock) return { success: false, code: 'BUSY', message: ACE_BUSY_MESSAGE_ };
     try {
       var sheet = aceGetProfileSheet_(true);
-      var entry = aceReadProfiles_()[key];
+      var entry = aceReadProfiles_(true)[key];
       var oldEmail = entry ? cleanStr_(entry.row[7]) : '';
       var emailChanged = oldEmail.toLowerCase() !== checked.values.email.toLowerCase();
       // อีเมลใช้รีเซ็ตรหัสผ่าน จึงต้องยืนยันด้วยรหัสผ่านปัจจุบันเมื่อเปลี่ยน
@@ -216,6 +234,7 @@ function saveMyProfile(payload, currentPin, sessionToken, ipAddress, deviceInfo)
       // เก็บเป็นข้อความล้วน เพื่อให้เบอร์ +66... ไม่ถูกตีความเป็นสูตร/ตัวเลข
       if (target.setNumberFormat) target.setNumberFormat('@');
       target.setValues([row]);
+      aceTouchSheet_(sheet);
     } finally { lock.releaseLock(); }
     writeLog_('VJ', account.stageName, 'PROFILE_UPDATE', emailChanged ? 'แก้ไขโปรไฟล์ (เปลี่ยนอีเมล)' : 'แก้ไขโปรไฟล์', ipAddress, deviceInfo);
     if (emailChanged && aceIsEmail_(oldEmail)) {
@@ -371,8 +390,9 @@ function aceBuildShiftCalendar_(monthKey, roster, overrides, approvedRequests, o
 
 function aceReadShiftOverrides_(monthKey) {
   var sheet = aceGetShiftSheet_(false);
-  if (!sheet || sheet.getLastRow() < 2) return [];
-  return sheet.getRange(2, 1, sheet.getLastRow() - 1, 4).getValues().map(function(row) {
+  if (!sheet) return [];
+  // แอดมินแก้ชีตนี้เอง: onEdit ล้างแคชให้ทันที
+  return getCachedSheetValues_(sheet, 'shift_calendar', 4, 300).slice(1).map(function(row) {
     var d = row[0] instanceof Date ? Utilities.formatDate(row[0], 'Asia/Bangkok', 'yyyy-MM-dd') : cleanStr_(row[0]).slice(0, 10);
     return { date: d, stageName: cleanStr_(row[1]), shift: cleanStr_(row[2]), note: cleanStr_(row[3]).slice(0, 80) };
   }).filter(function(o) { return /^\d{4}-\d{2}-\d{2}$/.test(o.date) && o.date.slice(0, 7) === monthKey && o.stageName; });
@@ -422,8 +442,8 @@ function requestPasswordReset(stageName, employeeId, ipAddress, deviceInfo) {
   try {
     var stage = cleanStr_(stageName).slice(0, 80), empId = cleanStr_(employeeId).slice(0, 40);
     if (!stage || !empId) return { success: false, message: 'กรุณาเลือกชื่อ VJ (ต้องมี Employee ID)' };
-    var lock = LockService.getScriptLock();
-    lock.waitLock(10000);
+    var lock = aceTryScriptLock_(10000);
+    if (!lock) return { success: false, code: 'BUSY', message: ACE_BUSY_MESSAGE_ };
     var account, email, token = '';
     try {
       if (!aceResetCounter_('ACE_PWRESET_GLOBAL_' + Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyyMMddHH'), ACE_RESET_MAX_GLOBAL_HOUR_)) return { success: true, message: ACE_RESET_GENERIC_MESSAGE_ };
@@ -482,15 +502,14 @@ function completePasswordReset(token, newPin, confirmPin, ipAddress, deviceInfo)
     if (pinError) return { success: false, message: pinError };
     var cache = CacheService.getScriptCache();
     var tokenKey = 'ACE_PWRESET_TOK_' + aceSha256Hex_(clean);
-    var lock = LockService.getScriptLock();
-    lock.waitLock(10000);
+    var lock = aceTryScriptLock_(10000);
+    if (!lock) return { success: false, code: 'BUSY', message: ACE_BUSY_MESSAGE_ };
     var data, account;
     try {
       var raw = cache.get(tokenKey);
       if (!raw) return { success: false, message: 'ลิงก์หมดอายุหรือถูกใช้ไปแล้ว กรุณาขอใหม่' };
-      data = JSON.parse(raw);
-      cache.remove(tokenKey); // ใช้ได้ครั้งเดียว
-      cache.remove('ACE_PWRESET_ACC_' + data.accountHash);
+      try { data = JSON.parse(raw); } catch (parseErr) { cache.remove(tokenKey); return { success: false, message: 'ลิงก์ไม่ถูกต้อง กรุณาขอใหม่' }; }
+      cache.removeAll([tokenKey, 'ACE_PWRESET_ACC_' + data.accountHash]); // ใช้ได้ครั้งเดียว
       account = aceFindVjAccount_(data.stageName, data.employeeId);
       if (!account || account.passIdx < 0) return { success: false, message: 'ไม่พบบัญชีหรือคอลัมน์รหัสผ่าน กรุณาติดต่อแอดมิน' };
       if (account.passwordIsHash || isStoredPasswordHash_(account.pin, false)) return { success: false, message: 'บัญชีนี้เก็บรหัสผ่านแบบเข้ารหัส ต้องให้แอดมินตั้งใหม่' };
@@ -554,17 +573,22 @@ function runAceLockWarningEmails() {
   var policy = getInactiveBlockPolicy_();
   if (!(policy.enabled || policy.autoBlockEnabled)) return 'ปิดการระงับอัตโนมัติอยู่ ไม่ส่งอีเมล';
   var now = new Date();
-  var tracking = loginTrackingReadMap_(getOrCreateLoginTrackingSheet_());
+  var tracking = loginTrackingReadMap_(getOrCreateLoginTrackingSheet_(), true);
   var near = aceFindAccountsNearLock_(aceReadRoster_(), tracking.map, policy, now);
   var props = PropertiesService.getScriptProperties();
   var sent = {};
   try { sent = JSON.parse(props.getProperty(ACE_LOCK_WARNING_SENT_PROPERTY_) || '{}'); } catch (ignore) { sent = {}; }
-  Object.keys(sent).forEach(function(k) { if (new Date(sent[k]).getTime() < now.getTime() - 7 * 86400000) delete sent[k]; });
+  sent = aceCompactLockWarningSent_(sent, now);
   var profiles = aceReadProfiles_(), url = aceWebAppUrl_(), count = 0;
+  // เผื่อโควตาอีเมลรายวันไว้ให้ลิงก์รีเซ็ตรหัสผ่านและรายงาน (บัญชี Gmail ทั่วไปส่งได้ ~100 ฉบับ/วัน)
+  var quotaLeft = ACE_LOCK_WARNING_MAX_PER_RUN_;
+  try { quotaLeft = Math.min(quotaLeft, Math.max(0, MailApp.getRemainingDailyQuota() - ACE_MAIL_QUOTA_RESERVE_)); } catch (ignore) {}
+  var skippedForQuota = 0;
   near.forEach(function(item) {
-    if (count >= ACE_LOCK_WARNING_MAX_PER_RUN_) return;
     var resetIso = item.nextReset.toISOString();
-    if (sent[item.key] === resetIso) return;
+    var sentKey = aceLockWarningSentKey_(item.key);
+    if (sent[sentKey] === resetIso) return;
+    if (count >= quotaLeft) { skippedForQuota++; return; }
     var entry = profiles[item.key];
     var email = entry ? cleanStr_(entry.row[7]) : '';
     if (!aceIsEmail_(email)) return;
@@ -573,11 +597,37 @@ function runAceLockWarningEmails() {
         '<p>บัญชี <b>' + aceHtml_(item.account.stageName) + '</b> ไม่ได้เข้าสู่ระบบมาระยะหนึ่ง</p>' +
         '<p>ระบบจะระงับบัญชีอัตโนมัติในอีกประมาณ <b>' + item.hoursLeft + ' ชั่วโมง</b> (' + Utilities.formatDate(item.nextReset, 'Asia/Bangkok', 'yyyy-MM-dd HH:mm') + ' น.)</p>' +
         '<p>เข้าสู่ระบบหนึ่งครั้งก่อนเวลานี้ เพื่อเริ่มนับใหม่' + (url ? ': <a href="' + aceHtml_(url) + '">เปิด ACE Portal</a>' : '') + '</p>'));
-      sent[item.key] = resetIso; count++;
+      sent[sentKey] = resetIso; count++;
     } catch (mailErr) { aceRecordError_('SERVER', 'runAceLockWarningEmails', mailErr, item.account.stageName); }
   });
-  props.setProperty(ACE_LOCK_WARNING_SENT_PROPERTY_, JSON.stringify(sent));
-  return 'ส่งอีเมลเตือน ' + count + ' ฉบับ จากบัญชีที่ใกล้ครบกำหนด ' + near.length + ' บัญชี';
+  try {
+    props.setProperty(ACE_LOCK_WARNING_SENT_PROPERTY_, JSON.stringify(aceCompactLockWarningSent_(sent, now)));
+  } catch (propErr) { aceRecordError_('TRIGGER', 'runAceLockWarningEmails.saveSent', propErr, ''); }
+  if (skippedForQuota) aceRecordError_('TRIGGER', 'runAceLockWarningEmails', 'โควตาอีเมลวันนี้ใกล้หมด ข้ามการเตือน ' + skippedForQuota + ' บัญชี (จะส่งในรอบถัดไป)', '');
+  return 'ส่งอีเมลเตือน ' + count + ' ฉบับ จากบัญชีที่ใกล้ครบกำหนด ' + near.length + ' บัญชี' + (skippedForQuota ? ' (ข้าม ' + skippedForQuota + ' บัญชีเพราะโควตาอีเมล)' : '');
+}
+
+var ACE_MAIL_QUOTA_RESERVE_ = 10;
+var ACE_LOCK_WARNING_SENT_MAX_ = 100;
+
+/** คีย์สั้นของบัญชี (ค่าใน Script Properties จำกัด 9 KB ต่อรายการ) */
+function aceLockWarningSentKey_(accountKey) {
+  return aceHash53_(String(accountKey));
+}
+
+/**
+ * เก็บเฉพาะรายการที่วันระงับยังมาไม่ถึง และไม่เกิน 100 รายการล่าสุด
+ * เดิมเก็บ 7 วันด้วยคีย์ยาว ถ้ามีหลายสิบบัญชีจะเกิน 9 KB แล้วบันทึกไม่ได้
+ * ทำให้ trigger ล้มและส่งอีเมลเตือนซ้ำทุกวัน
+ */
+function aceCompactLockWarningSent_(sent, now) {
+  var entries = Object.keys(sent || {}).map(function(k) { return [k, sent[k], new Date(sent[k]).getTime()]; })
+    .filter(function(e) { return !isNaN(e[2]) && e[2] > now.getTime() - 86400000; })
+    .sort(function(a, b) { return b[2] - a[2]; })
+    .slice(0, ACE_LOCK_WARNING_SENT_MAX_);
+  var out = {};
+  entries.forEach(function(e) { out[e[0].length > 16 ? aceLockWarningSentKey_(e[0]) : e[0]] = e[1]; });
+  return out;
 }
 
 /** สำหรับแอดมิน: ดูว่าใครใกล้ถูกล็อกบ้าง */
@@ -586,7 +636,7 @@ function getAccountsNearLockForAdmin(sessionToken, ipAddress) {
     var auth = requireAdminView_(sessionToken, ipAddress, 'accessControl');
     if (!auth.success) return auth;
     var policy = getInactiveBlockPolicy_();
-    var near = aceFindAccountsNearLock_(aceReadRoster_(), loginTrackingReadMap_(getOrCreateLoginTrackingSheet_()).map, policy, new Date());
+    var near = aceFindAccountsNearLock_(aceReadRoster_(), loginTrackingReadMap_(getOrCreateLoginTrackingSheet_(), true).map, policy, new Date());
     if (auth.policy && auth.policy.custom) near = near.filter(function(n) { return adminTeamAllowed_(auth.policy, n.account.team); });
     var profiles = aceReadProfiles_();
     return { success: true, enabled: !!(policy.enabled || policy.autoBlockEnabled), warningDays: Math.max(1, Number(policy.warningDays) || 0), list: near.map(function(n) {

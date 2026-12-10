@@ -214,7 +214,7 @@ function getCurrentTeamNameMap_(spreadsheet, forceRead) {
   try {
     var ss = spreadsheet || SpreadsheetApp.getActiveSpreadsheet();
     var sheet = ss.getSheetByName('Team Data') || ss.getSheetByName('team data');
-    var values = sheet && sheet.getLastRow() >= 1 ? (getCachedSheetValues_(sheet, 'team_profile_map', 30, 30, true) || []) : [];
+    var values = sheet && sheet.getLastRow() >= 1 ? (getCachedSheetValues_(sheet, 'team_profile_map', 30, 300, true) || []) : [];
     var headerRow = -1, statusIndex = -1;
     for (var r = 0; r < Math.min(values.length, 5); r++) {
       var row = values[r] || [];
@@ -262,7 +262,7 @@ function getTeamStatusOverrides_() {
     var ss = aceOpenSpreadsheet_('teamStatus');
     var sheet = ss.getSheetByName(ACE_TEAM_STATUS_SHEET_NAME_);
     if (!sheet || sheet.getLastRow() < 2) return null;
-    var rows = getCachedSheetValues_(sheet, 'team_status_overrides', 4, 30, true) || [];
+    var rows = getCachedSheetValues_(sheet, 'team_status_overrides', 4, 120, true) || [];
     if (rows.length < 2) return null;
     var header = (rows[0] || []).map(function(value) {
       return cleanStr_(value).toUpperCase().replace(/[\s_-]+/g, '');
@@ -328,7 +328,7 @@ function getCurrentVjRosterMap_(spreadsheet, currentTeamMap) {
   var ss = spreadsheet || SpreadsheetApp.getActiveSpreadsheet();
   var sheet = ss.getSheetByName('vj mc all') || ss.getSheetByName('VJ MC ALL') || ss.getSheetByName('vj_mc_all');
   if (!sheet) return null;
-  var rows = getCachedSheetValues_(sheet, 'vj_roster', 13, 30);
+  var rows = getCachedSheetValues_(sheet, 'vj_roster', 13, 120);
   if (!rows || rows.length < 2) return null;
   var headerRow = -1, bestScore = 0;
   for (var hr = 0; hr < Math.min(rows.length, 5); hr++) {
@@ -372,7 +372,7 @@ function getVJEmploymentStatusMap_(spreadsheet) {
   var ss = spreadsheet || SpreadsheetApp.getActiveSpreadsheet();
   var sheet = ss.getSheetByName('vj mc all') || ss.getSheetByName('VJ MC ALL') || ss.getSheetByName('vj_mc_all');
   if (!sheet) return Object.create(null);
-  var rows = getCachedSheetValues_(sheet, 'vj_roster', 13, 30);
+  var rows = getCachedSheetValues_(sheet, 'vj_roster', 13, 120);
   if (!rows || rows.length < 2) return Object.create(null);
   var headerRow = -1, bestScore = 0;
   for (var hr = 0; hr < Math.min(rows.length, 5); hr++) {
@@ -404,7 +404,7 @@ function getVjRosterCounts_(spreadsheet, permissionPolicy) {
   var currentTeams = getCurrentTeamNameMap_(ss);
   var sheet = ss.getSheetByName('vj mc all') || ss.getSheetByName('VJ MC ALL') || ss.getSheetByName('vj_mc_all');
   if (!sheet) return { currentVjCount: 0, allVjCount: 0, employeeCount: 0 };
-  var rows = getCachedSheetValues_(sheet, 'vj_roster', 13, 30);
+  var rows = getCachedSheetValues_(sheet, 'vj_roster', 13, 120);
   if (!rows || rows.length < 2) return { currentVjCount: 0, allVjCount: 0, employeeCount: 0 };
 
   var headerRow = -1, bestScore = 0;
@@ -480,85 +480,7 @@ function isResignedVjName_(name, statusMap) {
   return !!key && isResignedStatus_((statusMap || getVJEmploymentStatusMap_())[key]);
 }
 
-// Short-lived cache for read-heavy sheets that contain no credentials. The
-// dimensions in the key invalidate appended rows; edits are refreshed by TTL.
-function getCachedSheetValues_(sheet, cacheGroup, maxColumns, ttlSeconds, displayValues) {
-  if (!sheet) return [];
-  var lastRow = sheet.getLastRow();
-  var lastColumn = Math.min(sheet.getLastColumn(), Number(maxColumns) || sheet.getLastColumn());
-  if (!lastRow || !lastColumn) return [];
-  var parent = sheet.getParent ? sheet.getParent() : SpreadsheetApp.getActiveSpreadsheet();
-  var key = ['ACE_READ_V3', parent ? parent.getId() : 'active', cacheGroup, displayValues ? 'display' : 'raw', lastRow, lastColumn].join('_').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 240);
-  var cache = CacheService.getScriptCache();
-  var chunkRows = 60;
-  var chunkCount = Math.ceil(lastRow / chunkRows);
-  var ttl = Math.min(Math.max(Number(ttlSeconds) || 20, 5), 60);
-  var parseCached = function(serialized) {
-    return JSON.parse(serialized, function(k, value) {
-      return value && typeof value === 'object' && Object.prototype.hasOwnProperty.call(value, '__aceDateMillis') ? new Date(value.__aceDateMillis) : value;
-    });
-  };
-  var serializeRows = function(rows) {
-    return JSON.stringify(rows.map(function(row) { return row.map(function(value) { return value instanceof Date ? { __aceDateMillis: value.getTime() } : value; }); }));
-  };
-  try {
-    var cached = cache.get(key);
-    if (cached) return parseCached(cached);
-    // Large sheets exceed a single Apps Script Cache entry. Read cached row
-    // chunks in one batch so repeat dashboard/chat requests avoid Sheet reads.
-    var chunkKeys = [];
-    for (var chunkIndex = 0; chunkIndex < chunkCount; chunkIndex++) chunkKeys.push(key + '_c' + chunkIndex);
-    var cachedChunks = cache.getAll(chunkKeys);
-    var allChunksFound = chunkKeys.every(function(chunkKey) { return !!cachedChunks[chunkKey]; });
-    if (allChunksFound) {
-      var combined = [];
-      chunkKeys.forEach(function(chunkKey) { combined = combined.concat(parseCached(cachedChunks[chunkKey])); });
-      return combined;
-    }
-  } catch (ignore) {}
-  var range = sheet.getRange(1, 1, lastRow, lastColumn);
-  var values = displayValues ? range.getDisplayValues() : range.getValues();
-  try {
-    var cacheValues = values;
-    if (cacheGroup === 'vj_roster') {
-      // PIN/password columns are needed only during direct authentication reads.
-      // Remove them from shared cache entries used by dashboards and pickers.
-      cacheValues = values.map(function(row) { return row.slice(); });
-      var secretColumns = Object.create(null);
-      for (var scanRow = 0; scanRow < Math.min(5, cacheValues.length); scanRow++) {
-        cacheValues[scanRow].forEach(function(cell, column) {
-          var header = cleanStr_(cell).toUpperCase().replace(/[\s_-]+/g, '');
-          if (/^(PASSWORD|PASSCODE|PIN|รหัสผ่าน)$/.test(header)) secretColumns[column] = true;
-        });
-      }
-      Object.keys(secretColumns).forEach(function(column) {
-        for (var dataRow = 0; dataRow < cacheValues.length; dataRow++) cacheValues[dataRow][Number(column)] = '';
-      });
-    }
-    var serialized = serializeRows(cacheValues);
-    if (serialized && Utilities.newBlob(serialized, 'application/json').getBytes().length < 90000) {
-      cache.put(key, serialized, ttl);
-    } else {
-      var chunkEntries = {};
-      for (var rowStart = 0, cacheChunkIndex = 0; rowStart < cacheValues.length; rowStart += chunkRows, cacheChunkIndex++) {
-        var chunkText = serializeRows(cacheValues.slice(rowStart, rowStart + chunkRows));
-        if (chunkText && Utilities.newBlob(chunkText, 'application/json').getBytes().length < 90000) chunkEntries[key + '_c' + cacheChunkIndex] = chunkText;
-      }
-      if (Object.keys(chunkEntries).length) cache.putAll(chunkEntries, ttl);
-    }
-  } catch (ignore) {}
-  return values;
-}
-
-function invalidateCachedSheetValues_(sheet, cacheGroup, maxColumns, displayValues) {
-  if (!sheet) return;
-  var lastRow=sheet.getLastRow(), lastColumn=Math.min(sheet.getLastColumn(),Number(maxColumns)||sheet.getLastColumn());
-  if(!lastRow||!lastColumn)return;
-  var parent=sheet.getParent?sheet.getParent():SpreadsheetApp.getActiveSpreadsheet();
-  var key=['ACE_READ_V3',parent?parent.getId():'active',cacheGroup,displayValues?'display':'raw',lastRow,lastColumn].join('_').replace(/[^A-Za-z0-9_-]/g,'_').slice(0,240);
-  var keys=[key];for(var i=0;i<Math.ceil(lastRow/60);i++)keys.push(key+'_c'+i);
-  try{CacheService.getScriptCache().removeAll(keys);}catch(ignore){}
-}
+// getCachedSheetValues_ / invalidateCachedSheetValues_ live in 16-data-cache.gs.
 
 function safeSheetText_(value) {
   var text = cleanStr_(value);
@@ -618,8 +540,8 @@ function getLoginTrackingSettings_() { return getInactiveBlockPolicy_(); }
 
 function invalidateLoginTrackingCache_() {
   var cache = CacheService.getScriptCache();
-  cache.remove(ACE_LOGIN_TRACKING_CACHE_KEY_);
-  cache.remove('ACE_LOGIN_ROSTER_V2');
+  cache.removeAll([ACE_LOGIN_TRACKING_CACHE_KEY_, 'ACE_LOGIN_ROSTER_V2']);
+  aceTouchSheetByName_(ACE_LOGIN_TRACKING_SHEET_);
 }
 
 function loginTrackingAccountKey_(employeeId, stageName, team) {
@@ -636,8 +558,9 @@ function getOrCreateLoginTrackingSheet_() {
     sheet=ss.insertSheet(ACE_LOGIN_TRACKING_SHEET_);
     sheet.getRange(1,1,1,ACE_LOGIN_TRACKING_HEADERS_.length).setValues([ACE_LOGIN_TRACKING_HEADERS_]).setFontWeight('bold');sheet.setFrozenRows(1);
   }
-  if(sheet.getLastRow()===0){sheet.getRange(1,1,1,ACE_LOGIN_TRACKING_HEADERS_.length).setValues([ACE_LOGIN_TRACKING_HEADERS_]).setFontWeight('bold');sheet.setFrozenRows(1);}
-  if(sheet.getLastRow()===1){
+  var trackingRows=sheet.getLastRow();
+  if(trackingRows===0){sheet.getRange(1,1,1,ACE_LOGIN_TRACKING_HEADERS_.length).setValues([ACE_LOGIN_TRACKING_HEADERS_]).setFontWeight('bold');sheet.setFrozenRows(1);trackingRows=1;}
+  if(trackingRows===1){
     var old=ss.getSheetByName('ACE_Login_Tracking');
     if(old&&old.getLastRow()>1){
       var oldRows=old.getRange(2,1,old.getLastRow()-1,Math.min(13,old.getLastColumn())).getValues();
@@ -670,8 +593,18 @@ function loginTrackingComputeState_(account,row,p,now){
   result.status=status;result.reason=reason;result.storedStatus=stored;return result;
 }
 
-function loginTrackingReadMap_(sheet) {
-  var rows = sheet && sheet.getLastRow() > 1 ? sheet.getRange(2, 1, sheet.getLastRow() - 1, ACE_LOGIN_TRACKING_HEADERS_.length).getValues() : [];
+function loginTrackingReadMap_(sheet, useCache) {
+  var rows;
+  if (useCache) {
+    // อ่านผ่านแคช (ใช้ตอนตรวจสถานะทุกคำขอของ VJ) แล้วเติมคอลัมน์ให้ครบเหมือนอ่านสด
+    rows = sheet ? getCachedSheetValues_(sheet, 'login_tracking', ACE_LOGIN_TRACKING_HEADERS_.length, 300).slice(1).map(function(row) {
+      while (row.length < ACE_LOGIN_TRACKING_HEADERS_.length) row.push('');
+      return row;
+    }) : [];
+  } else {
+    var trackingLastRow = sheet ? sheet.getLastRow() : 0;
+    rows = trackingLastRow > 1 ? sheet.getRange(2, 1, trackingLastRow - 1, ACE_LOGIN_TRACKING_HEADERS_.length).getValues() : [];
+  }
   var map = Object.create(null), rowNumbers = Object.create(null);
   rows.forEach(function(row, i) { var key=cleanStr_(row[0]); if(key){map[key]=row;rowNumbers[key]=i+2;} });
   return { rows: rows, map: map, rowNumbers: rowNumbers };
@@ -716,7 +649,18 @@ function loginTrackingNextReset_(anchor, policy) {
 }
 
 function loginTrackingEvaluate_(account, shouldBlock) {
-  var policy=getInactiveBlockPolicy_(),sheet=getOrCreateLoginTrackingSheet_(),all=loginTrackingReadMap_(sheet),key=loginTrackingAccountKey_(account&&account.employeeId,account&&account.stageName,account&&account.team),rn=all.rowNumbers[key],row=rn?all.map[key]:new Array(ACE_LOGIN_TRACKING_HEADERS_.length).fill(''),now=new Date();
+  // อ่านผ่านแคชก่อน: ส่วนใหญ่สถานะไม่เปลี่ยนและไม่ต้องเขียนชีต
+  var cachedPolicy=getInactiveBlockPolicy_(),cachedSheet=getOrCreateLoginTrackingSheet_(),cachedAll=loginTrackingReadMap_(cachedSheet,true);
+  var cachedKey=loginTrackingAccountKey_(account&&account.employeeId,account&&account.stageName,account&&account.team),cachedRn=cachedAll.rowNumbers[cachedKey];
+  var cachedResult=loginTrackingComputeState_(account,cachedRn?cachedAll.map[cachedKey]:new Array(ACE_LOGIN_TRACKING_HEADERS_.length).fill(''),cachedPolicy,new Date());
+  var needsWrite=shouldBlock&&((!cachedRn&&cachedResult.status!=='ACTIVE')||(cachedRn&&cachedResult.status!==cachedResult.storedStatus));
+  if(!needsWrite)return cachedResult;
+  // ต้องเขียน: อ่านชีตสดเพื่อให้เลขแถวถูกต้อง แล้วคำนวณใหม่
+  return loginTrackingEvaluateFresh_(account, shouldBlock, cachedPolicy, cachedSheet);
+}
+
+function loginTrackingEvaluateFresh_(account, shouldBlock, knownPolicy, knownSheet) {
+  var policy=knownPolicy||getInactiveBlockPolicy_(),sheet=knownSheet||getOrCreateLoginTrackingSheet_(),all=loginTrackingReadMap_(sheet,false),key=loginTrackingAccountKey_(account&&account.employeeId,account&&account.stageName,account&&account.team),rn=all.rowNumbers[key],row=rn?all.map[key]:new Array(ACE_LOGIN_TRACKING_HEADERS_.length).fill(''),now=new Date();
   var result=loginTrackingComputeState_(account,row,policy,now);
   if (!rn && shouldBlock && result.status !== 'ACTIVE') {
     row[0]=key;row[1]=cleanStr_(account.employeeId);row[2]=cleanStr_(account.stageName);row[3]=cleanStr_(account.fullName);row[4]=cleanStr_(account.team);row[5]=cleanStr_(account.role);
@@ -805,6 +749,7 @@ function getLoginTrackingForAdmin(sessionToken, ipAddress) {
   // Persist status transitions in contiguous batches after all in-memory evaluation.
   updates.sort(function(a,b){return a.index-b.index;});
   for(var ui=0;ui<updates.length;){var start=ui,end=ui+1;while(end<updates.length&&updates[end].index===updates[end-1].index+1)end++;var batch=updates.slice(start,end).map(function(u){return u.row;});tracking.getRange(updates[start].index+2,1,batch.length,ACE_LOGIN_TRACKING_HEADERS_.length).setValues(batch);ui=end;}
+  if(newRows.length||updates.length)aceTouchSheet_(tracking);
   var summary = { total:0,active:0,warning:0,blocked:0,disabled:0,scheduled:0 }, alerts=[];
   list.forEach(function(item){summary.total++;if(item.status==='AUTO_BLOCKED'||item.status==='MANUAL_BLOCKED')summary.blocked++;else if(item.status==='TEAM_DISABLED')summary.disabled++;else if(item.status==='SCHEDULED_OFF')summary.scheduled++;else if(item.warning)summary.warning++;else summary.active++;
     if(item.warning)alerts.push({type:'WARNING',stageName:item.stageName,employeeId:item.employeeId,team:item.team,nextResetAt:item.nextResetAt,message:'ใกล้ครบกำหนดตรวจสอบการไม่เข้าใช้งาน'});

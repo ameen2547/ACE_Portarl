@@ -379,7 +379,7 @@
         try {
           if (currentSessionToken && aceTeam_.profileLoadedFor !== currentSessionToken) {
             aceTeam_.profileLoadedFor = currentSessionToken;
-            if (hasAppsScriptBridge()) google.script.run.withSuccessHandler(function(p) { if (p && p.success) { aceTeam_.profile = p; aceApplyProfileOverlay_(p.profile); } }).withFailureHandler(function() {}).getMyProfile(currentSessionToken, clientIpAddress);
+            if (hasAppsScriptBridge()) aceCall_('getMyProfile', [currentSessionToken, clientIpAddress], function(p) { if (p && p.success) { aceTeam_.profile = p; aceApplyProfileOverlay_(p.profile); } });
           } else if (aceTeam_.profile) aceApplyProfileOverlay_(aceTeam_.profile.profile);
         } catch (error) { aceReportError_('client', 'renderVJDashboard.profile', error && error.message, ''); }
         return result;

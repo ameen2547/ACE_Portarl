@@ -158,7 +158,7 @@ function getAssistantHistoricalData(sessionToken, ipAddress) {
     var sharedContext = {
       spreadsheet: ss,
       availableMonths: monthNames,
-      kpiValues: kpiSheet ? getCachedSheetValues_(kpiSheet, 'kpi_targets', 1000, 30) : null,
+      kpiValues: kpiSheet ? getCachedSheetValues_(kpiSheet, 'kpi_targets', 1000, 120) : null,
       vjProfileMap: null
     };
     var monthSummaries = [], vjMap = Object.create(null), teamMap = Object.create(null);
@@ -335,7 +335,7 @@ function getTikTokVjDirectory(sessionToken, ipAddress, searchText, teamFilter, r
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var sheet = ss.getSheetByName('vj mc all') || ss.getSheetByName('VJ MC ALL') || ss.getSheetByName('vj_mc_all');
     if (!sheet || sheet.getLastRow() < 2) return { success: true, rows: [], total: 0, teams: [], roles: [] };
-    var values = getCachedSheetValues_(sheet, 'vj_roster', 14, 30, true);
+    var values = getCachedSheetValues_(sheet, 'vj_roster', 14, 120, true);
     var head = values[0] || [], idx = { name: 0, stage: 1, team: 2, role: 3, handle: 7, status: 12, employeeId: 13 };
     head.forEach(function(cell, i) {
       var h = cleanStr_(cell).toUpperCase().replace(/[\s_-]+/g, '');

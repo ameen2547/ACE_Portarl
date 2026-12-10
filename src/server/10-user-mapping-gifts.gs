@@ -475,7 +475,7 @@ function getUserMappingData(userName, userType, sessionToken, ipAddress, history
       if (vjSheet && vjSheet.getLastRow() > 0 && vjSheet.getLastColumn() > 0) {
         var vjLastRow = vjSheet.getLastRow();
         var vjLastColumn = vjSheet.getLastColumn();
-        var cachedVjRows = getCachedSheetValues_(vjSheet, 'vj_roster', 13, 30, false);
+        var cachedVjRows = getCachedSheetValues_(vjSheet, 'vj_roster', 13, 120, false);
         var hRow = cachedVjRows[0] || [];
         // VJ TikTok IDs are stored in column H of `vj mc all`.
         var stageIdx = 1, tiktokIdx = 7;
