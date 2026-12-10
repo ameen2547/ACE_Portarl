@@ -4,16 +4,16 @@
 
 function getOrCreateAnnouncementSheets_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var annSheet = ss.getSheetByName('Announcements');
+  var annSheet = aceSheetByName_(ss, 'Announcements');
   if (!annSheet) {
-    annSheet = ss.insertSheet('Announcements');
+    annSheet = aceInsertSheet_(ss, 'Announcements');
     annSheet.appendRow(['ID', 'Timestamp', 'Month_Year', 'Title', 'Content', 'Image_Url', 'Is_Important', 'Require_Ack', 'Created_By', 'Status']);
     annSheet.getRange(1, 1, 1, 10).setFontWeight('bold').setBackground('#e2e8f0');
     annSheet.setFrozenRows(1);
   }
-  var readSheet = ss.getSheetByName('Announcement_Reads');
+  var readSheet = aceSheetByName_(ss, 'Announcement_Reads');
   if (!readSheet) {
-    readSheet = ss.insertSheet('Announcement_Reads');
+    readSheet = aceInsertSheet_(ss, 'Announcement_Reads');
     readSheet.appendRow(['ID', 'Announcement_ID', 'User_Name', 'User_Type', 'Read_Timestamp', 'Acknowledged', 'Month_Year']);
     readSheet.getRange(1, 1, 1, 7).setFontWeight('bold').setBackground('#e2e8f0');
     readSheet.setFrozenRows(1);
@@ -23,7 +23,7 @@ function getOrCreateAnnouncementSheets_() {
 
 function getAnnouncementSchedule_(announcementId, allProperties) {
   try {
-    var properties = allProperties || PropertiesService.getScriptProperties().getProperties();
+    var properties = allProperties || aceScriptProps_().getProperties();
     var raw = properties['ACE_ANN_SCHEDULE_' + announcementId];
     return raw ? JSON.parse(raw) : {};
   } catch (err) {
@@ -96,7 +96,7 @@ function createAnnouncement(data, adminName, ipAddress, deviceInfo, sessionToken
     ]);
     aceTouchSheet_(sheets.annSheet);
     if (startsAt || endsAt) {
-      PropertiesService.getScriptProperties().setProperty('ACE_ANN_SCHEDULE_' + id, JSON.stringify({
+      aceScriptProps_().setProperty('ACE_ANN_SCHEDULE_' + id, JSON.stringify({
         startsAt: startsAt ? startsAt.getTime() : 0,
         endsAt: endsAt ? endsAt.getTime() : 0
       }));
@@ -131,7 +131,7 @@ function getActiveAnnouncements_(userName, userType) {
 
     var list = [];
     var now = new Date();
-    var scheduleProperties = PropertiesService.getScriptProperties().getProperties();
+    var scheduleProperties = aceScriptProps_().getProperties();
     for (var i = annData.length - 1; i >= 1; i--) {
       var row = annData[i];
       if (cleanStr_(row[9]) !== 'ACTIVE') continue;
@@ -235,7 +235,7 @@ function getAnnouncementStats_() {
 
     var stats = [];
     var totalViews = 0;
-    var scheduleProperties = PropertiesService.getScriptProperties().getProperties();
+    var scheduleProperties = aceScriptProps_().getProperties();
 
     for (var i = annData.length - 1; i >= 1; i--) {
       var row = annData[i];

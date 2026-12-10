@@ -5,9 +5,9 @@
 function getOrCreateAccessControlSheet_() {
   // Preserve any existing sheet schema. New sheets use the current eight-column layout.
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var sheet = ss.getSheetByName('Access_Control');
+  var sheet = aceSheetByName_(ss, 'Access_Control');
   if (!sheet) {
-    sheet = ss.insertSheet('Access_Control');
+    sheet = aceInsertSheet_(ss, 'Access_Control');
     sheet.appendRow(['ID', 'Type', 'Target', 'Team', 'Status', 'Reason', 'Updated_By', 'Updated_At']);
     sheet.getRange(1, 1, 1, 8).setFontWeight('bold').setBackground('#fee2e2');
     sheet.setFrozenRows(1);
@@ -122,8 +122,8 @@ function updateAccessRulesBatch(items, status, reason, adminName, ipAddress, dev
 
 function appendSystemLogRows_(rows) {
   if (!Array.isArray(rows)||!rows.length) return;
-  var ss=SpreadsheetApp.getActiveSpreadsheet(), sheet=ss.getSheetByName('Logs')||ss.getSheetByName('LOGS')||ss.getSheetByName('logs');
-  if(!sheet){sheet=ss.insertSheet('Logs');sheet.getRange(1,1,1,8).setValues([['Timestamp','User Type','User Name','Action','Details','IP Address','Device Info','Month_Year']]);sheet.getRange(1,1,1,8).setFontWeight('bold').setBackground('#f3f4f6');}
+  var ss=SpreadsheetApp.getActiveSpreadsheet(), sheet=aceSheetByName_(ss, 'Logs')||aceSheetByName_(ss, 'LOGS')||aceSheetByName_(ss, 'logs');
+  if(!sheet){sheet=aceInsertSheet_(ss, 'Logs');sheet.getRange(1,1,1,8).setValues([['Timestamp','User Type','User Name','Action','Details','IP Address','Device Info','Month_Year']]);sheet.getRange(1,1,1,8).setFontWeight('bold').setBackground('#f3f4f6');}
   sheet.getRange(sheet.getLastRow()+1,1,rows.length,8).setValues(rows);
 }
 
@@ -204,7 +204,7 @@ function getKPIMap_(selectedMonth, spreadsheet, dataOverride) {
   var kpiMap = {};
   try {
     var ss = spreadsheet || SpreadsheetApp.getActiveSpreadsheet();
-    var sheet = ss.getSheetByName('KPI_Targets') || ss.getSheetByName('kpi_targets') || ss.getSheetByName('KPI Targets');
+    var sheet = aceSheetByName_(ss, 'KPI_Targets') || aceSheetByName_(ss, 'kpi_targets') || aceSheetByName_(ss, 'KPI Targets');
     if (!sheet) return kpiMap;
 
     var data = dataOverride || getCachedSheetValues_(sheet, 'kpi_targets', 1000, 120);

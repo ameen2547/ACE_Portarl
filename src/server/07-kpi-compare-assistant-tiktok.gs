@@ -154,7 +154,7 @@ function getAssistantHistoricalData(sessionToken, ipAddress) {
     if (adminAssistantAuth && !adminAssistantAuth.success) return adminAssistantAuth;
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var monthNames = getAvailableMonths_(ss).slice().sort(function(a, b) { return getMonthSheetSortValue_(a) - getMonthSheetSortValue_(b); });
-    var kpiSheet = ss.getSheetByName('KPI_Targets') || ss.getSheetByName('kpi_targets') || ss.getSheetByName('KPI Targets');
+    var kpiSheet = aceSheetByName_(ss, 'KPI_Targets') || aceSheetByName_(ss, 'kpi_targets') || aceSheetByName_(ss, 'KPI Targets');
     var sharedContext = {
       spreadsheet: ss,
       availableMonths: monthNames,
@@ -305,7 +305,7 @@ var ACE_ASSISTANT_GEMINI_KEY_ = 'ACE_ASSISTANT_GEMINI_API_KEY';
 function getAssistantAIStatus(sessionToken, ipAddress) {
   var auth = requireSuperAdminSession_(sessionToken, ipAddress);
   if (!auth.success) return { success: false, message: auth.message || 'ไม่มีสิทธิ์เข้าถึง' };
-  return { success: true, configured: !!PropertiesService.getScriptProperties().getProperty(ACE_ASSISTANT_GEMINI_KEY_), model: 'gemini-3.8-flash' };
+  return { success: true, configured: !!aceScriptProps_().getProperty(ACE_ASSISTANT_GEMINI_KEY_), model: 'gemini-3.8-flash' };
 }
 
 function setAssistantGeminiApiKey(apiKey, sessionToken, ipAddress) {
@@ -313,7 +313,7 @@ function setAssistantGeminiApiKey(apiKey, sessionToken, ipAddress) {
   if (!auth.success) return { success: false, message: auth.message || 'ไม่มีสิทธิ์เข้าถึง' };
   var key = cleanStr_(apiKey);
   if (!key || key.length < 20 || key.length > 300 || /\s/.test(key)) return { success: false, message: 'รูปแบบ API key ไม่ถูกต้อง' };
-  PropertiesService.getScriptProperties().setProperty(ACE_ASSISTANT_GEMINI_KEY_, key);
+  aceScriptProps_().setProperty(ACE_ASSISTANT_GEMINI_KEY_, key);
   writeLog_('ADMIN', auth.session.userName, 'ASSISTANT_AI_CONFIGURED', 'ตั้งค่า Gemini API key ของผู้ช่วย', ipAddress, '-');
   return { success: true, configured: true, message: 'บันทึกการเชื่อมต่อ Gemini แล้ว' };
 }
@@ -321,7 +321,7 @@ function setAssistantGeminiApiKey(apiKey, sessionToken, ipAddress) {
 function removeAssistantGeminiApiKey(sessionToken, ipAddress) {
   var auth = requireSuperAdminSession_(sessionToken, ipAddress);
   if (!auth.success) return { success: false, message: auth.message || 'ไม่มีสิทธิ์เข้าถึง' };
-  PropertiesService.getScriptProperties().deleteProperty(ACE_ASSISTANT_GEMINI_KEY_);
+  aceScriptProps_().deleteProperty(ACE_ASSISTANT_GEMINI_KEY_);
   writeLog_('ADMIN', auth.session.userName, 'ASSISTANT_AI_DISABLED', 'ปิดการเชื่อมต่อ Gemini ของผู้ช่วย', ipAddress, '-');
   return { success: true, configured: false, message: 'ปิดการเชื่อมต่อ Gemini แล้ว' };
 }
@@ -333,7 +333,7 @@ function getTikTokVjDirectory(sessionToken, ipAddress, searchText, teamFilter, r
   if (!auth.success) return { success: false, message: auth.message || 'ไม่มีสิทธิ์เข้าถึง', rows: [] };
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var sheet = ss.getSheetByName('vj mc all') || ss.getSheetByName('VJ MC ALL') || ss.getSheetByName('vj_mc_all');
+    var sheet = aceSheetByName_(ss, 'vj mc all') || aceSheetByName_(ss, 'VJ MC ALL') || aceSheetByName_(ss, 'vj_mc_all');
     if (!sheet || sheet.getLastRow() < 2) return { success: true, rows: [], total: 0, teams: [], roles: [] };
     var values = getCachedSheetValues_(sheet, 'vj_roster', 14, 120, true);
     var head = values[0] || [], idx = { name: 0, stage: 1, team: 2, role: 3, handle: 7, status: 12, employeeId: 13 };
@@ -483,7 +483,7 @@ function getTikTokLiveSnapshot_(handle) {
 
 /** Delete legacy EulerStream secrets; runs from the daily cleanup trigger. Private so web clients cannot call it. */
 function removeLegacyEulerStreamCredentials_() {
-  var props = PropertiesService.getScriptProperties();
+  var props = aceScriptProps_();
   props.deleteProperty('ACE_EULERSTREAM_API_KEY');
   props.deleteProperty('ACE_EULERSTREAM_ACCOUNT_ID');
   return 'ลบข้อมูลเชื่อมต่อเดิมแล้ว';
@@ -566,10 +566,10 @@ function saveAssistantChatExchange(sessionToken, ipAddress, question, answer, ca
   if (!lock.tryLock(3000)) return { success: false, message: 'บันทึกประวัติแชทไม่สำเร็จชั่วคราว' };
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var sheet = ss.getSheetByName(ACE_ASSISTANT_CHAT_SHEET_);
+    var sheet = aceSheetByName_(ss, ACE_ASSISTANT_CHAT_SHEET_);
     var headers = ['Timestamp', 'Conversation_ID', 'User_Type', 'User_Name', 'Speaker', 'Message', 'Category', 'Outcome', 'Source'];
     if (!sheet) {
-      sheet = ss.insertSheet(ACE_ASSISTANT_CHAT_SHEET_);
+      sheet = aceInsertSheet_(ss, ACE_ASSISTANT_CHAT_SHEET_);
       sheet.getRange(1, 1, 1, headers.length).setValues([headers]);
       sheet.setFrozenRows(1);
     }
@@ -594,7 +594,7 @@ function getAssistantChatLogs(sessionToken, ipAddress, limit) {
   var auth = requireSuperAdminSession_(sessionToken, ipAddress);
   if (!auth.success) return { success: false, message: auth.message || 'ไม่มีสิทธิ์เข้าถึง', rows: [] };
   try {
-    var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ACE_ASSISTANT_CHAT_SHEET_);
+    var sheet = aceSheetByName_(SpreadsheetApp.getActiveSpreadsheet(), ACE_ASSISTANT_CHAT_SHEET_);
     if (!sheet || sheet.getLastRow() < 2) return { success: true, rows: [] };
     var count = Math.min(Math.max(Number(limit) || 100, 1), 200, sheet.getLastRow() - 1);
     var start = sheet.getLastRow() - count + 1;
@@ -616,7 +616,7 @@ function askAssistantWithGemini(question, recentHistory, sessionToken, ipAddress
   if (containsAssistantSensitiveInput_(question)) {
     return { success: false, code: 'SENSITIVE_INPUT', message: 'เพื่อความปลอดภัย คำถามที่มีค่ารหัสผ่านหรือ secret จะไม่ถูกส่งไปยัง AI' };
   }
-  var apiKey = PropertiesService.getScriptProperties().getProperty(ACE_ASSISTANT_GEMINI_KEY_);
+  var apiKey = aceScriptProps_().getProperty(ACE_ASSISTANT_GEMINI_KEY_);
   if (!apiKey) return { success: false, code: 'AI_NOT_CONFIGURED', message: 'ยังไม่ได้ตั้งค่า Gemini API key' };
   try {
     var history = getAssistantHistoricalData(sessionToken, ipAddress);
@@ -677,9 +677,9 @@ function askAssistantWithGemini(question, recentHistory, sessionToken, ipAddress
 
 function getOrCreateAssistantUsageSheet_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var sheet = ss.getSheetByName(ACE_ASSISTANT_USAGE_SHEET_);
+  var sheet = aceSheetByName_(ss, ACE_ASSISTANT_USAGE_SHEET_);
   if (!sheet) {
-    sheet = ss.insertSheet(ACE_ASSISTANT_USAGE_SHEET_);
+    sheet = aceInsertSheet_(ss, ACE_ASSISTANT_USAGE_SHEET_);
     sheet.getRange(1, 1, 1, ACE_ASSISTANT_USAGE_HEADERS_.length).setValues([ACE_ASSISTANT_USAGE_HEADERS_]);
     sheet.setFrozenRows(1);
   } else if (sheet.getLastColumn() < ACE_ASSISTANT_USAGE_HEADERS_.length) {
@@ -726,9 +726,9 @@ function recordAssistantFeedback(sessionToken, ipAddress, category, rating) {
   if (!lock.tryLock(3000)) return { success: false, message: 'บันทึกการประเมินไม่สำเร็จชั่วคราว' };
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var sheet = ss.getSheetByName(ACE_ASSISTANT_FEEDBACK_SHEET_);
+    var sheet = aceSheetByName_(ss, ACE_ASSISTANT_FEEDBACK_SHEET_);
     if (!sheet) {
-      sheet = ss.insertSheet(ACE_ASSISTANT_FEEDBACK_SHEET_);
+      sheet = aceInsertSheet_(ss, ACE_ASSISTANT_FEEDBACK_SHEET_);
       sheet.getRange(1, 1, 1, 5).setValues([['Timestamp', 'User_Type', 'User_Name', 'Category', 'Rating']]);
       sheet.setFrozenRows(1);
     }
@@ -747,7 +747,7 @@ function getAssistantUsageStats(sessionToken, ipAddress) {
   var auth = requireAdminView_(sessionToken, ipAddress, 'assistantSummary');
   if (!auth.success) return auth;
   try {
-    var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ACE_ASSISTANT_USAGE_SHEET_);
+    var sheet = aceSheetByName_(SpreadsheetApp.getActiveSpreadsheet(), ACE_ASSISTANT_USAGE_SHEET_);
     if (!sheet || sheet.getLastRow() < 2) return { success: true, totalEvents: 0, uniqueUsers: 0, topUsers: [], daily: [], categories: [], outcomes: { answered: 0, needs_data: 0 }, feedback: { helpful: 0, unhelpful: 0 } };
     var rowCount = sheet.getLastRow() - 1;
     var rows = sheet.getRange(2, 1, rowCount, Math.max(sheet.getLastColumn(), 4)).getValues();
@@ -775,7 +775,7 @@ function getAssistantUsageStats(sessionToken, ipAddress) {
     var daily = Object.keys(dayMap).sort().slice(-30).map(function(day) { return { date: day, count: dayMap[day] }; });
     var categories = Object.keys(categoryMap).map(function(category) { return { category: category, count: categoryMap[category] }; }).sort(function(a, b) { return b.count - a.count; });
     var feedback = { helpful: 0, unhelpful: 0 };
-    var feedbackSheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ACE_ASSISTANT_FEEDBACK_SHEET_);
+    var feedbackSheet = aceSheetByName_(SpreadsheetApp.getActiveSpreadsheet(), ACE_ASSISTANT_FEEDBACK_SHEET_);
     if (feedbackSheet && feedbackSheet.getLastRow() > 1) {
       feedbackSheet.getRange(2, 5, feedbackSheet.getLastRow() - 1, 1).getValues().forEach(function(row) {
         var rating = cleanStr_(row[0]).toLowerCase();

@@ -6,7 +6,7 @@ function getVJListForLogin_(spreadsheet) {
   try {
     // This is the bound ACE workbook. Keep the spreadsheet reference local to this request.
     var ss = spreadsheet || SpreadsheetApp.getActiveSpreadsheet();
-    var vjSheet = ss.getSheetByName('vj mc all') || ss.getSheetByName('VJ MC ALL') || ss.getSheetByName('vj_mc_all');
+    var vjSheet = aceSheetByName_(ss, 'vj mc all') || aceSheetByName_(ss, 'VJ MC ALL') || aceSheetByName_(ss, 'vj_mc_all');
     var vjList = [];
     if (!vjSheet) return { success: false, message: 'ไม่พบชีต vj mc all ในสเปรดชีตหลัก', vjList: [] };
     // Employee ID is stored in column N in the current roster; keep the read
@@ -66,7 +66,7 @@ function getTeamProfileManagementData(sessionToken, ipAddress) {
   if (!auth.success) return { success: false, message: auth.message, teams: [] };
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var sheet = ss.getSheetByName('Team Data') || ss.getSheetByName('team data');
+    var sheet = aceSheetByName_(ss, 'Team Data') || aceSheetByName_(ss, 'team data');
     if (!sheet || sheet.getLastRow() < 1 || sheet.getLastColumn() < 2) return { success: true, teams: [] };
     var values = getCachedSheetValues_(sheet, 'team_profile_map', 2, 300, true);
     var first = values[0] || [];
@@ -103,7 +103,7 @@ function updateTeamProfileData(payload, sessionToken, ipAddress, deviceInfo) {
     var allowedTikTokHandle = /^@?[A-Za-z0-9._]{2,24}$/;
     if (profileUrl.length > 2048 || (profileUrl && !allowedImageUrl.test(profileUrl) && !allowedTikTokProfileUrl.test(profileUrl) && !allowedTikTokHandle.test(profileUrl) && !/^[A-Za-z0-9_-]{20,}$/.test(profileUrl))) return { success: false, message: 'ใส่ TikTok ID/ลิงก์โปรไฟล์ หรือ URL รูปที่รองรับ' };
     var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var sheet = ss.getSheetByName('Team Data') || ss.getSheetByName('team data');
+    var sheet = aceSheetByName_(ss, 'Team Data') || aceSheetByName_(ss, 'team data');
     if (!sheet || rowNumber > sheet.getLastRow() || sheet.getLastColumn() < 2) return { success: false, message: 'ไม่พบทีมในชีต Team Data กรุณาโหลดรายการใหม่' };
     var headerPair = sheet.getRange(1, 1, 1, 2).getDisplayValues()[0] || [];
     var headerTeam = cleanStr_(headerPair[0]).toUpperCase().replace(/[\s_-]+/g, '');
@@ -128,7 +128,7 @@ function updateTeamProfileData(payload, sessionToken, ipAddress, deviceInfo) {
 function getAdminNames_(spreadsheet) {
   try {
     var ss = spreadsheet || SpreadsheetApp.getActiveSpreadsheet();
-    var adminSheet = ss.getSheetByName('Admins') || ss.getSheetByName('admins') || ss.getSheetByName('ADMINS');
+    var adminSheet = aceSheetByName_(ss, 'Admins') || aceSheetByName_(ss, 'admins') || aceSheetByName_(ss, 'ADMINS');
     var adminList = [];
     if (adminSheet) {
       var lastRow = adminSheet.getLastRow();
@@ -167,7 +167,7 @@ function getAdminNames_(spreadsheet) {
 /** Resolve Admin privilege from the existing Admins sheet without reading PINs by default. */
 function getAdminSecurityContext_(adminName, spreadsheet, includeCurrentPin) {
   var ss = spreadsheet || SpreadsheetApp.getActiveSpreadsheet();
-  var sheet = ss.getSheetByName('Admins') || ss.getSheetByName('admins') || ss.getSheetByName('ADMINS');
+  var sheet = aceSheetByName_(ss, 'Admins') || aceSheetByName_(ss, 'admins') || aceSheetByName_(ss, 'ADMINS');
   // อ่านทั้งชีตครั้งเดียวผ่านแคช (คอลัมน์ PIN ถูกตัดออกจากแคชแล้ว) แทนการอ่าน 4-5 ช่วงทุกคำขอ
   // ถ้าต้องตรวจ PIN ปัจจุบัน อ่านชีตสดเพื่อให้เลขแถวตรงแน่นอน
   var adminRows = !sheet ? [] : (includeCurrentPin
@@ -227,7 +227,7 @@ function resolveEmployeeIdForName_(accountName, spreadsheet) {
   var query = normalizeEmployeeMatchText_(accountName);
   if (!query) return '';
   var ss = spreadsheet || SpreadsheetApp.getActiveSpreadsheet();
-  var sheet = ss.getSheetByName('vj mc all') || ss.getSheetByName('VJ MC ALL') || ss.getSheetByName('vj_mc_all');
+  var sheet = aceSheetByName_(ss, 'vj mc all') || aceSheetByName_(ss, 'VJ MC ALL') || aceSheetByName_(ss, 'vj_mc_all');
   if (!sheet || sheet.getLastRow() < 2) return '';
   // Read display values so formatted IDs (including leading zeroes) stay intact.
   var rows = getCachedSheetValues_(sheet, 'vj_roster', 14, 120, true) || [];
@@ -309,9 +309,9 @@ function normalizeAdminPermissionKey_(value) {
 
 function getOrCreateAdminPermissionsSheet_(ss) {
   ss = ss || SpreadsheetApp.getActiveSpreadsheet();
-  var sheet = ss.getSheetByName('Admin_Permissions');
+  var sheet = aceSheetByName_(ss, 'Admin_Permissions');
   if (!sheet) {
-    sheet = ss.insertSheet('Admin_Permissions');
+    sheet = aceInsertSheet_(ss, 'Admin_Permissions');
     sheet.getRange(1, 1, 1, ACE_ADMIN_PERMISSION_HEADERS_.length).setValues([ACE_ADMIN_PERMISSION_HEADERS_]).setFontWeight('bold');
     sheet.setFrozenRows(1);
   }
@@ -322,7 +322,7 @@ function readAdminPermissionPolicy_(adminName, ss) {
   var normalizedName = normalizeAdminPermissionKey_(adminName);
   var policy = { custom: false, vjScoped: false, allowedViews: ACE_ADMIN_VIEW_KEYS_.slice(), allowedSubViews: ACE_ADMIN_SUBVIEW_KEYS_.slice(), hasSubViewRules:false, allowedTeams: [], allowedVjs: [], viewMap: Object.create(null), subViewMap:Object.create(null), teamMap: Object.create(null), vjMap: Object.create(null) };
   if (!normalizedName) return policy;
-  var sheet = (ss || SpreadsheetApp.getActiveSpreadsheet()).getSheetByName('Admin_Permissions');
+  var sheet = aceSheetByName_(ss || SpreadsheetApp.getActiveSpreadsheet(), 'Admin_Permissions');
   if (!sheet || sheet.getLastRow() < 2) return policy;
   var permissionRows = getCachedSheetValues_(sheet, 'admin_permissions_v3', 6, 120, true);
   var rows = permissionRows;
@@ -539,9 +539,9 @@ function getActivePortalTheme_(content) {
 
 function getPortalLoginContent() {
   try {
-    var raw = PropertiesService.getScriptProperties().getProperty(ACE_PORTAL_CONTENT_KEY_);
+    var raw = aceScriptProps_().getProperty(ACE_PORTAL_CONTENT_KEY_);
     var content = normalizePortalContent_(raw ? JSON.parse(raw) : getPortalContentDefaults_());
-    var backgroundFileId = PropertiesService.getScriptProperties().getProperty(ACE_PORTAL_BACKGROUND_FILE_KEY_);
+    var backgroundFileId = aceScriptProps_().getProperty(ACE_PORTAL_BACKGROUND_FILE_KEY_);
     content.backgroundAvailable = !!backgroundFileId;
     // Opaque version tag so browsers can reuse a cached copy of the background
     // instead of downloading ~400 KB on every visit. A new upload changes it.
@@ -564,7 +564,7 @@ function portalBackgroundVersion_(fileId) {
 
 function getPortalLoginBackgroundImage() {
   try {
-    var fileId = PropertiesService.getScriptProperties().getProperty(ACE_PORTAL_BACKGROUND_FILE_KEY_);
+    var fileId = aceScriptProps_().getProperty(ACE_PORTAL_BACKGROUND_FILE_KEY_);
     if (!fileId) return { success: true, dataUrl: '' };
     var file = DriveApp.getFileById(fileId);
     var blob = file.getBlob();
@@ -581,7 +581,7 @@ function getPortalLoginBackgroundImage() {
 function movePortalBackgroundToConfiguredFolder_() {
   try {
     var folder = DriveApp.getFolderById(aceResourceId_('backgroundFolder'));
-    var fileId = PropertiesService.getScriptProperties().getProperty(ACE_PORTAL_BACKGROUND_FILE_KEY_);
+    var fileId = aceScriptProps_().getProperty(ACE_PORTAL_BACKGROUND_FILE_KEY_);
     if (!fileId) return { success: true, moved: false, message: 'โฟลเดอร์จัดเก็บพร้อมใช้งาน · ยังไม่มีภาพเดิมที่ต้องย้าย' };
     var file = DriveApp.getFileById(fileId);
     var parents = file.getParents();
@@ -633,7 +633,7 @@ function savePortalBackgroundImageForAdmin(dataUrl, sessionToken, ipAddress, dev
     var blob = Utilities.newBlob(bytes, mimeType, 'ACE-Portal-Login-Background.' + extension);
     var folder = DriveApp.getFolderById(aceResourceId_('backgroundFolder'));
     var file = folder.createFile(blob);
-    var properties = PropertiesService.getScriptProperties();
+    var properties = aceScriptProps_();
     var oldFileId = properties.getProperty(ACE_PORTAL_BACKGROUND_FILE_KEY_);
     properties.setProperty(ACE_PORTAL_BACKGROUND_FILE_KEY_, file.getId());
     if (oldFileId && oldFileId !== file.getId()) {
@@ -650,7 +650,7 @@ function clearPortalBackgroundImageForAdmin(sessionToken, ipAddress, deviceInfo)
   var auth = requireSuperAdminSession_(sessionToken, ipAddress);
   if (!auth.success) return { success: false, message: auth.message || 'ไม่มีสิทธิ์เข้าถึง' };
   try {
-    var properties = PropertiesService.getScriptProperties();
+    var properties = aceScriptProps_();
     var fileId = properties.getProperty(ACE_PORTAL_BACKGROUND_FILE_KEY_);
     properties.deleteProperty(ACE_PORTAL_BACKGROUND_FILE_KEY_);
     if (fileId) {
@@ -690,7 +690,7 @@ function savePortalContentForAdmin(input, sessionToken, ipAddress, deviceInfo) {
     if (content.themeStart && content.themeEnd && content.themeStart > content.themeEnd) {
       return { success: false, message: 'วันที่เริ่มใช้ธีมต้องไม่อยู่หลังวันที่สิ้นสุด' };
     }
-    PropertiesService.getScriptProperties().setProperty(ACE_PORTAL_CONTENT_KEY_, JSON.stringify(content));
+    aceScriptProps_().setProperty(ACE_PORTAL_CONTENT_KEY_, JSON.stringify(content));
     writeLog_('ADMIN', auth.session.userName, 'PORTAL_CONTENT_UPDATED', 'อัปเดตข้อความหน้าเข้าสู่ระบบและการเคลื่อนไหว', ipAddress, deviceInfo);
     return { success: true, content: getPortalLoginContent(), message: 'บันทึกการตั้งค่าหน้าเข้าสู่ระบบแล้ว' };
   } catch (err) {

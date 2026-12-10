@@ -16,7 +16,7 @@ function aceIsEmail_(value) {
 function aceReadReportSettings_() {
   var settings = aceDefaultReportSettings_();
   try {
-    var saved = JSON.parse(PropertiesService.getScriptProperties().getProperty(ACE_REPORT_SETTINGS_PROPERTY_) || '{}');
+    var saved = JSON.parse(aceScriptProps_().getProperty(ACE_REPORT_SETTINGS_PROPERTY_) || '{}');
     Object.keys(settings).forEach(function(key) { if (saved[key] !== undefined) settings[key] = saved[key]; });
   } catch (ignore) {}
   settings.enabled = settings.enabled === true;
@@ -32,7 +32,7 @@ function aceReadReportSettings_() {
 }
 
 function aceWriteReportSettings_(settings) {
-  PropertiesService.getScriptProperties().setProperty(ACE_REPORT_SETTINGS_PROPERTY_, JSON.stringify(settings));
+  aceScriptProps_().setProperty(ACE_REPORT_SETTINGS_PROPERTY_, JSON.stringify(settings));
 }
 
 function aceDateKey_(date) {
@@ -136,7 +136,7 @@ function aceGiftDateKey_(value) {
 }
 
 function aceBuildGiftSection_(period) {
-  var sheet = aceOpenSpreadsheet_('userMapping').getSheetByName('Gift_Details');
+  var sheet = aceSheetByName_(aceOpenSpreadsheet_('userMapping'), 'Gift_Details');
   if (!sheet || sheet.getLastRow() < 2) return { available: false, note: 'ไม่พบข้อมูล Gift_Details' };
   var lastColumn = Math.min(sheet.getLastColumn(), 20);
   var headers = sheet.getRange(1, 1, 1, lastColumn).getValues()[0].map(function(h) { return cleanStr_(h).toUpperCase().replace(/[\s_-]+/g, ''); });
@@ -191,7 +191,7 @@ function aceBuildLeaveSection_(period) {
 }
 
 function aceBuildErrorSection_(period) {
-  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ACE_ERROR_SHEET_NAME_);
+  var sheet = aceSheetByName_(SpreadsheetApp.getActiveSpreadsheet(), ACE_ERROR_SHEET_NAME_);
   if (!sheet || sheet.getLastRow() < 2) return { available: true, distinct: 0, occurrences: 0, top: [] };
   var rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, ACE_ERROR_HEADERS_.length).getDisplayValues();
   var list = rows.filter(function(r) { return r[1].slice(0, 10) >= period.start && r[0].slice(0, 10) <= period.end; })
@@ -286,7 +286,7 @@ function aceBuildReportExcel_(data, fileName) {
     if (!sheets.length) return null;
     var first = temp.getSheets()[0];
     sheets.forEach(function(entry, index) {
-      var sheet = index === 0 ? first.setName(entry[0]) : temp.insertSheet(entry[0]);
+      var sheet = index === 0 ? first.setName(entry[0]) : aceInsertSheet_(temp, entry[0]);
       sheet.getRange(1, 1, entry[1].length, entry[1][0].length).setValues(entry[1]);
       sheet.getRange(1, 1, 1, entry[1][0].length).setFontWeight('bold');
     });

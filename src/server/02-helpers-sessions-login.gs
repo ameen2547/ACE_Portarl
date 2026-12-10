@@ -52,7 +52,7 @@ var ACE_TEAM_STATUS_SHEET_NAME_ = 'Team_Status';
 
 function getCurrentDataFilterSettings_() {
   if (ACE_DATA_FILTER_SETTINGS_MEMO_) return ACE_DATA_FILTER_SETTINGS_MEMO_;
-  var properties = PropertiesService.getScriptProperties();
+  var properties = aceScriptProps_();
   ACE_DATA_FILTER_SETTINGS_MEMO_ = {
     excludeResigned: properties.getProperty(ACE_DATA_FILTER_KEYS_.excludeResigned) !== 'false',
     excludeDissolvedTeams: properties.getProperty(ACE_DATA_FILTER_KEYS_.excludeDissolvedTeams) !== 'false',
@@ -76,7 +76,7 @@ function saveDataFilterSettingsForAdmin(input, sessionToken, ipAddress, deviceIn
   }
   try {
     var now = new Date();
-    var properties = PropertiesService.getScriptProperties();
+    var properties = aceScriptProps_();
     var values = {};
     values[ACE_DATA_FILTER_KEYS_.excludeResigned] = String(input.excludeResigned);
     values[ACE_DATA_FILTER_KEYS_.excludeDissolvedTeams] = String(input.excludeDissolvedTeams);
@@ -100,7 +100,7 @@ var ACE_ACCOUNT_SOUND_DATABASE_ID_ = '1V1RN0Vk9j_cSNVjenbidmY22x8V5SyXGSVvylW0yG
 var ACE_ACCOUNT_SOUND_SHEET_NAME_ = 'Acount Sound';
 function getAccountSoundSheet_() {
   var ss = aceOpenSpreadsheet_('accountSound');
-  var sheet = ss.getSheetByName(ACE_ACCOUNT_SOUND_SHEET_NAME_);
+  var sheet = aceSheetByName_(ss, ACE_ACCOUNT_SOUND_SHEET_NAME_);
   if (!sheet) throw new Error('ไม่พบชีต Acount Sound');
   return sheet;
 }
@@ -213,7 +213,7 @@ function getCurrentTeamNameMap_(spreadsheet, forceRead) {
   if (!forceRead && !getCurrentDataFilterSettings_().excludeDissolvedTeams) return null;
   try {
     var ss = spreadsheet || SpreadsheetApp.getActiveSpreadsheet();
-    var sheet = ss.getSheetByName('Team Data') || ss.getSheetByName('team data');
+    var sheet = aceSheetByName_(ss, 'Team Data') || aceSheetByName_(ss, 'team data');
     var values = sheet && sheet.getLastRow() >= 1 ? (getCachedSheetValues_(sheet, 'team_profile_map', 30, 300, true) || []) : [];
     var headerRow = -1, statusIndex = -1;
     for (var r = 0; r < Math.min(values.length, 5); r++) {
@@ -260,7 +260,7 @@ function getCurrentTeamNameMap_(spreadsheet, forceRead) {
 function getTeamStatusOverrides_() {
   try {
     var ss = aceOpenSpreadsheet_('teamStatus');
-    var sheet = ss.getSheetByName(ACE_TEAM_STATUS_SHEET_NAME_);
+    var sheet = aceSheetByName_(ss, ACE_TEAM_STATUS_SHEET_NAME_);
     if (!sheet || sheet.getLastRow() < 2) return null;
     var rows = getCachedSheetValues_(sheet, 'team_status_overrides', 4, 120, true) || [];
     if (rows.length < 2) return null;
@@ -326,7 +326,7 @@ function getCurrentActiveMonthList_(items, currentTeamMap) {
 /** Current roster identity lookup used to exclude gifts credited to former VJs or dissolved teams. */
 function getCurrentVjRosterMap_(spreadsheet, currentTeamMap) {
   var ss = spreadsheet || SpreadsheetApp.getActiveSpreadsheet();
-  var sheet = ss.getSheetByName('vj mc all') || ss.getSheetByName('VJ MC ALL') || ss.getSheetByName('vj_mc_all');
+  var sheet = aceSheetByName_(ss, 'vj mc all') || aceSheetByName_(ss, 'VJ MC ALL') || aceSheetByName_(ss, 'vj_mc_all');
   if (!sheet) return null;
   var rows = getCachedSheetValues_(sheet, 'vj_roster', 13, 120);
   if (!rows || rows.length < 2) return null;
@@ -370,7 +370,7 @@ function isCurrentRosterVj_(name, rosterMap) {
 
 function getVJEmploymentStatusMap_(spreadsheet) {
   var ss = spreadsheet || SpreadsheetApp.getActiveSpreadsheet();
-  var sheet = ss.getSheetByName('vj mc all') || ss.getSheetByName('VJ MC ALL') || ss.getSheetByName('vj_mc_all');
+  var sheet = aceSheetByName_(ss, 'vj mc all') || aceSheetByName_(ss, 'VJ MC ALL') || aceSheetByName_(ss, 'vj_mc_all');
   if (!sheet) return Object.create(null);
   var rows = getCachedSheetValues_(sheet, 'vj_roster', 13, 120);
   if (!rows || rows.length < 2) return Object.create(null);
@@ -402,7 +402,7 @@ function getVJEmploymentStatusMap_(spreadsheet) {
 function getVjRosterCounts_(spreadsheet, permissionPolicy) {
   var ss = spreadsheet || SpreadsheetApp.getActiveSpreadsheet();
   var currentTeams = getCurrentTeamNameMap_(ss);
-  var sheet = ss.getSheetByName('vj mc all') || ss.getSheetByName('VJ MC ALL') || ss.getSheetByName('vj_mc_all');
+  var sheet = aceSheetByName_(ss, 'vj mc all') || aceSheetByName_(ss, 'VJ MC ALL') || aceSheetByName_(ss, 'vj_mc_all');
   if (!sheet) return { currentVjCount: 0, allVjCount: 0, employeeCount: 0 };
   var rows = getCachedSheetValues_(sheet, 'vj_roster', 13, 120);
   if (!rows || rows.length < 2) return { currentVjCount: 0, allVjCount: 0, employeeCount: 0 };
@@ -514,7 +514,7 @@ function normalizeLoginContactChannels_(items) {
 function getInactiveBlockPolicy_() {
   var policy = { enabled: false, autoBlockEnabled: false, maxInactiveDays: 30, inactivityLimitDays: 30, warningDays: 2, warningHours: 24, startNeverLoggedIn: false, dailyResetTime: '00:00', blockedContactMessage: 'กรุณาติดต่อผู้ดูแลระบบ (Admin) เพื่อขอปลดบล็อก', blockedContactChannels: [], systemScheduleStart: '', systemScheduleEnd: '', disabledTeams: [], accountSchedules: {} };
   try {
-    var props = PropertiesService.getScriptProperties(), raw = props.getProperty(ACE_INACTIVE_POLICY_PROPERTY_), extra = props.getProperty(ACE_LOGIN_SETTINGS_PROPERTY_);
+    var props = aceScriptProps_(), raw = props.getProperty(ACE_INACTIVE_POLICY_PROPERTY_), extra = props.getProperty(ACE_LOGIN_SETTINGS_PROPERTY_);
     var saved = raw ? JSON.parse(raw) : {}, settings = extra ? JSON.parse(extra) : {};
     policy.enabled = settings.autoBlockEnabled === true || saved.enabled === true;
     policy.autoBlockEnabled = policy.enabled;
@@ -553,15 +553,18 @@ function loginTrackingAccountKey_(employeeId, stageName, team) {
 // Tracking-sheet implementation: all row offsets below follow ACE_LOGIN_TRACKING_HEADERS_.
 // Migration is additive; the legacy ACE_Login_Tracking sheet remains untouched.
 function getOrCreateLoginTrackingSheet_() {
-  var ss=SpreadsheetApp.getActiveSpreadsheet(), sheet=ss.getSheetByName(ACE_LOGIN_TRACKING_SHEET_);
+  var ss=SpreadsheetApp.getActiveSpreadsheet(), sheet=aceSheetByName_(ss, ACE_LOGIN_TRACKING_SHEET_);
   if(!sheet){
-    sheet=ss.insertSheet(ACE_LOGIN_TRACKING_SHEET_);
+    sheet=aceInsertSheet_(ss, ACE_LOGIN_TRACKING_SHEET_);
     sheet.getRange(1,1,1,ACE_LOGIN_TRACKING_HEADERS_.length).setValues([ACE_LOGIN_TRACKING_HEADERS_]).setFontWeight('bold');sheet.setFrozenRows(1);
   }
+  // แถวหัวตารางมีแล้ว (รู้จากขนาดชีตในแคช) ไม่ต้องถาม getLastRow ทุกคำขอ
+  var knownRows=aceKnownSheetRows_(sheet);
+  if(knownRows&&knownRows>1)return sheet;
   var trackingRows=sheet.getLastRow();
   if(trackingRows===0){sheet.getRange(1,1,1,ACE_LOGIN_TRACKING_HEADERS_.length).setValues([ACE_LOGIN_TRACKING_HEADERS_]).setFontWeight('bold');sheet.setFrozenRows(1);trackingRows=1;}
   if(trackingRows===1){
-    var old=ss.getSheetByName('ACE_Login_Tracking');
+    var old=aceSheetByName_(ss, 'ACE_Login_Tracking');
     if(old&&old.getLastRow()>1){
       var oldRows=old.getRange(2,1,old.getLastRow()-1,Math.min(13,old.getLastColumn())).getValues();
       var migrated=oldRows.map(function(o){var n=new Array(ACE_LOGIN_TRACKING_HEADERS_.length).fill('');n[0]=o[0];n[1]=o[1];n[2]=o[2];n[4]=o[3];n[5]=o[4];n[6]=o[5];n[15]=o[6];n[16]=o[7];n[7]=o[8];n[9]=String(o[9]||'ACTIVE').toUpperCase()==='LOCKED'?'MANUAL_BLOCKED':o[9];n[17]=o[10];n[14]=o[11];n[18]=o[12];return n;});
@@ -693,8 +696,8 @@ function saveLoginTrackingPolicyForAdmin(enabled, maxInactiveDays, startNeverLog
   var days = Number(maxInactiveDays);
   if (!isFinite(days) || Math.floor(days) !== days || days < 1 || days > 3650) return { success: false, message: 'กำหนดจำนวนวันได้ตั้งแต่ 1 ถึง 3,650 วัน' };
   var prev=getInactiveBlockPolicy_(), policy = { autoBlockEnabled:enabled===true, inactivityLimitDays:days, dailyResetTime:prev.dailyResetTime, blockedContactMessage:prev.blockedContactMessage, blockedContactChannels:prev.blockedContactChannels, systemScheduleStart:prev.systemScheduleStart, systemScheduleEnd:prev.systemScheduleEnd, disabledTeams:prev.disabledTeams, accountSchedules:prev.accountSchedules, updatedAt:new Date().toISOString(), updatedBy:auth.session.userName };
-  PropertiesService.getScriptProperties().setProperty(ACE_LOGIN_SETTINGS_PROPERTY_,JSON.stringify(policy));
-  PropertiesService.getScriptProperties().setProperty(ACE_INACTIVE_POLICY_PROPERTY_,JSON.stringify({enabled:policy.autoBlockEnabled,maxInactiveDays:days,warningDays:Math.min(2,days-1),startNeverLoggedIn:startNeverLoggedIn===true,updatedAt:policy.updatedAt,updatedBy:policy.updatedBy}));
+  aceScriptProps_().setProperty(ACE_LOGIN_SETTINGS_PROPERTY_,JSON.stringify(policy));
+  aceScriptProps_().setProperty(ACE_INACTIVE_POLICY_PROPERTY_,JSON.stringify({enabled:policy.autoBlockEnabled,maxInactiveDays:days,warningDays:Math.min(2,days-1),startNeverLoggedIn:startNeverLoggedIn===true,updatedAt:policy.updatedAt,updatedBy:policy.updatedBy}));
   writeLog_('ADMIN', auth.session.userName, 'INACTIVE_BLOCK_POLICY_UPDATED', 'ปรับระบบติดตาม Login: ' + (enabled?'เปิด':'ปิด') + ', เกณฑ์ ' + days + ' วัน', ipAddress, deviceInfo);invalidateLoginTrackingCache_();
   return { success: true, policy: getInactiveBlockPolicy_(), message: 'บันทึกการตั้งค่าการติดตาม Login แล้ว' };
 }
@@ -705,7 +708,7 @@ function getLoginTrackingForAdmin(sessionToken, ipAddress) {
   var cached=CacheService.getScriptCache().get(ACE_LOGIN_TRACKING_CACHE_KEY_);
   if(cached){try{var snap=JSON.parse(cached);if(Date.now()-Number(snap.at)<30000)return{success:true,policy:snap.policy,summary:snap.summary,list:snap.list,alerts:snap.alerts,teams:snap.teams,serverTime:loginTrackingFormatDate_(new Date()),cached:true};}catch(ignore){}}
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var roster = ss.getSheetByName('vj mc all') || ss.getSheetByName('vjmcall') || ss.getSheetByName('VJ MC ALL') || ss.getSheetByName('vj_mc_all');
+  var roster = aceSheetByName_(ss, 'vj mc all') || aceSheetByName_(ss, 'vjmcall') || aceSheetByName_(ss, 'VJ MC ALL') || aceSheetByName_(ss, 'vj_mc_all');
   if (!roster || roster.getLastRow() < 2) return { success: true, policy: getInactiveBlockPolicy_(), summary: { total: 0, active: 0, warning: 0, blocked: 0, disabled:0, scheduled:0 }, list: [], teams:[], alerts:[],serverTime:loginTrackingFormatDate_(new Date()) };
   var values = roster.getRange(1, 1, roster.getLastRow(), Math.min(14, Math.max(13, roster.getLastColumn()))).getValues();
   var headers = values[0] || [], idx = { name: 1, team: 2, role: 3, status: 12, employee: 13 };
@@ -767,7 +770,7 @@ function unblockLoginTrackingAccount(employeeId, stageName, team, sessionToken, 
   var key = loginTrackingAccountKey_(employeeId, stageName, team), sheet = getOrCreateLoginTrackingSheet_(), rowNumber = loginTrackingFindRow_(sheet, key);
   if (!rowNumber) return { success: false, message: 'ไม่พบประวัติ Login ของบัญชีนี้' };
   var now = new Date();
-  var props=PropertiesService.getScriptProperties(),settings=JSON.parse(props.getProperty(ACE_LOGIN_SETTINGS_PROPERTY_)||'{}'),schedules=settings.accountSchedules||{};
+  var props=aceScriptProps_(),settings=JSON.parse(props.getProperty(ACE_LOGIN_SETTINGS_PROPERTY_)||'{}'),schedules=settings.accountSchedules||{};
   delete schedules[key];settings.accountSchedules=schedules;settings.updatedAt=now.toISOString();settings.updatedBy=auth.session.userName;props.setProperty(ACE_LOGIN_SETTINGS_PROPERTY_,JSON.stringify(settings));
   var row=sheet.getRange(rowNumber,1,1,ACE_LOGIN_TRACKING_HEADERS_.length).getValues()[0];row[7]=now;row[8]=loginTrackingNextReset_(now,getInactiveBlockPolicy_());row[9]='ACTIVE';row[10]='';row[11]='';row[12]='';row[13]=auth.session.userName;row[14]=now;row[18]='';sheet.getRange(rowNumber,1,1,row.length).setValues([row]);
   writeLog_('ADMIN', auth.session.userName, 'INACTIVE_USER_UNBLOCKED', 'ปลดบล็อกและรีเซ็ตตัวนับให้ ' + cleanStr_(stageName) + ' (' + cleanStr_(employeeId) + ') · ' + cleanStr_(team), ipAddress, deviceInfo);
@@ -781,7 +784,7 @@ function saveLoginTrackingAdvancedSettings_(payload,sessionToken,ipAddress,devic
   var time=cleanStr_(payload.dailyResetTime||'00:00');if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))return{success:false,message:'รูปแบบเวลารีเซ็ตไม่ถูกต้อง'};
   var systemScheduleError=loginTrackingValidateSchedule_(!!(cleanStr_(payload.systemScheduleStart)||cleanStr_(payload.systemScheduleEnd)),payload.systemScheduleStart,payload.systemScheduleEnd,false);if(systemScheduleError)return{success:false,message:systemScheduleError};
   var next={autoBlockEnabled:payload.autoBlockEnabled===true,inactivityLimitDays:days,dailyResetTime:time,blockedContactMessage:cleanStr_(payload.blockedContactMessage).slice(0,500)||old.blockedContactMessage,blockedContactChannels:normalizeLoginContactChannels_(payload.blockedContactChannels),systemScheduleStart:cleanStr_(payload.systemScheduleStart),systemScheduleEnd:cleanStr_(payload.systemScheduleEnd),disabledTeams:old.disabledTeams,accountSchedules:old.accountSchedules,updatedAt:new Date().toISOString(),updatedBy:auth.session.userName};
-  PropertiesService.getScriptProperties().setProperty(ACE_LOGIN_SETTINGS_PROPERTY_,JSON.stringify(next));PropertiesService.getScriptProperties().setProperty(ACE_INACTIVE_POLICY_PROPERTY_,JSON.stringify({enabled:next.autoBlockEnabled,maxInactiveDays:days,warningDays:Math.min(2,days-1),startNeverLoggedIn:payload.startNeverLoggedIn===true,updatedAt:next.updatedAt,updatedBy:next.updatedBy}));
+  aceScriptProps_().setProperty(ACE_LOGIN_SETTINGS_PROPERTY_,JSON.stringify(next));aceScriptProps_().setProperty(ACE_INACTIVE_POLICY_PROPERTY_,JSON.stringify({enabled:next.autoBlockEnabled,maxInactiveDays:days,warningDays:Math.min(2,days-1),startNeverLoggedIn:payload.startNeverLoggedIn===true,updatedAt:next.updatedAt,updatedBy:next.updatedBy}));
   writeLog_('ADMIN',auth.session.userName,'LOGIN_TRACKING_SETTINGS_UPDATED','ปรับกฎติดตาม Login / schedule',ipAddress,deviceInfo);invalidateLoginTrackingCache_();return{success:true,policy:getInactiveBlockPolicy_(),message:'บันทึกการตั้งค่าแล้ว'};
 }
 // Public google.script.run endpoints. Functions ending in _ are private to GAS RPC.
@@ -796,12 +799,12 @@ function setLoginTrackingAccountRule(employeeId,stageName,team,action,reason,ope
 }
 function saveLoginTrackingTeamRule_(team,disabled,reason,openAt,closeAt,sessionToken,ipAddress,deviceInfo){
   var auth=requireSuperAdminSession_(sessionToken,ipAddress);if(!auth.success)return auth;team=cleanStr_(team);if(!team)return{success:false,message:'กรุณาเลือกทีม'};var scheduleError=loginTrackingValidateSchedule_(disabled,openAt,closeAt,false);if(scheduleError)return{success:false,message:scheduleError};var p=getInactiveBlockPolicy_(),rules=(p.disabledTeams||[]).filter(function(x){return normalizeAdminPermissionKey_(x.team)!==normalizeAdminPermissionKey_(team);});if(disabled)rules.push({team:team,reason:cleanStr_(reason).slice(0,300),openAt:cleanStr_(openAt),closeAt:cleanStr_(closeAt),updatedAt:new Date().toISOString(),updatedBy:auth.session.userName});
-  var raw=JSON.parse(PropertiesService.getScriptProperties().getProperty(ACE_LOGIN_SETTINGS_PROPERTY_)||'{}');raw.disabledTeams=rules;raw.updatedAt=new Date().toISOString();raw.updatedBy=auth.session.userName;PropertiesService.getScriptProperties().setProperty(ACE_LOGIN_SETTINGS_PROPERTY_,JSON.stringify(raw));writeLog_('ADMIN',auth.session.userName,disabled?'TEAM_ACCESS_DISABLED':'TEAM_ACCESS_ENABLED',(disabled?'ปิด':'เปิด')+'การใช้งานทีม '+team,ipAddress,deviceInfo);invalidateLoginTrackingCache_();return{success:true,policy:getInactiveBlockPolicy_(),message:disabled?'ปิดใช้งานทีมแล้ว':'เปิดใช้งานทีมแล้ว'};
+  var raw=JSON.parse(aceScriptProps_().getProperty(ACE_LOGIN_SETTINGS_PROPERTY_)||'{}');raw.disabledTeams=rules;raw.updatedAt=new Date().toISOString();raw.updatedBy=auth.session.userName;aceScriptProps_().setProperty(ACE_LOGIN_SETTINGS_PROPERTY_,JSON.stringify(raw));writeLog_('ADMIN',auth.session.userName,disabled?'TEAM_ACCESS_DISABLED':'TEAM_ACCESS_ENABLED',(disabled?'ปิด':'เปิด')+'การใช้งานทีม '+team,ipAddress,deviceInfo);invalidateLoginTrackingCache_();return{success:true,policy:getInactiveBlockPolicy_(),message:disabled?'ปิดใช้งานทีมแล้ว':'เปิดใช้งานทีมแล้ว'};
 }
 function setLoginTrackingAccountRule_(employeeId,stageName,team,action,reason,openAt,closeAt,sessionToken,ipAddress,deviceInfo){
-  var auth=requireSuperAdminSession_(sessionToken,ipAddress);if(!auth.success)return auth;if(['BLOCK','SCHEDULE','UNBLOCK'].indexOf(action)<0)return{success:false,message:'ไม่รู้จักคำสั่ง'};var scheduleError=loginTrackingValidateSchedule_(action==='SCHEDULE',openAt,closeAt,true);if(scheduleError)return{success:false,message:scheduleError};if(action==='BLOCK'&&!cleanStr_(reason))return{success:false,message:'กรุณาระบุเหตุผลการระงับบัญชี'};var key=loginTrackingAccountKey_(employeeId,stageName,team),p=getInactiveBlockPolicy_(),raw=JSON.parse(PropertiesService.getScriptProperties().getProperty(ACE_LOGIN_SETTINGS_PROPERTY_)||'{}'),s=raw.accountSchedules||{};
+  var auth=requireSuperAdminSession_(sessionToken,ipAddress);if(!auth.success)return auth;if(['BLOCK','SCHEDULE','UNBLOCK'].indexOf(action)<0)return{success:false,message:'ไม่รู้จักคำสั่ง'};var scheduleError=loginTrackingValidateSchedule_(action==='SCHEDULE',openAt,closeAt,true);if(scheduleError)return{success:false,message:scheduleError};if(action==='BLOCK'&&!cleanStr_(reason))return{success:false,message:'กรุณาระบุเหตุผลการระงับบัญชี'};var key=loginTrackingAccountKey_(employeeId,stageName,team),p=getInactiveBlockPolicy_(),raw=JSON.parse(aceScriptProps_().getProperty(ACE_LOGIN_SETTINGS_PROPERTY_)||'{}'),s=raw.accountSchedules||{};
   if(action==='BLOCK'){s[key]={manualBlocked:true,reason:cleanStr_(reason).slice(0,300)};}else if(action==='SCHEDULE'){s[key]={manualBlocked:false,reason:cleanStr_(reason).slice(0,300),openAt:cleanStr_(openAt),closeAt:cleanStr_(closeAt)};}else if(action==='UNBLOCK'){delete s[key];}else return{success:false,message:'ไม่รู้จักคำสั่ง'};
-  raw.accountSchedules=s;raw.updatedAt=new Date().toISOString();raw.updatedBy=auth.session.userName;PropertiesService.getScriptProperties().setProperty(ACE_LOGIN_SETTINGS_PROPERTY_,JSON.stringify(raw));var sh=getOrCreateLoginTrackingSheet_(),rn=loginTrackingFindRow_(sh,key);
+  raw.accountSchedules=s;raw.updatedAt=new Date().toISOString();raw.updatedBy=auth.session.userName;aceScriptProps_().setProperty(ACE_LOGIN_SETTINGS_PROPERTY_,JSON.stringify(raw));var sh=getOrCreateLoginTrackingSheet_(),rn=loginTrackingFindRow_(sh,key);
   if(rn){var row=sh.getRange(rn,1,1,ACE_LOGIN_TRACKING_HEADERS_.length).getValues()[0],now=new Date();if(action==='BLOCK'){row[9]='MANUAL_BLOCKED';row[10]=cleanStr_(reason)||'ระงับโดยผู้ดูแลระบบ';}else if(action==='UNBLOCK'){row[7]=now;row[8]=loginTrackingNextReset_(now,p);row[9]='ACTIVE';row[10]='';row[11]='';row[12]='';row[18]='';}else if(action==='SCHEDULE'){row[9]='ACTIVE';row[10]='';row[11]=cleanStr_(openAt);row[12]=cleanStr_(closeAt);row[18]='';}row[13]=auth.session.userName;row[14]=now;sh.getRange(rn,1,1,row.length).setValues([row]);}
   writeLog_('ADMIN',auth.session.userName,'LOGIN_ACCOUNT_'+action,action+' '+stageName+' · '+team,ipAddress,deviceInfo);invalidateLoginTrackingCache_();return{success:true,message:'บันทึกสถานะบัญชีแล้ว'};
 }
@@ -819,7 +822,7 @@ function loginTrackingValidateSchedule_(enabled,openAt,closeAt,requireBound){
 function getSessionPolicy_() {
   var policy = { desktopMinutes: 20, mobileMinutes: 360 };
   try {
-    var raw = PropertiesService.getScriptProperties().getProperty(ACE_SESSION_POLICY_PROPERTY_);
+    var raw = aceScriptProps_().getProperty(ACE_SESSION_POLICY_PROPERTY_);
     if (!raw) return policy;
     var saved = JSON.parse(raw);
     ['desktopMinutes', 'mobileMinutes'].forEach(function(key) {
@@ -848,7 +851,7 @@ function saveSessionPolicyForAdmin(desktopMinutes, mobileMinutes, sessionToken, 
     return { success: false, message: 'กำหนดเวลาได้ตั้งแต่ 5 ถึง 360 นาที และต้องเป็นจำนวนเต็ม' };
   }
   var policy = { desktopMinutes: desktop, mobileMinutes: mobile, updatedAt: new Date().toISOString(), updatedBy: auth.session.userName };
-  PropertiesService.getScriptProperties().setProperty(ACE_SESSION_POLICY_PROPERTY_, JSON.stringify(policy));
+  aceScriptProps_().setProperty(ACE_SESSION_POLICY_PROPERTY_, JSON.stringify(policy));
   writeLog_('ADMIN', auth.session.userName, 'SESSION_POLICY_UPDATED', 'ปรับเวลา session: คอมพิวเตอร์ ' + desktop + ' นาที, มือถือ ' + mobile + ' นาที', ipAddress, deviceInfo);
   return { success: true, policy: policy, message: 'บันทึกนโยบาย Session แล้ว มีผลกับคำขอถัดไปของ session ที่กำลังใช้งาน' };
 }
@@ -1076,9 +1079,9 @@ function writeLog_(userType, userName, action, details, ipAddress, deviceInfo) {
     // Retention setup/cleanup runs separately so the first login of a day does
     // not need to enumerate triggers or scan the full Logs sheet.
     var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var logSheet = ss.getSheetByName('Logs') || ss.getSheetByName('LOGS') || ss.getSheetByName('logs');
+    var logSheet = aceSheetByName_(ss, 'Logs') || aceSheetByName_(ss, 'LOGS') || aceSheetByName_(ss, 'logs');
     if (!logSheet) {
-      logSheet = ss.insertSheet('Logs');
+      logSheet = aceInsertSheet_(ss, 'Logs');
       logSheet.appendRow(['Timestamp', 'User Type', 'User Name', 'Action', 'Details', 'IP Address', 'Device Info', 'Month_Year']);
       logSheet.getRange(1, 1, 1, 8).setFontWeight('bold').setBackground('#f3f4f6');
     }
@@ -1097,7 +1100,7 @@ var SYSTEM_LOG_CLEANUP_TRIGGER_HANDLER_ = 'cleanupSystemLogs';
 /** Install a daily retention job once; failure is harmless because writes also run a daily fallback. */
 function ensureSystemLogCleanupTrigger_() {
   try {
-    var props = PropertiesService.getScriptProperties();
+    var props = aceScriptProps_();
     var today = Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd');
     if (props.getProperty('ACE_LOG_CLEANUP_TRIGGER_CHECKED') === today) return;
     var triggers = ScriptApp.getProjectTriggers();
@@ -1111,7 +1114,7 @@ function ensureSystemLogCleanupTrigger_() {
   } catch (err) {
     // Keep the web app usable when trigger authorization is unavailable.
     try {
-      PropertiesService.getScriptProperties().setProperty('ACE_LOG_CLEANUP_TRIGGER_CHECKED', Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd'));
+      aceScriptProps_().setProperty('ACE_LOG_CLEANUP_TRIGGER_CHECKED', Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd'));
     } catch (ignore) {}
     aceLog_('System log cleanup trigger setup unavailable: ' + err.toString());
   }
@@ -1120,7 +1123,7 @@ function ensureSystemLogCleanupTrigger_() {
 /** Opportunistic fallback if a time-driven trigger could not be installed. */
 function maybeCleanupSystemLogs_() {
   try {
-    var props = PropertiesService.getScriptProperties();
+    var props = aceScriptProps_();
     var lastRun = Number(props.getProperty('ACE_LOG_CLEANUP_LAST_RUN') || 0);
     if (Date.now() - lastRun < 24 * 60 * 60 * 1000) return;
     runSystemLogCleanup_();
@@ -1136,7 +1139,7 @@ function maybeCleanupSystemLogs_() {
  */
 function cleanupSystemLogs() {
   try {
-    var lastRun = Number(PropertiesService.getScriptProperties().getProperty('ACE_LOG_CLEANUP_LAST_RUN') || 0);
+    var lastRun = Number(aceScriptProps_().getProperty('ACE_LOG_CLEANUP_LAST_RUN') || 0);
     if (Date.now() - lastRun < 20 * 60 * 60 * 1000) return;
     runSystemLogCleanup_();
     removeLegacyEulerStreamCredentials_();
@@ -1151,9 +1154,9 @@ function runSystemLogCleanup_() {
   if (!lock.tryLock(5000)) return { success: false, message: 'มีงานจัดการ Log กำลังทำงานอยู่' };
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var sheet = ss.getSheetByName('Logs') || ss.getSheetByName('LOGS') || ss.getSheetByName('logs');
+    var sheet = aceSheetByName_(ss, 'Logs') || aceSheetByName_(ss, 'LOGS') || aceSheetByName_(ss, 'logs');
     if (!sheet || sheet.getLastRow() < 2) {
-      PropertiesService.getScriptProperties().setProperty('ACE_LOG_CLEANUP_LAST_RUN', String(Date.now()));
+      aceScriptProps_().setProperty('ACE_LOG_CLEANUP_LAST_RUN', String(Date.now()));
       return { success: true, deleted: 0 };
     }
 
@@ -1184,7 +1187,7 @@ function runSystemLogCleanup_() {
       deleted += count;
     }
 
-    var props = PropertiesService.getScriptProperties();
+    var props = aceScriptProps_();
     props.setProperty('ACE_LOG_CLEANUP_LAST_RUN', String(Date.now()));
     if (deleted) props.setProperty('ACE_LOGS_CACHE_VERSION', String(Date.now()));
     return { success: true, deleted: deleted, retentionDays: SYSTEM_LOG_RETENTION_DAYS_ };
@@ -1227,12 +1230,12 @@ function recordInterfaceActivity(sessionToken, ipAddress, pageLabel, eventType, 
 function getLogs_(selectedMonth, startDate, endDate) {
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var logSheet = ss.getSheetByName('Logs') || ss.getSheetByName('LOGS') || ss.getSheetByName('logs');
+    var logSheet = aceSheetByName_(ss, 'Logs') || aceSheetByName_(ss, 'LOGS') || aceSheetByName_(ss, 'logs');
     if (!logSheet) return { success: true, logs: [] };
 
     var rangeStart = cleanStr_(startDate);
     var rangeEnd = cleanStr_(endDate);
-    var cacheVersion = PropertiesService.getScriptProperties().getProperty('ACE_LOGS_CACHE_VERSION') || '0';
+    var cacheVersion = aceScriptProps_().getProperty('ACE_LOGS_CACHE_VERSION') || '0';
     var data = getCachedSheetValues_(logSheet, 'logs_' + cacheVersion + '_' + (selectedMonth || 'all') + '_' + (rangeStart || 'from') + '_' + (rangeEnd || 'to'), 8, 20);
     if (data.length <= 1) return { success: true, logs: [] };
 

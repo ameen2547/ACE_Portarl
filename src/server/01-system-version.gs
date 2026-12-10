@@ -4,9 +4,9 @@
 
 function getOrCreateSystemVersionSheet_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var sheet = ss.getSheetByName('System_Updates');
+  var sheet = aceSheetByName_(ss, 'System_Updates');
   if (!sheet) {
-    sheet = ss.insertSheet('System_Updates');
+    sheet = aceInsertSheet_(ss, 'System_Updates');
     sheet.appendRow(['Version', 'Title', 'Changelog', 'Updated_At', 'Updated_By']);
     sheet.getRange(1, 1, 1, 5).setFontWeight('bold').setBackground('#e0e7ff');
     sheet.setFrozenRows(1);
@@ -36,7 +36,7 @@ function getSystemVersionInfo() {
   try {
     // Public read endpoint: do not create or modify sheets as a side effect.
     var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var sheet = ss.getSheetByName('System_Updates');
+    var sheet = aceSheetByName_(ss, 'System_Updates');
     if (!sheet) throw new Error('System_Updates sheet does not exist');
     // ทุกการเข้าสู่ระบบเรียกฟังก์ชันนี้: ใช้แคชที่ผูกกับรุ่นของชีต และอ่านเฉพาะแถวล่าสุด
     var cachedInfo = aceCachedJsonForSheet_(sheet, 'system_version', 3600, function() {

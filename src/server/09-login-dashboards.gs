@@ -22,7 +22,7 @@ function verifyAndGetPersonalData(vjStageName, inputPassword, selectedMonth, ipA
       targetEmployeeId = cleanStr_(session.employeeId);
     }
     var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var vjSheet = ss.getSheetByName('vj mc all') || ss.getSheetByName('VJ MC ALL') || ss.getSheetByName('vj_mc_all');
+    var vjSheet = aceSheetByName_(ss, 'vj mc all') || aceSheetByName_(ss, 'VJ MC ALL') || aceSheetByName_(ss, 'vj_mc_all');
     var targetPass = cleanStr_(inputPassword);
     if (!vjSheet) return { success: false, message: 'ไม่พบข้อมูลบัญชีผู้ใช้' };
     var vjValues;
@@ -195,7 +195,7 @@ function getTeamProfileMap_(spreadsheet) {
   var result = Object.create(null);
   try {
     var ss = spreadsheet || SpreadsheetApp.getActiveSpreadsheet();
-    var sheet = ss.getSheetByName('Team Data') || ss.getSheetByName('team data');
+    var sheet = aceSheetByName_(ss, 'Team Data') || aceSheetByName_(ss, 'team data');
     if (!sheet) return result;
     var lastRow = sheet.getLastRow();
     if (lastRow < 2 || sheet.getLastColumn() < 2) return result;
@@ -260,7 +260,7 @@ function getAdminEmployeeHistoryData(selectedMonth, sessionToken, ipAddress, vjO
       });
     }
 
-    var sheet = ss.getSheetByName('vj mc all') || ss.getSheetByName('VJ MC ALL') || ss.getSheetByName('vj_mc_all');
+    var sheet = aceSheetByName_(ss, 'vj mc all') || aceSheetByName_(ss, 'VJ MC ALL') || aceSheetByName_(ss, 'vj_mc_all');
     if (!sheet) return { success: true, month: selectedMonth, availableMonths: months, resignedCount: 0, workingCount: 0, unknownCount: 0, scoredEmployeeCount: 0, totalDiamonds: 0, roleSummary: [], list: [] };
     var rows = getCachedSheetValues_(sheet, 'vj_roster', 14, 120) || [];
     var headerRow = -1, bestScore = 0;
@@ -351,7 +351,7 @@ function getAdminDashboardData(adminName, adminPin, selectedMonth, ipAddress, de
     }
 
     var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var adminSheet = ss.getSheetByName('Admins') || ss.getSheetByName('admins') || ss.getSheetByName('ADMINS');
+    var adminSheet = aceSheetByName_(ss, 'Admins') || aceSheetByName_(ss, 'admins') || aceSheetByName_(ss, 'ADMINS');
     var actualAdminName = '';
     if (isNewLogin) {
       var inputPin = cleanStr_(adminPin);
@@ -859,8 +859,8 @@ function getPasswordAccountPage(query, statusFilter, page, pageSize, sessionToke
     var auth = requireSuperAdminSession_(sessionToken, ipAddress);
     if (!auth.success) return { success: false, message: auth.message, accounts: [] };
     var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var vjSheet = ss.getSheetByName('vj mc all') || ss.getSheetByName('VJ MC ALL') || ss.getSheetByName('vj_mc_all');
-    var adminSheet = ss.getSheetByName('Admins') || ss.getSheetByName('admins') || ss.getSheetByName('ADMINS');
+    var vjSheet = aceSheetByName_(ss, 'vj mc all') || aceSheetByName_(ss, 'VJ MC ALL') || aceSheetByName_(ss, 'vj_mc_all');
+    var adminSheet = aceSheetByName_(ss, 'Admins') || aceSheetByName_(ss, 'admins') || aceSheetByName_(ss, 'ADMINS');
     if (!vjSheet && !adminSheet) return { success: false, message: 'ไม่พบชีตบัญชี', accounts: [] };
     var employeeAccounts = getPasswordAccountRows_(vjSheet, true).accounts;
     var adminAccounts = getPasswordAdminAccountRows_(adminSheet, true).accounts;
@@ -888,10 +888,10 @@ function getPasswordAuditHistory(filters, page, pageSize, sessionToken, ipAddres
     var auth = requireSuperAdminSession_(sessionToken, ipAddress);
     if (!auth.success) return { success: false, message: auth.message, records: [] };
     var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var logs = ss.getSheetByName('Logs') || ss.getSheetByName('LOGS') || ss.getSheetByName('logs');
-    var vjSheet = ss.getSheetByName('vj mc all') || ss.getSheetByName('VJ MC ALL') || ss.getSheetByName('vj_mc_all');
+    var logs = aceSheetByName_(ss, 'Logs') || aceSheetByName_(ss, 'LOGS') || aceSheetByName_(ss, 'logs');
+    var vjSheet = aceSheetByName_(ss, 'vj mc all') || aceSheetByName_(ss, 'VJ MC ALL') || aceSheetByName_(ss, 'vj_mc_all');
     if (!logs || logs.getLastRow() < 2) return { success: true, records: [], total: 0, page: 1, pageSize: 50, hasMore: false, summary: { viewed: 0, denied: 0, notFound: 0, byDay: {} } };
-    var adminSheet = ss.getSheetByName('Admins') || ss.getSheetByName('admins') || ss.getSheetByName('ADMINS');
+    var adminSheet = aceSheetByName_(ss, 'Admins') || aceSheetByName_(ss, 'admins') || aceSheetByName_(ss, 'ADMINS');
     var accountRows = getPasswordAdminAccountRows_(adminSheet, false).accounts.concat(getPasswordAccountRows_(vjSheet, false).accounts);
     var logRows = logs.getRange(2, 1, logs.getLastRow() - 1, Math.min(8, logs.getLastColumn())).getDisplayValues();
     var filter = filters || {};
@@ -952,8 +952,8 @@ function getVjPasswordForAdmin(accountDescriptor, superAdminPassword, sessionTok
     var rowNumber = Number(descriptor.rowNumber);
     if (!rowNumber || Math.floor(rowNumber) !== rowNumber) return { success: false, message: 'ข้อมูลบัญชีไม่ถูกต้อง กรุณาค้นหาใหม่' };
     var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var vjSheet = ss.getSheetByName('vj mc all') || ss.getSheetByName('VJ MC ALL') || ss.getSheetByName('vj_mc_all');
-    var adminSheet = ss.getSheetByName('Admins') || ss.getSheetByName('admins') || ss.getSheetByName('ADMINS');
+    var vjSheet = aceSheetByName_(ss, 'vj mc all') || aceSheetByName_(ss, 'VJ MC ALL') || aceSheetByName_(ss, 'vj_mc_all');
+    var adminSheet = aceSheetByName_(ss, 'Admins') || aceSheetByName_(ss, 'admins') || aceSheetByName_(ss, 'ADMINS');
     var accountType = cleanStr_(descriptor.accountType).toUpperCase() === 'ADMIN' ? 'ADMIN' : 'EMPLOYEE';
     var targetSheet = accountType === 'ADMIN' ? adminSheet : vjSheet;
     if (!targetSheet) return { success: false, message: accountType === 'ADMIN' ? 'ไม่พบชีต Admins' : 'ไม่พบชีตบัญชี VJ/MC' };

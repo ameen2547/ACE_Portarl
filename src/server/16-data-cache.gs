@@ -17,11 +17,110 @@ var ACE_GEN_TTL_SECONDS_ = 6 * 60 * 60;
 var ACE_READ_MAX_TTL_SECONDS_ = 300;
 var ACE_EXEC_MEMO_ = {};
 var ACE_SHEET_GEN_MEMO_ = {};
+var ACE_SHEET_OBJ_MEMO_ = {};
+var ACE_PROPS_MEMO_ = {};
+var ACE_GEN_PREFETCHED_ = {};
+var ACE_MISSING_SHEETS_ = {};
+var ACE_MISSING_SHEETS_TTL_SECONDS_ = 600;
+var ACE_DIMS_KEY_PREFIX_ = 'ACE_SDIM_V1_';
+// ชีตที่ถูกอ่านเกือบทุกคำขอ: ดึง "รุ่น" + ขนาดของทุกชีตนี้ด้วย getAll ครั้งเดียว
+var ACE_HOT_SHEETS_ = ['Access_Control', 'User_Login_Tracking', 'vj mc all', 'KPI_Targets', 'Announcements', 'Announcement_Reads',
+  'System_Updates', 'Attendance_Logs', 'Leave_Requests', 'Shift_Calendar', 'VJ_Profiles', 'Admins', 'Admin_Permissions', 'Team_Status', 'Team Data'];
+// ค่าตั้งค่าที่อ่านบ่อยแต่แทบไม่เปลี่ยน: อ่าน PropertiesService ครั้งเดียวต่อคำขอ
+var ACE_MEMO_PROPERTY_KEYS_ = ['ACE_SESSION_POLICY_V1', 'ACE_INACTIVE_BLOCK_POLICY_V1', 'ACE_LOGIN_TRACKING_SETTINGS_V2'];
 
-/** ล้างแคชในหน่วยความจำ (ใช้ในเทสต์ และหลังเขียนชีต) */
-function aceResetExecutionMemo_() {
+/**
+ * ล้างแคชในหน่วยความจำ (ใช้ในเทสต์ และหลังเขียนชีต)
+ * keepObjects=true: หลังเขียนชีต ล้างเฉพาะข้อมูล แต่ยังจำอ็อบเจ็กต์ชีตและค่าตั้งค่าไว้
+ */
+function aceResetExecutionMemo_(keepObjects) {
   ACE_EXEC_MEMO_ = {};
   ACE_SHEET_GEN_MEMO_ = {};
+  ACE_GEN_PREFETCHED_ = {};
+  if (!keepObjects) { ACE_SHEET_OBJ_MEMO_ = {}; ACE_PROPS_MEMO_ = {}; ACE_MISSING_SHEETS_ = {}; }
+}
+
+/**
+ * getSheetByName แบบจำผลไว้ทั้งคำขอ (แต่ละครั้งของ Apps Script ใช้เวลา ~20-30 ms
+ * และฟังก์ชันหลายตัวถามชีตเดิมซ้ำ เช่น "vj mc all" 4 ครั้งต่อการเปิดแดชบอร์ด)
+ */
+function aceSheetByName_(spreadsheet, name) {
+  if (!spreadsheet) return null;
+  var id = spreadsheet.getId ? aceSpreadsheetIdOf_(spreadsheet) : '';
+  if (!id) return spreadsheet.getSheetByName(name);
+  var key = id + '\u0001' + name;
+  if (Object.prototype.hasOwnProperty.call(ACE_SHEET_OBJ_MEMO_, key)) return ACE_SHEET_OBJ_MEMO_[key];
+  // ชื่อสำรองที่ไม่มีอยู่จริง (เช่น "team data", "Attendance") ถูกถามทุกคำขอ: จำผล "ไม่พบ" ไว้ในแคช 10 นาที
+  aceSheetGen_(id, ACE_HOT_SHEETS_[0]);
+  var missing = ACE_MISSING_SHEETS_[id] || {};
+  if (missing[name]) { ACE_SHEET_OBJ_MEMO_[key] = null; return null; }
+  var sheet = spreadsheet.getSheetByName(name);
+  ACE_SHEET_OBJ_MEMO_[key] = sheet || null;
+  if (!sheet) {
+    missing[name] = 1;
+    ACE_MISSING_SHEETS_[id] = missing;
+    try { CacheService.getScriptCache().put(aceMissingSheetsKey_(id), JSON.stringify(missing), ACE_MISSING_SHEETS_TTL_SECONDS_); } catch (ignore) {}
+  }
+  return sheet;
+}
+
+function aceMissingSheetsKey_(spreadsheetId) {
+  return aceCacheSafeKey_('ACE_NOSHEET_V1_' + spreadsheetId);
+}
+
+/** ลืมรายการ "ไม่พบชีต" ทั้งหมด (สร้าง/ลบ/เปลี่ยนชื่อชีต) */
+function aceForgetMissingSheets_(spreadsheetId) {
+  ACE_SHEET_OBJ_MEMO_ = {};
+  if (spreadsheetId) { delete ACE_MISSING_SHEETS_[spreadsheetId]; } else { ACE_MISSING_SHEETS_ = {}; }
+  try {
+    var cache = CacheService.getScriptCache();
+    if (spreadsheetId) cache.remove(aceMissingSheetsKey_(spreadsheetId));
+    else cache.remove(aceMissingSheetsKey_(aceSpreadsheetIdOf_(SpreadsheetApp.getActiveSpreadsheet())));
+  } catch (ignore) {}
+}
+
+/** insertSheet + ลืมผล "ไม่พบชีต" ที่จำไว้ */
+function aceInsertSheet_(spreadsheet, name, a, b) {
+  var sheet = arguments.length > 3 ? spreadsheet.insertSheet(name, a, b) : arguments.length > 2 ? spreadsheet.insertSheet(name, a) : spreadsheet.insertSheet(name);
+  aceForgetMissingSheets_(spreadsheet && spreadsheet.getId ? aceSpreadsheetIdOf_(spreadsheet) : '');
+  return sheet;
+}
+
+/** จำนวนแถวของชีตที่รู้แล้วจากแคช (รุ่นเดียวกัน) หรือ null ถ้ายังไม่รู้ */
+function aceKnownSheetRows_(sheet) {
+  try {
+    var parent = sheet.getParent ? sheet.getParent() : SpreadsheetApp.getActiveSpreadsheet();
+    var id = aceSpreadsheetIdOf_(parent), name = String(sheet.getName());
+    aceSheetGen_(id, name);
+    var dims = ACE_SHEET_GEN_MEMO_['dims\u0001' + id + '\u0001' + name] || ACE_SHEET_GEN_MEMO_['sdims\u0001' + id + '\u0001' + name];
+    return dims ? dims.rows : null;
+  } catch (ignore) { return null; }
+}
+
+/**
+ * PropertiesService ที่จำค่าตั้งค่า (นโยบายเซสชัน/การล็อก ฯลฯ) ไว้ทั้งคำขอ
+ * คีย์อื่น (ตัวนับ ประวัติการส่ง ฯลฯ) อ่าน/เขียนสดเสมอ เพราะอาจถูกแก้ภายใน lock
+ */
+function aceScriptProps_() {
+  var real = PropertiesService.getScriptProperties();
+  var memoable = function(k) { return ACE_MEMO_PROPERTY_KEYS_.indexOf(k) >= 0; };
+  var wrapper = {
+    getProperty: function(k) {
+      k = String(k);
+      if (!memoable(k)) return real.getProperty(k);
+      if (Object.prototype.hasOwnProperty.call(ACE_PROPS_MEMO_, k)) return ACE_PROPS_MEMO_[k];
+      var v = real.getProperty(k);
+      ACE_PROPS_MEMO_[k] = v;
+      return v;
+    },
+    setProperty: function(k, v) { real.setProperty(k, v); delete ACE_PROPS_MEMO_[String(k)]; return wrapper; },
+    deleteProperty: function(k) { real.deleteProperty(k); delete ACE_PROPS_MEMO_[String(k)]; return wrapper; },
+    getProperties: function() { return real.getProperties(); },
+    setProperties: function(o, deleteOthers) { real.setProperties(o, deleteOthers); ACE_PROPS_MEMO_ = {}; return wrapper; },
+    getKeys: function() { return real.getKeys(); },
+    deleteAllProperties: function() { real.deleteAllProperties(); ACE_PROPS_MEMO_ = {}; return wrapper; }
+  };
+  return wrapper;
 }
 
 /**
@@ -60,20 +159,49 @@ function aceNewGen_() {
   return String(Date.now()) + String(Math.floor(Math.random() * 1000));
 }
 
-/** รุ่นปัจจุบันของชีต (รุ่นรวม + รุ่นของชีต) อ่านจากแคชครั้งเดียวต่อคำขอ */
+function aceSheetDimsKey_(spreadsheetId, sheetName) {
+  return aceCacheSafeKey_(ACE_DIMS_KEY_PREFIX_ + spreadsheetId + '_' + sheetName);
+}
+
+/**
+ * รุ่นปัจจุบันของชีต (รุ่นรวม + รุ่นของชีต) อ่านจากแคชครั้งเดียวต่อคำขอ
+ * ครั้งแรกของคำขอดึงรุ่น + ขนาดของ "ชีตที่ใช้บ่อย" ทั้งหมดใน getAll เดียว
+ */
 function aceSheetGen_(spreadsheetId, sheetName) {
   var memoKey = spreadsheetId + '\u0001' + sheetName;
   if (ACE_SHEET_GEN_MEMO_[memoKey]) return ACE_SHEET_GEN_MEMO_[memoKey];
   var cache = CacheService.getScriptCache();
-  var sheetKey = aceSheetGenKey_(spreadsheetId, sheetName);
+  var names = [sheetName];
+  if (!ACE_GEN_PREFETCHED_[spreadsheetId]) {
+    ACE_GEN_PREFETCHED_[spreadsheetId] = true;
+    ACE_HOT_SHEETS_.forEach(function(name) { if (name !== sheetName) names.push(name); });
+  }
+  var keys = [ACE_GLOBAL_GEN_KEY_];
+  names.forEach(function(name) { keys.push(aceSheetGenKey_(spreadsheetId, name), aceSheetDimsKey_(spreadsheetId, name)); });
+  var prefetching = names.length > 1, missingKey = aceMissingSheetsKey_(spreadsheetId);
+  if (prefetching) keys.push(missingKey);
   var found = {};
-  try { found = cache.getAll([ACE_GLOBAL_GEN_KEY_, sheetKey]) || {}; } catch (ignore) { found = {}; }
-  var globalGen = found[ACE_GLOBAL_GEN_KEY_], sheetGen = found[sheetKey], puts = {};
+  try { found = cache.getAll(keys) || {}; } catch (ignore) { found = {}; }
+  if (prefetching && !ACE_MISSING_SHEETS_[spreadsheetId]) {
+    try { ACE_MISSING_SHEETS_[spreadsheetId] = found[missingKey] ? JSON.parse(found[missingKey]) : {}; } catch (ignore) { ACE_MISSING_SHEETS_[spreadsheetId] = {}; }
+  }
+  var globalGen = found[ACE_GLOBAL_GEN_KEY_], puts = {};
   // ถ้ารุ่นหายจากแคช (หมดอายุ/ถูกไล่ออก) ให้สร้างรุ่นใหม่ แคชเก่าทั้งหมดจะไม่ถูกใช้
   if (!globalGen) { globalGen = aceNewGen_(); puts[ACE_GLOBAL_GEN_KEY_] = globalGen; }
-  if (!sheetGen) { sheetGen = aceNewGen_(); puts[sheetKey] = sheetGen; }
+  names.forEach(function(name, i) {
+    var sheetKey = keys[1 + i * 2], sheetGen = found[sheetKey];
+    if (!sheetGen) {
+      if (i > 0) return; // ชีตที่ดึงล่วงหน้าแต่ยังไม่มีรุ่น: สร้างเมื่อถูกอ่านจริง
+      sheetGen = aceNewGen_(); puts[sheetKey] = sheetGen;
+    }
+    var gen = globalGen + '-' + sheetGen;
+    var key = spreadsheetId + '\u0001' + name;
+    ACE_SHEET_GEN_MEMO_[key] = gen;
+    // ขนาดชีตที่บันทึกไว้ใช้ได้เฉพาะเมื่อยังเป็นรุ่นเดียวกัน (มีการแก้/แทรกแถว = รุ่นใหม่)
+    var dims = String(found[keys[2 + i * 2]] || '').split('|');
+    if (dims.length === 3 && dims[0] === gen) ACE_SHEET_GEN_MEMO_['sdims\u0001' + key] = { rows: Number(dims[1]) || 0, columns: Number(dims[2]) || 0 };
+  });
   if (Object.keys(puts).length) { try { cache.putAll(puts, ACE_GEN_TTL_SECONDS_); } catch (ignore) {} }
-  ACE_SHEET_GEN_MEMO_[memoKey] = globalGen + '-' + sheetGen;
   return ACE_SHEET_GEN_MEMO_[memoKey];
 }
 
@@ -90,12 +218,12 @@ function aceTouchSheet_(sheet, skipFlush) {
   var name = '';
   try { name = sheet.getName ? String(sheet.getName()) : ''; } catch (ignore) {}
   try { CacheService.getScriptCache().put(aceSheetGenKey_(spreadsheetId, name), aceNewGen_(), ACE_GEN_TTL_SECONDS_); } catch (ignore) {}
-  aceResetExecutionMemo_();
+  aceResetExecutionMemo_(true);
 }
 
 function aceTouchSheetByName_(sheetName) {
   try {
-    var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(sheetName);
+    var sheet = aceSheetByName_(SpreadsheetApp.getActiveSpreadsheet(), sheetName);
     if (sheet) aceTouchSheet_(sheet);
   } catch (ignore) {}
 }
@@ -103,7 +231,7 @@ function aceTouchSheetByName_(sheetName) {
 /** เปลี่ยนรุ่นรวม: แคชของทุกชีตหมดอายุทันที */
 function aceTouchAllSheets_() {
   try { CacheService.getScriptCache().put(ACE_GLOBAL_GEN_KEY_, aceNewGen_(), ACE_GEN_TTL_SECONDS_); } catch (ignore) {}
-  aceResetExecutionMemo_();
+  aceResetExecutionMemo_(true);
 }
 
 /** Simple trigger: มีคนแก้เซลล์ในชีตเอง -> แคชของชีตนั้นหมดอายุ (ไม่ต้องขอสิทธิ์เพิ่ม) */
@@ -118,6 +246,7 @@ function onEdit(e) {
 function aceOnSpreadsheetChange(e) {
   var type = cleanStr_(e && e.changeType).toUpperCase();
   if (type === 'EDIT' || type === 'FORMAT') return;
+  if (type === 'INSERT_GRID' || type === 'REMOVE_GRID' || type === 'OTHER') aceForgetMissingSheets_();
   aceTouchAllSheets_();
 }
 
@@ -172,19 +301,23 @@ function getCachedSheetValues_(sheet, cacheGroup, maxColumns, ttlSeconds, displa
   var parent = sheet.getParent ? sheet.getParent() : SpreadsheetApp.getActiveSpreadsheet();
   var spreadsheetId = aceSpreadsheetIdOf_(parent);
   var sheetName = sheet.getName ? String(sheet.getName()) : String(cacheGroup);
-  // ชีตอ้างอิง (รายชื่อ, KPI, สิทธิ์ ฯลฯ) ถูกอ่านหลายครั้งในคำขอเดียว: จำขนาดชีตไว้ทั้งคำขอ
+  // ชีตอ้างอิง (รายชื่อ, KPI, สิทธิ์ ฯลฯ): ใช้ขนาดชีตที่จำไว้คู่กับรุ่นของชีต ไม่ต้องถาม getLastRow/getLastColumn
+  // (แก้เซลล์/แทรกแถว/ระบบเขียน = รุ่นใหม่ จึงถามขนาดใหม่เอง)
   // ชีตที่มีการเพิ่มแถวบ่อย (Log, เวลาเข้างาน, User Mapping) ยังถามขนาดสดทุกครั้ง
   var dimsKey = spreadsheetId + '\u0001' + sheetName;
   var rememberDims = !/^(logs|attendance|user_mapping)/i.test(String(cacheGroup));
-  var dims = rememberDims ? ACE_SHEET_GEN_MEMO_['dims\u0001' + dimsKey] : null;
+  var gen = aceSheetGen_(spreadsheetId, sheetName);
+  var dims = rememberDims ? (ACE_SHEET_GEN_MEMO_['dims\u0001' + dimsKey] || ACE_SHEET_GEN_MEMO_['sdims\u0001' + dimsKey]) : null;
   if (!dims) {
     dims = { rows: sheet.getLastRow(), columns: sheet.getLastColumn() };
-    if (rememberDims) ACE_SHEET_GEN_MEMO_['dims\u0001' + dimsKey] = dims;
+    if (rememberDims) {
+      ACE_SHEET_GEN_MEMO_['dims\u0001' + dimsKey] = dims;
+      try { CacheService.getScriptCache().put(aceSheetDimsKey_(spreadsheetId, sheetName), [gen, dims.rows, dims.columns].join('|'), ACE_READ_MAX_TTL_SECONDS_); } catch (ignore) {}
+    }
   }
   var lastRow = dims.rows;
   var lastColumn = Math.min(dims.columns, Number(maxColumns) || dims.columns);
   if (!lastRow || !lastColumn) return [];
-  var gen = aceSheetGen_(spreadsheetId, sheetName);
   var key = aceCacheSafeKey_([ACE_READ_CACHE_VERSION_, spreadsheetId, sheetName, cacheGroup, displayValues ? 'd' : 'r', lastRow, lastColumn, gen].join('_'));
   if (Object.prototype.hasOwnProperty.call(ACE_EXEC_MEMO_, key)) return aceParseRows_(ACE_EXEC_MEMO_[key]);
   var cache = CacheService.getScriptCache();

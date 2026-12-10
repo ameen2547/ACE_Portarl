@@ -16,9 +16,9 @@ function getUserMappingDatabase_() {
 
 function getOrCreateUserMappingSheet_(spreadsheet) {
   var ss = spreadsheet || getUserMappingDatabase_();
-  var sheet = ss.getSheetByName('User_Mapping');
+  var sheet = aceSheetByName_(ss, 'User_Mapping');
   if (!sheet) {
-    sheet = ss.insertSheet('User_Mapping');
+    sheet = aceInsertSheet_(ss, 'User_Mapping');
     var headers = ['ID TikTok', 'User Name', 'TikTok URL', 'Assigned VJ', 'Team', 'เหรียญวันนี้', 'เหรียญเดือนนี้', 'Last Updated', 'Uploaded By', 'Total Days'];
     sheet.appendRow(headers);
     sheet.getRange(1, 1, 1, headers.length).setFontWeight('bold').setBackground('#e0e7ff');
@@ -29,9 +29,9 @@ function getOrCreateUserMappingSheet_(spreadsheet) {
 
 function getOrCreateUserMappingHistorySheet_(spreadsheet) {
   var ss = spreadsheet || getUserMappingDatabase_();
-  var sheet = ss.getSheetByName(USER_MAPPING_HISTORY_SHEET);
+  var sheet = aceSheetByName_(ss, USER_MAPPING_HISTORY_SHEET);
   if (!sheet) {
-    sheet = ss.insertSheet(USER_MAPPING_HISTORY_SHEET);
+    sheet = aceInsertSheet_(ss, USER_MAPPING_HISTORY_SHEET);
     sheet.getRange(1, 1, 1, USER_MAPPING_HISTORY_HEADERS.length).setValues([USER_MAPPING_HISTORY_HEADERS]);
     sheet.getRange(1, 1, 1, USER_MAPPING_HISTORY_HEADERS.length).setFontWeight('bold').setBackground('#e0e7ff');
     sheet.setFrozenRows(1);
@@ -117,7 +117,7 @@ function archiveUserMappingDailySnapshotJob_() {
   var data = sheet.getDataRange().getValues();
   if (data.length > 1) {
     var archivedData = archiveUserMappingDailySnapshot_(database, data);
-    if (archivedData) PropertiesService.getScriptProperties().setProperty('ACE_USER_MAPPING_ARCHIVED_DATE', userMappingSnapshotDate_());
+    if (archivedData) aceScriptProps_().setProperty('ACE_USER_MAPPING_ARCHIVED_DATE', userMappingSnapshotDate_());
   }
 }
 
@@ -190,9 +190,9 @@ var USER_MAPPING_AVATAR_HEADERS = ['TikTok ID', 'Drive File ID', 'MIME Type', 'C
 
 function getOrCreateUserMappingAvatarSheet_(spreadsheet) {
   var ss = spreadsheet || getUserMappingDatabase_();
-  var sheet = ss.getSheetByName(USER_MAPPING_AVATAR_SHEET);
+  var sheet = aceSheetByName_(ss, USER_MAPPING_AVATAR_SHEET);
   if (!sheet) {
-    sheet = ss.insertSheet(USER_MAPPING_AVATAR_SHEET);
+    sheet = aceInsertSheet_(ss, USER_MAPPING_AVATAR_SHEET);
     sheet.getRange(1, 1, 1, USER_MAPPING_AVATAR_HEADERS.length).setValues([USER_MAPPING_AVATAR_HEADERS]);
     sheet.getRange(1, 1, 1, USER_MAPPING_AVATAR_HEADERS.length).setFontWeight('bold').setBackground('#e0e7ff');
     sheet.setFrozenRows(1);
@@ -201,7 +201,7 @@ function getOrCreateUserMappingAvatarSheet_(spreadsheet) {
 }
 
 function getUserMappingAvatarFolder_() {
-  var props = PropertiesService.getScriptProperties();
+  var props = aceScriptProps_();
   var folderId = props.getProperty(USER_MAPPING_AVATAR_FOLDER_PROPERTY);
   if (folderId) {
     try { return DriveApp.getFolderById(folderId); } catch (e) { props.deleteProperty(USER_MAPPING_AVATAR_FOLDER_PROPERTY); }
@@ -242,7 +242,7 @@ function getUserMappingAvatarData(avatarIds, userName, userType, sessionToken, i
       var assigned = normalizeMappingVjOwner_(mappingRows[r][3]);
       if (id && ((cleanType === 'ADMIN' && adminTeamAllowed_(adminAvatarAuth.policy,mappingRows[r][4]) && adminVjAllowed_(adminAvatarAuth.policy,mappingRows[r][3],mappingRows[r][4])) || (cleanType === 'VJ' && assigned === cleanUser))) allowed[id.toLowerCase()] = id;
     }
-    var historySheetForAccess = database.getSheetByName(USER_MAPPING_HISTORY_SHEET);
+    var historySheetForAccess = aceSheetByName_(database, USER_MAPPING_HISTORY_SHEET);
     if (cleanType === 'VJ' && historySheetForAccess) {
       var historyAccessLastRow = historySheetForAccess.getLastRow();
       var historicalRows = historyAccessLastRow > 0 ? historySheetForAccess.getRange(1, 1, historyAccessLastRow, 5).getValues() : [];
@@ -253,7 +253,7 @@ function getUserMappingAvatarData(avatarIds, userName, userType, sessionToken, i
       }
     }
     var active = SpreadsheetApp.getActiveSpreadsheet();
-    var vjSheet = active.getSheetByName('vj mc all') || active.getSheetByName('VJ MC ALL') || active.getSheetByName('vj_mc_all');
+    var vjSheet = aceSheetByName_(active, 'vj mc all') || aceSheetByName_(active, 'VJ MC ALL') || aceSheetByName_(active, 'vj_mc_all');
     if (vjSheet && vjSheet.getLastRow() > 0 && vjSheet.getLastColumn() > 0) {
       var vjLastRow = vjSheet.getLastRow();
       var vjLastColumn = vjSheet.getLastColumn();
@@ -422,13 +422,13 @@ function getUserMappingData(userName, userType, sessionToken, ipAddress, history
     var historyOnly = options.historyOnly === true;
     var includeHistory = historyOnly || !reportMode || options.includeHistory === true;
     var database = getUserMappingDatabase_();
-    var sheet = historyOnly ? database.getSheetByName('User_Mapping') : getOrCreateUserMappingSheet_(database);
+    var sheet = historyOnly ? aceSheetByName_(database, 'User_Mapping') : getOrCreateUserMappingSheet_(database);
     var liveLastRow = sheet ? sheet.getLastRow() : 0;
     // User_Mapping A:J is the only live range needed; never read sheet columns beyond J.
     var data = !historyOnly && liveLastRow > 0 ? getCachedSheetValues_(sheet, 'user_mapping_live', 10, 20, false) : [];
     if (!data || !data.length) data = [[]];
     var todayStr = userMappingSnapshotDate_();
-    var archiveProperties = PropertiesService.getScriptProperties();
+    var archiveProperties = aceScriptProps_();
     var archiveMarker = archiveProperties.getProperty('ACE_USER_MAPPING_ARCHIVED_DATE');
     var historyData = null;
 
@@ -471,7 +471,7 @@ function getUserMappingData(userName, userType, sessionToken, ipAddress, history
     var vjProfileMap = Object.create(null);
     var needsVjIdentityJoin = !historyOnly && (userType !== 'ADMIN' || requestedAdminSubview === 'userMap.overview' || requestedAdminSubview === 'userMap.teams');
     if (needsVjIdentityJoin) {
-      var vjSheet = activeSs.getSheetByName('vj mc all') || activeSs.getSheetByName('VJ MC ALL') || activeSs.getSheetByName('vj_mc_all');
+      var vjSheet = aceSheetByName_(activeSs, 'vj mc all') || aceSheetByName_(activeSs, 'VJ MC ALL') || aceSheetByName_(activeSs, 'vj_mc_all');
       if (vjSheet && vjSheet.getLastRow() > 0 && vjSheet.getLastColumn() > 0) {
         var vjLastRow = vjSheet.getLastRow();
         var vjLastColumn = vjSheet.getLastColumn();
@@ -935,7 +935,7 @@ function getGiftDetailsData(sessionToken, ipAddress, options) {
     // Open the external spreadsheet once per request. Large Gift_Details tabs
     // are streamed in bounded row batches below to keep peak memory predictable.
     var database = getUserMappingDatabase_();
-    var giftSheet = database.getSheetByName('Gift_Details');
+    var giftSheet = aceSheetByName_(database, 'Gift_Details');
     if (!giftSheet) return { success: false, message: 'ไม่พบชีต Gift_Details ในไฟล์ฐานข้อมูล User Mapping', list: [], summaryByMapping: [] };
     var lastRow = giftSheet.getLastRow();
     if (lastRow < 2) return { success: true, list: [], summaryByMapping: [], summaryByGifter: [], summaryByGift: [], dailySummary: [], summary: { totalCoins: 0, eventCount: 0, uniqueGifters: 0, mappedRecords: 0 }, dateRange: recentDaysOnly ? { from: dateFrom, to: dateTo } : undefined, page: 1, pageSize: pageSize, totalPages: 0, totalRecords: 0 };
@@ -957,7 +957,7 @@ function getGiftDetailsData(sessionToken, ipAddress, options) {
       unitPrice: giftDetailsColumn_(headers, ['Unit Price', 'UnitPrice', 'Price'], 8),
       totalCoins: giftDetailsColumn_(headers, ['Total Coins', 'TotalCoins', 'Coins'], 9)
     };
-    var mappingSheet = database.getSheetByName('User_Mapping');
+    var mappingSheet = aceSheetByName_(database, 'User_Mapping');
     var mappingRows = mappingSheet && mappingSheet.getLastRow() > 1
       ? getCachedSheetValues_(mappingSheet, 'user_mapping_live', 10, 20, false)
       : [];

@@ -27,7 +27,7 @@ function aceResourceDefinition_(key) {
 
 function aceReadResourceOverrides_() {
   try {
-    var raw = PropertiesService.getScriptProperties().getProperty(ACE_RESOURCE_CONFIG_PROPERTY_);
+    var raw = aceScriptProps_().getProperty(ACE_RESOURCE_CONFIG_PROPERTY_);
     var parsed = raw ? JSON.parse(raw) : {};
     return parsed && typeof parsed === 'object' ? parsed : {};
   } catch (err) {
@@ -129,7 +129,7 @@ function saveSystemResourceSettings(updates, sessionToken, ipAddress, deviceInfo
     changes.push(def.label + ' → ' + probe.name);
   }
   var next = { ids: ids, updatedAt: Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss'), updatedBy: auth.session.userName };
-  PropertiesService.getScriptProperties().setProperty(ACE_RESOURCE_CONFIG_PROPERTY_, JSON.stringify(next));
+  aceScriptProps_().setProperty(ACE_RESOURCE_CONFIG_PROPERTY_, JSON.stringify(next));
   ACE_RESOURCE_OVERRIDES_ = next;
   if (changes.length) writeLog_('ADMIN', auth.session.userName, 'RESOURCE_SETTINGS_UPDATED', 'เปลี่ยนไฟล์ข้อมูล: ' + changes.join(', ').slice(0, 900), ipAddress, deviceInfo);
   var result = getSystemResourceSettings(sessionToken, ipAddress);
@@ -151,7 +151,7 @@ function aceDefaultBackupSettings_() {
 function aceReadBackupSettings_() {
   var settings = aceDefaultBackupSettings_();
   try {
-    var saved = JSON.parse(PropertiesService.getScriptProperties().getProperty(ACE_BACKUP_SETTINGS_PROPERTY_) || '{}');
+    var saved = JSON.parse(aceScriptProps_().getProperty(ACE_BACKUP_SETTINGS_PROPERTY_) || '{}');
     Object.keys(settings).forEach(function(key) { if (saved[key] !== undefined) settings[key] = saved[key]; });
   } catch (ignore) {}
   settings.enabled = settings.enabled === true;
@@ -163,7 +163,7 @@ function aceReadBackupSettings_() {
 }
 
 function aceWriteBackupSettings_(settings) {
-  PropertiesService.getScriptProperties().setProperty(ACE_BACKUP_SETTINGS_PROPERTY_, JSON.stringify(settings));
+  aceScriptProps_().setProperty(ACE_BACKUP_SETTINGS_PROPERTY_, JSON.stringify(settings));
 }
 
 function aceBackupSourceSpreadsheetId_(key) {
@@ -240,7 +240,7 @@ function aceRunBackup_(settings, actor) {
 function runAceNightlyBackup() {
   var settings = aceReadBackupSettings_();
   if (!settings.enabled) return { success: false, message: 'ยังไม่ได้เปิดการสำรองอัตโนมัติ' };
-  var props = PropertiesService.getScriptProperties();
+  var props = aceScriptProps_();
   var last = Number(props.getProperty('ACE_BACKUP_LAST_AUTO_RUN') || 0);
   if (Date.now() - last < 20 * 60 * 60 * 1000) return { success: false, message: 'สำรองข้อมูลไปแล้ววันนี้' };
   var lock = aceAcquireJob_('BACKUP', 1800, 30000);
@@ -408,9 +408,9 @@ function aceCallerName_(depth) {
 
 function aceGetErrorSheet_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var sheet = ss.getSheetByName(ACE_ERROR_SHEET_NAME_);
+  var sheet = aceSheetByName_(ss, ACE_ERROR_SHEET_NAME_);
   if (!sheet) {
-    sheet = ss.insertSheet(ACE_ERROR_SHEET_NAME_);
+    sheet = aceInsertSheet_(ss, ACE_ERROR_SHEET_NAME_);
     sheet.appendRow(ACE_ERROR_HEADERS_);
     sheet.getRange(1, 1, 1, ACE_ERROR_HEADERS_.length).setFontWeight('bold').setBackground('#fee2e2');
     sheet.setFrozenRows(1);
@@ -495,7 +495,7 @@ function getSystemErrorsForAdmin(options, sessionToken, ipAddress) {
   var source = cleanStr_(options.source).toUpperCase();
   var query = cleanStr_(options.query).toLowerCase().slice(0, 80);
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var sheet = ss.getSheetByName(ACE_ERROR_SHEET_NAME_);
+  var sheet = aceSheetByName_(ss, ACE_ERROR_SHEET_NAME_);
   if (!sheet || sheet.getLastRow() < 2) return { success: true, list: [], total: 0, last24h: 0, occurrences24h: 0 };
   var lastRow = sheet.getLastRow();
   var start = Math.max(2, lastRow - 1999);
@@ -518,7 +518,7 @@ function getSystemErrorsForAdmin(options, sessionToken, ipAddress) {
 function clearSystemErrorsForAdmin(sessionToken, ipAddress, deviceInfo) {
   var auth = requireSuperAdminSession_(sessionToken, ipAddress);
   if (!auth.success) return auth;
-  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ACE_ERROR_SHEET_NAME_);
+  var sheet = aceSheetByName_(SpreadsheetApp.getActiveSpreadsheet(), ACE_ERROR_SHEET_NAME_);
   if (sheet && sheet.getLastRow() > 1) sheet.deleteRows(2, sheet.getLastRow() - 1);
   writeLog_('ADMIN', auth.session.userName, 'SYSTEM_ERRORS_CLEARED', 'ล้างรายการ Error ทั้งหมด', ipAddress, deviceInfo);
   return { success: true, list: [], total: 0, last24h: 0, occurrences24h: 0, message: 'ล้างรายการแล้ว' };

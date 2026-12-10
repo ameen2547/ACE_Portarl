@@ -8,14 +8,14 @@ function getAllMonthData_(selectedMonth, sharedContext) {
   if (!selectedMonth && months.length > 0) {
     selectedMonth = months[0];
   }
-  var monthSheet = ss.getSheetByName(selectedMonth);
+  var monthSheet = aceSheetByName_(ss, selectedMonth);
   if (!monthSheet) {
     return { success: false, message: 'ไม่พบชีตประจำเดือน: ' + selectedMonth };
   }
 
   var kpiMap = getKPIMap_(selectedMonth, ss, sharedContext && sharedContext.kpiValues);
   var employmentStatusMap = getVJEmploymentStatusMap_(ss);
-  var vjSheet = ss.getSheetByName('vj mc all') || ss.getSheetByName('VJ MC ALL') || ss.getSheetByName('vj_mc_all');
+  var vjSheet = aceSheetByName_(ss, 'vj mc all') || aceSheetByName_(ss, 'VJ MC ALL') || aceSheetByName_(ss, 'vj_mc_all');
   var vjProfileMap = sharedContext && sharedContext.vjProfileMap ? sharedContext.vjProfileMap : {};
 
   if (vjSheet && !(sharedContext && sharedContext.vjProfileMap)) {
@@ -163,7 +163,7 @@ var ACE_OPERATIONAL_REPORT_SOURCE_ID_ = '1V1RN0Vk9j_cSNVjenbidmY22x8V5SyXGSVvylW
 
 function getOperationalOpRosterByTeam_(spreadsheet, policy) {
   var result = Object.create(null);
-  var sheet = spreadsheet.getSheetByName('OP_Team_Config') || spreadsheet.getSheetByName('OP Team Config');
+  var sheet = aceSheetByName_(spreadsheet, 'OP_Team_Config') || aceSheetByName_(spreadsheet, 'OP Team Config');
   if (!sheet || sheet.getLastRow() < 2) return result;
   var values = getCachedSheetValues_(sheet, 'op_team_config', 6, 300);
   if (!values || values.length < 2) return result;
@@ -206,7 +206,7 @@ function getOperationalOpRosterByTeam_(spreadsheet, policy) {
 // Read-only monthly live-hour metadata. Results are restricted to the selected
 // month and teams allowed by the current admin policy.
 function getAcebLiveMetadataForMonth_(source, month, policy, currentTeamMap) {
-  var sheet = source && source.getSheetByName('ACEB_Export_Metadata');
+  var sheet = source && aceSheetByName_(source, 'ACEB_Export_Metadata');
   if (!sheet) return { rows: [], byTeam: Object.create(null) };
   var values = getCachedSheetValues_(sheet, 'aceb_export_metadata', 11, 45, true);
   if (!values || values.length < 2) return { rows: [], byTeam: Object.create(null) };

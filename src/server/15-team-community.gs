@@ -41,7 +41,7 @@ function aceRequireAnySession_(sessionToken, ipAddress) {
 
 function aceVjSheet_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  return ss.getSheetByName('vj mc all') || ss.getSheetByName('VJ MC ALL') || ss.getSheetByName('vj_mc_all');
+  return aceSheetByName_(ss, 'vj mc all') || aceSheetByName_(ss, 'VJ MC ALL') || aceSheetByName_(ss, 'vj_mc_all');
 }
 
 /** หาแถวบัญชี VJ จาก Stage Name + Employee ID (อ่านสดจากชีต ไม่ใช้แคช เพราะต้องตรวจ/เขียนรหัสผ่าน) */
@@ -110,9 +110,9 @@ function aceMaskEmail_(email) {
 // =====================================================================
 function aceGetProfileSheet_(createIfMissing) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var sheet = ss.getSheetByName(ACE_PROFILE_SHEET_NAME_);
+  var sheet = aceSheetByName_(ss, ACE_PROFILE_SHEET_NAME_);
   if (!sheet && createIfMissing) {
-    sheet = ss.insertSheet(ACE_PROFILE_SHEET_NAME_);
+    sheet = aceInsertSheet_(ss, ACE_PROFILE_SHEET_NAME_);
     sheet.getRange(1, 1, 1, ACE_PROFILE_HEADERS_.length).setValues([ACE_PROFILE_HEADERS_]).setFontWeight('bold');
     sheet.setFrozenRows(1);
   }
@@ -330,9 +330,9 @@ function getMonthlyVjRanking(selectedMonth, sessionToken, ipAddress) {
 // =====================================================================
 function aceGetShiftSheet_(createIfMissing) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var sheet = ss.getSheetByName(ACE_SHIFT_SHEET_NAME_);
+  var sheet = aceSheetByName_(ss, ACE_SHIFT_SHEET_NAME_);
   if (!sheet && createIfMissing) {
-    sheet = ss.insertSheet(ACE_SHIFT_SHEET_NAME_);
+    sheet = aceInsertSheet_(ss, ACE_SHIFT_SHEET_NAME_);
     sheet.getRange(1, 1, 1, ACE_SHIFT_HEADERS_.length).setValues([ACE_SHIFT_HEADERS_]).setFontWeight('bold');
     sheet.setFrozenRows(1);
   }
@@ -575,7 +575,7 @@ function runAceLockWarningEmails() {
   var now = new Date();
   var tracking = loginTrackingReadMap_(getOrCreateLoginTrackingSheet_(), true);
   var near = aceFindAccountsNearLock_(aceReadRoster_(), tracking.map, policy, now);
-  var props = PropertiesService.getScriptProperties();
+  var props = aceScriptProps_();
   var sent = {};
   try { sent = JSON.parse(props.getProperty(ACE_LOCK_WARNING_SENT_PROPERTY_) || '{}'); } catch (ignore) { sent = {}; }
   sent = aceCompactLockWarningSent_(sent, now);

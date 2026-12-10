@@ -10,9 +10,9 @@ var ACE_LEAVE_MAX_DAYS_ = 31;
 
 function aceGetLeaveSheet_(createIfMissing) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var sheet = ss.getSheetByName(ACE_LEAVE_SHEET_NAME_);
+  var sheet = aceSheetByName_(ss, ACE_LEAVE_SHEET_NAME_);
   if (!sheet && createIfMissing) {
-    sheet = ss.insertSheet(ACE_LEAVE_SHEET_NAME_);
+    sheet = aceInsertSheet_(ss, ACE_LEAVE_SHEET_NAME_);
     sheet.appendRow(ACE_LEAVE_HEADERS_);
     sheet.getRange(1, 1, 1, ACE_LEAVE_HEADERS_.length).setFontWeight('bold').setBackground('#e0e7ff');
     sheet.setFrozenRows(1);
@@ -63,7 +63,7 @@ function aceSafeEndpoint_(label, work) {
 /** รายชื่อพนักงานจากชีต vj mc all (หาแถวหัวตารางอัตโนมัติ) */
 function aceReadRoster_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var sheet = ss.getSheetByName('vj mc all') || ss.getSheetByName('VJ MC ALL') || ss.getSheetByName('vj_mc_all');
+  var sheet = aceSheetByName_(ss, 'vj mc all') || aceSheetByName_(ss, 'VJ MC ALL') || aceSheetByName_(ss, 'vj_mc_all');
   if (!sheet) return [];
   var rows = getCachedSheetValues_(sheet, 'vj_roster', 14, 120) || [];
   var headerRow = 0, idx = { stage: 1, name: 0, team: 2, role: 3, shift: 5, status: 12, employeeId: 13 };

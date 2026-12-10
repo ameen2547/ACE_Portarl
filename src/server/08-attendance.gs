@@ -4,9 +4,9 @@
 
 function getOrCreateAttendanceSheet_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var sheet = ss.getSheetByName('Attendance_Data') || ss.getSheetByName('Attendance');
+  var sheet = aceSheetByName_(ss, 'Attendance_Data') || aceSheetByName_(ss, 'Attendance');
   if (!sheet) {
-    sheet = ss.insertSheet('Attendance_Data');
+    sheet = aceInsertSheet_(ss, 'Attendance_Data');
     var headers = [
       'ID', 'Date', 'Month_Year', 'Stage_Name', 'Team', 'Scheduled_Shift',
       'Clock_In', 'Clock_Out', 'Work_Hours', 'Late_Minutes', 'Status', 'Source', 'Created_By', 'Created_At'
@@ -71,7 +71,7 @@ function getVJShiftMap_(selectedMonth, attendanceSpreadsheet) {
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
 
-    var vjSheet = ss.getSheetByName('vj mc all') || ss.getSheetByName('VJ MC ALL') || ss.getSheetByName('vj_mc_all');
+    var vjSheet = aceSheetByName_(ss, 'vj mc all') || aceSheetByName_(ss, 'VJ MC ALL') || aceSheetByName_(ss, 'vj_mc_all');
     if (vjSheet) {
       var vValues = getCachedSheetValues_(vjSheet, 'vj_roster', 13, 120);
       var hRow = vValues[0] || [];
@@ -95,7 +95,7 @@ function getVJShiftMap_(selectedMonth, attendanceSpreadsheet) {
     }
 
     if (selectedMonth) {
-      var monthSheet = ss.getSheetByName(selectedMonth);
+      var monthSheet = aceSheetByName_(ss, selectedMonth);
       if (monthSheet) {
         var mValues = getCachedSheetValues_(monthSheet, 'month_' + selectedMonth, 37, 90);
         for (var r = 1; r < mValues.length; r++) {
@@ -117,7 +117,7 @@ function getVJShiftMap_(selectedMonth, attendanceSpreadsheet) {
 
     // Shift_Settings in the attendance workbook supplies team start/end times when the ACE VJ sheet has no shift.
     var attendanceSs = attendanceSpreadsheet || getAttendanceSourceSpreadsheet_();
-    var settingsSheet = attendanceSs.getSheetByName('Shift_Settings');
+    var settingsSheet = aceSheetByName_(attendanceSs, 'Shift_Settings');
     if (settingsSheet) {
       var settings = getCachedSheetValues_(settingsSheet, 'shift_settings', 20, 300);
       var sh = (settings[0] || []).map(function(v) { return cleanStr_(v).toUpperCase().replace(/[\s_-]+/g, ''); });
@@ -220,7 +220,7 @@ function getAttendanceRecords_(selectedMonth, targetVJName) {
 
     try {
       externalSs = getAttendanceSourceSpreadsheet_();
-      var logSheet = externalSs.getSheetByName('Attendance_Logs');
+      var logSheet = aceSheetByName_(externalSs, 'Attendance_Logs');
       if (!logSheet) throw new Error('ไม่พบชีต Attendance_Logs ในไฟล์ต้นทาง');
       shiftMap = getVJShiftMap_(selectedMonth, externalSs);
       var sourceData = getCachedSheetValues_(logSheet, 'attendance_source_' + (selectedMonth || 'all'), 1000, 15);
@@ -275,7 +275,7 @@ function getAttendanceRecords_(selectedMonth, targetVJName) {
 
     // Admin corrections/imports stay in the ACE workbook and override the external row by date + VJ.
     var activeSs = SpreadsheetApp.getActiveSpreadsheet();
-    var localSheet = activeSs.getSheetByName('Attendance_Data') || activeSs.getSheetByName('Attendance');
+    var localSheet = aceSheetByName_(activeSs, 'Attendance_Data') || aceSheetByName_(activeSs, 'Attendance');
     if (localSheet) {
       var localData = getCachedSheetValues_(localSheet, 'attendance_local_' + (selectedMonth || 'all'), 14, 15);
       if (localData.length > 1) {
