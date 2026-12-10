@@ -2,3 +2,7 @@
 !code.gs
 !index.html
 !appsscript.json
+!core/
+!core/**
+!modules/
+!modules/**

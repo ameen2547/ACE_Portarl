@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <base target="_top">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #0f172a; color: #e2e8f0; font-family: 'Sarabun', 'Noto Sans Thai', system-ui, sans-serif; }
+    .card { max-width: 440px; margin: 24px; padding: 32px; border-radius: 24px; background: #1e293b; box-shadow: 0 20px 50px rgba(0,0,0,.35); text-align: center; }
+    .brand { font-size: 11px; letter-spacing: .2em; color: #94a3b8; font-weight: 800; }
+    .icon { font-size: 48px; margin: 16px 0 8px; }
+    h1 { margin: 0 0 6px; font-size: 22px; color: #fff; }
+    p { margin: 6px 0; font-size: 14px; line-height: 1.6; color: #cbd5e1; }
+    .badge { display: inline-block; margin-top: 12px; padding: 4px 12px; border-radius: 999px; background: rgba(251,191,36,.15); color: #fbbf24; font-size: 12px; font-weight: 700; }
+    .msg { margin-top: 16px; padding: 10px 12px; border-radius: 12px; background: rgba(244,63,94,.12); color: #fda4af; font-size: 13px; }
+    .hidden { display: none; }
+    button { margin-top: 20px; padding: 10px 20px; border: 0; border-radius: 12px; background: #6366f1; color: #fff; font-weight: 700; font-size: 14px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="brand">ACE CENTRAL</div>
+    <div class="icon" aria-hidden="true"><?= moduleIcon ?></div>
+    <h1><?= moduleTitle ?></h1>
+    <p><?= moduleSubtitle ?></p>
+    <? if (moduleId) { ?>
+      <span class="badge">กำลังย้ายเข้ามาใน ACE CENTRAL</span>
+      <p id="aceCentralUser" class="hidden"></p>
+    <? } else { ?>
+      <p>ไม่พบระบบที่ร้องขอ</p>
+    <? } ?>
+    <div id="aceCentralAuthMessage" class="msg hidden" role="alert"></div>
+    <button type="button" onclick="AceCentral.goToPortal()">กลับหน้าหลัก ACE CENTRAL</button>
+  </main>
+  <script>
+    window.ACE_CENTRAL_PAGE = { moduleId: <?!= JSON.stringify(moduleId) ?>, appUrl: <?!= JSON.stringify(appUrl) ?> };
+  </script>
+  <?!= aceCentralInclude_('core/module_auth') ?>
+  <script>
+    if (window.ACE_CENTRAL_PAGE.moduleId) {
+      AceCentral.ready(function(user) {
+        var node = document.getElementById('aceCentralUser');
+        node.textContent = 'เข้าสู่ระบบเป็น ' + user.name + ' (' + user.role + ') · ระบบนี้ยังใช้งานที่ลิงก์เดิมจนกว่าจะย้ายเสร็จ';
+        node.classList.remove('hidden');
+      });
+    }
+  </script>
+</body>
+</html>

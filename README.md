@@ -1,4 +1,6 @@
-# ACE Content Portal (Google Apps Script)
+# ACE CENTRAL (ACE Content Portal, Google Apps Script)
+
+> repo นี้เป็นฐานของ **ACE CENTRAL** ระบบรวมของ ACE ทุกระบบ ดูโครงสร้าง โมดูล และวิธีย้ายระบบได้ที่ [docs/ACE_CENTRAL.md](docs/ACE_CENTRAL.md)
 
 เว็บแอปสำหรับจัดการและติดตามข้อมูล ACE Content พัฒนาด้วย Google Apps Script, HTML, Tailwind CSS และ Vanilla JavaScript
 

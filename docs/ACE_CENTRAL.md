@@ -1,0 +1,54 @@
+# ACE CENTRAL — โครงสร้างระบบรวม
+
+ACE CENTRAL คือการรวมระบบ ACE ทั้งหมดไว้ในโปรเจกต์ Google Apps Script เดียว (repo นี้) ใช้ลิงก์เดียว เข้าสู่ระบบครั้งเดียว และมีเมนูเดียว ข้อมูลยังอยู่ใน Google Sheets เดิมทั้งหมด
+
+## โครงสร้างไฟล์
+
+| ไฟล์ | หน้าที่ |
+|---|---|
+| `code.gs`, `index.html` | ACE Content Portal เดิม (โมดูล `content`) และหน้าเข้าสู่ระบบกลาง |
+| `core/central.gs` | ทะเบียนสเปรดชีต, ทะเบียนโมดูล, ตรวจสิทธิ์โมดูล, router `?module=` |
+| `core/module_auth.html` | สคริปต์ฝั่งหน้าเว็บที่ทุกหน้าโมดูลใช้ร่วมกัน อ่าน session จากการ login ที่หน้าหลัก |
+| `core/module_placeholder.html` | หน้าชั่วคราวของโมดูลที่ยังย้ายไม่เสร็จ |
+| `modules/<id>/` | หน้าของแต่ละระบบที่ย้ายเข้ามาแล้ว (เปิดด้วย `?module=<id>&page=<ชื่อไฟล์>`) |
+
+ไฟล์ทั้งหมดใน `core/` และ `modules/` ถูกส่งขึ้น Apps Script อัตโนมัติ (ดู `.claspignore`)
+
+## สเปรดชีต
+
+ห้ามเขียน Spreadsheet ID ลงในโค้ดโมดูล ให้เรียก `aceCentralOpen_('<key>')` แทน
+
+| key | ข้อมูล | Script Property สำหรับเปลี่ยน ID |
+|---|---|---|
+| `portal` | สเปรดชีตที่ผูกกับโปรเจกต์ (Admins, Admin_Permissions, Logs) | — |
+| `tracking` | vj mc all, Team Data, KPI_Targets, Team_Status, Acount Sound | `ACE_SHEET_TRACKING` |
+| `userMapping` | User_Mapping, Gift_Details, Game_Rounds, Game_Sessions | `ACE_SHEET_USER_MAPPING` |
+| `attendance` | Attendance_Logs, Shift_Settings | `ACE_SHEET_ATTENDANCE` |
+
+ถ้าไม่ได้ตั้ง Script Property ระบบใช้ ID เดิมที่ใช้อยู่ก่อนรวมระบบ
+
+## การเข้าสู่ระบบและสิทธิ์
+
+- ทุกคนเข้าสู่ระบบที่หน้าหลัก (Admin จากชีต `Admins`, VJ/MC แบบเดิม) ได้ session token ฝั่งเซิร์ฟเวอร์
+- หน้าโมดูลอ่าน token เดียวกันจาก browser storage แล้วเรียก `aceCentralValidateSession(token, moduleId)`
+- ฟังก์ชันฝั่งเซิร์ฟเวอร์ของโมดูลต้องเรียก `aceCentralRequireModule_(token, moduleId)` ก่อนอ่าน/เขียนข้อมูลทุกครั้ง
+- สิทธิ์ Admin ต่อโมดูลกำหนดในหน้า "สิทธิ์ผู้ดูแล" เดิม ด้วย VIEW key: `modTiktok`, `modAttendance`, `modLive`, `modTracking`
+- Admin ที่ไม่ได้ตั้งสิทธิ์แบบกำหนดเองจะเข้าได้ทุกโมดูลที่พร้อมใช้งาน (เหมือนเมนูเดิม)
+- โมดูลสถานะ `planned` เห็นเฉพาะ Super Admin เพื่อทดสอบ
+
+## วิธีย้ายระบบเข้ามาเป็นโมดูล
+
+1. คัดลอก Code.gs ของระบบเดิมไปที่ `modules/<id>/<id>.gs` และ HTML ไปที่ `modules/<id>/`
+2. ลบ `doGet` ของระบบเดิม และเปลี่ยนชื่อฟังก์ชันที่ชนกัน (ใส่ prefix ของโมดูล)
+3. เปลี่ยน `SpreadsheetApp.openById(...)` / `getActiveSpreadsheet()` เป็น `aceCentralOpen_('<key>')`
+4. เปลี่ยนระบบ login เดิมเป็น `AceCentral.ready(...)` ในหน้าเว็บ และ `aceCentralRequireModule_` ในเซิร์ฟเวอร์
+5. เปลี่ยน `status` ของโมดูลใน `ACE_CENTRAL_MODULES_` เป็น `ready` หลังทดสอบบน `/dev`
+
+## ลำดับการย้าย
+
+1. ✅ Core: router, login กลาง, ทะเบียนสเปรดชีตและโมดูล
+2. TikTok User Management (`tiktok-vj-management` เลิกใช้ เพราะเป็นเวอร์ชันเก่าของระบบนี้)
+3. ACE Attendance (`ACE-ATD_PORTRAL`)
+4. ACE LIVE MC (`ace-live-tracking-mc`)
+5. ACE Tracking (`ace-tracking-system`)
+6. รวมบัญชี `Admin_Users` เข้าชีต `Admins` และปิดลิงก์ระบบเก่า

@@ -5,7 +5,10 @@ const test = require('node:test');
 const vm = require('node:vm');
 
 const projectRoot = path.resolve(__dirname, '..');
-const backendSource = fs.readFileSync(path.join(projectRoot, 'code.gs'), 'utf8');
+// Apps Script loads every .gs file into one global scope; mirror that here.
+const backendSource = [path.join('core', 'central.gs'), 'code.gs']
+  .map(file => fs.readFileSync(path.join(projectRoot, file), 'utf8'))
+  .join('\n;\n');
 const frontendSource = fs.readFileSync(path.join(projectRoot, 'index.html'), 'utf8');
 const TODAY = '2026-10-30';
 
