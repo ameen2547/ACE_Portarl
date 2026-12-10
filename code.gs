@@ -48,6 +48,9 @@ function translatePortalUiBatch(texts, targetLanguage) {
     else pending.push({ source: value, key: key });
   });
 
+  // This endpoint is reachable before login, so cap uncached translation-service
+  // calls per hour to stop anonymous callers from exhausting the LanguageApp quota.
+  if (pending.length && !reservePortalUiTranslationQuota_(cache)) pending = [];
   if (pending.length) {
     // One HTML translation request reduces service overhead while preserving
     // string boundaries. Escaping prevents UI text from becoming markup.
@@ -78,6 +81,21 @@ function translatePortalUiBatch(texts, targetLanguage) {
     }
   }
   return { success: true, translations: translations };
+}
+
+var ACE_UI_TRANSLATION_HOURLY_LIMIT_ = 60;
+function reservePortalUiTranslationQuota_(cache) {
+  var key = 'ace_ui_i18n_quota_' + Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyyMMddHH');
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(2000)) return false;
+  try {
+    var used = Number(cache.get(key)) || 0;
+    if (used >= ACE_UI_TRANSLATION_HOURLY_LIMIT_) return false;
+    cache.put(key, String(used + 1), 3700);
+    return true;
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 // ------------------------------------------
@@ -1344,14 +1362,30 @@ function maybeCleanupSystemLogs_() {
     var props = PropertiesService.getScriptProperties();
     var lastRun = Number(props.getProperty('ACE_LOG_CLEANUP_LAST_RUN') || 0);
     if (Date.now() - lastRun < 24 * 60 * 60 * 1000) return;
-    cleanupSystemLogs();
+    runSystemLogCleanup_();
   } catch (err) {
     Logger.log('System log retention fallback failed: ' + err.toString());
   }
 }
 
-/** Delete log rows older than 60 days without changing the existing Logs schema. */
+/**
+ * Daily time-driven trigger handler. It must stay public for the existing
+ * trigger, which also makes it callable through google.script.run, so it runs
+ * at most once per 20 hours and returns nothing to callers.
+ */
 function cleanupSystemLogs() {
+  try {
+    var lastRun = Number(PropertiesService.getScriptProperties().getProperty('ACE_LOG_CLEANUP_LAST_RUN') || 0);
+    if (Date.now() - lastRun < 20 * 60 * 60 * 1000) return;
+    runSystemLogCleanup_();
+    removeLegacyEulerStreamCredentials_();
+  } catch (err) {
+    Logger.log('System log cleanup failed: ' + err.toString());
+  }
+}
+
+/** Delete log rows older than 60 days without changing the existing Logs schema. */
+function runSystemLogCleanup_() {
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(5000)) return { success: false, message: 'มีงานจัดการ Log กำลังทำงานอยู่' };
   try {
@@ -3552,8 +3586,8 @@ function getTikTokLiveSnapshot_(handle) {
   }
 }
 
-/** Run once manually in Apps Script to delete legacy EulerStream secrets. */
-function removeLegacyEulerStreamCredentials() {
+/** Delete legacy EulerStream secrets; runs from the daily cleanup trigger. Private so web clients cannot call it. */
+function removeLegacyEulerStreamCredentials_() {
   var props = PropertiesService.getScriptProperties();
   props.deleteProperty('ACE_EULERSTREAM_API_KEY');
   props.deleteProperty('ACE_EULERSTREAM_ACCOUNT_ID');
