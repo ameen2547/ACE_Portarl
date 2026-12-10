@@ -1,0 +1,323 @@
+  <script>
+    // =====================================================================
+    // 🔔 กระดิ่งแจ้งเตือน · 🔐 เปลี่ยนรหัสผ่านเอง · 🩺 ตรวจสุขภาพระบบ
+    // 🛡️ กันกดซ้ำ: คำขอเดียวกันที่ยังรอผลอยู่จะไม่ถูกส่งซ้ำ
+    // =====================================================================
+    // ACE_NOTIFY_PURE_START
+    var ACE_NOTIFY_SEEN_MAX_ = 300;
+    var ACE_NOTIFY_POLL_MS_ = 5 * 60 * 1000;
+    var ACE_INFLIGHT_MAX_MS_ = 60 * 1000;
+
+    /** Error ชั่วคราว (เน็ตหลุด/เซิร์ฟเวอร์ตอบช้า) ที่ลองใหม่แล้วมักผ่าน */
+    function aceIsTransientError(message) {
+      return /DEADLINE_EXCEEDED|timed?\s*out|timeout|NetworkError|network|Failed to fetch|HTTP\s*-?\d|reading from storage|Service invoked too many times|try again|Internal error|ไม่สามารถเชื่อมต่อ|503|502|500/i.test(String(message || ''));
+    }
+
+    /** คำขอที่อ่านอย่างเดียว (ลองใหม่/รวมคำขอซ้ำได้ปลอดภัย) */
+    function aceCallIsReadOnly(fn) {
+      return /^(get|check|preview|load|list)/.test(String(fn || ''));
+    }
+
+    /** รายการที่ยังไม่ได้อ่าน */
+    function aceUnreadNotifications(items, seenIds) {
+      var seen = Object.create(null);
+      (seenIds || []).forEach(function(id) { seen[id] = true; });
+      return (items || []).filter(function(item) { return item && item.id && !seen[item.id]; });
+    }
+
+    /** รวมรายการที่อ่านแล้ว: ของใหม่ไว้หน้า ตัดให้เหลือไม่เกินกำหนด */
+    function aceMergeSeenIds(seenIds, newIds) {
+      var out = [], used = Object.create(null);
+      (newIds || []).concat(seenIds || []).forEach(function(id) { if (id && !used[id]) { used[id] = true; out.push(id); } });
+      return out.slice(0, ACE_NOTIFY_SEEN_MAX_);
+    }
+
+    /** ตรวจรหัสผ่านใหม่ฝั่งหน้าเว็บ (ตรงกับ aceValidateNewPin_ ฝั่ง server) */
+    function aceCheckNewPin(pin, confirm) {
+      pin = String(pin == null ? '' : pin);
+      if (!pin) return '';
+      if (pin.length < 4 || pin.length > 32) return 'รหัสผ่านต้องยาว 4–32 ตัวอักษร';
+      if (/\s/.test(pin)) return 'รหัสผ่านต้องไม่มีช่องว่าง';
+      if (/^[=+@-]/.test(pin)) return 'รหัสผ่านต้องไม่ขึ้นต้นด้วย = + - @';
+      if (confirm !== undefined && confirm !== null && String(confirm) && pin !== String(confirm)) return 'รหัสผ่านใหม่ทั้งสองช่องไม่ตรงกัน';
+      return '';
+    }
+    // ACE_NOTIFY_PURE_END
+
+    // ---------------- 🛡️ กันกดซ้ำ / รวมคำขอที่ซ้ำกัน ----------------
+    var aceInflight_ = {};
+    (function() {
+      if (typeof aceCall_ !== 'function') return;
+      var previousCall = aceCall_;
+      aceCall_ = function(fn, args, onSuccess, statusId, busyText) {
+        var key;
+        try { key = fn + '|' + JSON.stringify(args || []); } catch (ignore) { return previousCall.apply(this, arguments); }
+        var entry = aceInflight_[key];
+        if (entry && Date.now() - entry.at < ACE_INFLIGHT_MAX_MS_) {
+          if (aceCallIsReadOnly(fn)) { entry.waiters.push(onSuccess); return; }
+          if (statusId) aceSetText_(statusId, 'กำลังดำเนินการรายการเดิมอยู่ กรุณารอสักครู่…');
+          return;
+        }
+        entry = aceInflight_[key] = { at: Date.now(), waiters: [onSuccess] };
+        return previousCall.call(this, fn, args, function(res, failed) {
+          if (aceInflight_[key] === entry) delete aceInflight_[key];
+          entry.waiters.forEach(function(cb) {
+            if (typeof cb !== 'function') return;
+            try {
+              if (!failed) cb(res, false);
+              else if (cb.length > 1) cb(res, true);
+            } catch (err) { if (typeof aceReportError_ === 'function') aceReportError_('client', 'aceCall_.' + fn, err && err.message, ''); }
+          });
+        }, statusId, busyText);
+      };
+    })();
+
+    // ---------------- 🔔 กระดิ่งแจ้งเตือน ----------------
+    var aceNotify_ = { items: [], token: '', timer: 0, open: false };
+
+    function aceNotifyUserKey_() {
+      var vj = typeof currentSessionVJ !== 'undefined' && currentSessionVJ;
+      var name = vj ? currentSessionVJ : (typeof currentAdminUser !== 'undefined' ? currentAdminUser : '');
+      return 'ace_notify_seen_v1:' + (vj ? 'VJ' : 'ADMIN') + ':' + String(name || '').toLowerCase();
+    }
+    function aceNotifySeen_() {
+      try { return JSON.parse(localStorage.getItem(aceNotifyUserKey_()) || '[]'); } catch (ignore) { return []; }
+    }
+    function aceNotifySaveSeen_(ids) {
+      try { localStorage.setItem(aceNotifyUserKey_(), JSON.stringify(aceMergeSeenIds(aceNotifySeen_(), ids))); } catch (ignore) {}
+    }
+
+    function loadAceNotifications(force) {
+      var token = aceFeatureToken_();
+      if (!token || !hasAppsScriptBridge()) return;
+      if (force && typeof aceCallCache_ !== 'undefined') Object.keys(aceCallCache_).forEach(function(k) { if (k.indexOf('getMyNotifications|') === 0) delete aceCallCache_[k]; });
+      aceCall_('getMyNotifications', [token, clientIpAddress], function(res, failed) {
+        if (failed) return;
+        aceNotify_.items = (res && res.items) || [];
+        renderAceNotifications();
+        aceSetText_('aceNotifyStatus', 'อัปเดตเมื่อ ' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.');
+      }, aceNotify_.open ? 'aceNotifyStatus' : null, 'กำลังโหลด…');
+    }
+
+    function renderAceNotifications() {
+      var unread = aceUnreadNotifications(aceNotify_.items, aceNotifySeen_());
+      var badge = document.getElementById('aceNotifyBadge');
+      if (badge) { badge.textContent = unread.length > 9 ? '9+' : String(unread.length); badge.classList.toggle('hidden', !unread.length); }
+      var button = document.getElementById('aceNotifyButton');
+      if (button) button.setAttribute('aria-label', 'การแจ้งเตือน' + (unread.length ? ' ยังไม่อ่าน ' + unread.length + ' รายการ' : ''));
+      var list = document.getElementById('aceNotifyList');
+      if (!list) return;
+      list.replaceChildren();
+      if (!aceNotify_.items.length) { list.appendChild(aceEl_('p', 'px-4 py-8 text-center text-xs text-slate-400', '🎉 ไม่มีการแจ้งเตือนใหม่')); return; }
+      var unreadIds = Object.create(null);
+      unread.forEach(function(item) { unreadIds[item.id] = true; });
+      var tones = { success: 'bg-emerald-50', warning: 'bg-amber-50', danger: 'bg-rose-50', info: 'bg-indigo-50' };
+      aceNotify_.items.forEach(function(item) {
+        var row = aceEl_('button', 'flex w-full items-start gap-3 border-b border-slate-100 px-4 py-3 text-left hover:bg-slate-50' + (unreadIds[item.id] ? ' ' + (tones[item.kind] || 'bg-indigo-50') : ''));
+        row.type = 'button';
+        row.appendChild(aceEl_('span', 'text-lg leading-none', item.icon || '🔔'));
+        var text = aceEl_('span', 'min-w-0 flex-1');
+        text.appendChild(aceEl_('span', 'block text-xs font-bold text-slate-800', item.title || ''));
+        if (item.body) text.appendChild(aceEl_('span', 'mt-0.5 block text-[11px] text-slate-500', item.body));
+        if (item.at) text.appendChild(aceEl_('span', 'mt-1 block text-[10px] text-slate-400', new Date(item.at).toLocaleString('th-TH', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })));
+        row.appendChild(text);
+        if (unreadIds[item.id]) row.appendChild(aceEl_('span', 'mt-1 h-2 w-2 shrink-0 rounded-full bg-rose-500'));
+        row.addEventListener('click', function() { openAceNotification(item); });
+        list.appendChild(row);
+      });
+    }
+
+    function openAceNotification(item) {
+      aceNotifySaveSeen_([item.id]);
+      toggleAceNotifications(false);
+      renderAceNotifications();
+      var view = String(item.view || '');
+      try {
+        if (typeof currentSessionVJ !== 'undefined' && currentSessionVJ) { if (view) switchVJTab(view); return; }
+        var parts = view.split(':');
+        if (parts[0]) switchAdminTab(parts[0]);
+        if (parts[0] === 'systemTools' && parts[1] && typeof switchSystemToolsPanel === 'function') switchSystemToolsPanel(parts[1]);
+      } catch (err) { if (typeof aceReportError_ === 'function') aceReportError_('client', 'openAceNotification', err && err.message, view); }
+    }
+
+    function markAceNotificationsRead() {
+      aceNotifySaveSeen_(aceNotify_.items.map(function(item) { return item.id; }));
+      renderAceNotifications();
+    }
+
+    function toggleAceNotifications(force) {
+      var panel = document.getElementById('aceNotifyPanel');
+      if (!panel) return;
+      var open = typeof force === 'boolean' ? force : panel.classList.contains('hidden');
+      aceNotify_.open = open;
+      panel.classList.toggle('hidden', !open);
+      var button = document.getElementById('aceNotifyButton');
+      if (button) button.setAttribute('aria-expanded', open ? 'true' : 'false');
+      if (open) loadAceNotifications(false);
+    }
+
+    function aceStartNotifications_() {
+      var token = aceFeatureToken_();
+      var wrap = document.getElementById('aceNotifyWrap');
+      if (!token || !wrap) return;
+      wrap.classList.remove('hidden');
+      if (aceNotify_.token === token) return;
+      aceNotify_.token = token;
+      aceNotify_.items = [];
+      renderAceNotifications();
+      if (aceNotify_.timer) window.clearInterval(aceNotify_.timer);
+      // รอหน้าแดชบอร์ดโหลดเสร็จก่อน แล้วค่อยถามการแจ้งเตือน (ไม่แย่งคิวกับข้อมูลหลัก)
+      window.setTimeout(function() { loadAceNotifications(false); }, 2500);
+      aceNotify_.timer = window.setInterval(function() {
+        if (document.visibilityState === 'visible' && aceFeatureToken_()) loadAceNotifications(true);
+      }, ACE_NOTIFY_POLL_MS_);
+    }
+
+    function aceStopNotifications_() {
+      if (aceNotify_.timer) window.clearInterval(aceNotify_.timer);
+      aceNotify_ = { items: [], token: '', timer: 0, open: false };
+      var wrap = document.getElementById('aceNotifyWrap');
+      if (wrap) wrap.classList.add('hidden');
+      var panel = document.getElementById('aceNotifyPanel');
+      if (panel) panel.classList.add('hidden');
+    }
+
+    // ---------------- 🔐 เปลี่ยนรหัสผ่านเอง ----------------
+    function updateAcePinHint() {
+      var pin = (document.getElementById('vjPinNew') || {}).value || '';
+      var confirm = (document.getElementById('vjPinConfirm') || {}).value || '';
+      aceSetText_('vjPinStatus', aceCheckNewPin(pin, confirm));
+    }
+
+    function submitAceChangePin() {
+      var current = (document.getElementById('vjPinCurrent') || {}).value || '';
+      var pin = (document.getElementById('vjPinNew') || {}).value || '';
+      var confirm = (document.getElementById('vjPinConfirm') || {}).value || '';
+      if (!current) { aceSetText_('vjPinStatus', 'กรุณากรอกรหัสผ่านปัจจุบัน'); return; }
+      var problem = aceCheckNewPin(pin, confirm) || (!pin ? 'กรุณาตั้งรหัสผ่านใหม่' : '') || (pin !== confirm ? 'รหัสผ่านใหม่ทั้งสองช่องไม่ตรงกัน' : '');
+      if (problem) { aceSetText_('vjPinStatus', problem); return; }
+      var button = document.getElementById('vjPinSubmit');
+      if (button) button.disabled = true;
+      aceCall_('changeMyPin', [current, pin, confirm, currentSessionToken, clientIpAddress, clientDeviceInfo], function(res, failed) {
+        if (button) button.disabled = false;
+        if (failed) return;
+        ['vjPinCurrent', 'vjPinNew', 'vjPinConfirm'].forEach(function(id) { var el = document.getElementById(id); if (el) el.value = ''; });
+        aceSetText_('vjPinStatus', '✅ ' + (res.message || 'เปลี่ยนรหัสผ่านแล้ว'));
+      }, 'vjPinStatus', 'กำลังเปลี่ยนรหัสผ่าน…');
+    }
+
+    // ---------------- 🩺 ตรวจสุขภาพระบบ ----------------
+    function loadSystemHealth() {
+      aceCall_('getSystemHealthForAdmin', [currentAdminToken, clientIpAddress], renderSystemHealth, 'sysHealthStatus', 'กำลังตรวจ… (อาจใช้เวลา 5–10 วินาที)');
+    }
+
+    function renderSystemHealth(res) {
+      var summary = document.getElementById('sysHealthSummary');
+      if (summary) {
+        summary.replaceChildren();
+        [['ok', '✅ ปกติ', 'bg-emerald-50 text-emerald-700'], ['warning', '⚠️ ควรดู', 'bg-amber-50 text-amber-700'], ['error', '⛔ ต้องแก้', 'bg-rose-50 text-rose-700']].forEach(function(s) {
+          var box = aceEl_('div', 'rounded-2xl px-3 py-2 ' + s[2]);
+          box.appendChild(aceEl_('p', 'text-[10px] font-bold', s[1]));
+          box.appendChild(aceEl_('p', 'text-lg font-extrabold', String((res.summary && res.summary[s[0]]) || 0)));
+          summary.appendChild(box);
+        });
+      }
+      var list = document.getElementById('sysHealthChecks');
+      if (list) {
+        list.replaceChildren();
+        var groups = { trigger: '⏰ งานอัตโนมัติ (trigger)', service: '🔌 บริการของ Google', data: '🗄️ ข้อมูล' };
+        Object.keys(groups).forEach(function(group) {
+          var rows = (res.checks || []).filter(function(c) { return c.group === group; });
+          if (!rows.length) return;
+          list.appendChild(aceEl_('p', 'pt-2 text-[11px] font-extrabold text-slate-500', groups[group]));
+          rows.forEach(function(c) {
+            var icon = c.status === 'ok' ? '✅' : (c.status === 'warning' ? '⚠️' : '⛔');
+            var row = aceEl_('div', 'flex items-start gap-3 rounded-xl border px-3 py-2 ' + (c.status === 'ok' ? 'border-slate-100' : (c.status === 'warning' ? 'border-amber-200 bg-amber-50/50' : 'border-rose-200 bg-rose-50/50')));
+            row.appendChild(aceEl_('span', 'text-base leading-none', icon));
+            var text = aceEl_('div', 'min-w-0');
+            text.appendChild(aceEl_('p', 'text-xs font-bold text-slate-800', c.label));
+            if (c.detail) text.appendChild(aceEl_('p', 'text-[11px] text-slate-500', c.detail));
+            row.appendChild(text);
+            list.appendChild(row);
+          });
+        });
+      }
+      var sheets = document.getElementById('sysHealthSheets');
+      if (sheets) {
+        sheets.replaceChildren();
+        if ((res.largestSheets || []).length) {
+          sheets.appendChild(aceEl_('p', 'pb-1 text-[11px] font-extrabold text-slate-500', '📄 ชีตที่ใช้พื้นที่มากที่สุด'));
+          var table = aceEl_('div', 'grid grid-cols-3 gap-x-3 gap-y-1 rounded-xl bg-slate-50 p-3 text-[11px]');
+          ['ชีต', 'แถวที่มีข้อมูล', 'เซลล์ทั้งหมด'].forEach(function(h) { table.appendChild(aceEl_('span', 'font-bold text-slate-500', h)); });
+          res.largestSheets.forEach(function(s) {
+            table.appendChild(aceEl_('span', 'truncate text-slate-700', s.name));
+            table.appendChild(aceEl_('span', 'text-slate-600', aceFmt_(s.rows)));
+            table.appendChild(aceEl_('span', 'text-slate-600', aceFmt_(s.cells)));
+          });
+          sheets.appendChild(table);
+        }
+      }
+      var missing = (res.checks || []).some(function(c) { return c.group === 'trigger' && c.status !== 'ok'; });
+      var repair = document.getElementById('sysHealthRepair');
+      if (repair) repair.disabled = !missing;
+      aceSetText_('sysHealthStatus', res.message || ('ตรวจเมื่อ ' + (res.checkedAt || '')));
+    }
+
+    function repairSystemTriggers() {
+      var repair = document.getElementById('sysHealthRepair');
+      if (repair) repair.disabled = true;
+      aceCall_('repairSystemTriggersForAdmin', [currentAdminToken, clientIpAddress, clientDeviceInfo], function(res, failed) {
+        if (failed) { if (repair) repair.disabled = false; return; }
+        renderSystemHealth(res);
+        loadAceNotifications(true);
+      }, 'sysHealthStatus', 'กำลังติดตั้ง…');
+    }
+
+    (function wireAceNotifyFeatures() {
+      if (typeof ACE_CALL_CACHE_RULES_ !== 'undefined') ACE_CALL_CACHE_RULES_.getMyNotifications = 60000;
+      if (typeof ACE_CALL_CACHE_INVALIDATES_ !== 'undefined') {
+        ['submitLeaveRequest', 'cancelLeaveRequest', 'reviewLeaveRequest', 'repairSystemTriggersForAdmin', 'clearSystemErrorsForAdmin'].forEach(function(fn) {
+          ACE_CALL_CACHE_INVALIDATES_[fn] = (ACE_CALL_CACHE_INVALIDATES_[fn] || []).concat(['getMyNotifications']);
+        });
+      }
+      if (typeof switchSystemToolsPanel === 'function') {
+        var previousPanel = switchSystemToolsPanel;
+        switchSystemToolsPanel = function(panel) {
+          var result = previousPanel.apply(this, arguments);
+          if (panel === 'health') loadSystemHealth();
+          return result;
+        };
+      }
+      if (typeof renderVJDashboard === 'function') {
+        var previousVj = renderVJDashboard;
+        renderVJDashboard = function() { var result = previousVj.apply(this, arguments); try { aceStartNotifications_(); } catch (ignore) {} return result; };
+      }
+      if (typeof renderAdminDashboard === 'function') {
+        var previousAdmin = renderAdminDashboard;
+        renderAdminDashboard = function() { var result = previousAdmin.apply(this, arguments); try { aceStartNotifications_(); } catch (ignore) {} return result; };
+      }
+      if (typeof clearSession === 'function') {
+        var previousClear = clearSession;
+        clearSession = function() { aceStopNotifications_(); return previousClear.apply(this, arguments); };
+      }
+      // เปิดหน้าประกาศ/คำขอลาแล้ว: อัปเดตกระดิ่งหลังผู้ใช้อ่าน (ประกาศที่อ่านแล้วจะหายไป)
+      if (typeof switchVJTab === 'function') {
+        var previousVjTab = switchVJTab;
+        switchVJTab = function(tab) {
+          var result = previousVjTab.apply(this, arguments);
+          if ((tab === 'ann' || tab === 'leave') && aceNotify_.token) window.setTimeout(function() { loadAceNotifications(true); }, 4000);
+          return result;
+        };
+      }
+      document.addEventListener('click', function(event) {
+        if (!aceNotify_.open) return;
+        var wrap = document.getElementById('aceNotifyWrap');
+        if (wrap && !wrap.contains(event.target)) toggleAceNotifications(false);
+      });
+      document.addEventListener('keydown', function(event) { if (event.key === 'Escape' && aceNotify_.open) toggleAceNotifications(false); });
+      document.addEventListener('visibilitychange', function() {
+        // กลับมาที่แท็บหลังหายไปนาน: อัปเดตกระดิ่งทันที
+        if (document.visibilityState === 'visible' && aceNotify_.token && aceFeatureToken_()) loadAceNotifications(false);
+      });
+    })();
+  </script>

@@ -30,7 +30,9 @@ function run() {
     ['vj: อันดับ VJ', () => c.getMonthlyVjRanking('DECEMBER 2026', vj.sessionToken, ip)],
     ['vj: ปฏิทินกะ', () => c.getShiftCalendar('2026-12', vj.sessionToken, ip)],
     ['vj: คำขอลาของฉัน', () => c.getMyLeaveRequests(vj.sessionToken, ip)],
-    ['vj: โปรไฟล์ของฉัน', () => c.getMyProfile(vj.sessionToken, ip)]
+    ['vj: โปรไฟล์ของฉัน', () => c.getMyProfile(vj.sessionToken, ip)],
+    ['vj: กระดิ่งแจ้งเตือน', () => c.getMyNotifications(vj.sessionToken, ip)],
+    ['admin: กระดิ่งแจ้งเตือน', () => c.getMyNotifications(admin.sessionToken, ip)]
   ];
   const results = [];
   scenarios.forEach(([name, fn]) => {

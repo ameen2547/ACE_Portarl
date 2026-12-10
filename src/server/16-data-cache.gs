@@ -113,9 +113,15 @@ function aceScriptProps_() {
       ACE_PROPS_MEMO_[k] = v;
       return v;
     },
-    setProperty: function(k, v) { real.setProperty(k, v); delete ACE_PROPS_MEMO_[String(k)]; return wrapper; },
-    deleteProperty: function(k) { real.deleteProperty(k); delete ACE_PROPS_MEMO_[String(k)]; return wrapper; },
-    getProperties: function() { return real.getProperties(); },
+    setProperty: function(k, v) { real.setProperty(k, v); delete ACE_PROPS_MEMO_[String(k)]; delete ACE_PROPS_MEMO_['\u0001all']; return wrapper; },
+    deleteProperty: function(k) { real.deleteProperty(k); delete ACE_PROPS_MEMO_[String(k)]; delete ACE_PROPS_MEMO_['\u0001all']; return wrapper; },
+    getProperties: function() {
+      // ตารางเวลาประกาศอ่านค่าทั้งหมดทุกครั้งที่เปิดแดชบอร์ด: จำไว้จนกว่าจะมีการเขียน
+      if (!ACE_PROPS_MEMO_['\u0001all']) ACE_PROPS_MEMO_['\u0001all'] = real.getProperties();
+      var copy = {}, all = ACE_PROPS_MEMO_['\u0001all'];
+      Object.keys(all).forEach(function(k) { copy[k] = all[k]; });
+      return copy;
+    },
     setProperties: function(o, deleteOthers) { real.setProperties(o, deleteOthers); ACE_PROPS_MEMO_ = {}; return wrapper; },
     getKeys: function() { return real.getKeys(); },
     deleteAllProperties: function() { real.deleteAllProperties(); ACE_PROPS_MEMO_ = {}; return wrapper; }

@@ -44,6 +44,7 @@ function createSim(options) {
       getLastRow: () => { bump('sheetMeta'); return rows.length; },
       getLastColumn: () => { bump('sheetMeta'); return rows.reduce((m, r) => Math.max(m, r.length), 0); },
       getMaxColumns: () => rows.reduce((m, r) => Math.max(m, r.length), 0),
+      getMaxRows: () => Math.max(rows.length, 1000),
       appendRow: row => { bump('sheetWrite'); rows.push(row.slice()); },
       setFrozenRows: () => {},
       deleteRows: (start, count) => { bump('sheetWrite'); rows.splice(start - 1, count); },

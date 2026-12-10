@@ -216,10 +216,10 @@ function recordAnnouncementRead(announcementId, userName, userType, acknowledged
 function getAnnouncementStats_() {
   try {
     var sheets = getOrCreateAnnouncementSheets_();
-    var annData = sheets.annSheet.getDataRange().getValues();
-    var readData = sheets.readSheet.getDataRange().getValues();
-
+    // ใช้แคชเดียวกับ getActiveAnnouncements_ (ล้างทันทีเมื่อสร้างประกาศ/มีคนกดอ่าน)
+    var annData = getCachedSheetValues_(sheets.annSheet, 'announcements', 0, 300);
     if (annData.length <= 1) return { success: true, stats: [], totalAnnouncements: 0, totalViews: 0 };
+    var readData = getCachedSheetValues_(sheets.readSheet, 'announcement_reads', 0, 300);
 
     var readsByAnn = {};
     for (var r = 1; r < readData.length; r++) {

@@ -133,14 +133,27 @@
     function aceFmt_(n) { return (Math.round(Number(n) || 0)).toLocaleString(); }
     function aceSetText_(id, text) { var el = document.getElementById(id); if (el) el.textContent = text; }
     function aceCall_(fn, args, onSuccess, statusId, busyText) {
-      if (!hasAppsScriptBridge()) { if (statusId) aceSetText_(statusId, 'ยังเชื่อมต่อเซิร์ฟเวอร์ไม่ได้'); return; }
+      if (!hasAppsScriptBridge()) { if (statusId) aceSetText_(statusId, 'ยังเชื่อมต่อเซิร์ฟเวอร์ไม่ได้'); if (onSuccess && onSuccess.length > 1) onSuccess({ success: false, code: 'NO_BRIDGE', message: 'ยังเชื่อมต่อเซิร์ฟเวอร์ไม่ได้' }, true); return; }
       if (statusId && busyText) aceSetText_(statusId, busyText);
-      google.script.run.withSuccessHandler(function(res) {
-        if (!res || res.success === false) { if (statusId) aceSetText_(statusId, (res && res.message) || 'ทำรายการไม่สำเร็จ'); if (res && res.success === false && onSuccess && onSuccess.length > 1) onSuccess(res, true); return; }
-        onSuccess(res, false);
-      }).withFailureHandler(function(error) {
-        if (statusId) aceSetText_(statusId, 'เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ: ' + (error && error.message ? error.message : error));
-      })[fn].apply(null, args);
+      // เน็ตสะดุด/เซิร์ฟเวอร์ตอบช้า: คำขอที่อ่านอย่างเดียวลองใหม่เองสูงสุด 2 ครั้ง
+      // คำขอที่บันทึกข้อมูลไม่ลองซ้ำ เพื่อไม่ให้บันทึกซ้ำสองครั้ง
+      var send = function(attempt) {
+        google.script.run.withSuccessHandler(function(res) {
+          if (!res || res.success === false) { if (statusId) aceSetText_(statusId, (res && res.message) || 'ทำรายการไม่สำเร็จ'); if (onSuccess && onSuccess.length > 1) onSuccess(res || { success: false, message: 'ทำรายการไม่สำเร็จ' }, true); return; }
+          onSuccess(res, false);
+        }).withFailureHandler(function(error) {
+          var message = error && error.message ? error.message : String(error || '');
+          var canRetry = typeof aceIsTransientError === 'function' && typeof aceCallIsReadOnly === 'function' && aceCallIsReadOnly(fn) && aceIsTransientError(message);
+          if (canRetry && attempt < 2) {
+            if (statusId) aceSetText_(statusId, 'เครือข่ายสะดุด กำลังลองใหม่…');
+            window.setTimeout(function() { send(attempt + 1); }, attempt ? 2500 : 800);
+            return;
+          }
+          if (statusId) aceSetText_(statusId, 'เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ: ' + message);
+          if (onSuccess && onSuccess.length > 1) onSuccess({ success: false, code: 'NETWORK', message: 'เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ: ' + message }, true);
+        })[fn].apply(null, args);
+      };
+      send(0);
     }
 
     // ---------------- B1: KPI forecast ----------------
