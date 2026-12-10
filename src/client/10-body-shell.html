@@ -1,0 +1,205 @@
+
+<body class="ace-shell bg-slate-50 min-h-screen p-3 md:p-6 flex flex-col items-center text-slate-800">
+
+  <div id="aceLoginBackgroundLayer" aria-hidden="true"></div>
+
+  <button id="aceMenuToggle" type="button" onclick="toggleAceSidebar(true)" aria-label="เปิดเมนู" aria-controls="aceSidebar" aria-expanded="false" class="hidden fixed top-2 left-2 z-[70] w-11 h-11 rounded-xl bg-[#0d1527] text-white text-xl shadow-lg items-center justify-center">☰</button>
+  <div id="aceSidebarBackdrop" onclick="toggleAceSidebar(false)"></div>
+  <aside id="aceSidebar" aria-label="เมนูหลัก">
+    <div class="ace-brand-row px-5 pt-5 pb-4 border-b border-white/10 flex items-center justify-between gap-3">
+      <div class="ace-sidebar-brand-block flex items-center gap-3 min-w-0"><img src="https://i.postimg.cc/brCBjNLY/424dd7460a4a5bc4c2f6af9bf82404f6.png" alt="ACE" class="ace-brand-logo w-10 h-10 object-contain flex-none"><div class="ace-brand-label min-w-0"><div class="font-extrabold text-white whitespace-nowrap">ACE Content</div><div class="text-[10px] text-slate-400">CONTENT PORTAL</div></div></div>
+      <button type="button" class="ace-drawer-close h-10 w-10 flex-none place-items-center rounded-xl border border-white/10 bg-white/5 text-lg font-bold text-white hover:bg-white/10" onclick="toggleAceSidebar(false)" aria-label="ปิดเมนู" title="ปิดเมนู">×</button>
+      <button id="aceSidebarToggle" type="button" onclick="toggleAceSidebar()" aria-label="ยุบหรือขยายเมนู" title="ยุบหรือขยายเมนู">«</button>
+    </div>
+    <div id="aceSidebarProfile" class="mx-3 mt-4 p-3 rounded-xl bg-white/5 flex items-center gap-3">
+      <img id="aceSidebarAvatar" src="https://ui-avatars.com/api/?name=ACE&background=334155&color=fff" class="w-10 h-10 rounded-full object-cover border border-white/20" alt="Profile">
+      <div class="ace-profile-copy min-w-0"><div id="aceSidebarName" class="text-sm font-bold text-white truncate">ยังไม่ได้เข้าสู่ระบบ</div><div id="aceSidebarRole" class="text-[10px] text-slate-400">ACE Content Portal</div></div>
+    </div>
+    <nav id="aceSidebarNav" class="flex-1 overflow-y-auto p-3 space-y-1 mt-3"></nav>
+    <div class="p-3 border-t border-white/10">
+      <button type="button" data-ace-theme-toggle onclick="toggleAceTheme()" class="ace-theme-toggle">☀️ ธีม: สว่าง</button>
+      <button id="aceInstallGuideButton" type="button" onclick="openMobileInstallGuide()" aria-label="ติดตั้ง ACE Content Portal บนมือถือ" title="ติดตั้งบนมือถือ / วิธีใช้" class="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-xs font-bold text-indigo-200 hover:bg-white/5"><span aria-hidden="true">📲</span><span>ติดตั้งบนมือถือ / วิธีใช้</span></button>
+      <button id="aceSidebarLogout" type="button" onclick="confirmLogout(currentAdminUser ? 'admin' : 'vj')" class="hidden w-full text-left px-3 py-2.5 rounded-xl text-xs font-bold text-rose-200 hover:bg-rose-500/10 transition">↪ ออกจากระบบ</button>
+      <div class="ace-footer-label px-3 pt-2 text-[10px] text-slate-500">ACE Content Portal</div>
+    </div>
+  </aside>
+
+  <nav id="aceMobileUserNav" class="ace-mobile-user-nav" aria-label="เมนูหลักสำหรับผู้ใช้">
+    <button type="button" class="ace-mobile-nav-button" data-view="perf" onclick="switchVJTab('perf')" aria-label="ยอด Target KPI"><span class="ace-mobile-nav-icon" aria-hidden="true">📊</span><span>KPI</span></button>
+    <button type="button" class="ace-mobile-nav-button" data-view="userMap" onclick="switchVJTab('userMap')" aria-label="User Mapping"><span class="ace-mobile-nav-icon" aria-hidden="true">👥</span><span>Mapping</span></button>
+    <button type="button" class="ace-mobile-nav-button" data-view="att" onclick="switchVJTab('att')" aria-label="เวลาเข้าออก"><span class="ace-mobile-nav-icon" aria-hidden="true">⏱️</span><span>เวลา</span></button>
+    <button type="button" class="ace-mobile-nav-button" data-view="ann" onclick="switchVJTab('ann')" aria-label="ประกาศข่าวสาร"><span class="ace-mobile-nav-icon" aria-hidden="true">📢</span><span>ข่าวสาร</span></button>
+    <button id="aceUserMoreButton" type="button" class="ace-mobile-nav-button" onclick="openAceMoreMenu()" aria-label="เปิดเมนูเพิ่มเติม" aria-haspopup="dialog"><span class="ace-mobile-nav-icon" aria-hidden="true">☰</span><span>เพิ่มเติม</span></button>
+  </nav>
+  <nav id="aceMobileAdminNav" class="hidden" aria-label="เมนูแอดมินสำหรับมือถือ">
+    <button type="button" class="ace-mobile-nav-button" data-admin-view="overall" onclick="switchAdminTab('overall')" aria-label="ภาพรวม"><span class="ace-mobile-nav-icon" aria-hidden="true">📊</span><span>ภาพรวม</span></button>
+    <button type="button" class="ace-mobile-nav-button" data-admin-view="team" onclick="switchAdminTab('team')" aria-label="รายทีม"><span class="ace-mobile-nav-icon" aria-hidden="true">👥</span><span>รายทีม</span></button>
+    <button type="button" class="ace-mobile-nav-button" data-admin-view="userMap" onclick="switchAdminTab('userMap')" aria-label="User Mapping"><span class="ace-mobile-nav-icon" aria-hidden="true">📱</span><span>Mapping</span></button>
+    <button type="button" class="ace-mobile-nav-button" data-admin-view="logs" onclick="switchAdminTab('logs')" aria-label="ประวัติ Log"><span class="ace-mobile-nav-icon" aria-hidden="true">📜</span><span>Log</span></button>
+    <button id="aceAdminMoreButton" type="button" class="ace-mobile-nav-button" data-admin-view="more" onclick="openAceMoreMenu()" aria-label="เปิดเมนูแอดมินเพิ่มเติม" aria-haspopup="dialog"><span class="ace-mobile-nav-icon" aria-hidden="true">☰</span><span>เพิ่มเติม</span></button>
+  </nav>
+  <div id="aceMoreMenuOverlay" onclick="if(event.target===this)closeAceMoreMenu()" aria-hidden="true"></div>
+  <section id="aceMoreMenuSheet" class="ace-more-menu-sheet hidden" role="dialog" aria-modal="true" aria-labelledby="aceMoreMenuTitle" aria-describedby="aceMoreMenuSubtitle" tabindex="-1">
+    <header class="mb-3 flex items-center justify-between gap-3 px-1">
+      <div><h2 id="aceMoreMenuTitle" class="ace-more-menu-title">เมนูเพิ่มเติม</h2><p id="aceMoreMenuSubtitle" class="ace-more-menu-subtitle">เลือกหน้าที่ต้องการเปิด</p></div>
+      <button type="button" onclick="closeAceMoreMenu()" class="grid h-9 w-9 flex-none place-items-center rounded-xl bg-indigo-50 text-lg font-black text-indigo-700" aria-label="ปิดเมนูเพิ่มเติม">×</button>
+    </header>
+    <div id="aceMoreMenuGrid" class="grid grid-cols-2 gap-2"></div>
+  </section>
+
+  <!-- Loading Overlay -->
+  <div id="loadingOverlay"
+    class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-md z-50 flex flex-col items-center justify-center transition-all" aria-hidden="true">
+    <div
+      class="bg-white p-6 rounded-2xl shadow-2xl flex flex-col items-center max-w-xs text-center border border-slate-100">
+      <div class="w-12 h-12 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin mb-4"></div>
+      <p id="loadingText" class="text-slate-700 font-medium text-sm animate-pulse">กำลังโหลดข้อมูลระบบ...</p>
+    </div>
+  </div>
+
+  <!-- Header Section -->
+  <header id="aceTopbar" class="w-full max-w-6xl flex flex-col sm:flex-row justify-between items-center gap-4 mb-4">
+    <div
+      class="flex items-center gap-3 bg-white px-5 py-3 rounded-2xl shadow-sm border border-slate-200/80 w-full sm:w-auto justify-between sm:justify-start">
+      <div class="flex items-center gap-3">
+        <img src="https://i.postimg.cc/brCBjNLY/424dd7460a4a5bc4c2f6af9bf82404f6.png" alt="ACE Content Logo" class="h-8 w-auto object-contain">
+        <div class="border-l border-slate-200 pl-3">
+          <h1 class="font-bold text-slate-800 text-base leading-tight">ACE Content Portal</h1>
+          <p class="text-slate-400 text-xs font-medium">ระบบตรวจสอบข้อมูล VJ/MC & เวลาเข้างาน</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
+      <label class="flex min-h-10 items-center gap-1.5 rounded-2xl border border-slate-200/80 bg-white px-2.5 py-1.5 text-[10px] font-bold text-slate-500 shadow-sm" aria-label="เลือกภาษา / Language / 选择语言"><span aria-hidden="true">🌐</span><select id="aceLanguageSelectTop" onchange="setPortalLanguage(this.value)" class="min-w-0 cursor-pointer bg-transparent text-xs font-bold text-slate-700 outline-none"><option value="th">ไทย</option><option value="en">English</option><option value="zh">中文</option></select></label>
+      <!-- Client Device & IP Tag -->
+      <div
+        class="flex bg-white px-3 py-2 rounded-2xl shadow-sm border border-slate-200/80 items-center gap-2 text-xs text-slate-500 font-mono">
+        <span id="clientDeviceBadge" class="font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-lg border border-purple-100">Detecting...</span>
+        <span class="text-slate-300">|</span>
+        <span>🌐 IP: <b id="clientIpBadge" class="text-slate-700">Checking...</b></span>
+      </div>
+
+      <div id="systemClockBadge" class="flex min-w-[138px] items-center gap-2 rounded-2xl border border-slate-200/80 bg-white px-3 py-2 text-xs shadow-sm" aria-label="เวลาปัจจุบันตามเวลาไทย">
+        <span class="text-indigo-600" aria-hidden="true">🕒</span>
+        <span class="min-w-0"><span id="systemClockTime" class="block font-mono font-extrabold tabular-nums text-slate-800">--:--:--</span><span id="systemClockDate" class="block text-[10px] text-slate-500">กำลังโหลดเวลา…</span></span>
+      </div>
+
+      <!-- System Version & Update Info Button -->
+
+      <button id="systemVersionButton" onclick="openSystemVersionModal()" class="bg-white px-3.5 py-2 rounded-2xl shadow-sm border border-slate-200/80 hover:bg-slate-50 transition flex items-center gap-1.5 text-xs font-bold text-indigo-600">
+        🚀 อัปเดตระบบ <span id="headerVersionBadge" class="bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-lg border border-indigo-100 font-extrabold">v2.6.0</span>
+      </button>
+
+      <!-- Auto Refresh Toggle -->
+      <div id="autoRefreshControls" class="bg-white px-3 py-2 rounded-2xl shadow-sm border border-slate-200/80 flex items-center gap-2">
+        <label class="text-xs font-semibold text-slate-500 whitespace-nowrap cursor-pointer flex items-center gap-1.5">
+          <input type="checkbox" id="autoRefreshToggle" onchange="toggleAutoRefresh(this)" class="accent-indigo-600 rounded">
+          🔄 Refresh (60s)
+        </label>
+      </div>
+
+      <!-- Month Selector -->
+
+      <div id="monthSelectorControls" class="bg-white px-4 py-2 rounded-2xl shadow-sm border border-slate-200/80 flex items-center gap-2">
+        <label class="text-xs font-semibold text-slate-500 whitespace-nowrap">🗓️ เดือน:</label>
+        <select id="monthSelect" onchange="refreshCurrentView()" aria-label="เลือกเดือนที่ต้องการดู" title="เลือกเดือนเพื่อดูยอดและสรุปข้อมูลของเดือนนั้น" class="bg-slate-50 border border-slate-200 rounded-xl text-xs px-3 py-1.5 outline-none font-bold text-indigo-600 cursor-pointer">
+        </select>
+      </div>
+      <div id="attendancePortalLink" class="bg-white px-4 py-2 rounded-2xl shadow-sm border border-slate-200/80 flex items-center gap-2">
+        <a class="shsojvp" href="https://script.google.com/a/macros/g.isma.ac.th/s/AKfycbxZHguoGmCs0B1Ddxo1YZN_KIlRfSabaKkQ3CfrTwkjuh6Fmr-JHel9rQZlE9LxszpA7g/exec" target="_blank" rel="noopener noreferrer" aria-label="เปิดระบบบันทึกเวลาเข้าออกงาน">
+    <i class="fa-solid fa-clock" aria-hidden="true"></i>
+    <span>⏱️ เปิดระบบบันทึกเวลา</span>
+      </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- Login Section -->
+  <section id="loginSection" class="ace-login-layout w-full my-auto">
+    <div class="ace-login-card">
+      <aside class="ace-login-intro">
+        <div class="ace-login-season-decoration" aria-hidden="true"><span></span><span></span><span></span></div>
+        <div class="ace-login-brand"><div class="ace-login-brand-icon"><img src="https://i.postimg.cc/brCBjNLY/424dd7460a4a5bc4c2f6af9bf82404f6.png" alt="ACE Content Portal"></div><div><div id="portalLoginBrandTitle" class="font-extrabold text-sm">ACE Content Portal</div><div id="portalLoginBrandSubtitle" class="text-[10px] text-white/75">ระบบจัดการข้อมูล VJ, MC และทีมงาน ACE</div></div></div>
+        <div id="portalLoginWelcome" class="ace-login-announcement">📣 ยินดีต้อนรับ · ข้อมูลทีมและรายงานสำคัญอยู่ที่นี่</div>
+        <div class="mt-4"><span id="portalLoginBadge" class="rounded-full bg-white/15 px-3 py-1 text-[10px] font-bold">ศูนย์กลางข้อมูลทีม ACE</span></div>
+        <div class="ace-login-intro-copy mt-6"><h1 id="portalLoginHeading" class="text-2xl font-extrabold leading-snug">จัดการทีมและติดตามผลงานได้ครบในที่เดียว</h1><p id="portalLoginDescription" class="mt-3 text-sm leading-relaxed text-white/75">เข้าถึงข้อมูล VJ / MC, User Mapping, ของขวัญ และรายงานการทำงานได้สะดวก</p></div>
+        <div class="ace-login-feature-list mt-1"><div class="ace-login-feature">👥 <span id="portalLoginFeature1">ดูข้อมูล VJ / MC และสรุปผลงานแยกตามทีม</span></div><div class="ace-login-feature">🎁 <span id="portalLoginFeature2">ค้นหา User Mapping และตรวจสอบข้อมูลของขวัญ</span></div><div class="ace-login-feature">📊 <span id="portalLoginFeature3">ติดตาม KPI เวลาเข้าออกงาน และประกาศข่าวสาร</span></div></div>
+        <div class="ace-login-intro-footer mt-auto flex justify-between border-t border-white/15 pt-3 text-[10px] text-white/70"><span id="portalLoginFooter">ACE Content Portal</span><span>● พร้อมให้บริการ</span></div>
+      </aside>
+      <div class="ace-login-form-panel"><div class="ace-login-form-inner">
+
+      <div class="mb-3 flex justify-end"><label class="flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-[10px] font-bold text-slate-500 shadow-sm"><span aria-hidden="true">🌐</span><span class="sr-only">เลือกภาษา</span><select id="aceLanguageSelectLogin" onchange="setPortalLanguage(this.value)" class="cursor-pointer bg-transparent text-xs font-bold text-slate-700 outline-none"><option value="th">ไทย</option><option value="en">English</option><option value="zh">中文</option></select></label></div>
+      <div class="ace-login-form-brand"><img src="https://i.postimg.cc/brCBjNLY/424dd7460a4a5bc4c2f6af9bf82404f6.png" alt="โลโก้ ACE"><h2>เข้าสู่ระบบ</h2><p>กรอกข้อมูลบัญชีและรหัสผ่านเพื่อเข้าใช้งาน</p></div>
+
+      <div class="ace-login-tabs flex w-full mb-6" role="group" aria-label="เลือกประเภทบัญชี">
+        <button id="tabVjBtn" aria-pressed="true" onclick="switchLoginTab('vj')" class="w-1/2 py-2.5 font-bold text-xs transition-all bg-indigo-600 text-white shadow-md">
+          👤 VJ เข้าสู่ระบบ
+        </button>
+        <button id="tabAdminBtn" aria-pressed="false" onclick="switchLoginTab('admin')" class="w-1/2 py-2.5 font-bold text-xs text-slate-500 transition-all hover:text-slate-800">
+          👑 Admin เข้าสู่ระบบ
+        </button>
+      </div>
+      <div id="loginBootstrapStatus" class="hidden mb-4 rounded-xl border px-3 py-2 text-xs" role="status" aria-live="polite"></div>
+
+      <!-- VJ Login Form -->
+      <form id="vjLoginForm" onsubmit="event.preventDefault(); submitVJLogin();" class="w-full space-y-4">
+        <div class="text-center mb-4">
+          <div
+            class="w-14 h-14 bg-indigo-50 rounded-2xl flex items-center justify-center text-2xl mx-auto mb-2 border border-indigo-100">
+            🔐
+          </div>
+          <h2 class="text-lg font-bold text-slate-800">เข้าดูยอด Target KPI & เวลาเข้างาน</h2>
+          <p class="text-xs text-slate-400">เลือกรหัส VJ และกรอก PIN เพื่อเข้าดูระบบ</p>
+        </div>
+
+        <div>
+          <label class="text-xs font-semibold text-slate-600 mb-1.5 block">1. เลือกชื่อ VJ ของคุณ:</label>
+          <select id="vjLoginSelect" class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-sm font-medium outline-none focus:ring-2 focus:ring-indigo-500 transition">
+            <option value="">-- กำลังโหลดรายชื่อ VJ --</option>
+          </select>
+          <p class="mt-1 text-[11px] text-slate-400">ตรวจสอบ Employee ID และทีมในรายการก่อนเข้าสู่ระบบ เพื่อเลือกบัญชีให้ถูกต้อง</p>
+        </div>
+
+        <div>
+          <label class="text-xs font-semibold text-slate-600 mb-1.5 block">2. รหัสผ่าน (Passcode / PIN):</label>
+          <input type="password" id="vjPasswordInput" placeholder="กรอกรหัสผ่าน..." class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-sm font-medium outline-none focus:ring-2 focus:ring-indigo-500 transition">
+        </div>
+
+        <button type="submit" class="w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm rounded-2xl shadow-lg shadow-indigo-100 transition duration-200">
+          🔓 เข้าสู่ระบบส่วนตัว
+        </button>
+      </form>
+
+      <!-- Admin Login Form -->
+      <form id="adminLoginForm" onsubmit="event.preventDefault(); submitAdminLogin();" class="w-full space-y-4 hidden">
+        <div class="text-center mb-4">
+          <div
+            class="w-14 h-14 bg-purple-50 rounded-2xl flex items-center justify-center text-2xl mx-auto mb-2 border border-purple-100">
+            🛡️
+          </div>
+          <h2 class="text-lg font-bold text-slate-800">เข้าสู่ระบบ ADMIN</h2>
+          <p class="text-xs text-slate-400">สำหรับผู้ดูแลระบบและผู้บริหาร</p>
+        </div>
+
+        <div>
+          <label class="text-xs font-semibold text-slate-600 mb-1.5 block">1. เลือกบัญชี Admin:</label>
+          <select id="adminLoginSelect" class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-sm font-medium outline-none focus:ring-2 focus:ring-purple-500 transition">
+            <option value="">-- กำลังโหลดรายชื่อ Admin --</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="text-xs font-semibold text-slate-600 mb-1.5 block">2. รหัสผ่านแอดมิน (PIN):</label>
+          <input type="password" id="adminPasswordInput" placeholder="กรอกรหัสผ่าน Admin..." class="w-full bg-slate-50 border border-slate-200 rounded-2xl px-4 py-3 text-sm font-medium outline-none focus:ring-2 focus:ring-purple-500 transition">
+        </div>
+
+        <button type="submit" class="w-full py-3.5 bg-purple-600 hover:bg-purple-700 text-white font-bold text-sm rounded-2xl shadow-lg shadow-purple-100 transition duration-200">
+          🛡️ เข้าสู่หน้าแดชบอร์ด Admin
+        </button>
+      </form>
+
+      </div></div>
+  </section>
+
+  <!-- VJ Personal Dashboard Section -->

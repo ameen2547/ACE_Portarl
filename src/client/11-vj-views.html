@@ -1,0 +1,309 @@
+  <main id="personalDashboardSection" class="w-full max-w-5xl space-y-6 hidden" hidden>
+    <div id="loginTrackingUserNotice" class="hidden rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950" role="status" aria-live="polite"></div>
+    <div
+      class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200/80 flex flex-col sm:flex-row justify-between items-center gap-4">
+      <div class="flex items-center gap-4 w-full sm:w-auto">
+        <img id="myAvatar" src="" alt="Profile" class="w-16 h-16 rounded-full object-cover border-2 border-indigo-500/20 shadow-md">
+        <div>
+          <div class="flex items-center gap-2">
+            <h2 id="myStageName" class="text-xl font-extrabold text-slate-800"></h2>
+            <span id="myTeamBadge" class="px-2.5 py-0.5 text-xs font-semibold rounded-full bg-indigo-50 text-indigo-600 border border-indigo-100"></span>
+          </div>
+          <p id="myFullName" class="text-xs text-slate-400 mt-0.5"></p>
+          <p id="myEmployeeId" class="text-xs text-slate-500 mt-0.5"></p>
+          <p id="myShift" class="text-xs text-slate-500 mt-1">⏱️ ช่วงเวลาทำงาน (Shift):
+            <span class="font-semibold text-slate-700"></span></p>
+        </div>
+      </div>
+      <button onclick="confirmLogout('vj')" class="px-4 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-bold rounded-2xl border border-rose-200 transition flex items-center gap-1.5">
+        🔒 ออกจากระบบ
+      </button>
+    </div>
+
+    <!-- VJ Navigation Tabs -->
+    <div id="vjNavigationTabs"
+      class="flex bg-white p-1.5 rounded-2xl shadow-sm border border-slate-200/80 gap-2 overflow-x-auto custom-scrollbar">
+      <button id="vjTabPerf" onclick="switchVJTab('perf')" class="flex-1 min-w-[120px] py-2.5 rounded-xl font-bold text-xs bg-indigo-600 text-white shadow-md">
+        📊 ยอด Target KPI
+      </button>
+      <!-- 1. ปุ่ม Tab ใน VJ Navigation Bar (ใส่ต่อท้ายปุ่ม VJ Tab เดิม) -->
+      <button id="vjTabUserMap" onclick="switchVJTab('userMap')" class="flex-1 min-w-[140px] py-2.5 rounded-xl font-bold text-xs text-slate-600 hover:bg-slate-100 flex items-center justify-center gap-1">
+      📱 ข้อมูล User Mapping
+    </button>
+
+      <a class="shsojvp" href="https://script.google.com/a/macros/g.isma.ac.th/s/AKfycbxZHguoGmCs0B1Ddxo1YZN_KIlRfSabaKkQ3CfrTwkjuh6Fmr-JHel9rQZlE9LxszpA7g/exec" target="_blank" rel="noopener noreferrer" aria-label="เปิดระบบบันทึกเวลาเข้าออกงาน">
+    <i class="fa-solid fa-clock" aria-hidden="true"></i>
+    <span>⏱️ เปิดระบบบันทึกเวลา</span>
+      </a>
+
+      <!-- <button id="vjTabAtt" onclick="switchVJTab('att')" class="flex-1 min-w-[140px] py-2.5 rounded-xl font-bold text-xs text-slate-600 hover:bg-slate-100">
+        ⏱️ ประวัติเข้า-ออกงาน
+      </button> -->
+      <button id="vjTabLeave" onclick="switchVJTab('leave')" class="flex-1 min-w-[130px] py-2.5 rounded-xl font-bold text-xs text-slate-600 hover:bg-slate-100">📝 ลางาน / สลับกะ</button>
+      <button id="vjTabAnn" onclick="switchVJTab('ann')" class="flex-1 min-w-[130px] py-2.5 rounded-xl font-bold text-xs text-slate-600 hover:bg-slate-100 flex items-center justify-center gap-1">
+        📢 ประกาศข่าวสาร <span id="vjAnnBadge" class="hidden bg-rose-500 text-white text-[10px] px-1.5 py-0.2 rounded-full">NEW</span>
+      </button>
+    </div>
+
+    <!-- VJ View 1: Performance -->
+    <div id="vjViewPerf" class="space-y-6">
+      <div
+        class="bg-gradient-to-r from-slate-900 via-indigo-950 to-purple-900 text-white rounded-3xl p-6 shadow-xl border border-indigo-800/50 flex flex-col md:flex-row justify-between items-center gap-4">
+        <div class="flex items-center gap-5 w-full md:w-auto">
+          <div
+            class="w-16 h-16 bg-amber-400 text-amber-950 font-black text-2xl rounded-2xl flex items-center justify-center shadow-lg border-2 border-amber-300 flex-shrink-0">
+            <span id="myRankBadge">#-</span>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h3 class="font-bold text-lg text-white">อันดับเพชรของคุณในบริษัท</h3>
+              <span id="myRankTotalTag" class="text-[11px] bg-indigo-800/80 border border-indigo-600 px-3 py-0.5 rounded-full text-indigo-200 font-semibold"></span>
+            </div>
+            <p id="myRankDesc" class="text-xs text-indigo-200/90 mt-1"></p>
+          </div>
+        </div>
+        <div id="rankUpNotice"
+          class="w-full md:w-auto bg-white/10 backdrop-blur-md px-5 py-3.5 rounded-2xl border border-white/10 text-center md:text-right">
+        </div>
+      </div>
+
+      <div id="myStatusBanner" class="rounded-3xl p-5 border shadow-sm"></div>
+
+      <section id="vjKpiForecast" class="hidden rounded-3xl border border-indigo-100 bg-white p-5 shadow-sm" aria-label="คาดการณ์ KPI สิ้นเดือน"></section>
+      <section id="vjBadges" class="hidden rounded-3xl border border-amber-100 bg-white p-5 shadow-sm" aria-label="เหรียญรางวัลและสถิติต่อเนื่อง"></section>
+
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm">
+          <p class="text-slate-400 text-xs font-medium">🎯 Target Diamond</p>
+          <h3 id="myTargetVal" class="text-xl md:text-2xl font-extrabold text-slate-800 mt-2">0</h3>
+        </div>
+        <div
+          class="bg-gradient-to-br from-indigo-600 to-indigo-700 text-white rounded-3xl p-5 shadow-lg shadow-indigo-100">
+          <p class="text-indigo-100 text-xs font-medium">💎 ยอดสะสมปัจจุบัน</p>
+          <h3 id="myCurrentVal" class="text-xl md:text-2xl font-extrabold mt-2">0</h3>
+        </div>
+        <div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm">
+          <p class="text-slate-400 text-xs font-medium">⏳ ยอดคงเหลือที่ขาด</p>
+          <h3 id="myRemainingVal" class="text-xl md:text-2xl font-extrabold text-rose-500 mt-2">0</h3>
+        </div>
+        <div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm">
+          <p class="text-slate-400 text-xs font-medium">📈 ความคืบหน้า (Achievement)</p>
+          <h3 id="myProgressVal" class="text-xl md:text-2xl font-extrabold text-indigo-600 mt-2">0%</h3>
+          <div class="w-full bg-slate-100 rounded-full h-2 mt-2 overflow-hidden">
+            <div id="myProgressBar" class="bg-indigo-600 h-full rounded-full transition-all duration-500"
+              style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-3xl shadow-sm border border-slate-200/80 p-6">
+        <div
+          class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2 mb-4 border-b border-slate-100 pb-3">
+          <h3 class="font-bold text-slate-800 text-base">📅 รายละเอียด ยอดสะสมรายวัน (1 - 31)</h3>
+          <span class="text-xs text-indigo-600 bg-indigo-50 px-3 py-1 rounded-full font-semibold border border-indigo-100" id="monthLabel"></span>
+        </div>
+        <div id="myDailyGrid" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-3 text-center"></div>
+      </div>
+    </div>
+
+    <!-- VJ View 2: Attendance Section -->
+    <div id="vjViewAtt" class="space-y-6 hidden">
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm">
+          <p class="text-slate-400 text-xs font-medium">📅 วันที่มาทำงานรวม</p>
+          <h3 id="vjAttWorkDays" class="text-2xl font-extrabold text-slate-800 mt-2">0 วัน</h3>
+        </div>
+        <div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm">
+          <p class="text-slate-400 text-xs font-medium">🟢 เข้างานตรงเวลา</p>
+          <h3 id="vjAttOnTimeDays" class="text-2xl font-extrabold text-emerald-600 mt-2">0 วัน</h3>
+        </div>
+        <div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm">
+          <p class="text-slate-400 text-xs font-medium">🟡 เข้างานสาย</p>
+          <h3 id="vjAttLateDays" class="text-2xl font-extrabold text-amber-500 mt-2">0 วัน</h3>
+          <p id="vjAttLateMinsTotal" class="text-[11px] text-amber-600 font-semibold mt-1"></p>
+        </div>
+        <div
+          class="bg-gradient-to-br from-indigo-600 to-indigo-700 text-white rounded-3xl p-5 shadow-lg shadow-indigo-100">
+          <p class="text-indigo-100 text-xs font-medium">⏱️ เวลา Shift ประจำตัว</p>
+          <h3 id="vjAttShiftText" class="text-lg font-extrabold mt-2 truncate">-</h3>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-3xl shadow-sm border border-slate-200/80 p-6 space-y-4">
+        <div class="flex justify-between items-center border-b border-slate-100 pb-3">
+          <div>
+            <h3 class="font-bold text-slate-800 text-base">⏱️ ประวัติสแกนนิ้วเข้า-ออกงานรายวัน</h3>
+            <p class="text-xs text-slate-400">ข้อมูลสแกนนิ้วจริงเปรียบเทียบกับ Shift เวลาทำงาน</p>
+          </div>
+        </div>
+        <div class="overflow-x-auto custom-scrollbar">
+          <table class="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr class="bg-slate-50 text-slate-500 font-semibold border-b border-slate-200">
+                <th class="p-3">วันที่</th>
+                <th class="p-3">เวลา Shift</th>
+                <th class="p-3 text-center">เวลาเข้า (Clock In)</th>
+                <th class="p-3 text-center">เวลาออก (Clock Out)</th>
+                <th class="p-3 text-center">ชั่วโมงทำงาน</th>
+                <th class="p-3 text-center">สาย (นาที)</th>
+                <th class="p-3 text-center">สถานะ</th>
+              </tr>
+            </thead>
+            <tbody id="vjAttTbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- VJ View 3: Announcements List -->
+    <div id="vjViewAnn" class="space-y-4 hidden">
+      <div id="annBannerCarousel" class="hidden overflow-hidden rounded-3xl bg-slate-950 text-white shadow-lg" aria-roledescription="carousel" aria-label="แบนเนอร์ประกาศข่าวสาร">
+        <div id="annBannerSlide" class="relative min-h-64 md:min-h-80"></div>
+        <div class="flex items-center justify-between gap-3 border-t border-white/10 bg-slate-950/90 px-4 py-3">
+          <div id="annBannerTicker" class="ace-announcement-ticker min-w-0 flex-1 overflow-hidden whitespace-nowrap text-xs text-slate-200" aria-live="polite"></div>
+          <div class="flex items-center gap-2"><button type="button" onclick="moveAnnouncementSlide(-1)" aria-label="แบนเนอร์ก่อนหน้า" class="h-8 w-8 rounded-full bg-white/10 hover:bg-white/20">‹</button><span id="annBannerCounter" class="min-w-12 text-center text-[11px] text-slate-400"></span><button type="button" onclick="moveAnnouncementSlide(1)" aria-label="แบนเนอร์ถัดไป" class="h-8 w-8 rounded-full bg-white/10 hover:bg-white/20">›</button></div>
+        </div>
+      </div>
+      <div class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200/80">
+        <h3 class="font-bold text-slate-800 text-base mb-4 flex items-center gap-2">📢 ประกาศข่าวสารและแจ้งเตือนย้อนหลัง
+        </h3>
+        <div id="vjAnnouncementsContainer" class="space-y-4"></div>
+      </div>
+    </div>
+
+    <!-- 2. Container แสดงตารางฝั่ง VJ (ใส่ต่อท้าย VJ Views เดิม) -->
+    <div id="vjViewUserMap" class="ace-um-report hidden">
+      <div class="space-y-4">
+        <div class="flex flex-col gap-3 border-b border-slate-100 pb-4">
+          <div class="ace-um-breadcrumb"><span>รายงาน</span><span>›</span><strong>User Mapping</strong><span id="vjUserMapUpdatedAt" class="ml-auto text-[10px] font-normal text-slate-400"></span></div>
+          <div>
+            <div class="flex flex-wrap items-center justify-between gap-2"><h3 class="font-bold text-slate-800 text-lg flex items-center gap-2">
+              📊 รายงาน User Mapping
+            </h3><button type="button" onclick="copyDirectUserMapLink()" class="rounded-xl border border-indigo-200 bg-white px-3 py-2 text-[11px] font-bold text-indigo-700 hover:bg-indigo-50">🔗 คัดลอกลิงก์หน้านี้</button></div>
+            <p class="text-xs text-slate-400 mt-1">ข้อมูลผู้ใช้ที่ถูกมอบหมายให้คุณ พร้อมสถานะและประวัติแยกตามวัน
+            </p>
+          </div>
+          <div class="ace-um-filter-shell">
+            <div class="ace-um-toolbar">
+              <div class="ace-um-date-range"><input id="vjUserMapDateFrom" type="date" onchange="clearUserMapQuickRange('VJ');filterVJUserMapTable()" aria-label="วันที่เริ่มต้น"><span class="text-slate-400">→</span><input id="vjUserMapDateTo" type="date" onchange="clearUserMapQuickRange('VJ');filterVJUserMapTable()" aria-label="วันที่สิ้นสุด"></div>
+              <button type="button" class="ace-um-quick-btn" data-range="today" onclick="setUserMapQuickRange('VJ','today')">วันนี้</button>
+              <button type="button" class="ace-um-quick-btn" data-range="week" onclick="setUserMapQuickRange('VJ','week')">7 วันก่อน</button>
+              <button type="button" class="ace-um-quick-btn" data-range="month" onclick="setUserMapQuickRange('VJ','month')">เดือนนี้</button>
+              <button type="button" class="ace-um-quick-btn" data-range="all" onclick="setUserMapQuickRange('VJ','all')">ทั้งหมด</button>
+              <button type="button" class="ace-um-export-btn" onclick="exportUserMapCsv('VJ')">⇩ ส่งออกรายงาน CSV</button>
+            </div>
+            <div class="ace-um-filter-detail"><input class="ace-um-search" type="search" id="vjSearchUserMap" oninput="filterVJUserMapTable()" placeholder="ค้นหา ID TikTok, ชื่อผู้ใช้ หรือทีม..." aria-label="ค้นหา User Mapping"><select id="vjUserMapTeamFilter" onchange="filterVJUserMapTable()" aria-label="กรองตามทีม"><option value="">ทุกทีม</option></select></div>
+          </div>
+        </div>
+
+        <div class="ace-um-section-tabs" role="tablist" aria-label="รายงาน User Mapping">
+          <button id="vjUserMapTabOverview" class="ace-um-section-tab active" role="tab" aria-selected="true" onclick="switchUserMapPanel('VJ','overview')">ภาพรวม</button>
+          <button id="vjUserMapTabCurrent" class="ace-um-section-tab" role="tab" aria-selected="false" onclick="switchUserMapPanel('VJ','current')">รายชื่อ User</button>
+          <button id="vjUserMapTabVjTeams" class="ace-um-section-tab" role="tab" aria-selected="false" onclick="switchUserMapPanel('VJ','vjteams')">VJ / ทีม</button>
+          <button id="vjUserMapTabHistory" class="ace-um-section-tab" role="tab" aria-selected="false" onclick="switchUserMapPanel('VJ','history')">ประวัติ</button>
+          <button id="vjUserMapTabGifts" class="ace-um-section-tab" role="tab" aria-selected="false" onclick="switchUserMapPanel('VJ','gifts')">ของขวัญ</button>
+        </div>
+
+        <div id="vjUserMapOverviewPanel" class="ace-um-dashboard-panel">
+          <article class="ace-um-chart-card"><div class="ace-um-card-heading">ความเคลื่อนไหว User Mapping รายวัน<div class="ace-um-chart-subtitle">จำนวนรายการที่อัปเดตในวันที่เลือก · อ้างอิงจากข้อมูลปัจจุบันใน User_Mapping</div></div><div id="vjUserMapActivityChart" class="ace-um-chart"></div></article>
+          <div id="vjUserMapInsightGrid" class="ace-um-insight-grid"></div>
+          <div id="vjUserMapRankings" class="grid grid-cols-1 gap-3 xl:grid-cols-3"></div>
+          <div id="vjUserMapTeamSummary" class="ace-um-rank-card"></div>
+        </div>
+
+        <div id="vjUserMapHistoryPanel" class="ace-um-panel hidden rounded-2xl border border-indigo-100 bg-indigo-50/40 p-4 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2"><div><h4 class="font-bold text-slate-800 text-sm">ประวัติ User Mapping รายวัน</h4><p class="text-[11px] text-slate-500">จัดกลุ่มตามวันที่ → ทีม → VJ → บุคคล</p></div><div class="flex flex-wrap items-center gap-2"><select id="vjUserMapHistoryDate" onchange="renderUserMapHistory(cachedUserMapHistory,'vjUserMapHistoryDate','vjUserMapHistoryGroups')" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"><option value="all">ทุกวันที่มีประวัติ</option></select><button id="vjUserMapHistoryMore" type="button" onclick="loadOlderUserMapHistory('VJ')" class="hidden rounded-xl border border-indigo-200 bg-white px-3 py-2 text-xs font-semibold text-indigo-700 hover:bg-indigo-50">โหลดประวัติเก่ากว่า</button></div></div>
+          <div id="vjUserMapHistoryGroups" class="space-y-3"></div>
+        </div>
+        <div id="vjUserMapGiftsPanel" class="ace-um-panel hidden rounded-2xl border border-amber-100 bg-amber-50/30 p-4 space-y-4">
+          <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div><h4 class="font-bold text-slate-800 text-sm">🎁 Gift_Details ที่จับคู่กับ User Mapping</h4><p class="mt-1 text-[11px] text-slate-500">เชื่อมด้วย TikTok ID และแสดงทีม/VJ ที่รับผิดชอบ · ข้อมูลต้นทางเป็นแบบอ่านอย่างเดียว</p></div>
+            <div class="grid grid-cols-2 sm:flex gap-2">
+              <select id="vjGiftPeriod" onchange="setGiftDetailsPeriod('VJ',this.value)" aria-label="ช่วงสรุปของขวัญ" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"><option value="day">รายวัน · 7 วันล่าสุด</option><option value="month">รายเดือน · เดือนนี้</option></select>
+              <input id="vjGiftDateFrom" type="date" onchange="loadGiftDetailsReport('VJ',1)" aria-label="วันที่เริ่มต้น Gift" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs">
+              <input id="vjGiftDateTo" type="date" onchange="loadGiftDetailsReport('VJ',1)" aria-label="วันที่สิ้นสุด Gift" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs">
+              <select id="vjGiftTeamFilter" onchange="loadGiftDetailsReport('VJ',1)" aria-label="กรองรายงาน Gift ตามทีม" class="col-span-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs"><option value="">ทุกทีม</option></select>
+              <input id="vjGiftSearch" type="search" oninput="scheduleGiftDetailsSearch('VJ')" placeholder="ค้นหาชื่อ / TikTok ID / ของขวัญ..." aria-label="ค้นหา Gift_Details" class="col-span-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:min-w-64">
+            </div>
+          </div>
+          <div class="grid grid-cols-2 xl:grid-cols-4 gap-2">
+            <article class="rounded-xl border border-slate-100 bg-white p-3"><p class="text-[10px] text-slate-500">💎 เหรียญรวม</p><p id="vjGiftMetricCoins" class="mt-1 font-extrabold text-indigo-700">0</p></article>
+            <article class="rounded-xl border border-slate-100 bg-white p-3"><p class="text-[10px] text-slate-500">🎁 รายการของขวัญ</p><p id="vjGiftMetricEvents" class="mt-1 font-extrabold text-slate-800">0</p></article>
+            <article class="rounded-xl border border-slate-100 bg-white p-3"><p class="text-[10px] text-slate-500">👤 ผู้ส่งไม่ซ้ำ</p><p id="vjGiftMetricPeople" class="mt-1 font-extrabold text-slate-800">0</p></article>
+            <article class="rounded-xl border border-slate-100 bg-white p-3"><p class="text-[10px] text-slate-500">🔗 รายการที่จับคู่ User Mapping</p><p id="vjGiftMetricMapped" class="mt-1 font-extrabold text-emerald-700">0</p></article>
+          </div>
+          <div><div class="mb-2 flex items-center justify-between"><h5 class="text-xs font-bold text-slate-700">ยอดของขวัญรวมตามบุคคลใน User Mapping</h5><span class="text-[10px] text-slate-400">เรียงตามยอดเหรียญ</span></div><div id="vjGiftMappingSummary" class="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3"></div></div>
+          <div><h5 id="vjGiftTypeSummaryTitle" class="mb-2 text-xs font-bold text-slate-700">🎁 ของขวัญที่ได้รับ · ผู้ส่งสูงสุดของแต่ละชิ้น</h5><div id="vjGiftTypeSummary" class="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3"></div></div>
+          <div><h5 id="vjGiftDailySummaryTitle" class="mb-2 text-xs font-bold text-slate-700">📅 สรุปของขวัญรายวัน (7 วันล่าสุด)</h5><div id="vjGiftDailySummary" class="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7"></div></div>
+          <p id="vjGiftReportStatus" class="text-[11px] text-slate-500" aria-live="polite">เลือกแท็บนี้เพื่อโหลดรายงาน</p>
+          <div class="overflow-x-auto rounded-xl border border-slate-100 bg-white custom-scrollbar">
+            <table class="ace-um-mobile-table w-full min-w-[950px] text-left text-xs border-collapse"><thead><tr class="bg-slate-50 text-slate-500 font-semibold border-b border-slate-200"><th class="p-3">วัน / เวลา</th><th class="p-3">VJ</th><th class="p-3">ผู้ส่ง</th><th class="p-3">TikTok ID</th><th class="p-3">ของขวัญ</th><th class="p-3 text-right">จำนวน</th><th class="p-3 text-right">เหรียญ</th><th class="p-3">ผู้ใช้ที่จับคู่</th><th class="p-3">ทีม</th></tr></thead><tbody id="vjGiftReportTbody" class="divide-y divide-slate-100"></tbody></table>
+          </div>
+          <div class="flex items-center justify-between gap-2"><span id="vjGiftPaginationText" class="text-[11px] text-slate-500">—</span><div class="flex gap-2"><button id="vjGiftPrevPage" type="button" onclick="changeGiftDetailsPage('VJ',-1)" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold disabled:opacity-40">ก่อนหน้า</button><button id="vjGiftNextPage" type="button" onclick="changeGiftDetailsPage('VJ',1)" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold disabled:opacity-40">ถัดไป</button></div></div>
+        </div>
+        <div id="vjUserMapCurrentPanel" class="ace-um-panel hidden space-y-3">
+          <div class="overflow-x-auto rounded-xl border border-slate-100 custom-scrollbar">
+          <table class="ace-um-mobile-table ace-um-report-table w-full min-w-[850px] text-left text-xs border-collapse">
+            <thead>
+              <tr class="bg-slate-50 text-slate-500 font-semibold border-b border-slate-200">
+                <th class="p-3 text-center">อันดับ</th>
+                <th class="p-3">USER / โปรไฟล์</th>
+                <th class="p-3 text-right">วันที่ส่งสะสม</th>
+                <th class="p-3">VJ ที่รับผิดชอบ</th>
+                <th class="p-3">ทีม</th>
+                <th class="p-3 text-right">เหรียญวันนี้</th>
+                <th class="p-3 text-right">เหรียญสะสม</th>
+                <th class="p-3">อัปเดตล่าสุด</th>
+              </tr>
+            </thead>
+            <tbody id="vjUserMapTbody" class="divide-y divide-slate-100"></tbody>
+          </table>
+          </div>
+          <div class="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-2"><span id="vjUserMapPageText" class="text-[11px] text-slate-500">—</span><div class="flex gap-2"><button id="vjUserMapPrevPage" type="button" onclick="changeUserMapCurrentPage('VJ',-1)" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold disabled:opacity-40">ก่อนหน้า</button><button id="vjUserMapNextPage" type="button" onclick="changeUserMapCurrentPage('VJ',1)" class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold disabled:opacity-40">ถัดไป</button></div></div>
+        </div>
+        <div id="vjUserMapVjTeamsPanel" class="ace-um-panel hidden">
+          <div class="ace-um-table-card overflow-x-auto"><table class="ace-um-mobile-table ace-um-report-table w-full min-w-[760px] text-left text-xs border-collapse"><thead><tr><th class="p-3">อันดับ</th><th class="p-3">VJ</th><th class="p-3">ทีม</th><th class="p-3 text-right">Users</th><th class="p-3 text-right">เหรียญวันนี้</th><th class="p-3 text-right">เหรียญสะสม</th><th class="p-3 text-center">รายละเอียด</th></tr></thead><tbody id="vjUserMapVjTbody" class="divide-y divide-slate-100"></tbody></table></div>
+        </div>
+      </div>
+    </div>
+
+    <section id="vjViewLeave" class="hidden space-y-4" aria-labelledby="vjLeaveTitle">
+      <div class="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm">
+        <h3 id="vjLeaveTitle" class="text-base font-extrabold text-slate-800">📝 ยื่นลางาน / ขอสลับกะ</h3>
+        <p class="mt-1 text-xs text-slate-500">ส่งคำขอให้แอดมินอนุมัติ เมื่ออนุมัติแล้วจะแสดงในประวัติเวลาเข้า–ออกงาน</p>
+        <form class="mt-4 space-y-3" onsubmit="event.preventDefault(); submitVjLeaveRequest();">
+          <div class="flex flex-wrap gap-2" role="radiogroup" aria-label="ประเภทคำขอ">
+            <label class="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold"><input type="radio" name="vjLeaveType" value="LEAVE" checked onchange="updateVjLeaveForm()"> 🏖️ ลางาน</label>
+            <label class="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold"><input type="radio" name="vjLeaveType" value="SWAP" onchange="updateVjLeaveForm()"> 🔁 สลับกะกับเพื่อน</label>
+          </div>
+          <div class="grid gap-3 sm:grid-cols-3">
+            <label id="vjLeaveKindWrap" class="text-xs font-bold text-slate-700">ประเภทการลา
+              <select id="vjLeaveKind" class="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3"></select>
+            </label>
+            <label id="vjLeaveSwapWrap" class="hidden text-xs font-bold text-slate-700">สลับกับ
+              <select id="vjLeaveSwapWith" class="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3"></select>
+            </label>
+            <label class="text-xs font-bold text-slate-700"><span id="vjLeaveStartLabel">วันเริ่มลา</span><input id="vjLeaveStart" type="date" required class="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 px-3"></label>
+            <label id="vjLeaveEndWrap" class="text-xs font-bold text-slate-700">ถึงวันที่<input id="vjLeaveEnd" type="date" class="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 px-3"></label>
+          </div>
+          <p id="vjLeaveShiftInfo" class="text-[11px] text-slate-500"></p>
+          <label class="block text-xs font-bold text-slate-700">เหตุผล<textarea id="vjLeaveReason" rows="2" maxlength="500" required class="mt-1.5 w-full rounded-xl border border-slate-200 p-3 text-xs" placeholder="เช่น ไม่สบาย มีใบรับรองแพทย์"></textarea></label>
+          <div class="flex flex-wrap items-center gap-3">
+            <button type="submit" class="min-h-10 rounded-xl bg-indigo-600 px-5 text-xs font-bold text-white">ส่งคำขอ</button>
+            <span id="vjLeaveStatus" class="text-[11px] text-slate-500" aria-live="polite"></span>
+          </div>
+        </form>
+      </div>
+      <div class="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm">
+        <h4 class="text-sm font-extrabold text-slate-800">คำขอของฉัน</h4>
+        <div id="vjLeaveList" class="mt-3 space-y-2"><p class="text-xs text-slate-400">กำลังโหลด...</p></div>
+      </div>
+    </section>
+
+    <section id="vjViewAssistantSummary" class="hidden space-y-4" aria-labelledby="vjAssistantSummaryTitle">
+      <header class="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between"><div><h2 id="vjAssistantSummaryTitle" class="text-lg font-extrabold text-slate-800">🤖 สรุปข้อมูลผู้ช่วย</h2><p class="mt-1 text-xs text-slate-500">ประวัติผลงานรายเดือนของบัญชีคุณเท่านั้น ที่ผู้ช่วยใช้ตอบคำถาม</p></div><button type="button" onclick="refreshAceAssistantDataPage()" class="rounded-xl bg-violet-600 px-4 py-2.5 text-xs font-bold text-white">คำนวณข้อมูลใหม่</button></header>
+      <div id="vjAssistantSummaryContent" class="space-y-3"><div class="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-400 ace-loading-placeholder">กำลังโหลดข้อมูลสรุป...</div></div>
+    </section>
+  </main>
+
+  <!-- Admin Dashboard Section -->

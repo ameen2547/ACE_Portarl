@@ -12,20 +12,30 @@
 - จัดการประกาศข่าวสาร แบนเนอร์ รูปภาพ และการยืนยันรับทราบ
 - จัดการการล็อกบัญชีผู้ใช้และ IP Address พร้อมบันทึกเหตุการณ์การใช้งาน
 - รองรับเมนูด้านข้างแบบปรับตามขนาดหน้าจอ และช่องค้นหาในรายการแบบดรอปดาวน์
+- เครื่องมือระบบสำหรับ Super Admin: ตั้งค่าไฟล์ข้อมูล สำรองข้อมูลทุกคืน ดู Error และส่งรายงานอีเมลอัตโนมัติ
+- VJ ยื่นลางาน/ขอสลับกะ ให้แอดมินอนุมัติ, ดูคาดการณ์ KPI สิ้นเดือน และเหรียญรางวัล/สถิติต่อเนื่อง
+- โหมดมืด ปุ่มย้อนกลับของเบราว์เซอร์ และลิงก์ตรงไปแต่ละหน้า (เช่น `/exec#admin/overall`)
 - รองรับการเพิ่มทางลัด ACE Content Portal บนหน้าจอหลักมือถือ และส่งออกรายงาน CSV/Excel ไปยัง Files หรือ Downloads
 
 ## โครงสร้างไฟล์
 
     .
-    ├── code.gs
-    ├── index.html
+    ├── code.gs                 ← สร้างจาก src/server/ (อย่าแก้ตรงนี้)
+    ├── index.html              ← สร้างจาก src/client/ (อย่าแก้ตรงนี้)
     ├── appsscript.json
+    ├── src/
+    │   ├── server/             ← โค้ดฝั่งเซิร์ฟเวอร์ แยกตามหมวด (00-entry.gs … 13-leave-requests.gs)
+    │   └── client/             ← หน้าเว็บ แยกเป็นส่วนหัว หน้าจอ และสคริปต์ (00-head.html … 40-modals-footer.html)
     ├── scripts/
+    │   ├── build.mjs           ← รวมไฟล์ใน src/ เป็น code.gs และ index.html
+    │   ├── build-tailwind.mjs
     │   ├── setup-gas.ps1
     │   ├── upload-dev.ps1
     │   └── release-prod.ps1
+    ├── tests/
     ├── docs/
     │   ├── DEPLOYMENT.md
+    │   ├── FEATURES_2026_12_TH.md
     │   └── PROJECT_GUIDE.md
     └── README.md
 
@@ -68,13 +78,17 @@
 
 ## การพัฒนา
 
-แก้ไข code.gs และ index.html ในคลังนี้ แล้วใช้สคริปต์อัปโหลดตามขั้นตอนข้างต้น การ push ไม่ได้สร้างเวอร์ชันใหม่ของ /exec โดยอัตโนมัติ
+แก้ไขโค้ดในโฟลเดอร์ `src/` แล้วรวมเป็นไฟล์สำหรับ Apps Script ด้วย:
 
-รันทดสอบ Unit/Integration แบบจำลองของ User Mapping ด้วย Node.js:
+    npm run build
+
+ไฟล์ใน `src/server/` ถูกต่อกันตามลำดับชื่อไฟล์เป็น `code.gs` และไฟล์ใน `src/client/` ถูกต่อกันเป็น `index.html` Apps Script จึงยังได้ 3 ไฟล์เท่าเดิม (คัดลอกวางหรือใช้ clasp ได้เหมือนเดิม) ห้ามแก้ `code.gs` หรือ `index.html` โดยตรง เพราะเทสต์จะแจ้งว่าไม่ตรงกับ `src/` จากนั้นใช้สคริปต์อัปโหลดตามขั้นตอนข้างต้น การ push ไม่ได้สร้างเวอร์ชันใหม่ของ /exec โดยอัตโนมัติ
+
+รันทดสอบแบบจำลอง (User Mapping, ล็อกอิน, KPI, เวลาเข้า–ออกงาน และฟีเจอร์ใหม่) ด้วย Node.js:
 
     npm test
 
-CSS ของ Tailwind ถูกคอมไพล์ไว้ล่วงหน้าและฝังอยู่ใน `<style id="ace-tailwind-static">` ของ index.html เมื่อเพิ่มหรือเปลี่ยนคลาส Tailwind ให้สร้าง CSS ใหม่ด้วย:
+CSS ของ Tailwind ถูกคอมไพล์ไว้ล่วงหน้าใน `src/client/01-tailwind.generated.html` และฝังอยู่ใน `<style id="ace-tailwind-static">` ของ index.html เมื่อเพิ่มหรือเปลี่ยนคลาส Tailwind ให้สร้าง CSS ใหม่ด้วย:
 
     npm install
     npm run build:tailwind

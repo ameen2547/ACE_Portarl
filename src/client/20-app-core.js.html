@@ -1,0 +1,1016 @@
+  <script>
+    var currentSessionVJ = "";
+    var currentSessionToken = "";
+    var currentAdminUser = "";
+    var currentAdminEmployeeId = "";
+    var currentAdminToken = "";
+    var currentAdminRole = 'ADMIN';
+    var currentAdminAllowedViews = [];
+    var currentAdminAllowedSubViews = [];
+    var currentAdminHasSubViewRules = false;
+    var currentAdminAllowedTeams = [];
+    var clientIpAddress = "-";
+    var clientDeviceInfo = "-";
+    var aceBrowserDeviceId = getAceBrowserDeviceId_();
+    var acePreferenceRestoreIdentity_ = '';
+    var acePreferenceSaveTimer = null;
+    var aceRestoringPreferences = false;
+    var cachedAdminData = null;
+    var cachedVJData = null;
+    var cachedMoMData = null;
+    var cachedVersionInfo = null;
+    var autoRefreshInterval = null;
+    var statusPieChartInstance = null;
+    var lateBarChartInstance = null;
+    var momTeamChartInstance = null;
+    var adminLogsTrendChartInstance = null;
+    var adminLogsActivityChartInstance = null;
+    var adminLogUserModuleChartInstance = null;
+    var adminLogUserDailyChartInstance = null;
+    var adminLogUsersByName = Object.create(null);
+    var passwordAuditTrendChartInstance = null;
+    var passwordAuditActivityChartInstance = null;
+    var adminOverallVjChartInstance = null;
+    var adminOverallTeamChartInstance = null;
+    var adminTeamSummaryChartInstance = null;
+    var aceAssistantCumulativeChartInstance = null;
+    var adminLogsSource = [];
+    var adminLogsSelectedAction = '';
+    var adminLogsCurrentPage = 1;
+    var adminLogsPageSize = 25;
+    var adminLogsCollapsedDates = Object.create(null);
+
+    // Lightweight in-page localization. The dictionary contains interface copy
+    // only; names and values loaded from Sheets remain untouched.
+    var acePortalLanguage = 'th';
+    var aceLanguageEntries = [
+      ['เข้าสู่ระบบ','Log in','登录'],['ออกจากระบบ','Log out','退出登录'],['ยังไม่ได้เข้าสู่ระบบ','Not signed in','尚未登录'],['ระบบแข่งขัน','Competition system','竞赛系统'],['ACE STAR LEGACY · Season 5','ACE STAR LEGACY · Season 5','ACE STAR LEGACY · 第五季'],
+      ['ภาษาไทย','Thai','泰语'],['เลือกภาษา','Language','选择语言'],['ภาพรวม','Overview','概览'],['รายทีม','By team','按团队'],['รายบุคคล','By person','按个人'],['ทีม','Team','团队'],['สมาชิก','Members','成员'],['VJ / ทีม','VJ / Teams','VJ / 团队'],['VJ','VJ','VJ'],['ผู้ใช้','User','用户'],['USER','USER','用户'],['User Mapping','User Mapping','用户映射'],['Dashboard / KPI','Dashboard / KPI','仪表盘 / KPI'],['เวลาเข้าออก','Attendance','考勤'],['บันทึกเวลา','Attendance records','考勤记录'],['ประกาศข่าวสาร','Announcements','公告'],['สถิติประกาศ','Announcement stats','公告统计'],['สร้างประกาศ','Create announcement','创建公告'],['สรุปข้อมูลผู้ช่วย','Assistant summary','助手摘要'],['รหัสผ่านและประวัติ','Passwords & history','密码与历史记录'],['ล็อก ID / IP','ID / IP access control','ID / IP 访问控制'],['ตั้งค่าเวอร์ชัน','Version settings','版本设置'],['ข้อความและแอนิเมชัน','Content & animation','内容与动画'],['เปรียบเทียบ KPI','KPI comparison','KPI 对比'],['ยอดรวมทั้งหมด','Overall totals','总览'],['ประวัติ Log','System logs','系统日志'],['ติดตั้งบนมือถือ / วิธีใช้','Install on mobile / Help','安装到手机 / 帮助'],['เมนูเพิ่มเติม','More menu','更多菜单'],['เพิ่มเติม','More','更多'],
+      ['ACE Content Portal','ACE Content Portal','ACE 内容门户'],['ระบบตรวจสอบข้อมูล VJ/MC & เวลาเข้างาน','VJ/MC data and attendance portal','VJ/MC 数据与考勤门户'],['ระบบจัดการข้อมูล VJ, MC และทีมงาน ACE','Manage ACE VJ, MC, and team data','管理 ACE VJ、MC 与团队数据'],['ยินดีต้อนรับ · ข้อมูลทีมและรายงานสำคัญอยู่ที่นี่','Welcome · Team data and key reports in one place','欢迎 · 团队数据与重要报表一站查看'],['ศูนย์กลางข้อมูลทีม ACE','ACE team data hub','ACE 团队数据中心'],['จัดการทีมและติดตามผลงานได้ครบในที่เดียว','Manage teams and track performance in one place','一站管理团队并跟踪表现'],['เข้าถึงข้อมูล VJ / MC, User Mapping, ของขวัญ และรายงานการทำงานได้สะดวก','Access VJ / MC data, User Mapping, gifts, and reports with ease','便捷查看 VJ / MC、用户映射、礼物与工作报表'],['ดูข้อมูล VJ / MC และสรุปผลงานแยกตามทีม','View VJ / MC data and team performance summaries','查看 VJ / MC 数据与团队表现摘要'],['ค้นหา User Mapping และตรวจสอบข้อมูลของขวัญ','Search User Mapping and review gift data','搜索用户映射并查看礼物数据'],['ติดตาม KPI เวลาเข้าออกงาน และประกาศข่าวสาร','Track KPIs, attendance, and announcements','跟踪 KPI、考勤与公告'],['พร้อมให้บริการ','Ready','服务中'],
+      ['กรอกข้อมูลบัญชีและรหัสผ่านเพื่อเข้าใช้งาน','Enter your account and password to continue','输入账号和密码以继续'],['VJ เข้าสู่ระบบ','VJ login','VJ 登录'],['Admin เข้าสู่ระบบ','Admin login','管理员登录'],['เข้าดูยอด Target KPI & เวลาเข้างาน','View Target KPI and attendance','查看目标 KPI 与考勤'],['เลือกรหัส VJ และกรอก PIN เพื่อเข้าดูระบบ','Select your VJ account and enter your PIN','选择 VJ 账号并输入 PIN'],['เลือกชื่อ VJ ของคุณ','Select your VJ name','选择您的 VJ 名称'],['รหัสผ่าน (Passcode / PIN)','Password (Passcode / PIN)','密码（Passcode / PIN）'],['กรอกรหัสผ่าน','Enter your password','输入密码'],['ค้นหา','Search','搜索'],['ค้นหา...','Search...','搜索...'],['ค้นหาชื่อ','Search name','搜索名称'],['ค้นหาทีม','Search team','搜索团队'],['บันทึก','Save','保存'],['บันทึกแล้ว','Saved','已保存'],['แก้ไข','Edit','编辑'],['ลบ','Delete','删除'],['ยกเลิก','Cancel','取消'],['ปิด','Close','关闭'],['ย้อนกลับ','Back','返回'],['ก่อนหน้า','Previous','上一页'],['ถัดไป','Next','下一页'],['รายละเอียด','Details','详情'],['ดูรายละเอียด','View details','查看详情'],['ดูประวัติ','View history','查看历史'],['อัปเดตระบบ','System update','系统更新'],['อัปเดตข้อมูล','Update data','更新数据'],['กำลังโหลดข้อมูลระบบ...','Loading portal data...','正在加载系统数据…'],['กำลังโหลดข้อมูล...','Loading data...','正在加载数据…'],['กำลังโหลด...','Loading...','正在加载…'],['ไม่มีข้อมูล','No data','暂无数据'],['ยังไม่มีข้อมูล','No data yet','暂时没有数据'],['ไม่พบข้อมูล','No results found','未找到数据'],['เกิดข้อผิดพลาด','An error occurred','发生错误'],['แจ้งเตือนระบบ','System notice','系统通知'],['ไม่สามารถโหลดข้อมูลได้','Unable to load data','无法加载数据'],['ลองอีกครั้ง','Try again','重试'],
+      ['เดือน','Month','月份'],['เลือกเดือน','Select month','选择月份'],['วันที่','Date','日期'],['เวลา','Time','时间'],['ตั้งแต่วันที่','From date','开始日期'],['ถึงวันที่','To date','结束日期'],['วันนี้','Today','今天'],['รายวัน','Daily','每日'],['รายเดือน','Monthly','每月'],['เลือกช่วงวันที่','Select date range','选择日期范围'],['สรุปยอดรายวัน','Daily summary','每日汇总'],['สรุปรายเดือน','Monthly summary','月度汇总'],['รายชื่อ User','User list','用户列表'],['ประวัติ','History','历史记录'],['ของขวัญ','Gifts','礼物'],['ของขวัญที่ส่ง','Gifts sent','送出的礼物'],['ผู้ที่ส่งให้ VJ','Users who sent to VJ','送礼给 VJ 的用户'],['โปรไฟล์ VJ','VJ profile','VJ 资料'],['โปรไฟล์ทีม','Team profile','团队资料'],['โปรไฟล์ USER','USER profile','用户资料'],['เปิดโปรไฟล์ TikTok','Open TikTok profile','打开 TikTok 主页'],['ชื่อผู้ใช้','Username','用户名'],['TikTok ID','TikTok ID','TikTok ID'],['ตำแหน่ง','Role','职位'],['ทีม / สิทธิ์','Team / Access','团队 / 权限'],['กิจกรรม','Activity','活动'],['รายละเอียดกิจกรรม','Activity details','活动详情'],['อันดับ','Rank','排名'],['จำนวน','Count','数量'],['รายการ','Records','条目'],['ยอดรวม','Total','总计'],['เพชรรวม','Total diamonds','钻石总数'],['เหรียญรวม','Total coins','金币总数'],['เหรียญสะสม','Cumulative coins','累计金币'],['เป้าหมาย','Target','目标'],['ยอดสะสม','Cumulative total','累计总额'],['ยอดเดือนนี้','This month','本月总额'],['ความคืบหน้า','Progress','进度'],['Achievement','Achievement','达成率'],['อุปกรณ์ที่พบ','Devices seen','使用过的设备'],['เข้าสู่ระบบสำเร็จ','Successful logins','成功登录'],['เข้าใช้ล่าสุด','Last active','最近访问'],['เมนูที่พบ','Pages visited','访问页面'],['ดูข้อมูลย้อนหลัง','View historical data','查看历史数据'],['เลือกหน้าที่ต้องการเปิด','Choose a page to open','选择要打开的页面'],
+      ['ภาพรวมส่วนตัว','Personal overview','个人概览'],['จัดการข้อมูลทีม','Manage team data','管理团队数据'],['ข้อมูลและสรุปทีม','Team data & summary','团队数据与摘要'],['ตรวจยอดรายวัน','Daily review','每日核对'],['ศูนย์แจ้งเตือน','Notifications','通知中心'],['ตั้งค่าประกาศ','Announcement settings','公告设置'],['จัดการ Animation / ธีม','Animation / theme settings','动画 / 主题设置'],['Log ระบบ','System logs','系统日志'],['สรุปงาน OP','OP summary','OP 摘要'],['KPI','KPI','KPI'],['Mapping','Mapping','映射'],['ข่าวสาร','News','公告'],['เริ่มต้น','Start','开始'],['เสร็จสิ้น','Completed','已完成'],['สถานะ','Status','状态'],['ค้นหาชื่อหรือ TikTok ID','Search name or TikTok ID','搜索名称或 TikTok ID'],['ค้นหาชื่อของขวัญหรือผู้ส่ง','Search gift or sender','搜索礼物或送礼人'],['ยังไม่มี log การเปิดเมนู','No page-view logs yet','暂无页面访问记录'],['รายการก่อนเริ่มเก็บ Log จะไม่มีย้อนหลัง','Logs are available from the time tracking was enabled','启用跟踪前没有历史记录']
+    ];
+    // Additional coverage for reporting, account history, administration and mobile controls.
+    aceLanguageEntries = aceLanguageEntries.concat([
+      ['ภาพรวมบริษัท','Company overview','公司总览'],['ภาพรวมส่วนตัว','Personal overview','个人概览'],['ข้อมูลส่วนตัว','Personal data','个人数据'],['ยอดรวมบริษัท','Company total','公司总额'],['ยอดสะสมบริษัท','Company cumulative total','公司累计总额'],
+      ['อันดับเพชรของคุณในบริษัท','Your diamond rank in the company','您在公司的钻石排名'],['จาก VJ ทั้งหมด','out of all VJs','在所有 VJ 中'],['เป้าหมายสำเร็จ','Target achieved','目标已达成'],['ยอดคงเหลือที่ขาด','Remaining amount','目标剩余金额'],['รายละเอียด ยอดสะสมรายวัน','Daily cumulative details','每日累计明细'],
+      ['ยอดสะสมรายวัน','Daily cumulative total','每日累计总额'],['ยอดเดือนก่อน','Previous month total','上月总额'],['ยอดเดือนปัจจุบัน','Current month total','本月总额'],['เฉลี่ยต่อเดือน','Monthly average','月平均'],['จำนวน VJ ทั้งหมด','Total VJs','VJ 总数'],['VJ ปัจจุบัน','Current VJs','当前 VJ'],['VJ ทั้งหมด (รวมสถานะเดิม)','All VJs (including former VJs)','VJ 总数（含离职）'],['พนักงานทั้งหมดในทะเบียน','All staff in roster','名册员工总数'],['สถานะบุคลากรและตำแหน่ง','Staff status and positions','员工状态与职位'],['ยังทำงานอยู่','Working','在职'],['ลาออกแล้ว','Resigned','已离职'],['ไม่ระบุสถานะ','Status not specified','未注明状态'],['แยกตามประเภท','By type','按类型'],['แยกตามตำแหน่ง','By position','按职位'],['ตำแหน่ง','Position','职位'],['ทั้งหมด','Total','总计'],
+      ['จำนวนทีมทั้งหมด','Total teams','团队总数'],['สมาชิกทั้งหมด','Total members','成员总数'],['ยอดเพชรรวม','Total diamonds','钻石总数'],['เพชรวันนี้','Today’s diamonds','今日钻石'],['เหรียญวันนี้','Today’s coins','今日金币'],
+      ['เลือก VJ ที่ต้องการดูข้อมูล','Select a VJ to view','选择要查看的 VJ'],['เลือกทีมที่ต้องการดูข้อมูล','Select a team to view','选择要查看的团队'],['สรุปผลงานตามทีม','Performance by team','团队业绩汇总'],['สรุปผลงานรายบุคคล','Individual performance summary','个人业绩汇总'],['ตาราง Top 10 VJ','Top 10 VJ table','VJ 前十名'],
+      ['ตาราง Top 10 ทีม','Top 10 teams table','团队前十名'],['ยอดเพชรสูงสุด 10 อันดับ','Top 10 diamond totals','钻石总额前十名'],['ยอดเพชรรวมตามทีม','Total diamonds by team','各团队钻石总额'],['เฉลี่ย/คน','Average per person','人均'],['ยอดรวม (เพชร)','Total (diamonds)','总计（钻石）'],
+      ['Target เดือนนี้','This month’s target','本月目标'],['ยอดเดือนนี้','This month’s total','本月总额'],['ยอดเดือนก่อน','Previous month’s total','上月总额'],['ผลต่าง (เพชร)','Difference (diamonds)','差额（钻石）'],['เติบโต (% Growth)','Growth (%)','增长率（%）'],
+      ['ไม่พบรายการของขวัญในช่วงเวลานี้','No gifts found for this period','此时间段内没有礼物记录'],['ไม่มีสรุปรายวันในช่วงที่เลือก','No daily summary for the selected period','所选时间段内没有每日汇总'],['ไม่มีข้อมูลย้อนหลัง','No historical data','没有历史数据'],['กำลังโหลดข้อมูล User Mapping...','Loading User Mapping...','正在加载用户映射…'],['กำลังโหลด Gift_Details...','Loading Gift_Details...','正在加载礼物明细…'],
+      ['กำลังโหลดข้อมูลของ VJ นี้...','Loading this VJ’s data...','正在加载此 VJ 的数据…'],['กำลังโหลดข้อมูลทีม...','Loading team data...','正在加载团队数据…'],['ไม่พบผู้ใช้','No users found','未找到用户'],['ทุกทีม','All teams','所有团队'],['ทุกกิจกรรม','All activities','所有活动'],
+      ['ทุกตำแหน่ง','All roles','所有职位'],['ทุกประเภท','All types','所有类型'],['ดาวน์โหลดรายงาน CSV','Download CSV report','下载 CSV 报告'],['ส่งออก CSV','Export CSV','导出 CSV'],['รีเฟรชข้อมูล','Refresh data','刷新数据'],
+      ['ยืนยันและแสดงรหัส','Confirm and reveal password','确认并显示密码'],['รหัสผ่านยังไม่ถูกตั้ง','Password not set','尚未设置密码'],['ตั้งรหัสผ่านแล้ว','Password is set','已设置密码'],['hash เดิม – ดูไม่ได้ ต้องตั้งรหัสใหม่','Existing hash – cannot be viewed; reset required','现有哈希值无法查看；需要重置'],
+      ['ค้นประวัติและตรวจสอบบัญชี','Search history and account status','查询历史与账户状态'],['สถานะรหัสผ่านบัญชี','Account password status','账户密码状态'],['กิจกรรมที่พบบ่อย','Most common activities','常见活动'],['จำนวนกิจกรรมรายวัน','Daily activity count','每日活动数'],['ผู้ใช้ที่เข้าใช้งานระบบบ่อยที่สุด','Most active users','最活跃用户'],
+      ['รูปแบบการใช้งานรายบุคคล','Individual usage patterns','个人使用情况'],['อุปกรณ์ที่ใช้','Devices used','使用设备'],['กิจกรรมล่าสุด','Recent activity','最近活动'],['ดูโปรไฟล์','View profile','查看资料'],['เปลี่ยนเดือน','Change month','切换月份'],
+      ['ติดตั้งระบบลงมือถือได้','This portal can be installed on your phone','此门户可安装到手机'],['ปิดแล้วจะไม่แสดงอีก','Dismissed; this message will not appear again','关闭后不再显示'],['ไม่มีข้อมูลในช่วงที่เลือก','No data in the selected period','所选时间段内没有数据'],['ไม่มีรายการ','No records','没有记录'],['โหลดข้อมูลใหม่','Reload data','重新加载数据'],
+      ['ยืนยันตัวตนก่อนดูรหัสผ่าน','Verify identity before viewing the password','查看密码前请先验证身份'],['Super Admin เท่านั้น','Super Admin only','仅限超级管理员'],['ค้นหาบัญชี','Search account','搜索账户'],['ชื่อบัญชี','Account name','账户名称'],['ตำแหน่งงาน','Position','职位'],
+      ['กำลังประมวลผล...','Processing...','正在处理…'],['บันทึกการเปลี่ยนแปลง','Save changes','保存更改'],['ไม่สามารถเชื่อมต่อได้','Connection failed','连接失败'],['ข้อมูลไม่พร้อมใช้งาน','Data unavailable','数据不可用'],['รายงาน User Mapping','User Mapping report','用户映射报告'],
+      ['ความถี่การส่งข้อมูลรายวัน','Daily submission frequency','每日提交频率'],['เหรียญที่ส่งวันนี้','Coins sent today','今日送出金币'],['VJ ที่ได้รับ User มากที่สุด','VJ with the most users','拥有最多用户的 VJ'],['อันดับผู้ใช้','User ranking','用户排名'],['ผู้ส่ง','Sender','送礼人'],['จำนวนครั้ง','Number of times','次数'],['ยืนยันการออกจากระบบ','Confirm log out','确认退出登录'],
+      ['เมนูหลัก','Main menu','主菜单'],['จัดการข้อมูล','Data management','数据管理'],['ระบบและความปลอดภัย','System & security','系统与安全'],['ตารางสรุปยอด','Summary table','汇总表'],['อันดับผู้ใช้ที่ส่งข้อมูลมากที่สุด','Top users by submissions','提交次数最多的用户'],['วิเคราะห์การใช้งานระบบ','System usage analysis','系统使用情况分析'],['ผู้ใช้ใหม่','New users','新用户'],['กิจกรรมทั้งหมด','All activities','所有活动'],
+      ['สรุปรายงาน','Report summary','报告摘要'],['รายงานสรุปผลงาน','Performance summary report','业绩汇总报告'],['รายงาน VJ','VJ report','VJ 报告'],['รายงานพนักงาน','Staff report','员工报告'],['รายงานสรุปผลการปฏิบัติงานและยอด Diamond','Performance and Diamond summary report','业绩与钻石汇总报告'],['ผลการดำเนินงานแยกตามทีม','Performance by team','团队业绩'],['รายละเอียดผลงานบุคลากร','Staff performance details','员工业绩详情'],['รายได้ VJ','VJ earnings','VJ 收入'],['คลิกชื่อเพื่อดูข้อมูลรายบุคคล','Select a name to view individual details','点击姓名查看个人详情'],['ช่วงเวลา','Period','期间'],['ยอดเพชร','Diamonds','钻石'],['เป้าหมาย · ไม่รวมโบนัส','Target · bonus excluded','目标 · 不含奖金'],['เป้าหมายช่วงรายงาน · ไม่รวมโบนัส','Period target · bonus excluded','报告期间目标 · 不含奖金'],['เป้าหมายรายเดือน','Monthly target','月度目标'],['ผู้มียอด (คน)','People with earnings','有业绩人数'],['ผู้มียอด','People with earnings','有业绩人数'],['วันที่มีไลฟ์','Live days','直播天数'],['Tier สูงสุด','Highest tier','最高等级'],['โบนัสสะสม','Accumulated bonus','累计奖金'],['ชื่อ-นามสกุล','Full name','姓名'],['สถานะ','Status','状态'],['ทำงานอยู่','Working','在职'],['ลาออกแล้ว','Resigned','已离职'],['ไม่ระบุสถานะ','Unspecified status','状态未注明'],['จำนวนคน','People','人数'],['ประเภทรายงาน','Report type','报告类型'],['ชนิดเอกสาร','Document type','文件类型'],['ฉบับร่าง','Draft','草稿'],['ฉบับจริง','Final','正式版'],['แหล่งข้อมูล','Data source','数据来源'],['หมายเหตุ','Note','备注'],['ผู้จัดทำรายงาน','Prepared by','报告编制人'],['ผู้ดูแลระบบ','Administrator','管理员'],['ผู้ตรวจสอบ / อนุมัติ','Reviewed / approved by','审核 / 批准人'],['รายงานนี้สร้างจากข้อมูลในระบบตามเดือนที่เลือก กรุณาตรวจสอบข้อมูลก่อนใช้งานอย่างเป็นทางการ','This report was generated from system data for the selected month. Verify it before official use.','本报告根据所选月份的系统数据生成，正式使用前请核对。'],['รายวัน','Daily','每日'],['รายสัปดาห์','Weekly','每周'],['รายเดือน','Monthly','每月'],['ทั้งเดือน','Full month','整月'],['ทุกวันในเดือน','Every day in the month','整月所有日期'],['ทุกทีมที่มีสิทธิ์ดู','All teams you can access','所有可查看的团队'],['VJ ทุกคนในทีมที่เลือก','All VJs in the selected team','所选团队的所有 VJ'],['ข้อมูลเฉพาะตำแหน่ง VJ','VJ roles only','仅限 VJ 职位'],['รายงาน VJ · ทั้งเดือน','VJ report · Full month','VJ 报告 · 整月'],['รายงาน VJ · รายวัน','VJ report · Daily','VJ 报告 · 每日'],['รายงาน VJ · รายสัปดาห์','VJ report · Weekly','VJ 报告 · 每周'],['ข้อมูลรายงานให้ดาวน์โหลด','report data to download','可下载的报告数据'],['โหลดรายงาน VJ ไม่สำเร็จ','Failed to load VJ report','VJ 报告加载失败'],['กรุณารอให้รายงานโหลดเสร็จก่อน','Please wait for the report to finish loading','请等待报告加载完成'],['พิมพ์ / บันทึก PDF','Print / Save PDF','打印 / 保存 PDF'],['ปิดหน้าพรีวิว','Close preview','关闭预览'],['ส่งออก Excel','Export Excel','导出 Excel'],['ดาวน์โหลด Word','Download Word','下载 Word'],['อันดับ','Rank','排名'],['ทีม','Team','团队'],['ตำแหน่ง','Role','职位'],['Achievement (%)','Achievement (%)','达成率 (%)'],
+      ['ไม่ระบุทีม','No team specified','未指定团队'],['จำนวน VJ ที่มียอด','VJs with earnings','有业绩的 VJ 数'],['ยอดเพชรในรายงาน','Report diamonds','报告钻石数'],['เดือนข้อมูล','Report month','报告月份'],['วันที่จัดทำ','Prepared on','编制日期'],['เฉพาะบุคลากรตำแหน่ง VJ','VJ staff only','仅 VJ 员工'],['รวมพนักงานปัจจุบันและผู้ลาออก','Current and resigned staff','在职及离职员工'],['ยอดเพชรใช้คำนวณ Achievement โดยไม่รวมโบนัส; เป้าหมายรายวัน/รายสัปดาห์เฉลี่ยจากเป้ารายเดือนตามจำนวนวันในเดือน','Diamonds calculate achievement excluding bonuses; daily and weekly targets are prorated from the monthly target by calendar days.','钻石数用于计算达成率，不含奖金；每日和每周目标按月目标及当月天数折算。'],['ยอดเดือนอ้างอิงยอดสะสมตามรายงานเดือน','Monthly total follows the selected monthly report','月度总额按所选月份报告计算'],['ยอดรายวันและรายสัปดาห์รวมจากช่องยอดรายวันของเดือนที่เลือก; เป้าหมายและ Achievement สรุปเฉพาะรายเดือน','Daily and weekly totals are summed from daily entries for the selected month; target and achievement are summarized monthly only.','每日和每周总额汇总自所选月份的每日记录；目标和达成率仅按月汇总。']
+    ]);
+    var aceLanguageTextMap = {th:Object.create(null),en:Object.create(null),zh:Object.create(null)};
+    aceLanguageEntries.forEach(function(entry){if(!Array.isArray(entry)||entry.length<3||typeof entry[0]!=='string')return;aceLanguageTextMap.th[entry[0]]=entry[0];aceLanguageTextMap.en[entry[0]]=entry[1];aceLanguageTextMap.zh[entry[0]]=entry[2];});
+    var aceLanguageEntryOrder = aceLanguageEntries.filter(function(entry){return Array.isArray(entry)&&entry.length>=3&&typeof entry[0]==='string';}).map(function(entry){return entry[0];}).sort(function(a,b){return b.length-a.length;});
+    var aceTranslatedTextState = new WeakMap();
+    var aceTranslatedAttributeState = new WeakMap();
+    var aceUiTranslationCache = {en:Object.create(null),zh:Object.create(null)};
+    var aceInitialUiSources = Object.create(null);
+    var aceUiTranslationRequests = Object.create(null);
+    var aceUiTranslationAttempted = {en:false,zh:false};
+
+    function loadAceUiTranslationCache_(language) {
+      if(language!=='en'&&language!=='zh')return;
+      try {
+        var stored=JSON.parse(localStorage.getItem('ACE_PORTAL_UI_TRANSLATIONS_'+language.toUpperCase()+'_V1')||'{}');
+        if(stored&&typeof stored==='object')Object.keys(stored).slice(0,1600).forEach(function(key){if(key.length<=180&&typeof stored[key]==='string'&&stored[key].length<=500)aceUiTranslationCache[language][key]=stored[key];});
+      } catch(ignore) {}
+    }
+    loadAceUiTranslationCache_('en');loadAceUiTranslationCache_('zh');
+
+    function aceCollectInitialUiSources_() {
+      aceInitialUiSources=Object.create(null);
+      var ignored='#myStageName,#aceSidebarName,#aceSidebarRole,#adminVJProfileName,#adminVJProfileFullName,#adminTeamProfileTitle,#userMapVjDetailTitle,#mappedUserGiftProfileTitle';
+      var walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),node;
+      while((node=walker.nextNode())){
+        var parent=node.parentElement;
+        if(!parent||parent.closest('script,style,noscript,[data-no-translate],td,'+ignored))continue;
+        var source=String(node.nodeValue||'').trim();
+        if(source&&/[\u0E00-\u0E7F]/.test(source)&&source.length<=180&&!(aceLanguageTextMap.en[source]&&aceLanguageTextMap.zh[source]))aceInitialUiSources[source]=true;
+      }
+      document.querySelectorAll('input[placeholder],textarea[placeholder],select[title],button[title],[aria-label],[data-label]').forEach(function(el){
+        if(el.closest('[data-no-translate],td,'+ignored))return;
+        ['placeholder','title','aria-label','data-label'].forEach(function(attr){var source=String(el.getAttribute(attr)||'').trim();if(source&&/[\u0E00-\u0E7F]/.test(source)&&source.length<=180)aceInitialUiSources[source]=true;});
+      });
+    }
+
+    function aceEnsureUiTranslations_(language) {
+      if((language!=='en'&&language!=='zh')||!window.google||!google.script||!google.script.run)return;
+      if(aceUiTranslationAttempted[language])return Promise.resolve();
+      if(aceUiTranslationRequests[language])return aceUiTranslationRequests[language];
+      var phrases=Object.keys(aceInitialUiSources).filter(function(source){return !aceUiTranslationCache[language][source];});
+      if(!phrases.length)return Promise.resolve();
+      aceUiTranslationRequests[language]=new Promise(function(resolve){
+        var offset=0;
+        function nextBatch(){
+          var batch=phrases.slice(offset,offset+80);offset+=batch.length;
+          if(!batch.length){aceUiTranslationAttempted[language]=true;aceUiTranslationRequests[language]=null;if(acePortalLanguage===language)applyPortalLanguage(language);resolve();return;}
+          google.script.run.withSuccessHandler(function(result){
+            if(result&&result.success&&result.translations)Object.keys(result.translations).forEach(function(source){var translated=result.translations[source];if(typeof translated==='string'&&translated.trim())aceUiTranslationCache[language][source]=translated;});
+            try{localStorage.setItem('ACE_PORTAL_UI_TRANSLATIONS_'+language.toUpperCase()+'_V1',JSON.stringify(aceUiTranslationCache[language]));}catch(ignore){}
+            nextBatch();
+          }).withFailureHandler(function(){nextBatch();}).translatePortalUiBatch(batch,language);
+        }
+        nextBatch();
+      });
+      return aceUiTranslationRequests[language];
+    }
+
+    function translatePortalText(source, language) {
+      var text=String(source==null?'':source), trimmed=text.trim();
+      if(!trimmed||language==='th')return text;
+      if(aceUiTranslationCache[language]&&aceUiTranslationCache[language][trimmed])return text.replace(trimmed,aceUiTranslationCache[language][trimmed]);
+      var map=aceLanguageTextMap[language]||aceLanguageTextMap.en;
+      if(map[trimmed])return text.replace(trimmed,map[trimmed]);
+      var translated=text;
+      aceLanguageEntryOrder.forEach(function(thai){if(thai.length>1&&translated.indexOf(thai)!==-1)translated=translated.split(thai).join(map[thai]||thai);});
+      return translated;
+    }
+
+    function localizePortalNode(node) {
+      if(!node)return;
+      if(node.nodeType===Node.TEXT_NODE){
+        var parent=node.parentElement;if(!parent||parent.closest('script,style,noscript,[data-no-translate]'))return;
+        var cell=parent.closest('td');
+        if(cell&&!parent.closest('button,a')){
+          var exactCellText=String(node.nodeValue||'').trim();
+          var exactCellMap=aceLanguageTextMap[acePortalLanguage]||{};
+          // Only translate complete known UI messages in cells (such as empty states).
+          // Never run phrase replacement over actual spreadsheet values.
+          if(!exactCellMap[exactCellText]&&!(aceUiTranslationCache[acePortalLanguage]&&aceUiTranslationCache[acePortalLanguage][exactCellText]))return;
+        }
+        if(parent.closest('#myStageName,#aceSidebarName,#aceSidebarRole,#adminVJProfileName,#adminVJProfileFullName,#adminTeamProfileTitle,#userMapVjDetailTitle,#mappedUserGiftProfileTitle'))return;
+        var state=aceTranslatedTextState.get(node);
+        if(!state)state={source:node.nodeValue,last:null};
+        else if(state.last!==null&&node.nodeValue!==state.last)state.source=node.nodeValue;
+        var rendered=translatePortalText(state.source,acePortalLanguage);state.last=rendered;aceTranslatedTextState.set(node,state);
+        if(node.nodeValue!==rendered)node.nodeValue=rendered;
+        return;
+      }
+      if(node.nodeType!==Node.ELEMENT_NODE)return;
+      if(node.matches('script,style,noscript,[data-no-translate]'))return;
+      ['placeholder','title','aria-label','data-label'].forEach(function(attr){
+        if(!node.hasAttribute(attr))return;
+        var values=aceTranslatedAttributeState.get(node)||Object.create(null),current=node.getAttribute(attr),state=values[attr];
+        if(!state)state=values[attr]={source:current,last:null};else if(state.last!==null&&current!==state.last)state.source=current;
+        var rendered=translatePortalText(state.source,acePortalLanguage);state.last=rendered;aceTranslatedAttributeState.set(node,values);
+        if(current!==rendered)node.setAttribute(attr,rendered);
+      });
+      if(node.id==='aceLanguageSelectTop'||node.id==='aceLanguageSelectLogin')node.value=acePortalLanguage;
+    }
+
+    function applyPortalLanguage(language) {
+      acePortalLanguage=['th','en','zh'].indexOf(language)!==-1?language:'th';
+      try{localStorage.setItem('ACE_PORTAL_LANGUAGE',acePortalLanguage);}catch(ignore){}
+      document.documentElement.lang=acePortalLanguage==='zh'?'zh-CN':acePortalLanguage;
+      localizePortalNode(document.body);
+      var walker=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT),node;
+      while((node=walker.nextNode()))localizePortalNode(node);
+      document.querySelectorAll('input[placeholder],textarea[placeholder],select[title],button[title],[aria-label],[data-label]').forEach(localizePortalNode);
+      ['aceLanguageSelectTop','aceLanguageSelectLogin'].forEach(function(id){var select=document.getElementById(id);if(select)select.value=acePortalLanguage;});
+      document.body.setAttribute('data-ace-language',acePortalLanguage);
+      aceEnsureUiTranslations_(acePortalLanguage);
+    }
+
+    function setPortalLanguage(language) { applyPortalLanguage(language); saveAceUserPreferences_(); }
+
+    // Preferences are scoped to both the signed-in account and this browser installation.
+    // Only harmless UI choices are stored here; passwords, PINs and session tokens are excluded.
+    function getAceBrowserDeviceId_() {
+      try {
+        var id=localStorage.getItem('ACE_PORTAL_DEVICE_ID');
+        if(!id){id=(window.crypto&&crypto.randomUUID)?crypto.randomUUID().replace(/-/g,''):Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem('ACE_PORTAL_DEVICE_ID',id);}
+        return String(id).slice(0,40);
+      } catch(ignore) { return 'tab-'+Math.random().toString(36).slice(2,14); }
+    }
+    function acePreferenceIdentity_(type,name) {
+      var cleanName=String(name||'').trim().toLocaleLowerCase();
+      return cleanName ? 'ace_user_choices_v1:'+String(type||'user')+':'+encodeURIComponent(cleanName)+':'+aceBrowserDeviceId : '';
+    }
+    function acePreferenceAccount_() {
+      if(currentAdminUser&&currentAdminToken)return {type:'admin',name:currentAdminUser};
+      if(currentSessionVJ&&currentSessionToken)return {type:'vj',name:currentSessionVJ};
+      var vj=document.getElementById('vjLoginSelect'),admin=document.getElementById('adminLoginSelect');
+      if(admin&&!admin.closest('.hidden')&&admin.value)return {type:'admin',name:admin.value};
+      if(vj&&!vj.closest('.hidden')&&vj.value)return {type:'vj',name:vj.value};
+      return null;
+    }
+    function aceReadUserPreferences_(type,name) {
+      var key=acePreferenceIdentity_(type,name);if(!key)return null;
+      try { var value=JSON.parse(localStorage.getItem(key)||'null');return value&&value.version===1?value:null; } catch(ignore) { return null; }
+    }
+    function aceCollectRememberedChoices_() {
+      var choices=Object.create(null),controls=document.querySelectorAll('select[id],input[type="checkbox"][id],input[type="radio"][id],input[type="date"][id],input[type="month"][id]');
+      Array.prototype.forEach.call(controls,function(el){
+        if(!el.id||el.id==='vjLoginSelect'||el.id==='adminLoginSelect'||el.id==='autoRefreshToggle'||el.closest('[role="dialog"],.ace-vj-profile-overlay,.hidden'))return;
+        var value;
+        if(el.type==='checkbox')value=!!el.checked;
+        else if(el.type==='radio'){if(!el.checked)return;value=el.value;}
+        else value=String(el.value||'');
+        if(typeof value==='string'&&value.length>240)return;
+        if(Object.keys(choices).length<100)choices[el.id]=value;
+      });
+      return choices;
+    }
+    function saveAceUserPreferences_() {
+      if(aceRestoringPreferences)return;
+      var account=acePreferenceAccount_();if(!account)return;
+      var key=acePreferenceIdentity_(account.type,account.name);if(!key)return;
+      var month=document.getElementById('monthSelect'),refresh=document.getElementById('autoRefreshToggle');
+      var state={version:1,accountType:account.type,accountName:account.name,deviceId:aceBrowserDeviceId,device:clientDeviceInfo||'Unknown device',language:acePortalLanguage||'th',month:month&&month.value||'',autoRefresh:!!(refresh&&refresh.checked),sidebarCollapsed:document.body.classList.contains('ace-sidebar-collapsed'),activeView:aceGetActivePortalView_(account.type),choices:aceCollectRememberedChoices_(),updatedAt:new Date().toISOString()};
+      try { localStorage.setItem(key,JSON.stringify(state)); } catch(error) { console.warn('บันทึกตัวเลือกของผู้ใช้ในอุปกรณ์นี้ไม่สำเร็จ',error); }
+    }
+    function aceApplyLoginPreferences_(type,name) {
+      var prefs=aceReadUserPreferences_(type,name);if(!prefs)return;
+      aceRestoringPreferences=true;
+      try {
+        if(prefs.language)applyPortalLanguage(prefs.language);
+        var month=document.getElementById('monthSelect');
+        if(month&&prefs.month&&Array.prototype.some.call(month.options,function(option){return option.value===prefs.month;}))month.value=prefs.month;
+      } finally { aceRestoringPreferences=false; }
+      acePreferenceRestoreIdentity_=acePreferenceIdentity_(type,name);
+    }
+    function aceApplyAuthenticatedPreferences_(type,name) {
+      var prefs=aceReadUserPreferences_(type,name);if(!prefs)return false;
+      aceRestoringPreferences=true;
+      try {
+        if(prefs.language)applyPortalLanguage(prefs.language);
+        var refresh=document.getElementById('autoRefreshToggle');
+        if(refresh){refresh.checked=!!prefs.autoRefresh;toggleAutoRefresh(refresh);}
+        if(window.innerWidth>=768&&typeof prefs.sidebarCollapsed==='boolean')document.body.classList.toggle('ace-sidebar-collapsed',prefs.sidebarCollapsed);
+        Object.keys(prefs.choices||{}).forEach(function(id){
+          var el=document.getElementById(id),value=prefs.choices[id];
+          if(!el||el.id==='vjLoginSelect'||el.id==='adminLoginSelect'||el.id==='autoRefreshToggle'||el.closest('[role="dialog"],.ace-vj-profile-overlay'))return;
+          if(el.type==='checkbox')el.checked=!!value;
+          else if(el.type==='radio')el.checked=el.value===String(value);
+          else if(el.tagName==='SELECT'&&Array.prototype.some.call(el.options,function(option){return option.value===String(value);}))el.value=String(value);
+          else if((el.type==='date'||el.type==='month')&&/^\d{4}-\d{2}(-\d{2})?$/.test(String(value)))el.value=String(value);
+        });
+      } finally { aceRestoringPreferences=false; }
+      var view=String(prefs.activeView||'');
+      try { var requestedView=new URL(window.location.href).searchParams.get('view');if(requestedView==='userMap'||requestedView==='topUsers'){view='userMap';if(requestedView==='topUsers')window.acePendingTopUsersScroll_=true;} } catch(ignoreRoute) {}
+      if(type==='admin'&&view&&['overall','team','teamSummary','individual','kpiCompare','version','portalContent','accessControl','password','loginTracker','attendance','summary','annCreate','annStats','logs','userMap','assistantSummary','employeeHistory','staffReport','accountSound','tiktokLive','leaveRequests','systemTools'].indexOf(view)!==-1&&(!(view==='password'||view==='portalContent'||view==='loginTracker'||view==='systemTools')||currentAdminRole==='SUPER_ADMIN'))switchAdminTab(view);
+      else if(type==='vj'&&view&&['perf','att','leave','ann','userMap','assistantSummary'].indexOf(view)!==-1)switchVJTab(view);
+      acePreferenceRestoreIdentity_=acePreferenceIdentity_(type,name);
+      saveAceUserPreferences_();
+      return true;
+    }
+    function aceGetActivePortalView_(type) {
+      if(type==='admin'){var adminViews=['overall','team','teamSummary','individual','kpiCompare','version','portalContent','accessControl','password','attendance','summary','annCreate','annStats','logs','userMap','assistantSummary','employeeHistory','staffReport','accountSound','tiktokLive','leaveRequests','systemTools'];for(var i=0;i<adminViews.length;i++){var node=document.getElementById('admView'+adminViews[i].charAt(0).toUpperCase()+adminViews[i].slice(1));if(node&&!node.classList.contains('hidden'))return adminViews[i];}return 'overall';}
+      var vjViews=['perf','att','leave','ann','userMap','assistantSummary'];for(var j=0;j<vjViews.length;j++){var vjNode=document.getElementById('vjView'+vjViews[j].charAt(0).toUpperCase()+vjViews[j].slice(1));if(vjViews[j]==='perf')vjNode=document.getElementById('vjViewPerf');if(vjNode&&!vjNode.classList.contains('hidden'))return vjViews[j];}return 'perf';
+    }
+    function initAceUserPreferenceMemory_() {
+      document.addEventListener('change',function(event){
+        var target=event.target;if(!target)return;
+        if(target.id==='vjLoginSelect'&&target.value)aceApplyLoginPreferences_('vj',target.value);
+        else if(target.id==='adminLoginSelect'&&target.value)aceApplyLoginPreferences_('admin',target.value);
+        if(acePreferenceSaveTimer)clearTimeout(acePreferenceSaveTimer);
+        acePreferenceSaveTimer=setTimeout(saveAceUserPreferences_,120);
+      });
+      window.addEventListener('pagehide',saveAceUserPreferences_);
+    }
+
+    function initPortalLanguage() {
+      var saved='th';try{saved=localStorage.getItem('ACE_PORTAL_LANGUAGE')||'th';}catch(ignore){}
+      aceCollectInitialUiSources_();
+      applyPortalLanguage(saved);
+      if(window.MutationObserver&&!window.acePortalLanguageObserver){
+        window.acePortalLanguageObserver=new MutationObserver(function(records){records.forEach(function(record){if(record.type==='characterData')localizePortalNode(record.target);else if(record.type==='attributes')localizePortalNode(record.target);else Array.prototype.forEach.call(record.addedNodes||[],function(added){localizePortalNode(added);if(added.nodeType===Node.ELEMENT_NODE){var walker=document.createTreeWalker(added,NodeFilter.SHOW_TEXT),child;while((child=walker.nextNode()))localizePortalNode(child);added.querySelectorAll('[placeholder],[title],[aria-label],[data-label]').forEach(localizePortalNode);}});});});
+        window.acePortalLanguageObserver.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['placeholder','title','aria-label','data-label']});
+      }
+    }
+
+    var currentAnnouncements = [];
+    var activePopupAnnouncement = null;
+    var announcementCarouselIndex = 0;
+    var announcementCarouselTimer = null;
+    var currentExportMode = 'overall';
+    var vjTeamMap = {};
+    var pendingLogoutType = '';
+    var customAlertCallback = null;
+    var passwordAccountState = { page: 1, pageSize: 50, total: 0, accounts: [], selected: null, auditPage: 1, auditPageSize: 50, auditTotal: 0, auditRecords: [], auditSummary: null, accountTimer: null, auditTimer: null, accountRequestId: 0, auditRequestId: 0 };
+
+    // --- GLOBAL CUSTOM ALERT MODAL REPLACEMENT ---
+    function showCustomAlert(message, title, callback) {
+      var modal = document.getElementById('customAlertModal');
+      var titleEl = document.getElementById('customAlertTitle');
+      var msgEl = document.getElementById('customAlertMessage');
+      var iconEl = document.getElementById('customAlertIcon');
+      var iconBg = document.getElementById('customAlertIconBg');
+      var btnEl = document.getElementById('customAlertBtn');
+
+      if (!modal || !msgEl) {
+        console.log(message);
+        return;
+      }
+
+      msgEl.textContent = message || '';
+      titleEl.textContent = title || 'แจ้งเตือนระบบ';
+      customAlertCallback = callback || null;
+
+      var cleanMsg = String(message || '');
+      var isError = cleanMsg.indexOf('⛔') !== -1 || cleanMsg.indexOf('🔒') !== -1 || cleanMsg.indexOf('ผิดพลาด') !== -1 || cleanMsg.indexOf('ไม่ถูกต้อง') !== -1 || cleanMsg.indexOf('ระงับ') !== -1;
+      var isSuccess = cleanMsg.indexOf('🎉') !== -1 || cleanMsg.indexOf('✅') !== -1 || cleanMsg.indexOf('เรียบร้อย') !== -1 || cleanMsg.indexOf('สำเร็จ') !== -1 || cleanMsg.indexOf('🚀') !== -1;
+
+      if (isError) {
+        iconEl.textContent = '⛔';
+        iconBg.className = 'w-14 h-14 bg-rose-50 rounded-2xl flex items-center justify-center text-2xl mx-auto border border-rose-100 text-rose-600';
+        btnEl.className = 'w-full py-3 bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs rounded-2xl shadow-md transition duration-150';
+      } else if (isSuccess) {
+        iconEl.textContent = '✅';
+        iconBg.className = 'w-14 h-14 bg-emerald-50 rounded-2xl flex items-center justify-center text-2xl mx-auto border border-emerald-100 text-emerald-600';
+        btnEl.className = 'w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-2xl shadow-md transition duration-150';
+      } else {
+        iconEl.textContent = '🔔';
+        iconBg.className = 'w-14 h-14 bg-indigo-50 rounded-2xl flex items-center justify-center text-2xl mx-auto border border-indigo-100 text-indigo-600';
+        btnEl.className = 'w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs rounded-2xl shadow-md transition duration-150';
+      }
+
+      modal.classList.remove('hidden');
+    }
+
+    function showPortalToast(title, message, type) {
+      var stack = document.getElementById('acePortalToastStack');
+      if (!stack) return;
+      var toast = document.createElement('div');
+      toast.className = 'ace-portal-toast' + (type === 'error' ? ' ace-portal-toast-error' : '');
+      toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
+      var heading = document.createElement('div'); heading.className = 'ace-portal-toast-title'; heading.textContent = title || 'ACE Content Portal';
+      var detail = document.createElement('div'); detail.className = 'ace-portal-toast-message'; detail.textContent = message || '';
+      toast.appendChild(heading); toast.appendChild(detail); stack.appendChild(toast);
+      while (stack.children.length > 3) stack.removeChild(stack.firstElementChild);
+      window.setTimeout(function() {
+        if (!toast.parentNode) return;
+        toast.style.opacity = '0'; toast.style.transform = 'translateY(6px)'; toast.style.transition = 'opacity .18s,transform .18s';
+        window.setTimeout(function() { if (toast.parentNode) toast.parentNode.removeChild(toast); }, 220);
+      }, 4200);
+    }
+
+    function closeCustomAlert() {
+      var modal = document.getElementById('customAlertModal');
+      if (modal) modal.classList.add('hidden');
+      if (typeof customAlertCallback === 'function') {
+        var cb = customAlertCallback;
+        customAlertCallback = null;
+        cb();
+      }
+    }
+
+    // Override Browser Native Alert Globally
+    window.alert = function(msg) {
+      showCustomAlert(msg);
+    };
+
+    // Confirm Logout Modal Functions
+    function confirmLogout(type) {
+      pendingLogoutType = type;
+      document.getElementById('confirmLogoutModal').classList.remove('hidden');
+    }
+
+    function closeLogoutModal() {
+      pendingLogoutType = '';
+      document.getElementById('confirmLogoutModal').classList.add('hidden');
+    }
+
+    function executeLogout() {
+      closeLogoutModal();
+      if (pendingLogoutType === 'admin') {
+        logoutAdmin();
+      } else {
+        logoutVJ();
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+      initPortalLanguage();
+      initAceUserPreferenceMemory_();
+      initSystemActivityLogging_();
+      initAdminLogsUserAnalysisCollapse_();
+      detectClientDeviceDetailed();
+      startSystemClock();
+      startSessionActivityTracking_();
+      fetchClientIP();
+      loadMonthList();
+    });
+
+    var systemClockInterval = null;
+    function startSystemClock() {
+      var timeNode = document.getElementById('systemClockTime');
+      var dateNode = document.getElementById('systemClockDate');
+      if (!timeNode || !dateNode) return;
+      function updateClock() {
+        var now = new Date();
+        try {
+          timeNode.textContent = new Intl.DateTimeFormat('th-TH', { timeZone:'Asia/Bangkok', hour:'2-digit', minute:'2-digit', second:'2-digit', hour12:false }).format(now);
+          dateNode.textContent = new Intl.DateTimeFormat('th-TH', { timeZone:'Asia/Bangkok', day:'numeric', month:'short', year:'numeric' }).format(now) + ' · เวลาไทย';
+        } catch (err) {
+          timeNode.textContent = now.toLocaleTimeString('th-TH', { hour12:false });
+          dateNode.textContent = now.toLocaleDateString('th-TH') + ' · เวลาท้องถิ่น';
+        }
+      }
+      updateClock();
+      if (systemClockInterval) window.clearInterval(systemClockInterval);
+      systemClockInterval = window.setInterval(updateClock, 1000);
+    }
+
+    // --- DETAILED MOBILE DEVICE DETECTION ---
+    function detectClientDeviceDetailed() {
+      var ua = navigator.userAgent;
+      var os = "Unknown OS";
+      var deviceModel = "Unknown Device";
+
+      if (/iPhone/i.test(ua)) {
+        os = "iOS";
+        deviceModel = "📱 iPhone";
+      } else if (/iPad/i.test(ua)) {
+        os = "iPadOS";
+        deviceModel = "📱 iPad";
+      } else if (/Android/i.test(ua)) {
+        os = "Android";
+        if (/Samsung|Galaxy/i.test(ua)) deviceModel = "📱 Samsung Galaxy";
+        else if (/Xiaomi|Redmi|POCO/i.test(ua)) deviceModel = "📱 Xiaomi";
+        else if (/OPPO/i.test(ua)) deviceModel = "📱 OPPO";
+        else if (/Vivo/i.test(ua)) deviceModel = "📱 Vivo";
+        else if (/Huawei/i.test(ua)) deviceModel = "📱 Huawei";
+        else if (/Pixel/i.test(ua)) deviceModel = "📱 Google Pixel";
+        else deviceModel = "📱 Android Phone";
+      } else if (/Win/i.test(ua)) {
+        os = "Windows";
+        deviceModel = "💻 PC / Laptop";
+      } else if (/Mac/i.test(ua)) {
+        os = "macOS";
+        deviceModel = "💻 MacBook / Mac";
+      } else if (/Linux/i.test(ua)) {
+        os = "Linux";
+        deviceModel = "💻 Linux Workstation";
+      }
+
+      var browser = "Browser";
+      if (/Chrome/i.test(ua) && !/Edg/i.test(ua)) browser = "Chrome";
+      else if (/Safari/i.test(ua) && !/Chrome/i.test(ua)) browser = "Safari";
+      else if (/Firefox/i.test(ua)) browser = "Firefox";
+      else if (/Edg/i.test(ua)) browser = "Edge";
+
+      clientDeviceInfo = deviceModel + " (" + os + " - " + browser + ") · Device " + aceBrowserDeviceId.slice(0,8).toUpperCase();
+      var badge = document.getElementById('clientDeviceBadge');
+      if (badge) { badge.textContent = clientDeviceInfo; badge.title = 'อุปกรณ์นี้มีรหัสประจำเบราว์เซอร์เฉพาะ เพื่อจำตัวเลือกของบัญชีนี้'; }
+    }
+
+    // --- CLIENT IP ADDRESS FETCHING ---
+    function fetchClientIP() {
+      fetch('https://api.ipify.org?format=json')
+        .then(function(res) { return res.json(); })
+        .then(function(data) {
+          if (data && data.ip) {
+            clientIpAddress = data.ip;
+            var badge = document.getElementById('clientIpBadge');
+            if (badge) badge.textContent = clientIpAddress;
+            var ipInput = document.getElementById('lockIpInput');
+            if (ipInput && !ipInput.value) ipInput.placeholder = "IP ปัจจุบัน: " + clientIpAddress;
+          }
+        })
+        .catch(function(err) {
+          clientIpAddress = 'Unavailable';
+          var badge = document.getElementById('clientIpBadge');
+          if (badge) badge.textContent = '-';
+        });
+    }
+
+    // --- SYSTEM VERSION & UPDATE MODAL LOGIC ---
+    function openSystemVersionModal() {
+      if (cachedVersionInfo) {
+        renderSystemVersionModal(cachedVersionInfo);
+      } else {
+        google.script.run
+          .withSuccessHandler(function(info) {
+            cachedVersionInfo = info;
+            renderSystemVersionModal(info);
+          })
+          .getSystemVersionInfo();
+      }
+    }
+
+    function renderSystemVersionModal(info) {
+      updateMobileVersionNotice(info);
+      document.getElementById('sysVerModalTitle').textContent = info.title || 'รายละเอียดการอัปเดตระบบ';
+      document.getElementById('sysVerNum').textContent = info.version || 'v2.6.0';
+      document.getElementById('sysVerTime').textContent = info.updatedAt || '-';
+      document.getElementById('headerVersionBadge').textContent = info.version || 'v2.6.0';
+
+      var list = document.getElementById('sysVerChangelogList');
+      list.innerHTML = '';
+
+      if (info.changelog && info.changelog.length > 0) {
+        info.changelog.forEach(function(item) {
+          var li = document.createElement('li');
+          li.className = "bg-slate-50 p-2.5 rounded-xl border border-slate-200 font-medium leading-relaxed";
+          li.textContent = item;
+          list.appendChild(li);
+        });
+      }
+
+      var editBtn = document.getElementById('sysVerEditBtn');
+      if (currentAdminUser) {
+        editBtn.classList.remove('hidden');
+      } else {
+        editBtn.classList.add('hidden');
+      }
+
+      document.getElementById('systemVersionModal').classList.remove('hidden');
+    }
+
+    function closeSystemVersionModal() {
+      document.getElementById('systemVersionModal').classList.add('hidden');
+    }
+
+    function jumpToAdminVersionSetting() {
+      closeSystemVersionModal();
+      if (currentAdminUser) {
+        switchAdminTab('version');
+      }
+    }
+
+    function populateVersionSettingForm(info) {
+      if (!info) return;
+      document.getElementById('sysVerInputNumber').value = info.version || '';
+      document.getElementById('sysVerInputTitle').value = info.title || '';
+      document.getElementById('sysVerInputChangelog').value = info.changelogRaw || (info.changelog ? info.changelog.join('\n') : '');
+    }
+
+    function submitSystemVersionUpdate() {
+      var ver = document.getElementById('sysVerInputNumber').value;
+      var title = document.getElementById('sysVerInputTitle').value;
+      var changelog = document.getElementById('sysVerInputChangelog').value;
+
+      if (!ver || !title) {
+        showCustomAlert('กรุณากรอกเลขเวอร์ชันและหัวข้ออัปเดต', 'ข้อมูลไม่ครบถ้วน');
+        return;
+      }
+
+      showLoading('กำลังบันทึกและตั้งค่าเวอร์ชันระบบ...');
+      google.script.run
+        .withSuccessHandler(function(res) {
+          hideLoading();
+          if (res.success) {
+            showCustomAlert(res.message, 'อัปเดตสำเร็จ');
+            if (res.versionInfo) {
+              cachedVersionInfo = res.versionInfo;
+              renderSystemVersionModal(res.versionInfo);
+            }
+            refreshCurrentView();
+          } else {
+            showCustomAlert(res.message, 'เกิดข้อผิดพลาด');
+          }
+        })
+        .saveSystemVersionInfo(ver, title, changelog, currentAdminUser, clientIpAddress, clientDeviceInfo, currentAdminToken);
+    }
+
+    // --- AUTO-LOGIN / PERSISTENT SESSION ---
+    function isMobilePortalClient() {
+      var ua = navigator.userAgent || '';
+      var isTouchMac = /Macintosh|Mac OS X/i.test(ua) && Number(navigator.maxTouchPoints || 0) > 1;
+      return /Android|iPhone|iPad|iPod|Mobile/i.test(ua) || isTouchMac || (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+    }
+
+    function updateMobileVersionNotice(info) {
+      var banner = document.getElementById('mobileVersionUpdateBanner');
+      if (!banner || !isMobilePortalClient() || !info || !info.version) return;
+      var current = String(info.version), key = 'ace_portal_seen_version_v1', previous = '';
+      try { previous = localStorage.getItem(key) || ''; } catch (ignore) {}
+      if (previous && previous !== current) {
+        document.getElementById('mobileVersionUpdateText').textContent = 'มีเวอร์ชันใหม่ ' + current + ' · กดเพื่อโหลดข้อมูลล่าสุด';
+        banner.classList.add('ace-mobile-update-visible');
+        banner.dataset.version = current;
+      } else {
+        banner.classList.remove('ace-mobile-update-visible');
+        try { localStorage.setItem(key, current); } catch (ignoreStore) {}
+      }
+    }
+
+    function applyMobilePortalUpdate() {
+      var banner = document.getElementById('mobileVersionUpdateBanner');
+      var version = banner && banner.dataset.version || (cachedVersionInfo && cachedVersionInfo.version) || '';
+      try { if (version) localStorage.setItem('ace_portal_seen_version_v1', version); } catch (ignore) {}
+      window.location.reload();
+    }
+
+    function saveSession(type, username, token, expiresInSeconds, employeeId) {
+      if (!token) return;
+      var now = Date.now();
+      var deviceType = isMobilePortalClient() ? 'mobile' : 'desktop';
+      var defaultTtlMs = deviceType === 'mobile' ? 6 * 60 * 60 * 1000 : 20 * 60 * 1000;
+      var record = { type: type, username: username, token: token, employeeId: type === 'vj' ? String(employeeId || '') : '', deviceType: deviceType, ttlMs: Number(expiresInSeconds) > 0 ? Number(expiresInSeconds) * 1000 : defaultTtlMs, lastActivityAt: now, persistent: deviceType === 'mobile' };
+      try {
+        if (record.persistent) {
+          localStorage.setItem('ace_session', JSON.stringify(record));
+          sessionStorage.removeItem('ace_session');
+        } else {
+          sessionStorage.setItem('ace_session', JSON.stringify(record));
+          localStorage.removeItem('ace_session');
+        }
+      } catch (e) {
+        try { sessionStorage.setItem('ace_session', JSON.stringify(record)); } catch (ignore) {}
+      }
+    }
+
+    function clearSession() {
+      var previous = null;
+      try { previous = JSON.parse(sessionStorage.getItem('ace_session') || 'null'); } catch (e) {}
+      if (!previous || !previous.token) {
+        try { previous = JSON.parse(localStorage.getItem('ace_session') || 'null'); } catch (ignoreLocalSession) {}
+      }
+      var token = (previous && previous.token) || currentSessionToken || currentAdminToken;
+
+      // Always clear browser-side credentials first, even if the deployed server is
+      // missing the optional revocation endpoint or the network call fails.
+      try { localStorage.removeItem('ace_session'); } catch (e) {}
+      try { sessionStorage.removeItem('ace_session'); } catch (e) {}
+
+      if (token && typeof google !== 'undefined' && google.script && google.script.run) {
+        var runner = google.script.run;
+        if (typeof runner.endSession === 'function') {
+          runner.withFailureHandler(function(error) {
+            console.warn('Server session revocation failed; the session will expire automatically.', error);
+          }).endSession(token);
+        } else {
+          console.warn('The active Apps Script deployment does not expose endSession; the server session will expire automatically.');
+        }
+      }
+
+      currentSessionToken = '';
+      currentAdminToken = '';
+      currentAdminEmployeeId = '';
+      var adminIdBadge = document.getElementById('adminEmployeeIdBadge');
+      if (adminIdBadge) { adminIdBadge.textContent = ''; adminIdBadge.classList.add('hidden'); }
+    }
+
+    function sessionLifetimeMs_(deviceType, record) {
+      if (record && Number(record.ttlMs) >= 5 * 60 * 1000 && Number(record.ttlMs) <= 6 * 60 * 60 * 1000) return Number(record.ttlMs);
+      return deviceType === 'mobile' ? 6 * 60 * 60 * 1000 : 20 * 60 * 1000;
+    }
+
+    function readStoredPortalSession_() {
+      var raw = '';
+      try { raw = localStorage.getItem('ace_session') || ''; } catch (ignoreLocal) {}
+      if (!raw) { try { raw = sessionStorage.getItem('ace_session') || ''; } catch (ignoreSession) {} }
+      if (!raw) return null;
+      try { return JSON.parse(raw); } catch (ignoreParse) { return null; }
+    }
+
+    function writeStoredPortalSession_(record) {
+      if (!record || !record.token) return;
+      var storage = record.persistent ? localStorage : sessionStorage;
+      try { storage.setItem('ace_session', JSON.stringify(record)); } catch (ignore) {}
+    }
+
+    var aceLastSessionHeartbeatAt_ = 0;
+    var aceLastSessionStorageWriteAt_ = 0;
+    var aceSessionActivityTrackingStarted_ = false;
+    function notePortalSessionActivity_() {
+      var record = readStoredPortalSession_();
+      if (!record || !record.token) return;
+      record.lastActivityAt = Date.now();
+      if (record.lastActivityAt - aceLastSessionStorageWriteAt_ >= 15000 || !aceLastSessionStorageWriteAt_) {
+        aceLastSessionStorageWriteAt_ = record.lastActivityAt;
+        writeStoredPortalSession_(record);
+      }
+    }
+
+    function startSessionActivityTracking_() {
+      if (aceSessionActivityTrackingStarted_) return;
+      aceSessionActivityTrackingStarted_ = true;
+      ['pointerdown', 'keydown', 'touchstart', 'scroll'].forEach(function(eventName) {
+        document.addEventListener(eventName, notePortalSessionActivity_, { passive: true });
+      });
+      window.setInterval(function() {
+        var record = readStoredPortalSession_();
+        if (!record || !record.token) return;
+        var ttl = sessionLifetimeMs_(record.deviceType || (isMobilePortalClient() ? 'mobile' : 'desktop'), record);
+        var lastActivity = Number(record.lastActivityAt || 0);
+        if (lastActivity && Date.now() - lastActivity >= ttl) {
+          var wasAdmin = record.type === 'admin';
+          clearSession();
+          if (wasAdmin) logoutAdmin(); else logoutVJ();
+          showPortalToast('ACE Content Portal', 'เซสชันหมดอายุเนื่องจากไม่มีการใช้งาน กรุณาเข้าสู่ระบบใหม่', 'error');
+          return;
+        }
+        // Keep the server-side idle clock aligned with actual user activity.
+        // Hidden/idle tabs do not send heartbeats and will expire normally.
+        if (document.visibilityState === 'hidden' || !lastActivity || Date.now() - lastActivity > 4 * 60 * 1000) return;
+        if (Date.now() - aceLastSessionHeartbeatAt_ < 4 * 60 * 1000) return;
+        var token = record.token;
+        aceLastSessionHeartbeatAt_ = Date.now();
+        if (window.google && google.script && google.script.run && typeof google.script.run.touchSession === 'function') {
+          google.script.run.withSuccessHandler(function(result) {
+            if (record.type === 'vj') {
+              if (result && result.success) {
+                renderLoginTrackingUserNotice_(result.loginTrackingNotice || null);
+              } else if (result && ['AUTO_BLOCKED','MANUAL_BLOCKED','TEAM_DISABLED','SCHEDULED_OFF','LOCKED'].indexOf(result.code) >= 0) {
+                clearSession();
+                currentSessionVJ = '';
+                var blockedDashboard = document.getElementById('personalDashboardSection');
+                var blockedLogin = document.getElementById('loginSection');
+                if (blockedDashboard) { blockedDashboard.classList.add('hidden'); blockedDashboard.hidden = true; }
+                if (blockedLogin) { blockedLogin.classList.remove('hidden'); blockedLogin.hidden = false; }
+                showAccountBlockedModal_(Object.assign({}, result.blockedInfo || {}, { code: result.code }));
+                return;
+              } else if (result && result.success === false) {
+                clearSession();
+                currentSessionVJ = '';
+                var expiredDashboard = document.getElementById('personalDashboardSection');
+                var expiredLogin = document.getElementById('loginSection');
+                if (expiredDashboard) { expiredDashboard.classList.add('hidden'); expiredDashboard.hidden = true; }
+                if (expiredLogin) { expiredLogin.classList.remove('hidden'); expiredLogin.hidden = false; }
+                if (result.code === 'LOCKED') showAccountBlockedModal_({code:'LOCKED',reason:result.message||'บัญชีหรือเครือข่ายนี้ถูกผู้ดูแลระบบระงับสิทธิ์'});
+                else showPortalToast('ACE Content Portal', 'เซสชันหมดอายุหรือไม่มีสิทธิ์ กรุณาเข้าสู่ระบบใหม่', 'error');
+                return;
+              }
+            }
+            if (result && result.success && Number(result.expiresInSeconds) > 0) {
+              var latest = readStoredPortalSession_();
+              if (latest && latest.token === token) { latest.ttlMs = Number(result.expiresInSeconds) * 1000; writeStoredPortalSession_(latest); }
+            }
+          }).withFailureHandler(function() {}).touchSession(token, clientIpAddress, record.deviceType || 'desktop');
+        }
+      }, 60 * 1000);
+    }
+
+    function checkAndAutoLogin() {
+      // Only server-issued tokens persist on mobile; no password/PIN is ever
+      // stored in browser storage. The server validates role and expiry on each call.
+      var persistent = null, saved = '';
+      try { persistent = JSON.parse(localStorage.getItem('ace_session') || 'null'); } catch (e) {}
+      if (isMobilePortalClient() && persistent && ['vj', 'admin'].indexOf(persistent.type) >= 0 && persistent.persistent === true && persistent.username && /^[a-f0-9]{64}$/i.test(persistent.token || '')) saved = JSON.stringify(persistent);
+      else { try { localStorage.removeItem('ace_session'); } catch (ignore) {} }
+      if (!saved) { try { saved = sessionStorage.getItem('ace_session') || ''; } catch (ignoreSession) {} }
+      if (!saved) return;
+
+      try {
+        var session = JSON.parse(saved);
+        var sessionDeviceType = session.deviceType || (isMobilePortalClient() ? 'mobile' : 'desktop');
+        var sessionLastActivity = Number(session.lastActivityAt || 0);
+        if (sessionLastActivity && Date.now() - sessionLastActivity >= sessionLifetimeMs_(sessionDeviceType, session)) {
+          clearSession();
+          return;
+        }
+        if (session.type === 'vj' && session.username && session.token) {
+          currentSessionVJ = session.username;
+          currentSessionToken = session.token;
+          aceApplyLoginPreferences_('vj',session.username);
+          var vjSel = document.getElementById('vjLoginSelect');
+          if (vjSel) {
+            vjSel.value = session.username;
+            submitVJLogin(true);
+          }
+        } else if (session.type === 'admin' && session.username && session.token) {
+          currentAdminUser = session.username;
+          currentAdminToken = session.token;
+          aceApplyLoginPreferences_('admin',session.username);
+          var admSel = document.getElementById('adminLoginSelect');
+          if (admSel) {
+            admSel.value = session.username;
+            submitAdminLogin(true);
+          }
+        } else {
+          clearSession();
+        }
+      } catch (e) {
+        clearSession();
+      }
+    }
+
+    function toggleAutoRefresh(el) {
+      if (autoRefreshInterval) { clearInterval(autoRefreshInterval); autoRefreshInterval = null; }
+      if (el.checked) {
+        autoRefreshInterval = setInterval(refreshCurrentView, 60000);
+      }
+      saveAceUserPreferences_();
+    }
+
+    function refreshCurrentView() {
+      if (currentAdminUser && currentAdminToken) {
+        submitAdminLogin(true);
+      } else if (currentSessionVJ && currentSessionToken) {
+        submitVJLogin(true);
+      } else {
+        loadMonthList();
+      }
+    }
+
+    function showLoading(text) {
+      document.getElementById('loadingText').textContent = text || 'กำลังโหลดข้อมูลระบบ...';
+      var overlay = document.getElementById('loadingOverlay');
+      overlay.setAttribute('aria-hidden', 'false');
+      overlay.classList.remove('hidden');
+    }
+
+    function hideLoading() {
+      var overlay = document.getElementById('loadingOverlay');
+      overlay.classList.add('hidden');
+      overlay.setAttribute('aria-hidden', 'true');
+    }
+
+    function setLoginBootstrapStatus_(message, state) {
+      var node = document.getElementById('loginBootstrapStatus');
+      if (!node) return;
+      node.replaceChildren();
+      if (!message) {
+        node.classList.add('hidden');
+        node.removeAttribute('data-state');
+        return;
+      }
+      node.classList.remove('hidden', 'border-slate-200', 'bg-slate-50', 'text-slate-600', 'border-rose-200', 'bg-rose-50', 'text-rose-700');
+      node.dataset.state = state || 'loading';
+      if (state === 'error') node.classList.add('border-rose-200', 'bg-rose-50', 'text-rose-700');
+      else node.classList.add('border-slate-200', 'bg-slate-50', 'text-slate-600');
+      var text = document.createElement('span');
+      text.textContent = message;
+      node.appendChild(text);
+      if (state === 'error') {
+        var retry = document.createElement('button');
+        retry.type = 'button';
+        retry.className = 'ml-2 font-bold underline underline-offset-2';
+        retry.textContent = 'ลองอีกครั้ง';
+        retry.addEventListener('click', loadMonthList);
+        node.appendChild(retry);
+      }
+    }
+
+    function hasAppsScriptBridge() {
+      return !!(window.google && google.script && google.script.run);
+    }
+
+    function loadMonthList() {
+      if (!hasAppsScriptBridge()) {
+        hideLoading();
+        console.warn('ACE Content Portal is open outside Google Apps Script; google.script.run is unavailable.');
+        setLoginBootstrapStatus_('เปิดระบบผ่าน Google Apps Script Web App เพื่อโหลดรายชื่อบัญชีและเดือน', 'error');
+        return;
+      }
+      setLoginBootstrapStatus_('กำลังโหลดรายชื่อบัญชีและข้อมูลเริ่มต้น…', 'loading');
+      google.script.run
+        .withSuccessHandler(function(bootstrap) {
+          hideLoading();
+          var months = bootstrap && bootstrap.months || [];
+          var monthSelect = document.getElementById('monthSelect');
+          var momCurrSel = document.getElementById('momCurrMonthSelect');
+          var momPrevSel = document.getElementById('momPrevMonthSelect');
+
+          monthSelect.replaceChildren();
+          momCurrSel.replaceChildren();
+          momPrevSel.replaceChildren();
+
+          if (months && months.length > 0) {
+            var monthFragment = document.createDocumentFragment();
+            var momCurrFragment = document.createDocumentFragment();
+            var momPrevFragment = document.createDocumentFragment();
+            months.forEach(function(m, idx) {
+              var opt1 = document.createElement('option'); opt1.value = m; opt1.textContent = m;
+              var opt2 = document.createElement('option'); opt2.value = m; opt2.textContent = m;
+              var opt3 = document.createElement('option'); opt3.value = m; opt3.textContent = m;
+
+              monthFragment.appendChild(opt1);
+              momCurrFragment.appendChild(opt2);
+              momPrevFragment.appendChild(opt3);
+            });
+            monthSelect.appendChild(monthFragment);
+            momCurrSel.appendChild(momCurrFragment);
+            momPrevSel.appendChild(momPrevFragment);
+
+            if (months.length > 1) {
+              momPrevSel.selectedIndex = 1;
+            }
+          }
+          if (bootstrap && bootstrap.portalContent) applyPortalLoginContent(bootstrap.portalContent);
+          loadVJLoginDropdown(bootstrap && bootstrap.vj);
+          loadAdminLoginDropdown(bootstrap && bootstrap.admins);
+          var hasAccounts = !!((bootstrap && bootstrap.vj && bootstrap.vj.success && bootstrap.vj.vjList && bootstrap.vj.vjList.length) || (bootstrap && bootstrap.admins && bootstrap.admins.success && bootstrap.admins.adminList && bootstrap.admins.adminList.length));
+          setLoginBootstrapStatus_(hasAccounts ? '' : 'โหลดข้อมูลแล้ว แต่ไม่พบรายชื่อบัญชี กรุณาตรวจชีตต้นทางหรือกดลองอีกครั้ง', hasAccounts ? '' : 'error');
+        })
+        .withFailureHandler(function(error) {
+          hideLoading();
+          var message = (error && error.message) ? error.message : String(error || 'ไม่ทราบสาเหตุ');
+          console.error('โหลดข้อมูลเริ่มต้นไม่สำเร็จ:', error);
+          // A monthly-data failure must not block HR/MC login or the login screen itself.
+          var monthSelect = document.getElementById('monthSelect');
+          if (monthSelect) monthSelect.innerHTML = '<option value="">ไม่มีข้อมูลรายเดือน</option>';
+          ['momCurrMonthSelect', 'momPrevMonthSelect'].forEach(function(id) {
+            var select = document.getElementById(id);
+            if (select) select.innerHTML = '<option value="">ไม่มีข้อมูลรายเดือน</option>';
+          });
+          loadVJLoginDropdown();
+          loadAdminLoginDropdown();
+          setLoginBootstrapStatus_('โหลดข้อมูลเริ่มต้นไม่สำเร็จ · ' + message, 'error');
+        })
+        .getLoginBootstrapData();
+    }
+
+    function loadVJLoginDropdown(bootstrapResult) {
+      function renderVJLoginDropdown(res) {
+        var sel = document.getElementById('vjLoginSelect');
+        var lockSel = document.getElementById('lockUserSelect');
+        if (!sel || !lockSel) return;
+        sel.innerHTML = '<option value="">-- เลือกชื่อ VJ ของคุณ --</option>';
+        lockSel.innerHTML = '<option value="">-- เลือก VJ --</option>';
+
+        vjTeamMap = {};
+        if (res && res.success && Array.isArray(res.vjList)) {
+          var fragment = document.createDocumentFragment();
+          var lockFragment = document.createDocumentFragment();
+          res.vjList.forEach(function(v) {
+            var optionLabel = [v.stageName, v.employeeId ? 'ID ' + v.employeeId : 'ไม่พบ ID', v.role || '-', v.team || '-'].join(' · ');
+            var opt1 = document.createElement('option'); opt1.value = v.stageName; opt1.textContent = optionLabel; opt1.dataset.employeeId = v.employeeId || '';
+            var opt2 = document.createElement('option'); opt2.value = v.stageName; opt2.textContent = optionLabel; opt2.dataset.employeeId = v.employeeId || '';
+            fragment.appendChild(opt1);
+            lockFragment.appendChild(opt2);
+            vjTeamMap[v.stageName.toLowerCase()] = v.team || 'ไม่ระบุทีม';
+          });
+          sel.appendChild(fragment);
+          lockSel.appendChild(lockFragment);
+        }
+        if (!res || !res.success || !res.vjList || !res.vjList.length) {
+          sel.innerHTML = '<option value="">-- ' + ((res && res.message) ? 'โหลดรายชื่อไม่สำเร็จ' : 'ไม่พบรายชื่อ VJ') + ' --</option>';
+          lockSel.innerHTML = '<option value="">-- ไม่พบรายชื่อ VJ --</option>';
+          if (res && res.message) console.error('getVJListForLogin:', res.message);
+        }
+        checkAndAutoLogin();
+      }
+
+      renderVJLoginDropdown(bootstrapResult || { success: false, message: 'ไม่มีข้อมูลเริ่มต้นจากเซิร์ฟเวอร์' });
+    }
+
+    function loadAdminLoginDropdown(bootstrapResult) {
+      function renderAdminLoginDropdown(res) {
+        var sel = document.getElementById('adminLoginSelect');
+        if (!sel) return;
+        sel.innerHTML = '<option value="">-- เลือกบัญชี Admin --</option>';
+        if (res && res.success && res.adminList) {
+          var fragment = document.createDocumentFragment();
+          res.adminList.forEach(function(a) {
+            var opt = document.createElement('option');
+            opt.value = a;
+            opt.textContent = a;
+            fragment.appendChild(opt);
+          });
+          sel.appendChild(fragment);
+        }
+      }
+      renderAdminLoginDropdown(bootstrapResult || { success: false, adminList: [] });
+    }
+
+    function switchLoginTab(mode) {
+      var vjForm = document.getElementById('vjLoginForm');
+      var admForm = document.getElementById('adminLoginForm');
+      var vjBtn = document.getElementById('tabVjBtn');
+      var admBtn = document.getElementById('tabAdminBtn');
+
+      if (mode === 'vj') {
+        vjForm.classList.remove('hidden');
+        admForm.classList.add('hidden');
+        vjBtn.setAttribute('aria-pressed', 'true');
+        admBtn.setAttribute('aria-pressed', 'false');
+        vjBtn.className = "w-1/2 py-2.5 font-bold text-xs transition-all bg-indigo-600 text-white shadow-md";
+        admBtn.className = "w-1/2 py-2.5 font-bold text-xs text-slate-500 transition-all hover:text-slate-800";
+      } else {
+        vjForm.classList.add('hidden');
+        admForm.classList.remove('hidden');
+        vjBtn.setAttribute('aria-pressed', 'false');
+        admBtn.setAttribute('aria-pressed', 'true');
+        vjBtn.className = "w-1/2 py-2.5 font-bold text-xs text-slate-500 transition-all hover:text-slate-800";
+        admBtn.className = "w-1/2 py-2.5 font-bold text-xs transition-all bg-purple-600 text-white shadow-md";
+      }
+    }
+
+    function renderKPITopHeaderBar(summary) {
+      if (!summary) return;
+      var bar = document.getElementById('companyKpiHeaderBar');
+      var txt = document.getElementById('topKpiDiamondsText');
+      var badge = document.getElementById('topKpiPercentBadge');
+
+      if (bar && txt && badge) {
+        bar.classList.remove('hidden');
+        txt.textContent = summary.totalEarned.toLocaleString() + ' / ' + summary.totalTarget.toLocaleString() + ' 💎';
+        badge.textContent = summary.percent + '%';
+      }
+    }
+
+    function hideKPITopHeaderBar() {
+      var bar = document.getElementById('companyKpiHeaderBar');
+      if (bar) bar.classList.add('hidden');
+    }
+
