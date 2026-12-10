@@ -16,6 +16,70 @@ function doGet(e) {
   }
 }
 
+/**
+ * Translate bounded interface copy that is not yet in the client dictionary.
+ * This endpoint is intentionally limited to short UI strings and never logs input.
+ * User records, chat, announcements, and table cell values must not be sent here.
+ */
+function translatePortalUiBatch(texts, targetLanguage) {
+  var language = String(targetLanguage || '').toLowerCase();
+  if (language !== 'en' && language !== 'zh') return { success: false, translations: {} };
+  if (!Array.isArray(texts) || texts.length > 120) return { success: false, translations: {} };
+
+  var normalized = [];
+  var totalLength = 0;
+  for (var i = 0; i < texts.length; i++) {
+    var value = String(texts[i] == null ? '' : texts[i]).trim();
+    if (!value || value.length > 180 || !/[\u0E00-\u0E7F]/.test(value)) continue;
+    totalLength += value.length;
+    if (totalLength > 9000) return { success: false, translations: {} };
+    normalized.push(value);
+  }
+
+  var translations = {};
+  var pending = [];
+  var cache = CacheService.getScriptCache();
+  normalized.forEach(function(value) {
+    var key = 'ace_ui_i18n_' + language + '_' + Utilities.base64EncodeWebSafe(
+      Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, value, Utilities.Charset.UTF_8)
+    ).slice(0, 32);
+    var cached = cache.get(key);
+    if (cached !== null) translations[value] = cached;
+    else pending.push({ source: value, key: key });
+  });
+
+  if (pending.length) {
+    // One HTML translation request reduces service overhead while preserving
+    // string boundaries. Escaping prevents UI text from becoming markup.
+    var html = pending.map(function(item, index) {
+      var escaped = item.source.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      return '<span data-ace-i18n="' + index + '">' + escaped + '</span>';
+    }).join('\n');
+    try {
+      var translatedHtml = LanguageApp.translate(html, 'th', language, { contentType: 'html' });
+      var matches = Object.create(null);
+      var pattern = /<span\s+data-ace-i18n="(\d+)"[^>]*>([\s\S]*?)<\/span>/gi;
+      var match;
+      while ((match = pattern.exec(translatedHtml)) !== null) {
+        matches[Number(match[1])] = match[2]
+          .replace(/<br\s*\/?\s*>/gi, '\n')
+          .replace(/<[^>]*>/g, '')
+          .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+          .replace(/&quot;/g, '"').replace(/&#39;/g, "'").trim();
+      }
+      pending.forEach(function(item, index) {
+        var result = matches[index];
+        if (!result) return;
+        translations[item.source] = result;
+        cache.put(item.key, result, 21600);
+      });
+    } catch (ignore) {
+      // Dictionary translations remain available if the translation service is unavailable.
+    }
+  }
+  return { success: true, translations: translations };
+}
+
 // ------------------------------------------
 // 🚀 DYNAMIC SYSTEM VERSION & UPDATE RELEASE INFO
 // ------------------------------------------
@@ -28,7 +92,7 @@ function getOrCreateSystemVersionSheet_() {
     sheet.appendRow(['Version', 'Title', 'Changelog', 'Updated_At', 'Updated_By']);
     sheet.getRange(1, 1, 1, 5).setFontWeight('bold').setBackground('#e0e7ff');
     sheet.setFrozenRows(1);
-    
+
     var nowStr = Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss');
     var defaultLogs = '📢 ปรับปรุงระบบป๊อปอัปแจ้งเตือนประกาศข่าวสาร เพิ่มปุ่มยืนยันรับทราบก่อนปิด\n⚙️ เพิ่มหน้าจัดการเวอร์ชันระบบ สามารถแก้ไขรายละเอียดการอัปเดตผ่านหน้าเว็บได้ทันที\n🔔 เพิ่มป๊อปอัปแจ้งเตือนอัปเดตระบบ แสดงเวอร์ชัน วันที่ และเวลาอัปเดตล่าสุด\n🔒 เพิ่มคอลัมน์ชื่อทีมในหน้าระงับสิทธิ์การใช้งาน (Lock ID / IP Address)\n📈 เพิ่มระบบเปรียบเทียบ KPI ยอดเพชรแบบ Month-over-Month';
     sheet.appendRow(['v2.6.0', 'ACE Content Portal - อัปเดตระบบเวอร์ชัน 2.6.0', defaultLogs, nowStr, 'System Admin']);
@@ -47,7 +111,7 @@ function getSystemVersionInfo() {
       var lastRow = data[data.length - 1];
       var changelogText = cleanStr_(lastRow[2]);
       var changelogArr = changelogText ? changelogText.split('\n').filter(function(line) { return line.trim() !== ''; }) : [];
-      
+
       return {
         success: true,
         version: cleanStr_(lastRow[0]) || 'v2.6.0',
@@ -91,8 +155,8 @@ function saveSystemVersionInfo(version, title, changelogText, adminName, ipAddre
     sheet.appendRow([cleanVer, cleanTitleStr, cleanChangelog, nowStr, admin]);
     writeLog_('ADMIN', admin, 'UPDATE_SYSTEM_VERSION', 'อัปเดตเวอร์ชันระบบเป็น ' + cleanVer + ' (' + cleanTitleStr + ')', ipAddress, deviceInfo);
 
-    return { 
-      success: true, 
+    return {
+      success: true,
       message: '🚀 บันทึกและตั้งค่าเวอร์ชันระบบ ' + cleanVer + ' เรียบร้อยแล้ว',
       versionInfo: getSystemVersionInfo()
     };
@@ -113,6 +177,477 @@ function cleanStr_(text) {
     .trim();
 }
 
+// Compare VJ ownership labels consistently when cells contain Unicode
+// compatibility characters or inconsistent spacing. Keep punctuation intact
+// so two distinct stage names are never merged into the same account scope.
+function normalizeMappingVjOwner_(value) {
+  var text = cleanStr_(value);
+  try { if (text.normalize) text = text.normalize('NFKC'); } catch (ignore) {}
+  return text.replace(/\s+/g, ' ').trim().toLowerCase();
+}
+
+function isResignedStatus_(value) {
+  var status = normalizeMappingVjOwner_(value).replace(/[._-]+/g, ' ').trim();
+  if (!status) return false;
+  if (/ลาออก|พ้นสภาพ|สิ้นสุดการจ้าง|สิ้นสุดสัญญาจ้าง|ออกจากงาน/.test(status)) return true;
+  return /^(resign(?:ed)?|terminated|offboarded|left company|employment ended)(?:\s|$)/.test(status);
+}
+
+function getEmploymentState_(value) {
+  var status = normalizeMappingVjOwner_(value);
+  if (!status) return 'unknown';
+  if (isResignedStatus_(status)) return 'resigned';
+  if (/ทำงานอยู่|ยังทำงาน|ปฏิบัติงาน|กำลังทำงาน|สถานะปกติ|active|working|employed|current|on duty/.test(status)) return 'working';
+  return 'unknown';
+}
+
+function isResignedVj_(item) {
+  return !!item && isResignedStatus_(item.employmentStatus || item.rosterStatus || '');
+}
+
+var ACE_DATA_FILTER_KEYS_ = {
+  excludeResigned: 'ACE_FILTER_EXCLUDE_RESIGNED',
+  excludeDissolvedTeams: 'ACE_FILTER_EXCLUDE_DISSOLVED_TEAMS',
+  updatedAt: 'ACE_DATA_FILTER_UPDATED_AT',
+  updatedBy: 'ACE_DATA_FILTER_UPDATED_BY'
+};
+var ACE_DATA_FILTER_SETTINGS_MEMO_ = null;
+// Team_Status in the reporting workbook is the authoritative source for
+// dissolved/active team overrides. Team Data remains the current roster/profile
+// source and is used as a safe fallback if this status sheet is unavailable.
+var ACE_TEAM_STATUS_DATABASE_ID_ = '1V1RN0Vk9j_cSNVjenbidmY22x8V5SyXGSVvylW0yGic';
+var ACE_TEAM_STATUS_SHEET_NAME_ = 'Team_Status';
+
+function getCurrentDataFilterSettings_() {
+  if (ACE_DATA_FILTER_SETTINGS_MEMO_) return ACE_DATA_FILTER_SETTINGS_MEMO_;
+  var properties = PropertiesService.getScriptProperties();
+  ACE_DATA_FILTER_SETTINGS_MEMO_ = {
+    excludeResigned: properties.getProperty(ACE_DATA_FILTER_KEYS_.excludeResigned) !== 'false',
+    excludeDissolvedTeams: properties.getProperty(ACE_DATA_FILTER_KEYS_.excludeDissolvedTeams) !== 'false',
+    updatedAt: properties.getProperty(ACE_DATA_FILTER_KEYS_.updatedAt) || '',
+    updatedBy: properties.getProperty(ACE_DATA_FILTER_KEYS_.updatedBy) || ''
+  };
+  return ACE_DATA_FILTER_SETTINGS_MEMO_;
+}
+
+function getDataFilterSettingsForAdmin(sessionToken, ipAddress) {
+  var auth = requireSuperAdminSession_(sessionToken, ipAddress);
+  if (!auth.success) return { success: false, message: auth.message || 'ไม่มีสิทธิ์เข้าถึง' };
+  return { success: true, settings: getCurrentDataFilterSettings_() };
+}
+
+function saveDataFilterSettingsForAdmin(input, sessionToken, ipAddress, deviceInfo) {
+  var auth = requireSuperAdminSession_(sessionToken, ipAddress);
+  if (!auth.success) return { success: false, message: auth.message || 'ไม่มีสิทธิ์เข้าถึง' };
+  if (!input || typeof input.excludeResigned !== 'boolean' || typeof input.excludeDissolvedTeams !== 'boolean') {
+    return { success: false, message: 'ค่าการกรองไม่ถูกต้อง กรุณาเลือกสถานะทั้งสองรายการ' };
+  }
+  try {
+    var now = new Date();
+    var properties = PropertiesService.getScriptProperties();
+    var values = {};
+    values[ACE_DATA_FILTER_KEYS_.excludeResigned] = String(input.excludeResigned);
+    values[ACE_DATA_FILTER_KEYS_.excludeDissolvedTeams] = String(input.excludeDissolvedTeams);
+    values[ACE_DATA_FILTER_KEYS_.updatedAt] = Utilities.formatDate(now, 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss');
+    values[ACE_DATA_FILTER_KEYS_.updatedBy] = cleanStr_(auth.session.userName);
+    properties.setProperties(values, false);
+    ACE_DATA_FILTER_SETTINGS_MEMO_ = null;
+    writeLog_('ADMIN', auth.session.userName, 'DATA_FILTER_SETTINGS_UPDATED',
+      'ปรับการกรองข้อมูล: พนักงานที่ลาออก=' + (input.excludeResigned ? 'ไม่นับรวม' : 'นับรวม') +
+      ', ทีมที่ยุบ=' + (input.excludeDissolvedTeams ? 'ไม่นับรวม' : 'นับรวม'), ipAddress, deviceInfo);
+    return { success: true, settings: getCurrentDataFilterSettings_(), message: 'บันทึกการตั้งค่าการกรองข้อมูลแล้ว' };
+  } catch (err) {
+    return { success: false, message: 'บันทึกการตั้งค่าไม่สำเร็จ กรุณาลองใหม่' };
+  }
+}
+
+// Account Sound is a separate source workbook. Password values are deliberately
+// never included in list/search responses; they are read only by the targeted,
+// Super Admin re-authenticated reveal endpoint below.
+var ACE_ACCOUNT_SOUND_DATABASE_ID_ = '1V1RN0Vk9j_cSNVjenbidmY22x8V5SyXGSVvylW0yGic';
+var ACE_ACCOUNT_SOUND_SHEET_NAME_ = 'Acount Sound';
+function getAccountSoundSheet_() {
+  var ss = SpreadsheetApp.openById(ACE_ACCOUNT_SOUND_DATABASE_ID_);
+  var sheet = ss.getSheetByName(ACE_ACCOUNT_SOUND_SHEET_NAME_);
+  if (!sheet) throw new Error('ไม่พบชีต Acount Sound');
+  return sheet;
+}
+function getAccountSoundColumns_(sheet) {
+  var headers = sheet.getRange(1, 1, 1, Math.max(1, sheet.getLastColumn())).getDisplayValues()[0] || [];
+  var cols = { account: -1, user: -1, password: -1 };
+  headers.forEach(function(value, index) {
+    var key = cleanStr_(value).toUpperCase().replace(/[\s_-]+/g, '');
+    if (key === 'ACCOUNT' || key === 'บัญชี') cols.account = index;
+    else if (key === 'USER' || key === 'USERNAME' || key === 'ชื่อผู้ใช้') cols.user = index;
+    else if (key === 'PASSWORD' || key === 'PASS' || key === 'รหัสผ่าน') cols.password = index;
+  });
+  // Existing sheet schema is A=ACCOUNT, B=USER, C=Password.
+  if (cols.account < 0) cols.account = 0;
+  if (cols.user < 0) cols.user = 1;
+  if (cols.password < 0) cols.password = 2;
+  return cols;
+}
+function getAccountSoundAccounts(sessionToken, ipAddress) {
+  var auth = requireAdminSubview_(sessionToken, ipAddress, 'accountSound', 'accountSound.records');
+  if (!auth.success) return auth;
+  try {
+    var sheet = getAccountSoundSheet_(), cols = getAccountSoundColumns_(sheet), lastRow = sheet.getLastRow();
+    if (lastRow < 2) return { success: true, accounts: [] };
+    var width = Math.max(cols.account, cols.user) + 1;
+    var rows = sheet.getRange(2, 1, lastRow - 1, width).getDisplayValues();
+    var accounts = [];
+    rows.forEach(function(row, index) {
+      var account = cleanStr_(row[cols.account]), user = cleanStr_(row[cols.user]);
+      if (!account && !user) return;
+      accounts.push({ rowNumber: index + 2, account: account, user: user });
+    });
+    writeLog_('ADMIN', auth.session.userName, 'ACCOUNT_SOUND_LIST_VIEW', 'เปิดรายการบัญชีเสียง · ' + accounts.length + ' รายการ', ipAddress);
+    return { success: true, accounts: accounts };
+  } catch (err) {
+    return { success: false, message: cleanStr_(err && err.message) || 'โหลดรายการบัญชีเสียงไม่สำเร็จ', accounts: [] };
+  }
+}
+function saveAccountSoundAccount(payload, sessionToken, ipAddress, deviceInfo) {
+  var auth = requireSuperAdminSession_(sessionToken, ipAddress);
+  if (!auth.success) return auth;
+  var input = payload && typeof payload === 'object' ? payload : {};
+  var account = cleanStr_(input.account), user = cleanStr_(input.user), password = cleanStr_(input.password);
+  var rowNumber = Number(input.rowNumber) || 0;
+  if (!account || !user || (!rowNumber && !password)) return { success: false, message: 'กรุณาระบุ Account และ User (รายการใหม่ต้องระบุรหัสผ่านด้วย)' };
+  if (account.length > 200 || user.length > 200 || password.length > 500) return { success: false, message: 'ข้อมูลยาวเกินกำหนด' };
+  var lock = LockService.getScriptLock();
+  try {
+    lock.waitLock(10000);
+    var sheet = getAccountSoundSheet_(), cols = getAccountSoundColumns_(sheet);
+    if (rowNumber) {
+      if (rowNumber < 2 || rowNumber > sheet.getLastRow() || Math.floor(rowNumber) !== rowNumber) return { success: false, message: 'ไม่พบรายการที่เลือก กรุณาโหลดข้อมูลใหม่' };
+      var existing = sheet.getRange(rowNumber, 1, 1, Math.max(cols.account, cols.user, cols.password) + 1).getDisplayValues()[0];
+      if (cleanStr_(existing[cols.account]) !== cleanStr_(input.originalAccount) || cleanStr_(existing[cols.user]) !== cleanStr_(input.originalUser)) return { success: false, message: 'ข้อมูลบัญชีเปลี่ยนไป กรุณาโหลดข้อมูลใหม่' };
+      sheet.getRange(rowNumber, cols.account + 1).setValue(account);
+      sheet.getRange(rowNumber, cols.user + 1).setValue(user);
+      if (password) sheet.getRange(rowNumber, cols.password + 1).setValue(password);
+    } else {
+      var width = Math.max(sheet.getLastColumn(), cols.account + 1, cols.user + 1, cols.password + 1), newRow = Array(width).fill('');
+      newRow[cols.account] = account; newRow[cols.user] = user; newRow[cols.password] = password;
+      sheet.appendRow(newRow);
+    }
+    writeLog_('ADMIN', auth.session.userName, 'ACCOUNT_SOUND_UPDATED', (rowNumber ? 'แก้ไข' : 'เพิ่ม') + 'บัญชีเสียง · ' + account + ' · ' + user, ipAddress, deviceInfo);
+    return { success: true, message: 'บันทึกบัญชีเสียงแล้ว' };
+  } catch (err) {
+    return { success: false, message: 'บันทึกบัญชีเสียงไม่สำเร็จ กรุณาตรวจสิทธิ์ชีตและลองใหม่' };
+  } finally {
+    try { lock.releaseLock(); } catch (ignore) {}
+  }
+}
+function revealAccountSoundPassword(rowNumber, accountDescriptor, superAdminPassword, sessionToken, ipAddress, deviceInfo) {
+  var auth = requireSuperAdminSession_(sessionToken, ipAddress);
+  if (!auth.success) return auth;
+  var adminName = cleanStr_(auth.session.userName), key = adminName.toLowerCase();
+  if (isLoginRateLimited_('ACCOUNT_SOUND_REVEAL', key)) return { success: false, message: 'ยืนยันไม่สำเร็จหลายครั้ง กรุณารอสักครู่แล้วลองใหม่' };
+  try {
+    var security = getAdminSecurityContext_(adminName, null, true), supplied = cleanStr_(superAdminPassword), matches = false;
+    if (security.role === 'SUPER_ADMIN' && supplied) security.admins.forEach(function(row) { if (row.name.toLowerCase() === key && isSuperAdminRole_(row.role) && row.pin && row.pin === supplied) matches = true; });
+    if (!matches) {
+      recordLoginFailure_('ACCOUNT_SOUND_REVEAL', key);
+      writeLog_('ADMIN', adminName, 'ACCOUNT_SOUND_REVEAL_DENIED', 'ยืนยันตัวตน Super Admin ไม่สำเร็จ', ipAddress, deviceInfo);
+      return { success: false, message: 'ยืนยันตัวตน Super Admin ไม่สำเร็จ กรุณาตรวจสอบรหัสผ่าน' };
+    }
+    clearLoginFailures_('ACCOUNT_SOUND_REVEAL', key);
+    var row = Number(rowNumber), sheet = getAccountSoundSheet_(), cols = getAccountSoundColumns_(sheet), descriptor = accountDescriptor || {};
+    if (row < 2 || row > sheet.getLastRow() || Math.floor(row) !== row) return { success: false, message: 'ไม่พบรายการบัญชี กรุณาค้นหาใหม่' };
+    var values = sheet.getRange(row, 1, 1, Math.max(cols.account, cols.user, cols.password) + 1).getDisplayValues()[0];
+    if (cleanStr_(values[cols.account]) !== cleanStr_(descriptor.account) || cleanStr_(values[cols.user]) !== cleanStr_(descriptor.user)) return { success: false, message: 'ข้อมูลบัญชีเปลี่ยนไป กรุณาค้นหาใหม่' };
+    var secret = cleanStr_(values[cols.password]);
+    if (!secret) return { success: false, message: 'บัญชีนี้ไม่มีรหัสผ่านที่บันทึกไว้' };
+    if (isStoredPasswordHash_(secret, false)) return { success: false, message: 'รหัสเดิมถูกเก็บเป็น hash จึงไม่สามารถถอดกลับมาแสดงได้ ให้ผู้ดูแลดำเนินการรีเซ็ตตามขั้นตอนที่ปลอดภัย' };
+    writeLog_('ADMIN', adminName, 'ACCOUNT_SOUND_PASSWORD_VIEW', 'ดูรหัสบัญชีเสียง · ' + cleanStr_(descriptor.account) + ' · ' + cleanStr_(descriptor.user), ipAddress, deviceInfo);
+    return { success: true, account: cleanStr_(descriptor.account), user: cleanStr_(descriptor.user), password: secret };
+  } catch (err) {
+    Logger.log('Account Sound password reveal failed.');
+    return { success: false, message: 'ตรวจสอบรหัสผ่านไม่สำเร็จ กรุณาลองอีกครั้ง' };
+  }
+}
+
+/**
+ * Team Data column A is the current-team roster; column B remains the team
+ * profile field. Optional status columns are honored when present, without
+ * changing the existing sheet schema. A null result means no roster could be
+ * read, so callers should avoid hiding data based on an unavailable source.
+ */
+function getCurrentTeamNameMap_(spreadsheet, forceRead) {
+  // Most callers only need the map when dissolved teams are excluded from
+  // current views. Archive/report callers can force a read so history remains
+  // available even when the active-list filter is switched off.
+  if (!forceRead && !getCurrentDataFilterSettings_().excludeDissolvedTeams) return null;
+  try {
+    var ss = spreadsheet || SpreadsheetApp.getActiveSpreadsheet();
+    var sheet = ss.getSheetByName('Team Data') || ss.getSheetByName('team data');
+    var values = sheet && sheet.getLastRow() >= 1 ? (getCachedSheetValues_(sheet, 'team_profile_map', 30, 30, true) || []) : [];
+    var headerRow = -1, statusIndex = -1;
+    for (var r = 0; r < Math.min(values.length, 5); r++) {
+      var row = values[r] || [];
+      var first = cleanStr_(row[0]).toUpperCase().replace(/[\s_-]+/g, '');
+      if (['TEAM','TEAMNAME','ทีม','ชื่อทีม'].indexOf(first) >= 0) {
+        headerRow = r;
+        row.forEach(function(cell, index) {
+          var h = cleanStr_(cell).toUpperCase().replace(/[\s_-]+/g, '');
+          if (['STATUS','TEAMSTATUS','ACTIVE','STATE','สถานะ','สถานะทีม','สถานะการใช้งาน'].indexOf(h) >= 0) statusIndex = index;
+        });
+      }
+    }
+    var firstDataRow = headerRow >= 0 ? headerRow + 1 : 0;
+    var teamMap = Object.create(null);
+    var sawTeam = false;
+    for (var i = firstDataRow; i < values.length; i++) {
+      var rowValues = values[i] || [];
+      var team = cleanStr_(rowValues[0]);
+      if (!team || /^(TEAM|TEAM NAME|ทีม|ชื่อทีม)$/i.test(team)) continue;
+      sawTeam = true;
+      var state = statusIndex >= 0 ? normalizeMappingVjOwner_(rowValues[statusIndex]) : '';
+      if (/ยุบ|ยกเลิก|ไม่ใช้งาน|inactive|dissolv|closed|archived|terminated|false|^0$/.test(state)) continue;
+      teamMap[normalizeAdminPermissionKey_(team)] = team;
+    }
+    // Explicit Team_Status entries override the roster list. This keeps a
+    // dissolved team's historical score available while excluding it from
+    // current rankings, even when the team's old row remains in Team Data.
+    var statusOverrides = getTeamStatusOverrides_();
+    if (statusOverrides) {
+      Object.keys(statusOverrides).forEach(function(key) {
+        var entry = statusOverrides[key];
+        if (isDissolvedTeamStatus_(entry.status)) delete teamMap[key];
+        else if (isActiveTeamStatus_(entry.status)) teamMap[key] = entry.teamName;
+      });
+    }
+    return sawTeam || statusOverrides ? teamMap : null;
+  } catch (err) {
+    Logger.log('Current team roster lookup failed: ' + cleanStr_(err && err.message));
+    return null;
+  }
+}
+
+function getTeamStatusOverrides_() {
+  try {
+    var ss = SpreadsheetApp.openById(ACE_TEAM_STATUS_DATABASE_ID_);
+    var sheet = ss.getSheetByName(ACE_TEAM_STATUS_SHEET_NAME_);
+    if (!sheet || sheet.getLastRow() < 2) return null;
+    var rows = getCachedSheetValues_(sheet, 'team_status_overrides', 4, 30, true) || [];
+    if (rows.length < 2) return null;
+    var header = (rows[0] || []).map(function(value) {
+      return cleanStr_(value).toUpperCase().replace(/[\s_-]+/g, '');
+    });
+    var teamIndex = header.indexOf('TEAM');
+    if (teamIndex < 0) teamIndex = header.indexOf('ทีม');
+    var statusIndex = header.indexOf('STATUS');
+    if (statusIndex < 0) statusIndex = header.indexOf('สถานะ');
+    if (teamIndex < 0 || statusIndex < 0) return null;
+    var result = Object.create(null);
+    for (var i = 1; i < rows.length; i++) {
+      var teamName = cleanStr_(rows[i][teamIndex]);
+      var key = normalizeAdminPermissionKey_(teamName);
+      if (!key) continue;
+      result[key] = { teamName: teamName, status: cleanStr_(rows[i][statusIndex]) };
+    }
+    return Object.keys(result).length ? result : null;
+  } catch (err) {
+    Logger.log('Team status override lookup failed; using Team Data roster fallback.');
+    return null;
+  }
+}
+
+function isDissolvedTeamStatus_(status) {
+  return /ยุบ|ยกเลิก|ไม่ใช้งาน|inactive|dissolv|closed|archived|terminated|false|^0$/i.test(cleanStr_(status));
+}
+
+function isActiveTeamStatus_(status) {
+  var value = cleanStr_(status);
+  if (!value || isDissolvedTeamStatus_(value)) return false;
+  return /^(active|ใช้งาน|ปัจจุบัน|กำลังดำเนินการ|เปิดใช้งาน|true|1)$/i.test(value);
+}
+
+function isCurrentTeamName_(teamName, currentTeamMap) {
+  if (!currentTeamMap) return true;
+  var key = normalizeAdminPermissionKey_(teamName);
+  return !!key && Object.prototype.hasOwnProperty.call(currentTeamMap, key);
+}
+
+function isCurrentActiveRecord_(item, currentTeamMap) {
+  var filters = getCurrentDataFilterSettings_();
+  return !!item && (!filters.excludeResigned || !isResignedVj_(item)) && isCurrentTeamName_(item.team, currentTeamMap);
+}
+
+function shouldExcludeResignedVjName_(name, statusMap) {
+  return getCurrentDataFilterSettings_().excludeResigned && isResignedVjName_(name, statusMap);
+}
+
+function getCurrentActiveMonthList_(items, currentTeamMap) {
+  // Rankings always represent the current roster. The configurable filter is
+  // retained for report/query views, but archived people and teams must never
+  // take an active ranking slot.
+  var list = (Array.isArray(items) ? items : []).filter(function(item) {
+    return !!item && !isResignedVj_(item) && isCurrentTeamName_(item.team, currentTeamMap);
+  });
+  list.sort(function(a, b) { return (Number(b.currentDiamond) || 0) - (Number(a.currentDiamond) || 0); });
+  list.forEach(function(item, index) { item.rank = index + 1; });
+  return list;
+}
+
+/** Current roster identity lookup used to exclude gifts credited to former VJs or dissolved teams. */
+function getCurrentVjRosterMap_(spreadsheet, currentTeamMap) {
+  var ss = spreadsheet || SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName('vj mc all') || ss.getSheetByName('VJ MC ALL') || ss.getSheetByName('vj_mc_all');
+  if (!sheet) return null;
+  var rows = getCachedSheetValues_(sheet, 'vj_roster', 13, 30);
+  if (!rows || rows.length < 2) return null;
+  var headerRow = -1, bestScore = 0;
+  for (var hr = 0; hr < Math.min(rows.length, 5); hr++) {
+    var score = 0;
+    (rows[hr] || []).forEach(function(cell) {
+      var h = cleanStr_(cell).toUpperCase().replace(/[\s_-]+/g, '');
+      if (h === 'STAGENAME' || h === 'STGENAME' || h === 'ชื่อการแสดง') score += 3;
+      if (h === 'TEAM' || h === 'ทีม') score += 1;
+    });
+    if (score > bestScore) { bestScore = score; headerRow = hr; }
+  }
+  if (headerRow < 0) headerRow = Math.min(1, rows.length - 1);
+  var stageIdx = 1, teamIdx = 2, statusIdx = 12;
+  (rows[headerRow] || []).forEach(function(cell, index) {
+    var h = cleanStr_(cell).toUpperCase().replace(/[\s_-]+/g, '');
+    if (h === 'STAGENAME' || h === 'STGENAME' || h === 'ชื่อการแสดง') stageIdx = index;
+    else if (h === 'TEAM' || h === 'ทีม') teamIdx = index;
+  });
+  var result = Object.create(null);
+  for (var i = headerRow + 1; i < rows.length; i++) {
+    var row = rows[i] || [];
+    var key = normalizeMappingVjOwner_(row[stageIdx]);
+    if (!key) continue;
+    result[key] = {
+      name: cleanStr_(row[stageIdx]),
+      team: cleanStr_(row[teamIdx]),
+      status: cleanStr_(row[statusIdx]),
+      current: (!getCurrentDataFilterSettings_().excludeResigned || !isResignedStatus_(row[statusIdx])) && isCurrentTeamName_(row[teamIdx], currentTeamMap)
+    };
+  }
+  return result;
+}
+
+function isCurrentRosterVj_(name, rosterMap) {
+  var key = normalizeMappingVjOwner_(name);
+  if (!key || !rosterMap || !Object.prototype.hasOwnProperty.call(rosterMap, key)) return true;
+  return rosterMap[key].current;
+}
+
+function getVJEmploymentStatusMap_(spreadsheet) {
+  var ss = spreadsheet || SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName('vj mc all') || ss.getSheetByName('VJ MC ALL') || ss.getSheetByName('vj_mc_all');
+  if (!sheet) return Object.create(null);
+  var rows = getCachedSheetValues_(sheet, 'vj_roster', 13, 30);
+  if (!rows || rows.length < 2) return Object.create(null);
+  var headerRow = -1, bestScore = 0;
+  for (var hr = 0; hr < Math.min(rows.length, 5); hr++) {
+    var score = 0;
+    (rows[hr] || []).forEach(function(cell) {
+      var h = cleanStr_(cell).toUpperCase().replace(/[\s_-]+/g, '');
+      if (h === 'STAGENAME' || h === 'STGENAME' || h === 'ชื่อการแสดง') score += 3;
+      if (h === 'STATUS' || h === 'EMPLOYMENTSTATUS' || h === 'สถานะ' || h === 'สถานะการทำงาน') score += 2;
+    });
+    if (score > bestScore) { bestScore = score; headerRow = hr; }
+  }
+  if (headerRow < 0) headerRow = Math.min(1, rows.length - 1);
+  var headers = rows[headerRow] || [], stageIdx = 1, statusIdx = 12;
+  headers.forEach(function(cell, index) {
+    var h = cleanStr_(cell).toUpperCase().replace(/[\s_-]+/g, '');
+    if (h === 'STAGENAME' || h === 'STGENAME' || h === 'ชื่อการแสดง') stageIdx = index;
+  });
+  var result = Object.create(null);
+  for (var i = headerRow + 1; i < rows.length; i++) {
+    var name = normalizeMappingVjOwner_(rows[i][stageIdx]);
+    if (name) result[name] = cleanStr_(rows[i][statusIdx]);
+  }
+  return result;
+}
+
+/** Counts distinct people from the existing VJ/MC roster without changing its schema. */
+function getVjRosterCounts_(spreadsheet, permissionPolicy) {
+  var ss = spreadsheet || SpreadsheetApp.getActiveSpreadsheet();
+  var currentTeams = getCurrentTeamNameMap_(ss);
+  var sheet = ss.getSheetByName('vj mc all') || ss.getSheetByName('VJ MC ALL') || ss.getSheetByName('vj_mc_all');
+  if (!sheet) return { currentVjCount: 0, allVjCount: 0, employeeCount: 0 };
+  var rows = getCachedSheetValues_(sheet, 'vj_roster', 13, 30);
+  if (!rows || rows.length < 2) return { currentVjCount: 0, allVjCount: 0, employeeCount: 0 };
+
+  var headerRow = -1, bestScore = 0;
+  for (var r = 0; r < Math.min(rows.length, 5); r++) {
+    var score = 0;
+    (rows[r] || []).forEach(function(cell) {
+      var h = cleanStr_(cell).toUpperCase().replace(/[\s_-]+/g, '');
+      if (h === 'STAGENAME' || h === 'STGENAME' || h === 'ชื่อการแสดง') score += 3;
+      if (h === 'ROLE' || h === 'ตำแหน่ง') score += 2;
+      if (h === 'TEAM' || h === 'ทีม') score += 1;
+      if (h === 'STATUS' || h === 'EMPLOYMENTSTATUS' || h === 'สถานะ' || h === 'สถานะการทำงาน') score += 1;
+    });
+    if (score > bestScore) { bestScore = score; headerRow = r; }
+  }
+  if (headerRow < 0) headerRow = Math.min(1, rows.length - 1);
+  var headers = rows[headerRow] || [], stageIdx = 1, roleIdx = 3, teamIdx = 2, statusIdx = 12;
+  headers.forEach(function(cell, index) {
+    var h = cleanStr_(cell).toUpperCase().replace(/[\s_-]+/g, '');
+    if (h === 'STAGENAME' || h === 'STGENAME' || h === 'ชื่อการแสดง') stageIdx = index;
+    else if (h === 'ROLE' || h === 'ตำแหน่ง') roleIdx = index;
+    else if (h === 'TEAM' || h === 'ทีม') teamIdx = index;
+  });
+
+  var people = Object.create(null);
+  for (var i = headerRow + 1; i < rows.length; i++) {
+    var row = rows[i] || [], name = cleanStr_(row[stageIdx]);
+    if (!name) continue;
+    var team = cleanStr_(row[teamIdx]) || '-';
+    if (!isCurrentTeamName_(team, currentTeams)) continue;
+    var role = cleanStr_(row[roleIdx]) || '';
+    var key = normalizeMappingVjOwner_(name);
+    if (!key) continue;
+    if (permissionPolicy && permissionPolicy.custom &&
+        (!adminTeamAllowed_(permissionPolicy, team) || !adminVjAllowed_(permissionPolicy, name, team))) continue;
+    var state = getEmploymentState_(row[statusIdx]);
+    var roleKey = normalizeMappingVjOwner_(role);
+    var type = /\bmc\b/i.test(roleKey) ? 'MC' : (/\bvj\b/i.test(roleKey) || !roleKey ? 'VJ' : 'OTHER');
+    people[key] = { name: name, role: role || 'ไม่ระบุตำแหน่ง', type: type, state: state };
+  }
+  var statusCounts = { working: 0, resigned: 0, unknown: 0 };
+  var byType = {
+    VJ: { working: 0, resigned: 0, unknown: 0, total: 0 },
+    MC: { working: 0, resigned: 0, unknown: 0, total: 0 }
+  };
+  var positionMap = Object.create(null);
+  Object.keys(people).forEach(function(key) {
+    var person = people[key], state = person.state, roleKey = person.role;
+    statusCounts[state]++;
+    if (person.type === 'VJ' || person.type === 'MC') {
+      byType[person.type][state]++;
+      byType[person.type].total++;
+    }
+    var position = positionMap[roleKey] || (positionMap[roleKey] = { position: roleKey, working: 0, resigned: 0, unknown: 0, total: 0 });
+    position[state]++;
+    position.total++;
+  });
+  var byPosition = Object.keys(positionMap).map(function(key) { return positionMap[key]; })
+    .sort(function(a, b) { return b.total - a.total || a.position.localeCompare(b.position); });
+  return {
+    currentVjCount: byType.VJ.working,
+    allVjCount: byType.VJ.working + byType.VJ.unknown,
+    currentMcCount: byType.MC.working,
+    allMcCount: byType.MC.working + byType.MC.unknown,
+    employeeCount: Object.keys(people).filter(function(key) { return people[key].state !== 'resigned'; }).length,
+    statusCounts: statusCounts,
+    byType: byType,
+    byPosition: byPosition
+  };
+}
+
+function isResignedVjName_(name, statusMap) {
+  var key = normalizeMappingVjOwner_(name);
+  return !!key && isResignedStatus_((statusMap || getVJEmploymentStatusMap_())[key]);
+}
+
 // Short-lived cache for read-heavy sheets that contain no credentials. The
 // dimensions in the key invalidate appended rows; edits are refreshed by TTL.
 function getCachedSheetValues_(sheet, cacheGroup, maxColumns, ttlSeconds, displayValues) {
@@ -121,7 +656,7 @@ function getCachedSheetValues_(sheet, cacheGroup, maxColumns, ttlSeconds, displa
   var lastColumn = Math.min(sheet.getLastColumn(), Number(maxColumns) || sheet.getLastColumn());
   if (!lastRow || !lastColumn) return [];
   var parent = sheet.getParent ? sheet.getParent() : SpreadsheetApp.getActiveSpreadsheet();
-  var key = ['ACE_READ_V2', parent ? parent.getId() : 'active', cacheGroup, displayValues ? 'display' : 'raw', lastRow, lastColumn].join('_').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 240);
+  var key = ['ACE_READ_V3', parent ? parent.getId() : 'active', cacheGroup, displayValues ? 'display' : 'raw', lastRow, lastColumn].join('_').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 240);
   var cache = CacheService.getScriptCache();
   var chunkRows = 60;
   var chunkCount = Math.ceil(lastRow / chunkRows);
@@ -152,13 +687,29 @@ function getCachedSheetValues_(sheet, cacheGroup, maxColumns, ttlSeconds, displa
   var range = sheet.getRange(1, 1, lastRow, lastColumn);
   var values = displayValues ? range.getDisplayValues() : range.getValues();
   try {
-    var serialized = serializeRows(values);
+    var cacheValues = values;
+    if (cacheGroup === 'vj_roster') {
+      // PIN/password columns are needed only during direct authentication reads.
+      // Remove them from shared cache entries used by dashboards and pickers.
+      cacheValues = values.map(function(row) { return row.slice(); });
+      var secretColumns = Object.create(null);
+      for (var scanRow = 0; scanRow < Math.min(5, cacheValues.length); scanRow++) {
+        cacheValues[scanRow].forEach(function(cell, column) {
+          var header = cleanStr_(cell).toUpperCase().replace(/[\s_-]+/g, '');
+          if (/^(PASSWORD|PASSCODE|PIN|รหัสผ่าน)$/.test(header)) secretColumns[column] = true;
+        });
+      }
+      Object.keys(secretColumns).forEach(function(column) {
+        for (var dataRow = 0; dataRow < cacheValues.length; dataRow++) cacheValues[dataRow][Number(column)] = '';
+      });
+    }
+    var serialized = serializeRows(cacheValues);
     if (serialized && Utilities.newBlob(serialized, 'application/json').getBytes().length < 90000) {
       cache.put(key, serialized, ttl);
     } else {
       var chunkEntries = {};
-      for (var rowStart = 0, cacheChunkIndex = 0; rowStart < values.length; rowStart += chunkRows, cacheChunkIndex++) {
-        var chunkText = serializeRows(values.slice(rowStart, rowStart + chunkRows));
+      for (var rowStart = 0, cacheChunkIndex = 0; rowStart < cacheValues.length; rowStart += chunkRows, cacheChunkIndex++) {
+        var chunkText = serializeRows(cacheValues.slice(rowStart, rowStart + chunkRows));
         if (chunkText && Utilities.newBlob(chunkText, 'application/json').getBytes().length < 90000) chunkEntries[key + '_c' + cacheChunkIndex] = chunkText;
       }
       if (Object.keys(chunkEntries).length) cache.putAll(chunkEntries, ttl);
@@ -167,29 +718,444 @@ function getCachedSheetValues_(sheet, cacheGroup, maxColumns, ttlSeconds, displa
   return values;
 }
 
+function invalidateCachedSheetValues_(sheet, cacheGroup, maxColumns, displayValues) {
+  if (!sheet) return;
+  var lastRow=sheet.getLastRow(), lastColumn=Math.min(sheet.getLastColumn(),Number(maxColumns)||sheet.getLastColumn());
+  if(!lastRow||!lastColumn)return;
+  var parent=sheet.getParent?sheet.getParent():SpreadsheetApp.getActiveSpreadsheet();
+  var key=['ACE_READ_V3',parent?parent.getId():'active',cacheGroup,displayValues?'display':'raw',lastRow,lastColumn].join('_').replace(/[^A-Za-z0-9_-]/g,'_').slice(0,240);
+  var keys=[key];for(var i=0;i<Math.ceil(lastRow/60);i++)keys.push(key+'_c'+i);
+  try{CacheService.getScriptCache().removeAll(keys);}catch(ignore){}
+}
+
 function safeSheetText_(value) {
   var text = cleanStr_(value);
   return /^[=+\-@]/.test(text) ? "'" + text : text;
 }
 
-// Server-side bearer sessions keep PINs out of browser storage and out of
-// subsequent API calls. Cache entries expire automatically after six hours.
-var ACE_SESSION_TTL_SECONDS = 21600;
+// Server-side bearer sessions keep PINs out of browser storage. Expiry is an
+// inactivity timeout is controlled by the Super Admin session policy below.
+var ACE_SESSION_TOUCH_INTERVAL_MS = 60 * 1000;
+var ACE_SESSION_POLICY_PROPERTY_ = 'ACE_SESSION_POLICY_V1';
+var ACE_SESSION_POLICY_MINUTES_MIN_ = 5;
+var ACE_SESSION_POLICY_MINUTES_MAX_ = 360; // Apps Script CacheService supports up to 6 hours.
 var ACE_LOGIN_FAILURE_TTL_SECONDS = 900;
 var ACE_LOGIN_MAX_FAILURES = 8;
+var ACE_LOGIN_TRACKING_SHEET_ = 'User_Login_Tracking';
+var ACE_INACTIVE_POLICY_PROPERTY_ = 'ACE_INACTIVE_BLOCK_POLICY_V1';
+var ACE_LOGIN_SETTINGS_PROPERTY_ = 'ACE_LOGIN_TRACKING_SETTINGS_V2';
+var ACE_LOGIN_TRACKING_CACHE_KEY_ = 'ACE_LOGIN_TRACKING_DASHBOARD_V2';
+var ACE_LOGIN_TRACKING_HEADERS_ = ['Account_Key','Employee_ID','Stage_Name','Full_Name','Team','Role','Last_Login_At','Reset_Base_At','Next_Reset_At','Account_Status','Block_Reason','Scheduled_Open_At','Scheduled_Close_At','Updated_By','Updated_At','Last_IP','Last_Device','Created_At','Auto_Blocked_At'];
 
-function issueSession_(userType, userName) {
+function normalizeLoginContactChannels_(items) {
+  var allowed = ['LINE','WECHAT','WHATSAPP','TELEGRAM','PHONE','EMAIL','URL','OTHER'];
+  if (!Array.isArray(items)) return [];
+  return items.slice(0, 8).map(function(item) {
+    item = item || {};
+    var type = cleanStr_(item.type).toUpperCase(), value = cleanStr_(item.value).replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 160);
+    return allowed.indexOf(type) >= 0 && value ? { type: type, value: value } : null;
+  }).filter(function(item) { return !!item; });
+}
+
+function getInactiveBlockPolicy_() {
+  var policy = { enabled: false, autoBlockEnabled: false, maxInactiveDays: 30, inactivityLimitDays: 30, warningDays: 2, warningHours: 24, startNeverLoggedIn: false, dailyResetTime: '00:00', blockedContactMessage: 'กรุณาติดต่อผู้ดูแลระบบ (Admin) เพื่อขอปลดบล็อก', blockedContactChannels: [], systemScheduleStart: '', systemScheduleEnd: '', disabledTeams: [], accountSchedules: {} };
+  try {
+    var props = PropertiesService.getScriptProperties(), raw = props.getProperty(ACE_INACTIVE_POLICY_PROPERTY_), extra = props.getProperty(ACE_LOGIN_SETTINGS_PROPERTY_);
+    var saved = raw ? JSON.parse(raw) : {}, settings = extra ? JSON.parse(extra) : {};
+    policy.enabled = settings.autoBlockEnabled === true || saved.enabled === true;
+    policy.autoBlockEnabled = policy.enabled;
+    var days = Number(settings.inactivityLimitDays || saved.maxInactiveDays), warning = Number(saved.warningDays);
+    if (isFinite(days)) policy.maxInactiveDays = policy.inactivityLimitDays = Math.max(1, Math.min(3650, Math.floor(days)));
+    if (isFinite(warning)) policy.warningDays = Math.max(0, Math.min(policy.maxInactiveDays - 1, Math.floor(warning)));
+    policy.warningHours = 24;
+    policy.startNeverLoggedIn = saved.startNeverLoggedIn === true;
+    policy.dailyResetTime = /^([01]\d|2[0-3]):[0-5]\d$/.test(cleanStr_(settings.dailyResetTime)) ? settings.dailyResetTime : '00:00';
+    policy.blockedContactMessage = cleanStr_(settings.blockedContactMessage) || policy.blockedContactMessage;
+    policy.blockedContactChannels = normalizeLoginContactChannels_(settings.blockedContactChannels);
+    policy.systemScheduleStart = cleanStr_(settings.systemScheduleStart);
+    policy.systemScheduleEnd = cleanStr_(settings.systemScheduleEnd);
+    policy.disabledTeams = Array.isArray(settings.disabledTeams) ? settings.disabledTeams : [];
+    policy.accountSchedules = settings.accountSchedules && typeof settings.accountSchedules === 'object' ? settings.accountSchedules : {};
+    policy.updatedAt = cleanStr_(settings.updatedAt || saved.updatedAt);
+    policy.updatedBy = cleanStr_(settings.updatedBy || saved.updatedBy);
+  } catch (ignore) {}
+  return policy;
+}
+
+function getLoginTrackingSettings_() { return getInactiveBlockPolicy_(); }
+
+function invalidateLoginTrackingCache_() {
+  var cache = CacheService.getScriptCache();
+  cache.remove(ACE_LOGIN_TRACKING_CACHE_KEY_);
+  cache.remove('ACE_LOGIN_ROSTER_V2');
+}
+
+function getOrCreateLoginTrackingSheet_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), sheet = ss.getSheetByName(ACE_LOGIN_TRACKING_SHEET_);
+  if (!sheet) {
+    sheet = ss.insertSheet(ACE_LOGIN_TRACKING_SHEET_);
+    sheet.getRange(1, 1, 1, ACE_LOGIN_TRACKING_HEADERS_.length).setValues([ACE_LOGIN_TRACKING_HEADERS_]).setFontWeight('bold');
+    sheet.setFrozenRows(1);
+    // Copy the old tracker into the new named schema without modifying/deleting its source.
+    var old = ss.getSheetByName('ACE_Login_Tracking');
+    if (old && old.getLastRow() > 1) {
+      var oldRows = old.getRange(2, 1, old.getLastRow() - 1, Math.min(13, old.getLastColumn())).getValues();
+      var migrated = oldRows.map(function(o) { var n = new Array(ACE_LOGIN_TRACKING_HEADERS_.length).fill(''); n[0]=o[0];n[1]=o[1];n[2]=o[2];n[4]=o[3];n[5]=o[4];n[6]=o[5];n[15]=o[6];n[16]=o[7];n[7]=o[8];n[9]=o[9];n[17]=o[10];n[14]=o[11];n[18]=o[12];return n; });
+      if (migrated.length) sheet.getRange(2, 1, migrated.length, ACE_LOGIN_TRACKING_HEADERS_.length).setValues(migrated);
+    }
+  }
+  return sheet;
+}
+
+function loginTrackingAccountKey_(employeeId, stageName, team) {
+  var id = cleanStr_(employeeId).toLowerCase();
+  if (id) return 'EMP:' + id;
+  return 'VJ:' + normalizeAdminPermissionKey_(stageName) + '|' + normalizeAdminPermissionKey_(team);
+}
+
+// Tracking-sheet implementation: all row offsets below follow ACE_LOGIN_TRACKING_HEADERS_.
+// Migration is additive; the legacy ACE_Login_Tracking sheet remains untouched.
+function getOrCreateLoginTrackingSheet_() {
+  var ss=SpreadsheetApp.getActiveSpreadsheet(), sheet=ss.getSheetByName(ACE_LOGIN_TRACKING_SHEET_);
+  if(!sheet){
+    sheet=ss.insertSheet(ACE_LOGIN_TRACKING_SHEET_);
+    sheet.getRange(1,1,1,ACE_LOGIN_TRACKING_HEADERS_.length).setValues([ACE_LOGIN_TRACKING_HEADERS_]).setFontWeight('bold');sheet.setFrozenRows(1);
+  }
+  if(sheet.getLastRow()===0){sheet.getRange(1,1,1,ACE_LOGIN_TRACKING_HEADERS_.length).setValues([ACE_LOGIN_TRACKING_HEADERS_]).setFontWeight('bold');sheet.setFrozenRows(1);}
+  if(sheet.getLastRow()===1){
+    var old=ss.getSheetByName('ACE_Login_Tracking');
+    if(old&&old.getLastRow()>1){
+      var oldRows=old.getRange(2,1,old.getLastRow()-1,Math.min(13,old.getLastColumn())).getValues();
+      var migrated=oldRows.map(function(o){var n=new Array(ACE_LOGIN_TRACKING_HEADERS_.length).fill('');n[0]=o[0];n[1]=o[1];n[2]=o[2];n[4]=o[3];n[5]=o[4];n[6]=o[5];n[15]=o[6];n[16]=o[7];n[7]=o[8];n[9]=String(o[9]||'ACTIVE').toUpperCase()==='LOCKED'?'MANUAL_BLOCKED':o[9];n[17]=o[10];n[14]=o[11];n[18]=o[12];return n;});
+      if(migrated.length)sheet.getRange(2,1,migrated.length,ACE_LOGIN_TRACKING_HEADERS_.length).setValues(migrated);
+    }
+  }
+  return sheet;
+}
+
+function loginTrackingReadMap_(sheet){
+  var rows=sheet&&sheet.getLastRow()>1?sheet.getRange(2,1,sheet.getLastRow()-1,ACE_LOGIN_TRACKING_HEADERS_.length).getValues():[],map=Object.create(null),rowNumbers=Object.create(null);
+  rows.forEach(function(row,i){var k=cleanStr_(row[0]);if(k){map[k]=row;rowNumbers[k]=i+2;}});return{rows:rows,map:map,rowNumbers:rowNumbers};
+}
+function loginTrackingFindRow_(sheet,key){return loginTrackingReadMap_(sheet).rowNumbers[key]||0;}
+function loginTrackingFindIdentityRow_(sheet,employeeId,stageName,team){return loginTrackingFindRow_(sheet,loginTrackingAccountKey_(employeeId,stageName,team));}
+function loginTrackingDate_(v){if(v instanceof Date&&!isNaN(v.getTime()))return v;if(!v)return null;var d=new Date(v);return isNaN(d.getTime())?null:d;}
+function loginTrackingInactive_(row,policy,now){
+  var l=loginTrackingDate_(row[6]),r=loginTrackingDate_(row[7]),c=loginTrackingDate_(row[17]),a=l;
+  if(r&&(!a||r>a))a=r;if(!a&&policy.startNeverLoggedIn)a=c;if(!a)return{anchor:null,elapsedMs:null,days:null,hours:null,minutes:null,seconds:null};
+  var ms=Math.max(0,now-a);return{anchor:a,elapsedMs:ms,days:Math.floor(ms/86400000),hours:Math.floor(ms%86400000/3600000),minutes:Math.floor(ms%3600000/60000),seconds:Math.floor(ms%60000/1000)};
+}
+function loginTrackingFormatDate_(v){var d=loginTrackingDate_(v);return d?Utilities.formatDate(d,'Asia/Bangkok',"yyyy-MM-dd'T'HH:mm:ssXXX"):'';}
+function loginTrackingNextReset_(anchor,policy){
+  if(!anchor)return null;
+  var days=Number(policy.maxInactiveDays)||30,threshold=new Date(anchor.getTime()+days*86400000),time=policy.dailyResetTime||'00:00';
+  var localDate=Utilities.formatDate(threshold,'Asia/Bangkok','yyyy-MM-dd'),result=new Date(localDate+'T'+time+':00+07:00');
+  // Never expire earlier than the full inactivity period; use the next configured reset.
+  if(!isNaN(result.getTime())&&result.getTime()<threshold.getTime())result=new Date(result.getTime()+86400000);
+  return isNaN(result.getTime())?threshold:result;
+}
+function loginTrackingTeamSetting_(policy,team){var k=normalizeAdminPermissionKey_(team);return(policy.disabledTeams||[]).find(function(x){return normalizeAdminPermissionKey_(x.team)===k;})||null;}
+function loginTrackingComputeState_(account,row,p,now){
+  var result={policy:p,status:'ACTIVE',inactive:null,lastLogin:null,nextReset:null,reason:'',accountKey:''};if(!account)return result;
+  var key=loginTrackingAccountKey_(account.employeeId,account.stageName,account.team),inactive=loginTrackingInactive_(row,p,now),last=loginTrackingDate_(row[6]),stored=cleanStr_(row[9]).toUpperCase(),reason=cleanStr_(row[10]),status='ACTIVE',teamRule=loginTrackingTeamSetting_(p,account.team),person=p.accountSchedules[key]||{},start=loginTrackingDate_(person.openAt||row[11]),end=loginTrackingDate_(person.closeAt||row[12]);result.accountKey=key;
+  result.lastLogin=last;result.inactive=inactive;result.nextReset=loginTrackingDate_(row[8])||loginTrackingNextReset_(inactive.anchor,p);result.teamDisabled=!!teamRule;result.accountSchedule=person;result.teamRule=teamRule;
+  if(stored==='MANUAL_BLOCKED'||person.manualBlocked===true){status='MANUAL_BLOCKED';reason=person.reason||reason||'ระงับโดยผู้ดูแลระบบ';}
+  if(status==='ACTIVE'&&teamRule){
+    var teamOpen=loginTrackingDate_(teamRule.openAt),teamClose=loginTrackingDate_(teamRule.closeAt);
+    // A team rule suspends access until its optional open time, then allows access
+    // only until the optional close time. With no dates, the team stays disabled.
+    var teamIsDisabled=(!teamOpen||now<teamOpen)||(!!teamClose&&now>=teamClose);
+    result.teamDisabled=teamIsDisabled;
+    if(teamIsDisabled){status='TEAM_DISABLED';reason=cleanStr_(teamRule.reason)||'ทีมถูกปิดใช้งานชั่วคราว';}
+  }
+  if(status==='ACTIVE'&&((start&&now<start)||(end&&now>=end))){status='SCHEDULED_OFF';reason=person.reason||'อยู่นอกช่วงเวลาเปิดใช้งานของบัญชี';}
+  if(status==='ACTIVE'){var gs=loginTrackingDate_(p.systemScheduleStart),ge=loginTrackingDate_(p.systemScheduleEnd);if((gs&&now<gs)||(ge&&now>=ge)){status='SCHEDULED_OFF';reason='อยู่นอกเวลาที่ระบบเปิดให้บริการ';}}
+  var effectiveReset=loginTrackingNextReset_(inactive.anchor,p), expired=(p.enabled||p.autoBlockEnabled)&&effectiveReset&&now.getTime()>=effectiveReset.getTime();
+  result.nextReset=effectiveReset;
+  if(status==='ACTIVE'&&stored==='AUTO_BLOCKED'&&!p.enabled)status='ACTIVE';else if(status==='ACTIVE'&&(stored==='AUTO_BLOCKED'||expired)){status='AUTO_BLOCKED';reason=reason||'ไม่ได้เข้าสู่ระบบติดต่อกันเกิน '+p.maxInactiveDays+' วัน';}
+  result.status=status;result.reason=reason;result.storedStatus=stored;return result;
+}
+function loginTrackingEvaluate_(account,shouldBlock){
+  var p=getInactiveBlockPolicy_(),sheet=getOrCreateLoginTrackingSheet_(),all=loginTrackingReadMap_(sheet),key=loginTrackingAccountKey_(account&&account.employeeId,account&&account.stageName,account&&account.team),rn=all.rowNumbers[key],row=rn?all.map[key]:new Array(ACE_LOGIN_TRACKING_HEADERS_.length).fill(''),now=new Date(),result=loginTrackingComputeState_(account,row,p,now);
+  if(!rn&&shouldBlock&&result.status!=='ACTIVE'){
+    row[0]=key;row[1]=cleanStr_(account&&account.employeeId);row[2]=cleanStr_(account&&account.stageName);row[3]=cleanStr_(account&&account.fullName);row[4]=cleanStr_(account&&account.team);row[5]=cleanStr_(account&&account.role);row[8]=result.nextReset||'';row[9]=result.status;row[10]=result.reason;row[13]='SYSTEM';row[14]=now;row[15]=cleanStr_(account&&account.ipAddress);row[16]=cleanStr_(account&&account.deviceInfo).slice(0,250);row[17]=now;if(result.status==='AUTO_BLOCKED')row[18]=now;
+    sheet.getRange(sheet.getLastRow()+1,1,1,row.length).setValues([row]);
+    writeLog_('VJ',cleanStr_(account&&account.stageName),result.status==='AUTO_BLOCKED'?'AUTO_BLOCK':'LOGIN_ACCESS_DENIED',result.reason||result.status,cleanStr_(account&&account.ipAddress),cleanStr_(account&&account.deviceInfo));invalidateLoginTrackingCache_();return result;
+  }
+  if(rn&&shouldBlock&&result.status!==result.storedStatus){row[9]=result.status;row[10]=result.reason;row[14]=now;if(result.status==='AUTO_BLOCKED')row[18]=now;if(result.status==='ACTIVE')row[18]='';sheet.getRange(rn,1,1,row.length).setValues([row]);if(result.status==='AUTO_BLOCKED'&&result.storedStatus!=='AUTO_BLOCKED')writeLog_('VJ',cleanStr_(account.stageName),'AUTO_BLOCK','ระงับอัตโนมัติ: ไม่เข้าสู่ระบบเกิน '+p.maxInactiveDays+' วัน',cleanStr_(account.ipAddress),cleanStr_(account.deviceInfo));invalidateLoginTrackingCache_();}
+  return result;
+}
+function recordSuccessfulVjLogin_(account,ipAddress,deviceInfo){
+  var sheet=getOrCreateLoginTrackingSheet_(),all=loginTrackingReadMap_(sheet),key=loginTrackingAccountKey_(account.employeeId,account.stageName,account.team),rn=all.rowNumbers[key],row=rn?all.map[key]:new Array(ACE_LOGIN_TRACKING_HEADERS_.length).fill(''),now=new Date(),p=getInactiveBlockPolicy_();
+  row[0]=key;row[1]=cleanStr_(account.employeeId);row[2]=cleanStr_(account.stageName);row[3]=cleanStr_(account.fullName);row[4]=cleanStr_(account.team);row[5]=cleanStr_(account.role);row[6]=now;row[7]=now;row[8]=loginTrackingNextReset_(now,p);row[9]='ACTIVE';row[10]='';row[13]='SYSTEM';row[14]=now;row[15]=cleanStr_(ipAddress);row[16]=cleanStr_(deviceInfo).slice(0,250);if(!row[17])row[17]=now;row[18]='';
+  if(rn)sheet.getRange(rn,1,1,row.length).setValues([row]);else sheet.getRange(sheet.getLastRow()+1,1,1,row.length).setValues([row]);invalidateLoginTrackingCache_();
+}
+
+function loginTrackingReadMap_(sheet) {
+  var rows = sheet && sheet.getLastRow() > 1 ? sheet.getRange(2, 1, sheet.getLastRow() - 1, ACE_LOGIN_TRACKING_HEADERS_.length).getValues() : [];
+  var map = Object.create(null), rowNumbers = Object.create(null);
+  rows.forEach(function(row, i) { var key=cleanStr_(row[0]); if(key){map[key]=row;rowNumbers[key]=i+2;} });
+  return { rows: rows, map: map, rowNumbers: rowNumbers };
+}
+
+function loginTrackingFindRow_(sheet, accountKey) { return loginTrackingReadMap_(sheet).rowNumbers[accountKey] || 0; }
+function loginTrackingFindIdentityRow_(sheet, employeeId, stageName, team) { return loginTrackingFindRow_(sheet, loginTrackingAccountKey_(employeeId, stageName, team)); }
+
+function loginTrackingDate_(value) {
+  if (value instanceof Date && !isNaN(value.getTime())) return value;
+  if (!value) return null;
+  var parsed = new Date(value);
+  return isNaN(parsed.getTime()) ? null : parsed;
+}
+
+function loginTrackingInactive_(row, policy, now) {
+  var lastLogin = loginTrackingDate_(row[6]), resetAt = loginTrackingDate_(row[7]), createdAt = loginTrackingDate_(row[17]);
+  var anchor = lastLogin;
+  if (resetAt && (!anchor || resetAt.getTime() > anchor.getTime())) anchor = resetAt;
+  if (!anchor && policy.startNeverLoggedIn) anchor = createdAt;
+  if (!anchor) return { anchor:null, elapsedMs:null, days:null, hours:null, minutes:null, seconds:null };
+  var elapsed = Math.max(0, now.getTime() - anchor.getTime());
+  return { anchor:anchor, elapsedMs:elapsed, days:Math.floor(elapsed/86400000), hours:Math.floor((elapsed%86400000)/3600000), minutes:Math.floor((elapsed%3600000)/60000), seconds:Math.floor((elapsed%60000)/1000) };
+}
+
+function loginTrackingFormatDate_(value) {
+  var date = loginTrackingDate_(value);
+  return date ? Utilities.formatDate(date, 'Asia/Bangkok', "yyyy-MM-dd'T'HH:mm:ssXXX") : '';
+}
+
+function loginTrackingNextReset_(anchor, policy) {
+  if (!anchor) return null;
+  var days = Math.max(1, Number(policy && policy.maxInactiveDays) || 30);
+  var threshold = new Date(anchor.getTime() + days * 86400000);
+  var targetDay = Utilities.formatDate(threshold, 'Asia/Bangkok', 'yyyy-MM-dd');
+  var hhmm = cleanStr_(policy && policy.dailyResetTime || '00:00');
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(hhmm)) hhmm = '00:00';
+  var result = new Date(targetDay + 'T' + hhmm + ':00+07:00');
+  // Daily reset is a preferred checkpoint; never let it expire before the full limit.
+  if (!isNaN(result.getTime()) && result.getTime() < threshold.getTime()) result = new Date(result.getTime() + 86400000);
+  return isNaN(result.getTime()) ? threshold : result;
+}
+
+function loginTrackingEvaluate_(account, shouldBlock) {
+  var policy=getInactiveBlockPolicy_(),sheet=getOrCreateLoginTrackingSheet_(),all=loginTrackingReadMap_(sheet),key=loginTrackingAccountKey_(account&&account.employeeId,account&&account.stageName,account&&account.team),rn=all.rowNumbers[key],row=rn?all.map[key]:new Array(ACE_LOGIN_TRACKING_HEADERS_.length).fill(''),now=new Date();
+  var result=loginTrackingComputeState_(account,row,policy,now);
+  if (!rn && shouldBlock && result.status !== 'ACTIVE') {
+    row[0]=key;row[1]=cleanStr_(account.employeeId);row[2]=cleanStr_(account.stageName);row[3]=cleanStr_(account.fullName);row[4]=cleanStr_(account.team);row[5]=cleanStr_(account.role);
+    row[8]=result.nextReset||'';row[9]=result.status;row[10]=result.reason;row[13]='SYSTEM';row[14]=now;row[15]=cleanStr_(account.ipAddress);row[16]=cleanStr_(account.deviceInfo).slice(0,250);row[17]=now;
+    if(result.status==='AUTO_BLOCKED')row[18]=now;
+    sheet.getRange(sheet.getLastRow()+1,1,1,row.length).setValues([row]);
+    if(result.status==='AUTO_BLOCKED')writeLog_('VJ',cleanStr_(account.stageName),'AUTO_BLOCK','ระงับอัตโนมัติ: ไม่เข้าสู่ระบบเกิน '+policy.maxInactiveDays+' วัน',cleanStr_(account.ipAddress),cleanStr_(account.deviceInfo));
+    invalidateLoginTrackingCache_();return result;
+  }
+  if(rn&&shouldBlock&&result.status!==result.storedStatus){row[9]=result.status;row[10]=result.reason;row[14]=now;if(result.status==='AUTO_BLOCKED')row[18]=now;if(result.status==='ACTIVE')row[18]='';sheet.getRange(rn,1,1,row.length).setValues([row]);if(result.status==='AUTO_BLOCKED'&&result.storedStatus!=='AUTO_BLOCKED')writeLog_('VJ',cleanStr_(account.stageName),'AUTO_BLOCK','ระงับอัตโนมัติ: ไม่เข้าสู่ระบบเกิน '+policy.maxInactiveDays+' วัน',cleanStr_(account.ipAddress),cleanStr_(account.deviceInfo));invalidateLoginTrackingCache_();}
+  return result;
+}
+
+function recordSuccessfulVjLogin_(account, ipAddress, deviceInfo) {
+  var sheet=getOrCreateLoginTrackingSheet_(), now=new Date(), key=loginTrackingAccountKey_(account.employeeId,account.stageName,account.team), all=loginTrackingReadMap_(sheet), rowNumber=all.rowNumbers[key], row=rowNumber?all.map[key]:new Array(ACE_LOGIN_TRACKING_HEADERS_.length).fill('');
+  row[0]=key;row[1]=cleanStr_(account.employeeId);row[2]=cleanStr_(account.stageName);row[3]=cleanStr_(account.fullName);row[4]=cleanStr_(account.team);row[5]=cleanStr_(account.role);row[6]=now;row[7]=now;row[8]=loginTrackingNextReset_(now,getInactiveBlockPolicy_());row[9]='ACTIVE';row[10]='';row[13]='SYSTEM';row[14]=now;row[15]=cleanStr_(ipAddress);row[16]=cleanStr_(deviceInfo).slice(0,250);if(!row[17])row[17]=now;row[18]='';
+  if(rowNumber)sheet.getRange(rowNumber,1,1,row.length).setValues([row]);else sheet.getRange(sheet.getLastRow()+1,1,1,row.length).setValues([row]);
+  invalidateLoginTrackingCache_();
+}
+
+function getLoginTrackingPolicyForAdmin(sessionToken, ipAddress) {
+  var auth = requireSuperAdminSession_(sessionToken, ipAddress);
+  if (!auth.success) return auth;
+  return { success: true, policy: getInactiveBlockPolicy_() };
+}
+
+function saveLoginTrackingPolicyForAdmin(enabled, maxInactiveDays, startNeverLoggedIn, sessionToken, ipAddress, deviceInfo) {
+  var auth = requireSuperAdminSession_(sessionToken, ipAddress);
+  if (!auth.success) return auth;
+  var days = Number(maxInactiveDays);
+  if (!isFinite(days) || Math.floor(days) !== days || days < 1 || days > 3650) return { success: false, message: 'กำหนดจำนวนวันได้ตั้งแต่ 1 ถึง 3,650 วัน' };
+  var prev=getInactiveBlockPolicy_(), policy = { autoBlockEnabled:enabled===true, inactivityLimitDays:days, dailyResetTime:prev.dailyResetTime, blockedContactMessage:prev.blockedContactMessage, blockedContactChannels:prev.blockedContactChannels, systemScheduleStart:prev.systemScheduleStart, systemScheduleEnd:prev.systemScheduleEnd, disabledTeams:prev.disabledTeams, accountSchedules:prev.accountSchedules, updatedAt:new Date().toISOString(), updatedBy:auth.session.userName };
+  PropertiesService.getScriptProperties().setProperty(ACE_LOGIN_SETTINGS_PROPERTY_,JSON.stringify(policy));
+  PropertiesService.getScriptProperties().setProperty(ACE_INACTIVE_POLICY_PROPERTY_,JSON.stringify({enabled:policy.autoBlockEnabled,maxInactiveDays:days,warningDays:Math.min(2,days-1),startNeverLoggedIn:startNeverLoggedIn===true,updatedAt:policy.updatedAt,updatedBy:policy.updatedBy}));
+  writeLog_('ADMIN', auth.session.userName, 'INACTIVE_BLOCK_POLICY_UPDATED', 'ปรับระบบติดตาม Login: ' + (enabled?'เปิด':'ปิด') + ', เกณฑ์ ' + days + ' วัน', ipAddress, deviceInfo);invalidateLoginTrackingCache_();
+  return { success: true, policy: getInactiveBlockPolicy_(), message: 'บันทึกการตั้งค่าการติดตาม Login แล้ว' };
+}
+
+function getLoginTrackingForAdmin(sessionToken, ipAddress) {
+  var auth = requireSuperAdminSession_(sessionToken, ipAddress);
+  if (!auth.success) return auth;
+  var cached=CacheService.getScriptCache().get(ACE_LOGIN_TRACKING_CACHE_KEY_);
+  if(cached){try{var snap=JSON.parse(cached);if(Date.now()-Number(snap.at)<30000)return{success:true,policy:snap.policy,summary:snap.summary,list:snap.list,alerts:snap.alerts,teams:snap.teams,serverTime:loginTrackingFormatDate_(new Date()),cached:true};}catch(ignore){}}
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var roster = ss.getSheetByName('vj mc all') || ss.getSheetByName('vjmcall') || ss.getSheetByName('VJ MC ALL') || ss.getSheetByName('vj_mc_all');
+  if (!roster || roster.getLastRow() < 2) return { success: true, policy: getInactiveBlockPolicy_(), summary: { total: 0, active: 0, warning: 0, blocked: 0, disabled:0, scheduled:0 }, list: [], teams:[], alerts:[],serverTime:loginTrackingFormatDate_(new Date()) };
+  var values = roster.getRange(1, 1, roster.getLastRow(), Math.min(14, Math.max(13, roster.getLastColumn()))).getValues();
+  var headers = values[0] || [], idx = { name: 1, team: 2, role: 3, status: 12, employee: 13 };
+  for (var c = 0; c < headers.length; c++) {
+    var h = cleanStr_(headers[c]).toUpperCase().replace(/[\s_-]+/g, '');
+    if (h === 'STAGENAME' || h === 'ชื่อการแสดง') idx.name = c;
+    if (h === 'TEAM' || h === 'ทีม') idx.team = c;
+    if (h === 'ROLE' || h === 'ตำแหน่ง') idx.role = c;
+    if (h === 'EMPLOYMENTSTATUS' || h === 'สถานะการทำงาน') idx.status = c;
+    if (['EMPLOYEEID','EMPID','STAFFID','รหัสพนักงาน','รหัสบุคลากร'].indexOf(h) >= 0) idx.employee = c;
+  }
+  var policy = getInactiveBlockPolicy_(), now = new Date(), list = [], seen = Object.create(null);
+  var tracking = getOrCreateLoginTrackingSheet_(), trackerRows = tracking.getLastRow() > 1 ? tracking.getRange(2, 1, tracking.getLastRow() - 1, ACE_LOGIN_TRACKING_HEADERS_.length).getValues() : [];
+  var trackerMap = Object.create(null),trackerIndex=Object.create(null),newRows=[];
+  trackerRows.forEach(function(row,i) { trackerMap[cleanStr_(row[0])] = row;trackerIndex[cleanStr_(row[0])]=i; });
+  for (var r = 1; r < values.length; r++) {
+    var src = values[r], stage = cleanStr_(src[idx.name]), team = cleanStr_(src[idx.team]) || '-', role = cleanStr_(src[idx.role]) || '-', employeeId = cleanStr_(src[idx.employee]);
+    if (!stage || isResignedStatus_(src[idx.status])) continue;
+    var roleNorm = role.toUpperCase();
+    if (roleNorm && roleNorm.indexOf('VJ') < 0 && roleNorm.indexOf('MC') < 0) continue;
+    var key = loginTrackingAccountKey_(employeeId, stage, team);
+    if (seen[key]) continue;
+    seen[key] = true;
+    var tracked = trackerMap[key] || new Array(ACE_LOGIN_TRACKING_HEADERS_.length).fill('');
+    if (!trackerMap[key]) { tracked[0]=key;tracked[1]=employeeId;tracked[2]=stage;tracked[3]=cleanStr_(src[0]);tracked[4]=team;tracked[5]=role;tracked[9]='ACTIVE';tracked[17]=now;trackerMap[key]=tracked;trackerIndex[key]=trackerRows.length+newRows.length;newRows.push(tracked); }
+  }
+  if(newRows.length)tracking.getRange(tracking.getLastRow()+1,1,newRows.length,ACE_LOGIN_TRACKING_HEADERS_.length).setValues(newRows);
+  var updates=[],teamsSeen=Object.create(null);
+  for (var r = 1; r < values.length; r++) {
+    var src=values[r],stage=cleanStr_(src[idx.name]),team=cleanStr_(src[idx.team])||'-',role=cleanStr_(src[idx.role])||'-',employeeId=cleanStr_(src[idx.employee]);
+    if(!stage||isResignedStatus_(src[idx.status]))continue;var roleNorm=role.toUpperCase();if(roleNorm&&roleNorm.indexOf('VJ')<0&&roleNorm.indexOf('MC')<0)continue;
+    var key=loginTrackingAccountKey_(employeeId,stage,team);if(!seen[key])continue;seen[key]=false;
+    var tracked=trackerMap[key],account={employeeId:employeeId,stageName:stage,team:team,role:role},state=loginTrackingComputeState_(account,tracked,policy,now),inactive=state.inactive,lastLogin=loginTrackingDate_(tracked[6]),status=state.status;
+    var status = state.status;
+    var nextReset=state.nextReset, fullName=cleanStr_(src[0]);
+    var warning = policy.enabled && status === 'ACTIVE' && nextReset && nextReset.getTime()>now.getTime() && nextReset.getTime()-now.getTime()<=24*60*60*1000;
+    teamsSeen[team]=true;
+    if(status!==state.storedStatus){tracked[9]=status;tracked[10]=state.reason;tracked[14]=now;if(status==='AUTO_BLOCKED'){tracked[18]=now;if(state.storedStatus!=='AUTO_BLOCKED')writeLog_('VJ',stage,'AUTO_BLOCK','ระงับอัตโนมัติ: ไม่เข้าสู่ระบบเกิน '+policy.maxInactiveDays+' วัน','', '');}if(status==='ACTIVE')tracked[18]='';updates.push({index:trackerIndex[key],row:tracked});}
+    list.push({accountKey:key,employeeId:employeeId||'-',stageName:stage,fullName:fullName,team:team,role:role,lastLogin:lastLogin?Utilities.formatDate(lastLogin,'Asia/Bangkok','yyyy-MM-dd HH:mm:ss'):'',lastLoginIso:loginTrackingFormatDate_(lastLogin),inactiveDays:inactive.days,inactiveHours:inactive.hours,inactiveMinutes:inactive.minutes,nextResetAt:loginTrackingFormatDate_(nextReset),countdownMs:nextReset?Math.max(0,nextReset.getTime()-now.getTime()):null,status:status,warning:warning,reason:state.reason,teamDisabled:state.teamDisabled,ipAddress:cleanStr_(tracked[15]),deviceInfo:cleanStr_(tracked[16]),lastAnchor:inactive.anchor?Utilities.formatDate(inactive.anchor,'Asia/Bangkok','yyyy-MM-dd HH:mm:ss'):'',avatarUrl:getProfilePicUrl_(cleanStr_(src[7]),stage)});
+  }
+  // Persist status transitions in contiguous batches after all in-memory evaluation.
+  updates.sort(function(a,b){return a.index-b.index;});
+  for(var ui=0;ui<updates.length;){var start=ui,end=ui+1;while(end<updates.length&&updates[end].index===updates[end-1].index+1)end++;var batch=updates.slice(start,end).map(function(u){return u.row;});tracking.getRange(updates[start].index+2,1,batch.length,ACE_LOGIN_TRACKING_HEADERS_.length).setValues(batch);ui=end;}
+  var summary = { total:0,active:0,warning:0,blocked:0,disabled:0,scheduled:0 }, alerts=[];
+  list.forEach(function(item){summary.total++;if(item.status==='AUTO_BLOCKED'||item.status==='MANUAL_BLOCKED')summary.blocked++;else if(item.status==='TEAM_DISABLED')summary.disabled++;else if(item.status==='SCHEDULED_OFF')summary.scheduled++;else if(item.warning)summary.warning++;else summary.active++;
+    if(item.warning)alerts.push({type:'WARNING',stageName:item.stageName,employeeId:item.employeeId,team:item.team,nextResetAt:item.nextResetAt,message:'ใกล้ครบกำหนดตรวจสอบการไม่เข้าใช้งาน'});
+    if(item.status==='AUTO_BLOCKED'||item.status==='MANUAL_BLOCKED')alerts.push({type:'BLOCKED',stageName:item.stageName,employeeId:item.employeeId,team:item.team,message:item.reason|| (item.status==='AUTO_BLOCKED'?'ถูกระงับอัตโนมัติ':'ถูกระงับโดยผู้ดูแล')});
+    else if(item.status==='TEAM_DISABLED'||item.status==='SCHEDULED_OFF')alerts.push({type:'DISABLED',stageName:item.stageName,employeeId:item.employeeId,team:item.team,message:item.reason||'ไม่สามารถเข้าใช้ได้ตามสถานะที่กำหนด'});
+  });
+  list.sort(function(a,b){return (b.status==='AUTO_BLOCKED'?1:0)-(a.status==='AUTO_BLOCKED'?1:0)||(Number(b.inactiveDays)||-1)-(Number(a.inactiveDays)||-1)||a.stageName.localeCompare(b.stageName);});
+  var teams=Object.keys(teamsSeen).sort(), cache=CacheService.getScriptCache();cache.put(ACE_LOGIN_TRACKING_CACHE_KEY_,JSON.stringify({at:Date.now(),policy:policy,summary:summary,list:list,alerts:alerts,teams:teams}),45);
+  return { success:true,policy:policy,summary:summary,list:list,alerts:alerts,teams:teams,serverTime:loginTrackingFormatDate_(now) };
+}
+
+function unblockLoginTrackingAccount(employeeId, stageName, team, sessionToken, ipAddress, deviceInfo) {
+  var auth = requireSuperAdminSession_(sessionToken, ipAddress);
+  if (!auth.success) return auth;
+  var key = loginTrackingAccountKey_(employeeId, stageName, team), sheet = getOrCreateLoginTrackingSheet_(), rowNumber = loginTrackingFindRow_(sheet, key);
+  if (!rowNumber) return { success: false, message: 'ไม่พบประวัติ Login ของบัญชีนี้' };
+  var now = new Date();
+  var props=PropertiesService.getScriptProperties(),settings=JSON.parse(props.getProperty(ACE_LOGIN_SETTINGS_PROPERTY_)||'{}'),schedules=settings.accountSchedules||{};
+  delete schedules[key];settings.accountSchedules=schedules;settings.updatedAt=now.toISOString();settings.updatedBy=auth.session.userName;props.setProperty(ACE_LOGIN_SETTINGS_PROPERTY_,JSON.stringify(settings));
+  var row=sheet.getRange(rowNumber,1,1,ACE_LOGIN_TRACKING_HEADERS_.length).getValues()[0];row[7]=now;row[8]=loginTrackingNextReset_(now,getInactiveBlockPolicy_());row[9]='ACTIVE';row[10]='';row[11]='';row[12]='';row[13]=auth.session.userName;row[14]=now;row[18]='';sheet.getRange(rowNumber,1,1,row.length).setValues([row]);
+  writeLog_('ADMIN', auth.session.userName, 'INACTIVE_USER_UNBLOCKED', 'ปลดบล็อกและรีเซ็ตตัวนับให้ ' + cleanStr_(stageName) + ' (' + cleanStr_(employeeId) + ') · ' + cleanStr_(team), ipAddress, deviceInfo);
+  invalidateLoginTrackingCache_();
+  return { success: true, message: 'ปลดบล็อกและเริ่มนับเวลาใหม่แล้ว' };
+}
+
+function saveLoginTrackingAdvancedSettings_(payload,sessionToken,ipAddress,deviceInfo){
+  var auth=requireSuperAdminSession_(sessionToken,ipAddress);if(!auth.success)return auth;payload=payload||{};var old=getInactiveBlockPolicy_(),days=Number(payload.inactivityLimitDays);
+  if(!isFinite(days)||Math.floor(days)!==days||days<1||days>3650)return{success:false,message:'กำหนดจำนวนวันได้ตั้งแต่ 1 ถึง 3,650 วัน'};
+  var time=cleanStr_(payload.dailyResetTime||'00:00');if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))return{success:false,message:'รูปแบบเวลารีเซ็ตไม่ถูกต้อง'};
+  var systemScheduleError=loginTrackingValidateSchedule_(!!(cleanStr_(payload.systemScheduleStart)||cleanStr_(payload.systemScheduleEnd)),payload.systemScheduleStart,payload.systemScheduleEnd,false);if(systemScheduleError)return{success:false,message:systemScheduleError};
+  var next={autoBlockEnabled:payload.autoBlockEnabled===true,inactivityLimitDays:days,dailyResetTime:time,blockedContactMessage:cleanStr_(payload.blockedContactMessage).slice(0,500)||old.blockedContactMessage,blockedContactChannels:normalizeLoginContactChannels_(payload.blockedContactChannels),systemScheduleStart:cleanStr_(payload.systemScheduleStart),systemScheduleEnd:cleanStr_(payload.systemScheduleEnd),disabledTeams:old.disabledTeams,accountSchedules:old.accountSchedules,updatedAt:new Date().toISOString(),updatedBy:auth.session.userName};
+  PropertiesService.getScriptProperties().setProperty(ACE_LOGIN_SETTINGS_PROPERTY_,JSON.stringify(next));PropertiesService.getScriptProperties().setProperty(ACE_INACTIVE_POLICY_PROPERTY_,JSON.stringify({enabled:next.autoBlockEnabled,maxInactiveDays:days,warningDays:Math.min(2,days-1),startNeverLoggedIn:payload.startNeverLoggedIn===true,updatedAt:next.updatedAt,updatedBy:next.updatedBy}));
+  writeLog_('ADMIN',auth.session.userName,'LOGIN_TRACKING_SETTINGS_UPDATED','ปรับกฎติดตาม Login / schedule',ipAddress,deviceInfo);invalidateLoginTrackingCache_();return{success:true,policy:getInactiveBlockPolicy_(),message:'บันทึกการตั้งค่าแล้ว'};
+}
+// Public google.script.run endpoints. Functions ending in _ are private to GAS RPC.
+function saveLoginTrackingSettingsForAdmin(payload,sessionToken,ipAddress,deviceInfo){
+  return saveLoginTrackingAdvancedSettings_(payload,sessionToken,ipAddress,deviceInfo);
+}
+function saveLoginTrackingTeamRule(team,disabled,reason,openAt,closeAt,sessionToken,ipAddress,deviceInfo){
+  return saveLoginTrackingTeamRule_(team,disabled,reason,openAt,closeAt,sessionToken,ipAddress,deviceInfo);
+}
+function setLoginTrackingAccountRule(employeeId,stageName,team,action,reason,openAt,closeAt,sessionToken,ipAddress,deviceInfo){
+  return setLoginTrackingAccountRule_(employeeId,stageName,team,action,reason,openAt,closeAt,sessionToken,ipAddress,deviceInfo);
+}
+function saveLoginTrackingTeamRule_(team,disabled,reason,openAt,closeAt,sessionToken,ipAddress,deviceInfo){
+  var auth=requireSuperAdminSession_(sessionToken,ipAddress);if(!auth.success)return auth;team=cleanStr_(team);if(!team)return{success:false,message:'กรุณาเลือกทีม'};var scheduleError=loginTrackingValidateSchedule_(disabled,openAt,closeAt,false);if(scheduleError)return{success:false,message:scheduleError};var p=getInactiveBlockPolicy_(),rules=(p.disabledTeams||[]).filter(function(x){return normalizeAdminPermissionKey_(x.team)!==normalizeAdminPermissionKey_(team);});if(disabled)rules.push({team:team,reason:cleanStr_(reason).slice(0,300),openAt:cleanStr_(openAt),closeAt:cleanStr_(closeAt),updatedAt:new Date().toISOString(),updatedBy:auth.session.userName});
+  var raw=JSON.parse(PropertiesService.getScriptProperties().getProperty(ACE_LOGIN_SETTINGS_PROPERTY_)||'{}');raw.disabledTeams=rules;raw.updatedAt=new Date().toISOString();raw.updatedBy=auth.session.userName;PropertiesService.getScriptProperties().setProperty(ACE_LOGIN_SETTINGS_PROPERTY_,JSON.stringify(raw));writeLog_('ADMIN',auth.session.userName,disabled?'TEAM_ACCESS_DISABLED':'TEAM_ACCESS_ENABLED',(disabled?'ปิด':'เปิด')+'การใช้งานทีม '+team,ipAddress,deviceInfo);invalidateLoginTrackingCache_();return{success:true,policy:getInactiveBlockPolicy_(),message:disabled?'ปิดใช้งานทีมแล้ว':'เปิดใช้งานทีมแล้ว'};
+}
+function setLoginTrackingAccountRule_(employeeId,stageName,team,action,reason,openAt,closeAt,sessionToken,ipAddress,deviceInfo){
+  var auth=requireSuperAdminSession_(sessionToken,ipAddress);if(!auth.success)return auth;if(['BLOCK','SCHEDULE','UNBLOCK'].indexOf(action)<0)return{success:false,message:'ไม่รู้จักคำสั่ง'};var scheduleError=loginTrackingValidateSchedule_(action==='SCHEDULE',openAt,closeAt,true);if(scheduleError)return{success:false,message:scheduleError};if(action==='BLOCK'&&!cleanStr_(reason))return{success:false,message:'กรุณาระบุเหตุผลการระงับบัญชี'};var key=loginTrackingAccountKey_(employeeId,stageName,team),p=getInactiveBlockPolicy_(),raw=JSON.parse(PropertiesService.getScriptProperties().getProperty(ACE_LOGIN_SETTINGS_PROPERTY_)||'{}'),s=raw.accountSchedules||{};
+  if(action==='BLOCK'){s[key]={manualBlocked:true,reason:cleanStr_(reason).slice(0,300)};}else if(action==='SCHEDULE'){s[key]={manualBlocked:false,reason:cleanStr_(reason).slice(0,300),openAt:cleanStr_(openAt),closeAt:cleanStr_(closeAt)};}else if(action==='UNBLOCK'){delete s[key];}else return{success:false,message:'ไม่รู้จักคำสั่ง'};
+  raw.accountSchedules=s;raw.updatedAt=new Date().toISOString();raw.updatedBy=auth.session.userName;PropertiesService.getScriptProperties().setProperty(ACE_LOGIN_SETTINGS_PROPERTY_,JSON.stringify(raw));var sh=getOrCreateLoginTrackingSheet_(),rn=loginTrackingFindRow_(sh,key);
+  if(rn){var row=sh.getRange(rn,1,1,ACE_LOGIN_TRACKING_HEADERS_.length).getValues()[0],now=new Date();if(action==='BLOCK'){row[9]='MANUAL_BLOCKED';row[10]=cleanStr_(reason)||'ระงับโดยผู้ดูแลระบบ';}else if(action==='UNBLOCK'){row[7]=now;row[8]=loginTrackingNextReset_(now,p);row[9]='ACTIVE';row[10]='';row[11]='';row[12]='';row[18]='';}else if(action==='SCHEDULE'){row[9]='ACTIVE';row[10]='';row[11]=cleanStr_(openAt);row[12]=cleanStr_(closeAt);row[18]='';}row[13]=auth.session.userName;row[14]=now;sh.getRange(rn,1,1,row.length).setValues([row]);}
+  writeLog_('ADMIN',auth.session.userName,'LOGIN_ACCOUNT_'+action,action+' '+stageName+' · '+team,ipAddress,deviceInfo);invalidateLoginTrackingCache_();return{success:true,message:'บันทึกสถานะบัญชีแล้ว'};
+}
+
+function loginTrackingValidateSchedule_(enabled,openAt,closeAt,requireBound){
+  if(!enabled)return'';
+  var open=cleanStr_(openAt),close=cleanStr_(closeAt),openDate=open?loginTrackingDate_(open):null,closeDate=close?loginTrackingDate_(close):null;
+  if(open&&!openDate)return'วันเวลาเริ่มต้นไม่ถูกต้อง';
+  if(close&&!closeDate)return'วันเวลาสิ้นสุดไม่ถูกต้อง';
+  if(requireBound&&!open&&!close)return'กรุณาระบุเวลาเริ่มหรือเวลาสิ้นสุดอย่างน้อยหนึ่งรายการ';
+  if(openDate&&closeDate&&openDate.getTime()>=closeDate.getTime())return'เวลาสิ้นสุดต้องอยู่หลังเวลาเริ่มต้น';
+  return'';
+}
+
+function getSessionPolicy_() {
+  var policy = { desktopMinutes: 20, mobileMinutes: 360 };
+  try {
+    var raw = PropertiesService.getScriptProperties().getProperty(ACE_SESSION_POLICY_PROPERTY_);
+    if (!raw) return policy;
+    var saved = JSON.parse(raw);
+    ['desktopMinutes', 'mobileMinutes'].forEach(function(key) {
+      var value = Number(saved[key]);
+      if (isFinite(value)) policy[key] = Math.max(ACE_SESSION_POLICY_MINUTES_MIN_, Math.min(ACE_SESSION_POLICY_MINUTES_MAX_, Math.round(value)));
+    });
+    policy.updatedAt = cleanStr_(saved.updatedAt);
+    policy.updatedBy = cleanStr_(saved.updatedBy);
+  } catch (ignore) {}
+  return policy;
+}
+
+function getSessionPolicyForAdmin(sessionToken, ipAddress) {
+  var auth = requireSuperAdminSession_(sessionToken, ipAddress);
+  if (!auth.success) return auth;
+  return { success: true, policy: getSessionPolicy_() };
+}
+
+function saveSessionPolicyForAdmin(desktopMinutes, mobileMinutes, sessionToken, ipAddress, deviceInfo) {
+  var auth = requireSuperAdminSession_(sessionToken, ipAddress);
+  if (!auth.success) return auth;
+  var desktop = Number(desktopMinutes), mobile = Number(mobileMinutes);
+  if (!isFinite(desktop) || !isFinite(mobile) || Math.floor(desktop) !== desktop || Math.floor(mobile) !== mobile ||
+      desktop < ACE_SESSION_POLICY_MINUTES_MIN_ || desktop > ACE_SESSION_POLICY_MINUTES_MAX_ ||
+      mobile < ACE_SESSION_POLICY_MINUTES_MIN_ || mobile > ACE_SESSION_POLICY_MINUTES_MAX_) {
+    return { success: false, message: 'กำหนดเวลาได้ตั้งแต่ 5 ถึง 360 นาที และต้องเป็นจำนวนเต็ม' };
+  }
+  var policy = { desktopMinutes: desktop, mobileMinutes: mobile, updatedAt: new Date().toISOString(), updatedBy: auth.session.userName };
+  PropertiesService.getScriptProperties().setProperty(ACE_SESSION_POLICY_PROPERTY_, JSON.stringify(policy));
+  writeLog_('ADMIN', auth.session.userName, 'SESSION_POLICY_UPDATED', 'ปรับเวลา session: คอมพิวเตอร์ ' + desktop + ' นาที, มือถือ ' + mobile + ' นาที', ipAddress, deviceInfo);
+  return { success: true, policy: policy, message: 'บันทึกนโยบาย Session แล้ว มีผลกับคำขอถัดไปของ session ที่กำลังใช้งาน' };
+}
+
+function sessionDeviceType_(deviceType) {
+  var value = cleanStr_(deviceType).toLowerCase();
+  return value === 'mobile' ? 'mobile' : 'desktop';
+}
+
+function sessionTtlSeconds_(deviceType) {
+  var policy = getSessionPolicy_();
+  return (sessionDeviceType_(deviceType) === 'mobile' ? policy.mobileMinutes : policy.desktopMinutes) * 60;
+}
+
+function issueSession_(userType, userName, deviceType, employeeId, team) {
   var token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+  var now = Date.now();
   var session = {
     userType: cleanStr_(userType).toUpperCase(),
     userName: cleanStr_(userName),
-    issuedAt: Date.now()
+    employeeId: cleanStr_(employeeId),
+    team: cleanStr_(team),
+    deviceType: sessionDeviceType_(deviceType),
+    issuedAt: now,
+    lastActivityAt: now
   };
-  CacheService.getScriptCache().put('ACE_SESSION_' + token, JSON.stringify(session), ACE_SESSION_TTL_SECONDS);
+  CacheService.getScriptCache().put('ACE_SESSION_' + token, JSON.stringify(session), sessionTtlSeconds_(session.deviceType));
   return token;
 }
 
-function readSession_(token, expectedType) {
+function readSession_(token, expectedType, deviceTypeHint) {
   var cleanToken = cleanStr_(token);
   if (!/^[a-f0-9]{64}$/i.test(cleanToken)) return null;
   var raw = CacheService.getScriptCache().get('ACE_SESSION_' + cleanToken);
@@ -198,18 +1164,44 @@ function readSession_(token, expectedType) {
     var session = JSON.parse(raw);
     if (!session.userName || !session.userType) return null;
     if (expectedType && session.userType !== cleanStr_(expectedType).toUpperCase()) return null;
+    var now = Date.now();
+    // Existing sessions without a device marker use the current client hint once,
+    // then persist it so following requests use the same lifetime policy.
+    var needsDeviceMigration = !session.deviceType;
+    if (needsDeviceMigration) session.deviceType = sessionDeviceType_(deviceTypeHint);
+    else session.deviceType = sessionDeviceType_(session.deviceType);
+    var ttlSeconds = sessionTtlSeconds_(session.deviceType);
+    var lastActivityAt = Number(session.lastActivityAt || session.refreshedAt || session.issuedAt || session.sessionCreatedAt);
+    if (!lastActivityAt || now - lastActivityAt >= ttlSeconds * 1000) {
+      CacheService.getScriptCache().remove('ACE_SESSION_' + cleanToken);
+      return null;
+    }
+    if (needsDeviceMigration || now - lastActivityAt >= ACE_SESSION_TOUCH_INTERVAL_MS) {
+      session.lastActivityAt = now;
+      CacheService.getScriptCache().put('ACE_SESSION_' + cleanToken, JSON.stringify(session), ttlSeconds);
+    }
     return session;
   } catch (err) {
     return null;
   }
 }
 
-function requireSession_(token, expectedType, ipAddress) {
-  var session = readSession_(token, expectedType);
+function requireSession_(token, expectedType, ipAddress, deviceTypeHint) {
+  var session = readSession_(token, expectedType, deviceTypeHint);
   if (!session) return { success: false, message: 'เซสชันหมดอายุหรือไม่มีสิทธิ์ กรุณาเข้าสู่ระบบใหม่' };
   var permission = checkAccessPermission_(session.userName, ipAddress);
-  if (!permission.allowed) return { success: false, message: '⛔ ' + permission.reason };
-  return { success: true, session: session };
+  if (!permission.allowed) return { success: false, code: 'LOCKED', message: '⛔ ' + permission.reason };
+  if (session.userType === 'VJ') {
+    var trackingState = loginTrackingEvaluate_({ employeeId: session.employeeId, stageName: session.userName, team: session.team || '-' }, true);
+    if (trackingState.status !== 'ACTIVE') {
+      CacheService.getScriptCache().remove('ACE_SESSION_' + cleanStr_(token));
+      var last=trackingState.lastLogin?Utilities.formatDate(trackingState.lastLogin,'Asia/Bangkok','yyyy-MM-dd HH:mm:ss'):'';
+      var messages={AUTO_BLOCKED:'ไม่ได้เข้าสู่ระบบติดต่อกันเกิน '+trackingState.policy.maxInactiveDays+' วัน',MANUAL_BLOCKED:trackingState.reason||'ผู้ดูแลระบบระงับบัญชี',TEAM_DISABLED:trackingState.reason||'ทีมถูกปิดใช้งานชั่วคราว',SCHEDULED_OFF:trackingState.reason||'อยู่นอกช่วงเวลาเปิดให้บริการ'};
+      var schedule=trackingState.accountSchedule||{},teamRule=trackingState.teamRule||{};
+      return { success:false,code:trackingState.status,blockedInfo:{status:trackingState.status,stageName:cleanStr_(session.userName),employeeId:cleanStr_(session.employeeId),team:cleanStr_(session.team),reason:messages[trackingState.status]||trackingState.reason,maxInactiveDays:trackingState.policy.maxInactiveDays,lastLogin:last,nextReset:loginTrackingFormatDate_(trackingState.nextReset),scheduledOpenAt:loginTrackingFormatDate_(loginTrackingDate_(schedule.openAt||teamRule.openAt||trackingState.policy.systemScheduleStart)),scheduledCloseAt:loginTrackingFormatDate_(loginTrackingDate_(schedule.closeAt||teamRule.closeAt||trackingState.policy.systemScheduleEnd)),contactMessage:trackingState.policy.blockedContactMessage,contactChannels:trackingState.policy.blockedContactChannels||[]},message:'บัญชีของคุณถูกระงับการเข้าใช้งานชั่วคราว: '+(messages[trackingState.status]||trackingState.reason||'กรุณาติดต่อผู้ดูแลระบบ') };
+    }
+  }
+  return { success: true, session: session, loginTrackingState: session.userType === 'VJ' ? trackingState : null };
 }
 
 function loginFailureCacheKey_(userType, userName) {
@@ -247,6 +1239,100 @@ function endSession(sessionToken) {
   return { success: true };
 }
 
+function touchSession(sessionToken, ipAddress, deviceType) {
+  var auth = requireSession_(sessionToken, null, ipAddress, deviceType);
+  if (!auth.success) return auth;
+  var notice = null;
+  if (auth.session.userType === 'VJ' && auth.loginTrackingState) {
+    var state = auth.loginTrackingState, policy = state.policy || getInactiveBlockPolicy_(), now = new Date(), messages = [];
+    var reset = loginTrackingDate_(state.nextReset), untilReset = reset ? reset.getTime() - now.getTime() : null;
+    // Warn before the same deadline used by loginTrackingComputeState_. Use the
+    // configured warning window when present, with a one-day minimum.
+    var warningWindow = Math.max(24 * 60 * 60 * 1000, (Number(policy.warningDays) || 0) * 24 * 60 * 60 * 1000);
+    if ((policy.autoBlockEnabled || policy.enabled) && untilReset !== null && untilReset > 0 && untilReset <= warningWindow) {
+      messages.push('บัญชีจะครบกำหนดตรวจสอบการไม่เข้าใช้งานในอีก ' + Math.max(1, Math.ceil(untilReset / 3600000)) + ' ชั่วโมง (' + loginTrackingFormatDate_(reset) + ')');
+    }
+    var scheduleCandidates = [policy.systemScheduleStart, policy.systemScheduleEnd];
+    var person = state.accountSchedule || {};
+    scheduleCandidates.push(person.openAt, person.closeAt);
+    var teamRule = loginTrackingTeamSetting_(policy, auth.session.team || '-');
+    if (teamRule) scheduleCandidates.push(teamRule.openAt, teamRule.closeAt);
+    scheduleCandidates.forEach(function(value) {
+      var at = loginTrackingDate_(value), delta = at ? at.getTime() - now.getTime() : 0;
+      if (at && delta > 0 && delta <= 48 * 60 * 60 * 1000) messages.push('มีการเปลี่ยนช่วงเวลาเปิด/ปิดสิทธิ์ที่กำหนดไว้: ' + loginTrackingFormatDate_(at));
+    });
+    if (messages.length) notice = { message: messages.join(' · '), nextResetAt: loginTrackingFormatDate_(reset), severity: untilReset !== null && untilReset <= 24 * 60 * 60 * 1000 ? 'warning' : 'info' };
+  }
+  return { success: true, expiresInSeconds: sessionTtlSeconds_(auth.session.deviceType), loginTrackingNotice: notice };
+}
+
+// Record which portal module a signed-in user opens. The allowlist keeps
+// arbitrary client strings out of the audit sheet; a brief cooldown prevents
+// duplicate clicks from flooding Logs while retaining normal repeat visits.
+function recordModuleUsage(sessionToken, ipAddress, moduleKey, deviceInfo) {
+  var auth = requireSession_(sessionToken, null, ipAddress);
+  if (!auth.success) return auth;
+  var moduleLabels = {
+    perf: 'KPI / ภาพรวมส่วนตัว', userMap: 'User Mapping', att: 'เวลาเข้าออก',
+    ann: 'ประกาศข่าวสาร', assistantSummary: 'ผู้ช่วย AI', overall: 'ยอดรวมทั้งหมด',
+    team: 'รายทีม', teamSummary: 'สรุปทีม', individual: 'รายบุคคล',
+    kpiCompare: 'เปรียบเทียบ KPI', version: 'เวอร์ชันระบบ', portalContent: 'ข้อความและแอนิเมชัน',
+    accessControl: 'ล็อก ID / IP', password: 'รหัสผ่านและประวัติ', attendance: 'บันทึกเวลา',
+    summary: 'สรุปเข้างาน', dailyReview: 'ตรวจยอดรายวัน', opSummary: 'สรุปงาน OP รายทีม', kpiReport: 'รายงาน KPI', staffReport: 'รายงาน VJ', annCreate: 'สร้างประกาศ', annStats: 'สถิติประกาศ', logs: 'ประวัติ Log'
+  };
+  var key = cleanStr_(moduleKey);
+  if (!Object.prototype.hasOwnProperty.call(moduleLabels, key)) return { success: false, message: 'ไม่รู้จักเมนูที่ต้องการบันทึก' };
+  try {
+    var identity = auth.session.userType + '|' + auth.session.userName.toLowerCase() + '|' + key;
+    var digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, identity);
+    var cooldownKey = 'ACE_MODULE_VIEW_' + Utilities.base64EncodeWebSafe(digest).replace(/=+$/g, '').substring(0, 32);
+    var cache = CacheService.getScriptCache();
+    if (cache.get(cooldownKey)) return { success: true, recorded: false };
+    cache.put(cooldownKey, '1', 3);
+    writeLog_(auth.session.userType, auth.session.userName, 'MODULE_VIEW', moduleLabels[key], ipAddress, cleanStr_(deviceInfo).slice(0, 120));
+    return { success: true, recorded: true };
+  } catch (err) {
+    Logger.log('Module usage log failed: ' + err.toString());
+    return { success: false, message: 'บันทึกการเข้าเมนูไม่สำเร็จ' };
+  }
+}
+
+// Record intentional views inside a page (for example opening a team/VJ
+// profile or switching a User Mapping detail tab). Event names are allowlisted;
+// the optional target is bounded and never accepts credentials or free-form text.
+function recordUserActivity(sessionToken, ipAddress, activityKey, targetLabel, deviceInfo) {
+  var auth = requireSession_(sessionToken, null, ipAddress);
+  if (!auth.success) return auth;
+  var labels = {
+    VIEW_VJ_PROFILE: 'เปิดโปรไฟล์ VJ',
+    VIEW_TEAM_PROFILE: 'เปิดโปรไฟล์ทีม',
+    USER_MAPPING_TAB: 'เปิดแท็บ User Mapping',
+    VIEW_VJ_MAPPING_DETAIL: 'เปิดรายละเอียด User Mapping ของ VJ',
+    VJ_MAPPING_TAB: 'เปิดแท็บข้อมูล VJ Mapping',
+    VIEW_USER_GIFT_PROFILE: 'เปิดประวัติของขวัญ USER',
+    USER_GIFT_PERIOD: 'เลือกช่วงประวัติของขวัญ USER'
+  };
+  var key = cleanStr_(activityKey);
+  if (!Object.prototype.hasOwnProperty.call(labels, key)) return { success: false, message: 'ไม่รู้จักกิจกรรมที่ต้องการบันทึก' };
+  try {
+    var target = cleanStr_(targetLabel).replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100);
+    if (/password|passcode|\bpin\b|token|api[ _-]?key/i.test(target)) target = '';
+    if (/^[=+@-]/.test(target)) target = "'" + target;
+    var detail = labels[key] + (target ? ' · ' + target : '');
+    var identity = auth.session.userType + '|' + auth.session.userName.toLowerCase() + '|' + key + '|' + target.toLowerCase();
+    var digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, identity);
+    var cooldownKey = 'ACE_USER_ACTIVITY_' + Utilities.base64EncodeWebSafe(digest).replace(/=+$/g, '').substring(0, 32);
+    var cache = CacheService.getScriptCache();
+    if (cache.get(cooldownKey)) return { success: true, recorded: false };
+    cache.put(cooldownKey, '1', 3);
+    writeLog_(auth.session.userType, auth.session.userName, 'USER_ACTIVITY', detail, ipAddress, cleanStr_(deviceInfo).slice(0, 120));
+    return { success: true, recorded: true };
+  } catch (err) {
+    Logger.log('User activity log failed: ' + err.toString());
+    return { success: false, message: 'บันทึกกิจกรรมไม่สำเร็จ' };
+  }
+}
+
 function parseDiamondVal_(valStr) {
   if (valStr === null || valStr === undefined || valStr === '') return 0;
   if (typeof valStr === 'number') return valStr;
@@ -260,6 +1346,9 @@ function parseDiamondVal_(valStr) {
 
 function writeLog_(userType, userName, action, details, ipAddress, deviceInfo) {
   try {
+    // Keep audit writes on the critical path limited to the append itself.
+    // Retention setup/cleanup runs separately so the first login of a day does
+    // not need to enumerate triggers or scan the full Logs sheet.
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var logSheet = ss.getSheetByName('Logs') || ss.getSheetByName('LOGS') || ss.getSheetByName('logs');
     if (!logSheet) {
@@ -276,13 +1365,133 @@ function writeLog_(userType, userName, action, details, ipAddress, deviceInfo) {
   }
 }
 
-function getLogs_(selectedMonth) {
+var SYSTEM_LOG_RETENTION_DAYS_ = 60;
+var SYSTEM_LOG_CLEANUP_TRIGGER_HANDLER_ = 'cleanupSystemLogs';
+
+/** Install a daily retention job once; failure is harmless because writes also run a daily fallback. */
+function ensureSystemLogCleanupTrigger_() {
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var today = Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd');
+    if (props.getProperty('ACE_LOG_CLEANUP_TRIGGER_CHECKED') === today) return;
+    var triggers = ScriptApp.getProjectTriggers();
+    var exists = triggers.some(function(trigger) {
+      return trigger.getHandlerFunction() === SYSTEM_LOG_CLEANUP_TRIGGER_HANDLER_;
+    });
+    if (!exists) {
+      ScriptApp.newTrigger(SYSTEM_LOG_CLEANUP_TRIGGER_HANDLER_).timeBased().everyDays(1).atHour(3).create();
+    }
+    props.setProperty('ACE_LOG_CLEANUP_TRIGGER_CHECKED', today);
+  } catch (err) {
+    // Keep the web app usable when trigger authorization is unavailable.
+    try {
+      PropertiesService.getScriptProperties().setProperty('ACE_LOG_CLEANUP_TRIGGER_CHECKED', Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd'));
+    } catch (ignore) {}
+    Logger.log('System log cleanup trigger setup unavailable: ' + err.toString());
+  }
+}
+
+/** Opportunistic fallback if a time-driven trigger could not be installed. */
+function maybeCleanupSystemLogs_() {
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var lastRun = Number(props.getProperty('ACE_LOG_CLEANUP_LAST_RUN') || 0);
+    if (Date.now() - lastRun < 24 * 60 * 60 * 1000) return;
+    cleanupSystemLogs();
+  } catch (err) {
+    Logger.log('System log retention fallback failed: ' + err.toString());
+  }
+}
+
+/** Delete log rows older than 60 days without changing the existing Logs schema. */
+function cleanupSystemLogs() {
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return { success: false, message: 'มีงานจัดการ Log กำลังทำงานอยู่' };
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheet = ss.getSheetByName('Logs') || ss.getSheetByName('LOGS') || ss.getSheetByName('logs');
+    if (!sheet || sheet.getLastRow() < 2) {
+      PropertiesService.getScriptProperties().setProperty('ACE_LOG_CLEANUP_LAST_RUN', String(Date.now()));
+      return { success: true, deleted: 0 };
+    }
+
+    var cutoff = new Date(Date.now() - SYSTEM_LOG_RETENTION_DAYS_ * 24 * 60 * 60 * 1000);
+    var timestamps = sheet.getRange(2, 1, sheet.getLastRow() - 1, 1).getValues();
+    var runs = [], runStart = 0, runEnd = 0, deleted = 0;
+    for (var i = 0; i < timestamps.length; i++) {
+      var value = timestamps[i][0], parsed = value instanceof Date ? value : null;
+      if (!parsed && value) {
+        var text = cleanStr_(value);
+        var match = text.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2}):(\d{2})$/);
+        if (match) parsed = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), Number(match[4]) - 7, Number(match[5]), Number(match[6])));
+        else { var genericDate = new Date(value); if (!isNaN(genericDate.getTime())) parsed = genericDate; }
+      }
+      var sheetRow = i + 2;
+      if (parsed && parsed.getTime() < cutoff.getTime()) {
+        if (!runStart) runStart = sheetRow;
+        runEnd = sheetRow;
+      } else if (runStart) {
+        runs.push([runStart, runEnd]); runStart = 0; runEnd = 0;
+      }
+    }
+    if (runStart) runs.push([runStart, runEnd]);
+    // Delete bottom-up so row indices for pending ranges remain valid.
+    for (var r = runs.length - 1; r >= 0; r--) {
+      var count = runs[r][1] - runs[r][0] + 1;
+      sheet.deleteRows(runs[r][0], count);
+      deleted += count;
+    }
+
+    var props = PropertiesService.getScriptProperties();
+    props.setProperty('ACE_LOG_CLEANUP_LAST_RUN', String(Date.now()));
+    if (deleted) props.setProperty('ACE_LOGS_CACHE_VERSION', String(Date.now()));
+    return { success: true, deleted: deleted, retentionDays: SYSTEM_LOG_RETENTION_DAYS_ };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/** Record a safe UI action label only; never accept input values or credentials from the browser. */
+function recordInterfaceActivity(sessionToken, ipAddress, pageLabel, eventType, actionLabel, deviceInfo) {
+  var auth = requireSession_(sessionToken, null, ipAddress);
+  if (!auth.success) return auth;
+  var allowedEvents = { CLICK: true, CHANGE: true, SUBMIT: true, TOGGLE: true };
+  var event = cleanStr_(eventType).toUpperCase();
+  if (!allowedEvents[event]) return { success: false, message: 'ไม่รองรับกิจกรรมนี้' };
+  function cleanLabel_(value, maxLength) {
+    var label = cleanStr_(value).replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, maxLength);
+    if (/password|passcode|\bpin\b|token|api[ _-]?key/i.test(label)) return '';
+    if (/^[=+@-]/.test(label)) label = "'" + label;
+    return label;
+  }
+  var page = cleanLabel_(pageLabel, 80) || 'ไม่ระบุหน้า';
+  var label = cleanLabel_(actionLabel, 100) || 'องค์ประกอบบนหน้า';
+  var detail = page + ' · ' + event + ' · ' + label;
+  try {
+    var identity = auth.session.userType + '|' + auth.session.userName.toLowerCase() + '|' + detail.toLowerCase();
+    var digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, identity);
+    var cooldownKey = 'ACE_UI_ACTIVITY_' + Utilities.base64EncodeWebSafe(digest).replace(/=+$/g, '').substring(0, 32);
+    var cache = CacheService.getScriptCache();
+    if (cache.get(cooldownKey)) return { success: true, recorded: false };
+    cache.put(cooldownKey, '1', 5);
+    writeLog_(auth.session.userType, auth.session.userName, 'UI_ACTIVITY', detail, ipAddress, cleanStr_(deviceInfo).slice(0, 120));
+    return { success: true, recorded: true };
+  } catch (err) {
+    Logger.log('UI activity log failed: ' + err.toString());
+    return { success: false, message: 'บันทึกกิจกรรมไม่สำเร็จ' };
+  }
+}
+
+function getLogs_(selectedMonth, startDate, endDate) {
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var logSheet = ss.getSheetByName('Logs') || ss.getSheetByName('LOGS') || ss.getSheetByName('logs');
     if (!logSheet) return { success: true, logs: [] };
 
-    var data = getCachedSheetValues_(logSheet, 'logs_' + (selectedMonth || 'all'), 8, 20);
+    var rangeStart = cleanStr_(startDate);
+    var rangeEnd = cleanStr_(endDate);
+    var cacheVersion = PropertiesService.getScriptProperties().getProperty('ACE_LOGS_CACHE_VERSION') || '0';
+    var data = getCachedSheetValues_(logSheet, 'logs_' + cacheVersion + '_' + (selectedMonth || 'all') + '_' + (rangeStart || 'from') + '_' + (rangeEnd || 'to'), 8, 20);
     if (data.length <= 1) return { success: true, logs: [] };
 
     var logs = [];
@@ -298,6 +1507,16 @@ function getLogs_(selectedMonth) {
       var ipAddress = cleanStr_(row[5]);
       var deviceInfo = cleanStr_(row[6]);
       var monthYear = cleanStr_(row[7]);
+
+      var logDate = timestamp.match(/^(\d{4}-\d{2}-\d{2})/);
+      var logDateKey = logDate ? logDate[1] : '';
+      if (!logDateKey && row[0]) {
+        var parsedLogDate = row[0] instanceof Date ? row[0] : new Date(row[0]);
+        if (!isNaN(parsedLogDate.getTime())) logDateKey = Utilities.formatDate(parsedLogDate, 'Asia/Bangkok', 'yyyy-MM-dd');
+      }
+
+      if (rangeStart && (!logDateKey || logDateKey < rangeStart)) continue;
+      if (rangeEnd && (!logDateKey || logDateKey > rangeEnd)) continue;
 
       if (filterMonth && monthYear && monthYear.indexOf(filterMonth) === -1 && filterMonth.indexOf(monthYear) === -1) {
         continue;
@@ -319,6 +1538,13 @@ function getLogs_(selectedMonth) {
   } catch (err) {
     return { success: false, message: err.toString() };
   }
+}
+
+function getSystemLogsForAdmin(sessionToken, ipAddress, selectedMonth, startDate, endDate) {
+  var auth = requireAdminSubview_(sessionToken, ipAddress, 'logs', 'logs.records');
+  if (!auth.success) return auth;
+  var result = getLogs_(selectedMonth, startDate, endDate);
+  return result && result.success ? result : { success: false, message: (result && result.message) || 'โหลด Logs ไม่สำเร็จ', logs: [] };
 }
 
 // ------------------------------------------
@@ -349,7 +1575,7 @@ function checkAccessPermission_(userName, ipAddress) {
     var statusIdx = col('STATUS', headers.indexOf('TEAM') >= 0 ? 4 : 3);
     var reasonIdx = col('REASON', headers.indexOf('TEAM') >= 0 ? 5 : 4);
     var locked = Object.create(null);
-    for (var i = 1; i < data.length; i++) {
+    for (var i = 0; i < data.length; i++) {
       var row = data[i];
       if (cleanStr_(row[statusIdx]).toUpperCase() !== 'LOCKED') continue;
       var type = cleanStr_(row[typeIdx]).toUpperCase();
@@ -382,7 +1608,7 @@ function getAccessControlList_() {
     var teamIdx = col('TEAM', -1), statusIdx = col('STATUS', teamIdx >= 0 ? 4 : 3);
     var reasonIdx = col('REASON', teamIdx >= 0 ? 5 : 4);
     var byIdx = col('UPDATED_BY', teamIdx >= 0 ? 6 : 5), atIdx = col('UPDATED_AT', teamIdx >= 0 ? 7 : 6);
-    for (var i = 1; i < data.length; i++) {
+    for (var i = 0; i < data.length; i++) {
       list.push({ id: cleanStr_(data[i][col('ID', 0)]), type: cleanStr_(data[i][col('TYPE', 1)]), target: cleanStr_(data[i][col('TARGET', 2)]),
         team: teamIdx >= 0 ? (cleanStr_(data[i][teamIdx]) || 'ไม่ระบุทีม') : 'ไม่ระบุทีม', status: cleanStr_(data[i][statusIdx]), reason: cleanStr_(data[i][reasonIdx]),
         updatedBy: cleanStr_(data[i][byIdx]), updatedAt: data[i][atIdx] ? (data[i][atIdx] instanceof Date ? Utilities.formatDate(data[i][atIdx], 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss') : cleanStr_(data[i][atIdx])) : '-' });
@@ -390,43 +1616,62 @@ function getAccessControlList_() {
     return { success: true, list: list };
   } catch (err) { return { success: false, message: err.toString() }; }
 }
-
 function updateAccessRule(type, target, team, status, reason, adminName, ipAddress, deviceInfo, sessionToken) {
+  var result = updateAccessRulesBatch([{type:type,target:target,team:team}], status, reason, adminName, ipAddress, deviceInfo, sessionToken);
+  if (!result || !result.success) return result || {success:false,message:'อัปเดตสิทธิ์ไม่สำเร็จ'};
+  return {success:true,message:(String(status).toUpperCase()==='LOCKED'?'🔒 ล็อกสิทธิ์การใช้งานเรียบร้อยแล้ว':'🔓 ปลดล็อกการใช้งานเรียบร้อยแล้ว')};
+}
+
+/** Update many access rules with one authorization, one sheet read and batched writes. */
+function updateAccessRulesBatch(items, status, reason, adminName, ipAddress, deviceInfo, sessionToken) {
+  var auth = requireAdminView_(sessionToken, ipAddress, 'accessControl');
+  if (!auth.success) return auth;
+  adminName = auth.session.userName;
+  var cleanStatus = cleanStr_(status).toUpperCase();
+  if (cleanStatus !== 'LOCKED' && cleanStatus !== 'ACTIVE' && cleanStatus !== 'UNLOCKED') return {success:false,message:'สถานะการล็อกไม่ถูกต้อง'};
+  if (!Array.isArray(items) || !items.length || items.length > 200) return {success:false,message:'รายการต้องมี 1–200 รายการ'};
+
+  var normalized = [], seen = Object.create(null);
+  for (var n=0;n<items.length;n++) {
+    var item=items[n]||{}, cleanType=cleanStr_(item.type).toUpperCase(), cleanTarget=cleanStr_(item.target), cleanTeam=cleanStr_(item.team)||'ไม่ระบุทีม';
+    if ((cleanType!=='USER'&&cleanType!=='IP') || !cleanTarget) return {success:false,message:'พบประเภทรายการหรือเป้าหมายที่ไม่ถูกต้อง'};
+    var key=cleanType+':'+cleanTarget.toLowerCase();
+    if (!seen[key]) { seen[key]=true; normalized.push({type:cleanType,target:cleanTarget,team:cleanTeam,key:key}); }
+  }
+  var lock=LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return {success:false,message:'มีการบันทึกสิทธิ์พร้อมกัน กรุณาลองใหม่'};
   try {
-    var auth = requireSession_(sessionToken, 'ADMIN', ipAddress);
-    if (!auth.success) return auth;
-    adminName = auth.session.userName;
-    var sheet = getOrCreateAccessControlSheet_();
-    var data = sheet.getDataRange().getValues();
-    var headers = (data[0] || []).map(function(h) { return cleanStr_(h).toUpperCase().replace(/\s+/g, '_'); });
-    function col(name, fallback) { var n = headers.indexOf(name); return n >= 0 ? n : fallback; }
-    var teamIdx = col('TEAM', -1), typeIdx = col('TYPE', 1), targetIdx = col('TARGET', 2);
-    var statusIdx = col('STATUS', teamIdx >= 0 ? 4 : 3), reasonIdx = col('REASON', teamIdx >= 0 ? 5 : 4);
-    var byIdx = col('UPDATED_BY', teamIdx >= 0 ? 6 : 5), atIdx = col('UPDATED_AT', teamIdx >= 0 ? 7 : 6);
-    var cleanType = cleanStr_(type).toUpperCase(), cleanTarget = cleanStr_(target), cleanTeam = cleanStr_(team) || 'ไม่ระบุทีม';
-    var cleanStatus = cleanStr_(status).toUpperCase(), nowStr = Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss');
-    if (cleanType !== 'USER' && cleanType !== 'IP') return { success: false, message: 'ประเภทการล็อกไม่ถูกต้อง' };
-    if (cleanStatus !== 'LOCKED' && cleanStatus !== 'ACTIVE' && cleanStatus !== 'UNLOCKED') return { success: false, message: 'สถานะการล็อกไม่ถูกต้อง' };
-    if (!cleanTarget) return { success: false, message: 'โปรดระบุชื่อ User หรือ IP ที่ต้องการตั้งค่า' };
-    var targetRow = -1;
-    for (var i = 1; i < data.length; i++) if (cleanStr_(data[i][typeIdx]).toUpperCase() === cleanType && cleanStr_(data[i][targetIdx]).toLowerCase() === cleanTarget.toLowerCase()) { targetRow = i + 1; break; }
-    if (targetRow > 1) {
-      if (teamIdx >= 0) sheet.getRange(targetRow, teamIdx + 1).setValue(cleanTeam);
-      sheet.getRange(targetRow, statusIdx + 1).setValue(cleanStatus);
-      sheet.getRange(targetRow, reasonIdx + 1).setValue(cleanStr_(reason));
-      sheet.getRange(targetRow, byIdx + 1).setValue(adminName || 'Admin');
-      sheet.getRange(targetRow, atIdx + 1).setValue(nowStr);
-    } else {
-      var newRow = new Array(Math.max(headers.length, 1)).fill('');
-      newRow[col('ID', 0)] = 'ACC_' + new Date().getTime(); newRow[typeIdx] = cleanType; newRow[targetIdx] = cleanTarget;
-      if (teamIdx >= 0) newRow[teamIdx] = cleanTeam;
-      newRow[statusIdx] = cleanStatus; newRow[reasonIdx] = cleanStr_(reason); newRow[byIdx] = adminName || 'Admin'; newRow[atIdx] = nowStr;
-      sheet.appendRow(newRow);
-    }
-    var actText = cleanStatus === 'LOCKED' ? 'LOCK_ACCESS' : 'UNLOCK_ACCESS';
-    writeLog_('ADMIN', adminName, actText, 'ตั้งค่าการเข้าถึง ' + cleanType + ': ' + cleanTarget + ' (ทีม: ' + cleanTeam + ') -> ' + cleanStatus + ' (เหตุผล: ' + (reason || '-') + ')', ipAddress, deviceInfo);
-    return { success: true, message: (cleanStatus === 'LOCKED' ? '🔒 ล็อกสิทธิ์การใช้งานเรียบร้อยแล้ว' : '🔓 ปลดล็อกการใช้งานเรียบร้อยแล้ว') };
-  } catch (err) { return { success: false, message: err.toString() }; }
+    var sheet=getOrCreateAccessControlSheet_(), data=sheet.getDataRange().getValues();
+    if (!data.length) return {success:false,message:'ไม่พบหัวตาราง Access_Control'};
+    var headers=(data[0]||[]).map(function(h){return cleanStr_(h).toUpperCase().replace(/\s+/g,'_');});
+    function col(name,fallback){var i=headers.indexOf(name);return i>=0?i:fallback;}
+    var teamIdx=col('TEAM',-1),typeIdx=col('TYPE',1),targetIdx=col('TARGET',2),statusIdx=col('STATUS',teamIdx>=0?4:3),reasonIdx=col('REASON',teamIdx>=0?5:4),byIdx=col('UPDATED_BY',teamIdx>=0?6:5),atIdx=col('UPDATED_AT',teamIdx>=0?7:6),idIdx=col('ID',0);
+    var width=Math.max(data[0].length,8,teamIdx+1,typeIdx+1,targetIdx+1,statusIdx+1,reasonIdx+1,byIdx+1,atIdx+1), now=new Date(), nowStr=Utilities.formatDate(now,'Asia/Bangkok','yyyy-MM-dd HH:mm:ss'), rowByKey=Object.create(null);
+    data=data.map(function(row){while(row.length<width)row.push('');return row;});
+    for(var r=1;r<data.length;r++){var k=cleanStr_(data[r][typeIdx]).toUpperCase()+':'+cleanStr_(data[r][targetIdx]).toLowerCase();if(!rowByKey[k])rowByKey[k]=r;}
+    var added=[], logRows=[];
+    normalized.forEach(function(rule){
+      var rowIndex=rowByKey[rule.key], row;
+      if(rowIndex!=null){row=data[rowIndex];if(teamIdx>=0)row[teamIdx]=rule.team;}
+      else {row=new Array(width).fill('');row[idIdx]='ACC_'+Utilities.getUuid();row[typeIdx]=rule.type;row[targetIdx]=rule.target;if(teamIdx>=0)row[teamIdx]=rule.team;added.push(row);}
+      row[statusIdx]=cleanStatus;row[reasonIdx]=cleanStr_(reason);row[byIdx]=adminName||'Admin';row[atIdx]=nowStr;
+      var action=cleanStatus==='LOCKED'?'LOCK_ACCESS':'UNLOCK_ACCESS';
+      logRows.push([nowStr,'ADMIN',adminName||'Admin',action,'ตั้งค่าการเข้าถึง '+rule.type+': '+rule.target+' (ทีม: '+rule.team+') -> '+cleanStatus+' (เหตุผล: '+(reason||'-')+')',ipAddress||'-',deviceInfo||'-',Utilities.formatDate(now,'Asia/Bangkok','MMMM yyyy').toUpperCase()]);
+    });
+    if(data.length>1)sheet.getRange(1,1,data.length,width).setValues(data);
+    if(added.length)sheet.getRange(sheet.getLastRow()+1,1,added.length,width).setValues(added);
+    appendSystemLogRows_(logRows);
+    return {success:true,updated:normalized.length,message:'อัปเดตสิทธิ์ '+normalized.length+' รายการเรียบร้อยแล้ว'};
+  } catch(err) {
+    return {success:false,message:'บันทึกสิทธิ์ไม่สำเร็จ: '+cleanStr_(err&&err.message||err)};
+  } finally { lock.releaseLock(); }
+}
+
+function appendSystemLogRows_(rows) {
+  if (!Array.isArray(rows)||!rows.length) return;
+  var ss=SpreadsheetApp.getActiveSpreadsheet(), sheet=ss.getSheetByName('Logs')||ss.getSheetByName('LOGS')||ss.getSheetByName('logs');
+  if(!sheet){sheet=ss.insertSheet('Logs');sheet.getRange(1,1,1,8).setValues([['Timestamp','User Type','User Name','Action','Details','IP Address','Device Info','Month_Year']]);sheet.getRange(1,1,1,8).setFontWeight('bold').setBackground('#f3f4f6');}
+  sheet.getRange(sheet.getLastRow()+1,1,rows.length,8).setValues(rows);
 }
 
 function getProfilePicUrl_(tiktokVal, stageName) {
@@ -485,7 +1730,7 @@ function getAvailableMonths_(spreadsheet) {
     var sheets = ss.getSheets();
     var months = [];
     var ignoreSheets = ['vj mc all', 'vj_mc_all', 'sheet', 'logs', 'admins', 'team data', 'kpi_targets', 'kpi targets', 'attendance_data', 'attendance', 'announcements', 'announcement_reads', 'access_control', 'system_updates', 'user_mapping', 'user mapping', 'gift_details', 'gift details', 'password_audit', 'password audit', 'audit_log', 'audit log', 'user_mapping_avatars', 'assistant_usage_log'];
-    
+
     for (var i = 0; i < sheets.length; i++) {
       var name = sheets[i].getName();
       var lowerName = name.toLowerCase();
@@ -550,7 +1795,9 @@ function getVJListForLogin_(spreadsheet) {
     var vjSheet = ss.getSheetByName('vj mc all') || ss.getSheetByName('VJ MC ALL') || ss.getSheetByName('vj_mc_all');
     var vjList = [];
     if (!vjSheet) return { success: false, message: 'ไม่พบชีต vj mc all ในสเปรดชีตหลัก', vjList: [] };
-    var vjValues = getCachedSheetValues_(vjSheet, 'vj_roster', 1000, 30);
+    // Employee ID is stored in column N in the current roster; keep the read
+    // bounded to A:N so same-stage-name accounts remain distinguishable.
+    var vjValues = getCachedSheetValues_(vjSheet, 'vj_roster', 14, 30);
     if (!vjValues || vjValues.length < 2) return { success: true, vjList: [] };
 
     // Some workbook copies have a title row before the headers. Find the actual header row.
@@ -569,12 +1816,14 @@ function getVJListForLogin_(spreadsheet) {
     if (headerRow < 0) headerRow = Math.min(1, vjValues.length - 1);
 
     var headers = vjValues[headerRow] || [];
-    var stageIdx = 1, teamIdx = 2, roleIdx = 3;
+    var stageIdx = 1, teamIdx = 2, roleIdx = 3, statusIdx = 12, employeeIdIdx = 13;
     for (var c = 0; c < headers.length; c++) {
       var hStr = cleanStr_(headers[c]).toUpperCase().replace(/[\s_-]+/g, '');
       if (hStr === 'STGENAME' || hStr === 'STAGENAME' || hStr === 'ชื่อการแสดง') stageIdx = c;
       else if (hStr === 'TEAM' || hStr === 'ทีม') teamIdx = c;
       else if (hStr === 'ROLE' || hStr === 'ตำแหน่ง') roleIdx = c;
+      else if (['EMPLOYEEID','EMPID','STAFFID','รหัสพนักงาน','รหัสบุคลากร'].indexOf(hStr) !== -1) employeeIdIdx = c;
+      else if (hStr === 'EMPLOYMENTSTATUS' || hStr === 'สถานะการทำงาน') statusIdx = c;
     }
 
     var seen = Object.create(null);
@@ -582,11 +1831,12 @@ function getVJListForLogin_(spreadsheet) {
       var stageName = cleanStr_(vjValues[i][stageIdx]);
       var team = cleanStr_(vjValues[i][teamIdx]);
       var role = cleanStr_(vjValues[i][roleIdx]);
-      var key = stageName.toLowerCase();
+      var employeeId = cleanStr_(vjValues[i][employeeIdIdx]);
+      if (isResignedStatus_(vjValues[i][statusIdx])) continue;
+      var key = stageName.toLowerCase() + '|' + employeeId.toLowerCase();
       if (stageName && !seen[key]) {
         seen[key] = true;
-        // Public login bootstrap needs only the fields shown in the picker.
-        vjList.push({ stageName: stageName, role: role || '-', team: team || '-' });
+        vjList.push({ stageName: stageName, employeeId: employeeId, role: role || '-', team: team || '-' });
       }
     }
     return { success: true, vjList: vjList };
@@ -598,13 +1848,13 @@ function getVJListForLogin_(spreadsheet) {
 
 /** Team-only administration: reads the existing Team Data columns A:B without exposing VJ rows. */
 function getTeamProfileManagementData(sessionToken, ipAddress) {
-  var auth = requireSession_(sessionToken, 'ADMIN', ipAddress);
+  var auth = requireAdminSubview_(sessionToken, ipAddress, 'team', 'team.profiles');
   if (!auth.success) return { success: false, message: auth.message, teams: [] };
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var sheet = ss.getSheetByName('Team Data') || ss.getSheetByName('team data');
     if (!sheet || sheet.getLastRow() < 1 || sheet.getLastColumn() < 2) return { success: true, teams: [] };
-    var values = sheet.getRange(1, 1, sheet.getLastRow(), 2).getDisplayValues();
+    var values = getCachedSheetValues_(sheet, 'team_profile_map', 2, 30, true);
     var first = values[0] || [];
     var firstA = cleanStr_(first[0]).toUpperCase().replace(/[\s_-]+/g, '');
     var firstB = cleanStr_(first[1]).toUpperCase().replace(/[\s_-]+/g, '');
@@ -613,7 +1863,7 @@ function getTeamProfileManagementData(sessionToken, ipAddress) {
     for (var i = firstDataRow; i < values.length; i++) {
       var name = cleanStr_(values[i][0]);
       if (!name) continue;
-      teams.push({ rowNumber: i + 1, teamName: name, profileUrl: cleanStr_(values[i][1]) });
+      if (adminTeamAllowed_(auth.policy,name)) teams.push({ rowNumber: i + 1, teamName: name, profileUrl: cleanStr_(values[i][1]) });
     }
     return { success: true, teams: teams };
   } catch (err) {
@@ -624,13 +1874,14 @@ function getTeamProfileManagementData(sessionToken, ipAddress) {
 
 /** Update only the Team Data profile cell in column B; team names and VJ assignments remain untouched. */
 function updateTeamProfileData(payload, sessionToken, ipAddress, deviceInfo) {
-  var auth = requireSession_(sessionToken, 'ADMIN', ipAddress);
+  var auth = requireAdminSubview_(sessionToken, ipAddress, 'team', 'team.manage');
   if (!auth.success) return { success: false, message: auth.message };
   var lock = LockService.getScriptLock();
   if (!lock.tryLock(5000)) return { success: false, message: 'มีการแก้ไขข้อมูลพร้อมกัน กรุณาลองใหม่' };
   try {
     var input = payload && typeof payload === 'object' ? payload : {};
     var rowNumber = Number(input.rowNumber), teamName = cleanStr_(input.teamName).trim();
+    if (!adminTeamAllowed_(auth.policy,teamName)) return { success:false, message:'บัญชีนี้ไม่มีสิทธิ์แก้ไขข้อมูลทีมนี้' };
     var profileUrl = cleanStr_(input.profileUrl).trim();
     if (!rowNumber || Math.floor(rowNumber) !== rowNumber || rowNumber < 1 || !teamName) return { success: false, message: 'ข้อมูลทีมไม่ถูกต้อง กรุณาโหลดรายการใหม่' };
     var allowedImageUrl = /^https:\/\/(?:drive\.google\.com|lh3\.googleusercontent\.com|googleusercontent\.com|i\.postimg\.cc|postimg\.cc)(?:[\/?#][^\s]*)?$/i;
@@ -649,6 +1900,7 @@ function updateTeamProfileData(payload, sessionToken, ipAddress, deviceInfo) {
     if (currentTeam !== teamName) return { success: false, message: 'ข้อมูลทีมเปลี่ยนระหว่างแก้ไข กรุณาโหลดรายการใหม่' };
     sheet.getRange(rowNumber, 2).setValue(profileUrl);
     SpreadsheetApp.flush();
+    invalidateCachedSheetValues_(sheet, 'team_profile_map', 2, true);
     writeLog_('ADMIN', cleanStr_(auth.session.userName), 'UPDATE_TEAM_PROFILE', 'อัปเดตรูปโปรไฟล์ทีม ' + teamName, ipAddress, deviceInfo);
     return { success: true, message: 'บันทึกข้อมูลโปรไฟล์ทีมแล้ว' };
   } catch (err) {
@@ -665,8 +1917,16 @@ function getAdminNames_(spreadsheet) {
     var adminSheet = ss.getSheetByName('Admins') || ss.getSheetByName('admins') || ss.getSheetByName('ADMINS');
     var adminList = [];
     if (adminSheet) {
-      var adminValues = adminSheet.getDataRange().getValues();
-      var hRow = adminValues[0] || [];
+      var lastRow = adminSheet.getLastRow();
+      var lastColumn = adminSheet.getLastColumn();
+      // Cache only the public picker labels (never PINs, hashes, or roles).
+      // A short TTL keeps login bootstrap light while allowing admin roster
+      // changes to appear quickly without changing the existing sheet schema.
+      var cacheKey = ['ACE_ADMIN_PICKER_V1', ss.getId(), lastRow, lastColumn].join('_').replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 240);
+      var cache = CacheService.getScriptCache();
+      var cachedNames = cache.get(cacheKey);
+      if (cachedNames) return { success: true, adminList: JSON.parse(cachedNames) };
+      var hRow = lastRow ? adminSheet.getRange(1, 1, 1, lastColumn).getValues()[0] : [];
       var nameIdx = 0;
       for (var c = 0; c < hRow.length; c++) {
         var hStr = cleanStr_(hRow[c]).toUpperCase();
@@ -675,10 +1935,13 @@ function getAdminNames_(spreadsheet) {
           break;
         }
       }
-      for (var i = 1; i < adminValues.length; i++) {
-        var aName = cleanStr_(adminValues[i][nameIdx]);
+      var rowCount = Math.max(0, lastRow - 1);
+      var names = rowCount ? adminSheet.getRange(2, nameIdx + 1, rowCount, 1).getValues() : [];
+      for (var i = 0; i < names.length; i++) {
+        var aName = cleanStr_(names[i][0]);
         if (aName) adminList.push(aName);
       }
+      try { cache.put(cacheKey, JSON.stringify(adminList), 20); } catch (ignoreCacheWrite) {}
     }
     return { success: true, adminList: adminList };
   } catch (err) {
@@ -695,20 +1958,23 @@ function getAdminSecurityContext_(adminName, spreadsheet, includeCurrentPin) {
   var lastRow = sheet.getLastRow();
   var lastColumn = sheet.getLastColumn();
   var headers = sheet.getRange(1, 1, 1, lastColumn).getDisplayValues()[0] || [];
-  var nameIdx = 0, pinIdx = 1, roleIdx = -1;
+  var nameIdx = 0, pinIdx = 1, roleIdx = -1, employeeIdIdx = -1;
   for (var i = 0; i < headers.length; i++) {
     var key = cleanStr_(headers[i]).toUpperCase().replace(/[\s_-]+/g, '');
     if (['NAME', 'ADMINNAME', 'ADMIN', 'USERNAME', 'ชื่อ'].indexOf(key) !== -1) nameIdx = i;
     if (['PIN', 'PASSWORD', 'PASSCODE', 'รหัสผ่าน'].indexOf(key) !== -1) pinIdx = i;
     if (['ROLE', 'ADMINROLE', 'ACCESSLEVEL', 'PERMISSION', 'สิทธิ์', 'ระดับสิทธิ์'].indexOf(key) !== -1) roleIdx = i;
+    if (['EMPLOYEEID','EMPID','STAFFID','รหัสพนักงาน','รหัสบุคลากร'].indexOf(key) !== -1) employeeIdIdx = i;
   }
   var keyName = cleanStr_(adminName).toLowerCase();
   var role = 'ADMIN';
   var matchingAdminCount = 0;
   var matchingAdminRole = '';
+  var matchingAdminEmployeeId = '';
   var rowCount = lastRow - 1;
   var names = sheet.getRange(2, nameIdx + 1, rowCount, 1).getDisplayValues();
   var roles = roleIdx >= 0 ? sheet.getRange(2, roleIdx + 1, rowCount, 1).getDisplayValues() : [];
+  var employeeIds = employeeIdIdx >= 0 ? sheet.getRange(2, employeeIdIdx + 1, rowCount, 1).getDisplayValues() : [];
   var admins = [];
   for (var r = 0; r < rowCount; r++) {
     var rowName = cleanStr_(names[r][0]);
@@ -717,6 +1983,7 @@ function getAdminSecurityContext_(adminName, spreadsheet, includeCurrentPin) {
     if (rowName.toLowerCase() === keyName) {
       matchingAdminCount++;
       matchingAdminRole = rowRole;
+      matchingAdminEmployeeId = employeeIdIdx >= 0 ? cleanStr_(employeeIds[r][0]) : '';
     }
     var record = { name: rowName, role: rowRole, rowNumber: r + 2 };
     if (includeCurrentPin && rowName.toLowerCase() === keyName && isSuper) {
@@ -731,7 +1998,68 @@ function getAdminSecurityContext_(adminName, spreadsheet, includeCurrentPin) {
       if (admin.name.toLowerCase() === keyName) delete admin.pin;
     });
   }
-  return { admins: admins, nameIdx: nameIdx, pinIdx: pinIdx, roleIdx: roleIdx, role: role };
+  var employeeId = matchingAdminCount === 1 ? matchingAdminEmployeeId : '';
+  if (!employeeId && matchingAdminCount === 1) employeeId = resolveEmployeeIdForName_(adminName, ss);
+  return { admins: admins, nameIdx: nameIdx, pinIdx: pinIdx, roleIdx: roleIdx, role: role, employeeIdIdx: employeeIdIdx, employeeId: employeeId };
+}
+
+/** Resolve an employee ID from the existing roster; ambiguous/fuzzy ties fail closed. */
+function resolveEmployeeIdForName_(accountName, spreadsheet) {
+  var query = normalizeEmployeeMatchText_(accountName);
+  if (!query) return '';
+  var ss = spreadsheet || SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName('vj mc all') || ss.getSheetByName('VJ MC ALL') || ss.getSheetByName('vj_mc_all');
+  if (!sheet || sheet.getLastRow() < 2) return '';
+  // Read display values so formatted IDs (including leading zeroes) stay intact.
+  var rows = getCachedSheetValues_(sheet, 'vj_roster', 14, 30, true) || [];
+  var headerRow = -1, bestScore = 0;
+  for (var r = 0; r < Math.min(rows.length, 5); r++) {
+    var score = 0;
+    (rows[r] || []).forEach(function(cell) {
+      var h = cleanStr_(cell).toUpperCase().replace(/[\s_-]+/g, '');
+      if (['STAGENAME','STGENAME','ชื่อการแสดง'].indexOf(h) >= 0) score += 3;
+      if (['NAME','FULLNAME','ชื่อ','ชื่อจริง'].indexOf(h) >= 0) score += 2;
+      if (['EMPLOYEEID','EMPID','STAFFID','รหัสพนักงาน','รหัสบุคลากร'].indexOf(h) >= 0) score += 2;
+    });
+    if (score > bestScore) { bestScore = score; headerRow = r; }
+  }
+  if (headerRow < 0) headerRow = Math.min(1, Math.max(0, rows.length - 1));
+  var idx = { fullName: 0, stageName: 1, tiktokId: 7, employeeId: 13 };
+  (rows[headerRow] || []).forEach(function(cell, col) {
+    var h = cleanStr_(cell).toUpperCase().replace(/[\s_-]+/g, '');
+    if (['NAME','FULLNAME','ชื่อ','ชื่อจริง'].indexOf(h) >= 0) idx.fullName = col;
+    else if (['STAGENAME','STGENAME','ชื่อการแสดง'].indexOf(h) >= 0) idx.stageName = col;
+    else if (['IDTIKTOK','TIKTOKID','TIKTOK'].indexOf(h) >= 0) idx.tiktokId = col;
+    else if (['EMPLOYEEID','EMPID','STAFFID','รหัสพนักงาน','รหัสบุคลากร'].indexOf(h) >= 0) idx.employeeId = col;
+  });
+  var candidates = Object.create(null);
+  for (var i = headerRow + 1; i < rows.length; i++) {
+    var row = rows[i] || [], id = cleanStr_(row[idx.employeeId]);
+    if (!id) continue;
+    var names = [row[idx.fullName], row[idx.stageName], row[idx.tiktokId]].map(normalizeEmployeeMatchText_).filter(Boolean);
+    var score = 0;
+    names.forEach(function(name) {
+      if (name === query) score = Math.max(score, 1);
+      else if (name.length >= 4 && query.length >= 4 && (name.indexOf(query) >= 0 || query.indexOf(name) >= 0)) {
+        score = Math.max(score, Math.min(name.length, query.length) / Math.max(name.length, query.length) * 0.92);
+      }
+    });
+    if (score >= 0.78) {
+      var candidateIdentity = names.join('|');
+      var existing = candidates[id] || (candidates[id] = { id: id, score: 0, identities: Object.create(null) });
+      existing.identities[candidateIdentity] = true;
+      existing.score = Math.max(existing.score, score);
+    }
+  }
+  var ranked = Object.keys(candidates).map(function(id) { return candidates[id]; }).sort(function(a,b) { return b.score-a.score; });
+  if (!ranked.length || Object.keys(ranked[0].identities || {}).length > 1 || (ranked.length > 1 && ranked[0].score - ranked[1].score < 0.12)) return '';
+  return ranked[0].id;
+}
+
+function normalizeEmployeeMatchText_(value) {
+  var text = cleanStr_(value);
+  if (text.normalize) text = text.normalize('NFKC');
+  return text.toLowerCase().replace(/^@/, '').replace(/[\s._-]+/g, '').trim();
 }
 
 function isSuperAdminRole_(value) {
@@ -747,6 +2075,178 @@ function requireSuperAdminSession_(sessionToken, ipAddress) {
     return { success: false, session: auth.session, adminContext: context, message: 'ไม่มีสิทธิ์ใช้งานส่วนนี้ ต้องเป็น Super Admin ที่กำหนดในคอลัมน์ Role ของชีต Admins' };
   }
   return { success: true, session: auth.session, adminContext: context };
+}
+
+// Per-admin module/team permissions live in a separate sheet so existing
+// Admins and business data schemas remain unchanged. No permission rows means
+// legacy access (all modules/teams); explicit CUSTOM mode is deny-by-default.
+var ACE_ADMIN_PERMISSION_HEADERS_ = ['Admin_Username', 'Rule_Type', 'Rule_Key', 'Allowed', 'Updated_By', 'Updated_At'];
+var ACE_ADMIN_VIEW_KEYS_ = ['overall','team','teamSummary','individual','kpiCompare','kpiReport','dailyReview','opSummary','staffReport','version','portalContent','accessControl','password','attendance','summary','annCreate','annStats','logs','userMap','assistantSummary','employeeHistory','accountSound','tiktokLive','legacyCompetition'];
+var ACE_ADMIN_SUBVIEW_KEYS_ = ['userMap.overview','userMap.accounts','userMap.teams','userMap.history','userMap.gifts','userMap.manage','logs.records','attendance.records','attendance.manage','summary.attendance','dailyReview.records','opSummary.teams','kpiReport.summary','staffReport.summary','annCreate.create','annStats.analytics','team.profiles','team.manage','team.summary','overall.kpi','overall.rankings','individual.profiles','accountSound.records','tiktokLive.report'];
+
+function normalizeAdminPermissionKey_(value) {
+  return cleanStr_(value).normalize ? cleanStr_(value).normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase() : cleanStr_(value).trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+function getOrCreateAdminPermissionsSheet_(ss) {
+  ss = ss || SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName('Admin_Permissions');
+  if (!sheet) {
+    sheet = ss.insertSheet('Admin_Permissions');
+    sheet.getRange(1, 1, 1, ACE_ADMIN_PERMISSION_HEADERS_.length).setValues([ACE_ADMIN_PERMISSION_HEADERS_]).setFontWeight('bold');
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+function readAdminPermissionPolicy_(adminName, ss) {
+  var normalizedName = normalizeAdminPermissionKey_(adminName);
+  var policy = { custom: false, vjScoped: false, allowedViews: ACE_ADMIN_VIEW_KEYS_.slice(), allowedSubViews: ACE_ADMIN_SUBVIEW_KEYS_.slice(), hasSubViewRules:false, allowedTeams: [], allowedVjs: [], viewMap: Object.create(null), subViewMap:Object.create(null), teamMap: Object.create(null), vjMap: Object.create(null) };
+  if (!normalizedName) return policy;
+  var sheet = (ss || SpreadsheetApp.getActiveSpreadsheet()).getSheetByName('Admin_Permissions');
+  if (!sheet || sheet.getLastRow() < 2) return policy;
+  var permissionRows = getCachedSheetValues_(sheet, 'admin_permissions_v3', 6, 10, true);
+  var rows = permissionRows;
+  var header = rows[0].map(function(v){ return cleanStr_(v).toUpperCase().replace(/[\s-]+/g, '_'); });
+  function ix(name, fallback) { var i = header.indexOf(name); return i < 0 ? fallback : i; }
+  var nameIx=ix('ADMIN_USERNAME',0), typeIx=ix('RULE_TYPE',1), keyIx=ix('RULE_KEY',2), allowedIx=ix('ALLOWED',3);
+  var hasRows = false, viewMap = Object.create(null), subViewMap=Object.create(null), teamMap = Object.create(null), vjMap = Object.create(null), custom = false, vjScoped = false;
+  for (var i=1;i<rows.length;i++) {
+    if (normalizeAdminPermissionKey_(rows[i][nameIx]) !== normalizedName) continue;
+    hasRows = true;
+    var type=cleanStr_(rows[i][typeIx]).toUpperCase(), key=cleanStr_(rows[i][keyIx]), allowed=/^(TRUE|1|YES|อนุญาต)$/i.test(cleanStr_(rows[i][allowedIx]));
+    if (type==='MODE' && key.toUpperCase()==='CUSTOM' && allowed) custom=true;
+    else if (type==='VJ_SCOPE' && key.toUpperCase()==='ONLY_SELECTED' && allowed) vjScoped=true;
+    else if (type==='VIEW') viewMap[key]=allowed;
+    else if (type==='SUBVIEW') subViewMap[key]=allowed;
+    else if (type==='TEAM') teamMap[normalizeAdminPermissionKey_(key)]={allowed:allowed,label:key};
+    else if (type==='VJ') vjMap[normalizeAdminPermissionKey_(key)]={allowed:allowed,label:key};
+  }
+  if (hasRows && custom) {
+    policy.custom=true; policy.vjScoped=vjScoped; policy.viewMap=viewMap; policy.subViewMap=subViewMap; policy.hasSubViewRules=Object.keys(subViewMap).length>0; policy.teamMap=teamMap; policy.vjMap=vjMap;
+    policy.allowedViews=ACE_ADMIN_VIEW_KEYS_.filter(function(key){return viewMap[key]===true;});
+    // Legacy custom policies without SUBVIEW rows retain their prior access.
+    policy.allowedSubViews=policy.hasSubViewRules?ACE_ADMIN_SUBVIEW_KEYS_.filter(function(key){return subViewMap[key]===true;}):ACE_ADMIN_SUBVIEW_KEYS_.filter(function(key){return policy.allowedViews.indexOf(key.split('.')[0])>=0;});
+    policy.allowedSubViews.forEach(function(key){var parent=key.split('.')[0];if(policy.allowedViews.indexOf(parent)<0)policy.allowedViews.push(parent);});
+    policy.allowedTeams=Object.keys(teamMap).filter(function(key){return teamMap[key].allowed;}).map(function(key){return teamMap[key].label;});
+    policy.allowedVjs=Object.keys(vjMap).filter(function(key){return vjMap[key].allowed;}).map(function(key){return vjMap[key].label;});
+    if (policy.allowedTeams.length) {
+      var crossTeamViews=['logs','accessControl','password','version','portalContent','annCreate','annStats'];
+      policy.allowedViews=policy.allowedViews.filter(function(key){return crossTeamViews.indexOf(key)<0;});
+    }
+  }
+  return policy;
+}
+
+function requireAdminView_(sessionToken, ipAddress, viewKey) {
+  var auth=requireSession_(sessionToken,'ADMIN',ipAddress);
+  if(!auth.success)return auth;
+  var context=getAdminSecurityContext_(auth.session.userName);
+  if(context.role==='SUPER_ADMIN')return {success:true,session:auth.session,policy:readAdminPermissionPolicy_(auth.session.userName),isSuperAdmin:true};
+  if(['password','portalContent','version'].indexOf(viewKey)>=0)return {success:false,message:'ส่วนนี้เปิดได้เฉพาะ Super Admin'};
+  var policy=readAdminPermissionPolicy_(auth.session.userName);
+  var crossTeamViews=['logs','accessControl','password','version','portalContent','annCreate','annStats','accountSound'];
+  if(policy.custom && policy.allowedTeams.length && crossTeamViews.indexOf(viewKey)>=0)return {success:false,message:'ส่วนนี้เป็นข้อมูลภาพรวมข้ามทีม จึงไม่เปิดให้บัญชีที่จำกัดสิทธิ์เฉพาะทีม'};
+  var hasChildView=policy.custom&&policy.allowedSubViews.some(function(key){return key.split('.')[0]===viewKey;});
+  if(policy.custom && policy.allowedViews.indexOf(viewKey)<0 && !hasChildView)return {success:false,message:'บัญชีนี้ไม่มีสิทธิ์เข้าถึงส่วนนี้'};
+  return {success:true,session:auth.session,policy:policy,isSuperAdmin:false};
+}
+
+function requireAdminSubview_(sessionToken, ipAddress, viewKey, subViewKey) {
+  var auth=requireAdminView_(sessionToken,ipAddress,viewKey);
+  if(!auth.success)return auth;
+  if(!subViewKey)return auth;
+  if(ACE_ADMIN_SUBVIEW_KEYS_.indexOf(subViewKey)<0 || subViewKey.split('.')[0]!==viewKey)return {success:false,message:'ไม่พบสิทธิ์หน้าย่อยที่ร้องขอ'};
+  if(auth.isSuperAdmin || !auth.policy.custom || !auth.policy.hasSubViewRules)return auth;
+  if(!adminSubviewAllowed_(auth.policy,subViewKey))return {success:false,message:'บัญชีนี้ไม่มีสิทธิ์เข้าถึงหน้าย่อยนี้'};
+  return auth;
+}
+
+function adminSubviewAllowed_(policy, subViewKey) {
+  if(!policy || !policy.custom || !policy.hasSubViewRules || policy.allowedSubViews.indexOf(subViewKey)>=0)return true;
+  // Editing requires the corresponding listing/profile context so an admin
+  // can locate the target record before making a change.
+  if(subViewKey==='team.profiles'&&policy.allowedSubViews.indexOf('team.manage')>=0)return true;
+  if(subViewKey==='userMap.accounts'&&policy.allowedSubViews.indexOf('userMap.manage')>=0)return true;
+  if(subViewKey==='attendance.records'&&policy.allowedSubViews.indexOf('attendance.manage')>=0)return true;
+  return false;
+}
+
+function adminTeamAllowed_(policy, teamName) {
+  return !policy || !policy.custom || policy.allowedTeams.indexOf(cleanStr_(teamName))>=0 || policy.allowedTeams.some(function(t){return normalizeAdminPermissionKey_(t)===normalizeAdminPermissionKey_(teamName);});
+}
+
+function adminVjAllowed_(policy, vjName, teamName) {
+  if (!policy || !policy.custom || !policy.vjScoped) return true;
+  var normalized=normalizeAdminPermissionKey_(vjName);
+  if (!normalized) return false;
+  var composite=normalized+'|||'+normalizeAdminPermissionKey_(teamName);
+  return policy.allowedVjs.some(function(key){var value=normalizeAdminPermissionKey_(key);return value===composite || (!teamName && value.indexOf(normalized+'|||')===0);});
+}
+
+function getAdminPermissionSettings(sessionToken, ipAddress) {
+  var auth=requireSuperAdminSession_(sessionToken,ipAddress); if(!auth.success)return auth;
+  try {
+    var ss=SpreadsheetApp.getActiveSpreadsheet(), context=getAdminSecurityContext_('',ss,false);
+    var admins=context.admins.filter(function(a){return a.name && !isSuperAdminRole_(a.role);}).map(function(a){
+      var p=readAdminPermissionPolicy_(a.name,ss); return {name:a.name,role:a.role||'ADMIN',custom:p.custom,vjScoped:p.vjScoped,allowedViews:p.allowedViews.filter(function(k){return ['password','portalContent','version'].indexOf(k)<0;}),allowedSubViews:p.allowedSubViews,hasSubViewRules:p.hasSubViewRules,allowedTeams:p.allowedTeams,allowedVjs:p.allowedVjs};
+    });
+    var currentTeams=getCurrentTeamNameMap_(ss);
+    var months=getAvailableMonths_(), data=months.length?getAllMonthData_(months[0]):{list:[]}, teamSet=Object.create(null);
+    var vjOptionMap=Object.create(null);
+    (data&&data.list||[]).forEach(function(v){if(!isCurrentActiveRecord_(v,currentTeams))return;var t=cleanStr_(v.team),name=cleanStr_(v.vjName||v.stageName),role=cleanStr_(v.role)||'-';if(t)teamSet[t]=true;if(name){var key=normalizeAdminPermissionKey_(name)+'|||'+normalizeAdminPermissionKey_(t);if(!vjOptionMap[key])vjOptionMap[key]={key:key,name:name,employeeId:cleanStr_(v.employeeId),team:t||'-',role:role};}});
+    var vjOptions=Object.keys(vjOptionMap).map(function(k){return vjOptionMap[k];});
+    if(currentTeams)Object.keys(currentTeams).forEach(function(key){teamSet[currentTeams[key]]=true;});
+    vjOptions.sort(function(a,b){return a.team.localeCompare(b.team)||a.name.localeCompare(b.name);});
+    return {success:true,admins:admins,views:ACE_ADMIN_VIEW_KEYS_.filter(function(k){return ['password','portalContent','version'].indexOf(k)<0;}),subViews:ACE_ADMIN_SUBVIEW_KEYS_,teams:Object.keys(teamSet).sort(),vjs:vjOptions};
+  } catch(e) { return {success:false,message:'โหลดการตั้งค่าสิทธิ์ไม่สำเร็จ'}; }
+}
+
+function saveAdminPermissionSettings(payload, sessionToken, ipAddress, deviceInfo) {
+  var auth=requireSuperAdminSession_(sessionToken,ipAddress); if(!auth.success)return auth;
+  var input=payload&&typeof payload==='object'?payload:{}, target=cleanStr_(input.adminName).trim(), mode=cleanStr_(input.mode).toUpperCase();
+  if(!target || ['ALL','CUSTOM'].indexOf(mode)<0)return {success:false,message:'ข้อมูลบัญชีหรือรูปแบบสิทธิ์ไม่ถูกต้อง'};
+  var ss=SpreadsheetApp.getActiveSpreadsheet(), context=getAdminSecurityContext_('',ss,false);
+  var matches=context.admins.filter(function(a){return normalizeAdminPermissionKey_(a.name)===normalizeAdminPermissionKey_(target);});
+  if(matches.length!==1 || isSuperAdminRole_(matches[0].role))return {success:false,message:'ไม่พบบัญชี Admin เป้าหมาย หรือบัญชีนี้เป็น Super Admin'};
+  var views=Array.isArray(input.views)?input.views.map(String):[], teams=Array.isArray(input.teams)?input.teams.map(function(t){return cleanStr_(t).trim();}):[], vjs=Array.isArray(input.vjs)?input.vjs.map(function(v){return cleanStr_(v).trim();}):[], vjScoped=input.vjScoped===true;
+  var subViews=Array.isArray(input.subViews)?input.subViews.map(String):[];
+  if(views.some(function(v){return ACE_ADMIN_VIEW_KEYS_.indexOf(v)<0;}))return {success:false,message:'พบเมนูที่ไม่รองรับ'};
+  if(views.some(function(v){return ['password','portalContent','version'].indexOf(v)>=0;}))return {success:false,message:'เมนูรหัสผ่าน เนื้อหาระบบ และตั้งค่าเวอร์ชัน สงวนไว้สำหรับ Super Admin'};
+  if(subViews.some(function(v){return ACE_ADMIN_SUBVIEW_KEYS_.indexOf(v)<0 || views.indexOf(v.split('.')[0])<0;}))return {success:false,message:'พบสิทธิ์หน้าย่อยที่ไม่ถูกต้อง หรือยังไม่ได้เปิดหน้าหลัก'};
+  var currentTeams=getCurrentTeamNameMap_(ss);
+  var months=getAvailableMonths_(), data=months.length?getAllMonthData_(months[0]):{list:[]}, validTeams=Object.create(null), validVjs=Object.create(null);
+  (data&&data.list||[]).forEach(function(v){if(!isCurrentActiveRecord_(v,currentTeams))return;var t=cleanStr_(v.team),name=cleanStr_(v.vjName||v.stageName),role=cleanStr_(v.role)||'-';if(t)validTeams[normalizeAdminPermissionKey_(t)]=t;if(name){var key=normalizeAdminPermissionKey_(name)+'|||'+normalizeAdminPermissionKey_(t);validVjs[key]={name:name,employeeId:cleanStr_(v.employeeId),team:t,role:role,key:key};}});
+  if(currentTeams)Object.keys(currentTeams).forEach(function(key){validTeams[key]=currentTeams[key];});
+  if(teams.some(function(t){return !validTeams[normalizeAdminPermissionKey_(t)];}))return {success:false,message:'พบทีมที่ไม่มีอยู่ในข้อมูลปัจจุบัน กรุณาโหลดรายการใหม่'};
+  if(vjs.some(function(v){return !validVjs[normalizeAdminPermissionKey_(v)];}))return {success:false,message:'พบ VJ ที่ไม่มีอยู่ในข้อมูลปัจจุบัน กรุณาโหลดรายการใหม่'};
+  if(vjScoped&&(!vjs.length||!vjs.every(function(v){return teams.some(function(t){return normalizeAdminPermissionKey_(t)===normalizeAdminPermissionKey_(validVjs[normalizeAdminPermissionKey_(v)].team);});})))return {success:false,message:'เมื่อจำกัดรายบุคคล ต้องเลือก VJ อย่างน้อยหนึ่งคนและเลือกทีมของ VJ นั้นด้วย'};
+  var lock=LockService.getScriptLock(); if(!lock.tryLock(5000))return {success:false,message:'มีการบันทึกสิทธิ์พร้อมกัน กรุณาลองใหม่'};
+  try {
+    var sheet=getOrCreateAdminPermissionsSheet_(ss), last=sheet.getLastRow(), old=last>1?sheet.getRange(2,1,last-1,6).getValues():[];
+    var kept=old.filter(function(row){return normalizeAdminPermissionKey_(row[0])!==normalizeAdminPermissionKey_(target);});
+    var stamp=Utilities.formatDate(new Date(),'Asia/Bangkok','yyyy-MM-dd HH:mm:ss'), by=auth.session.userName;
+    if(mode==='CUSTOM') {
+      kept.push([matches[0].name,'MODE','CUSTOM',true,by,stamp]);
+      views.forEach(function(v){kept.push([matches[0].name,'VIEW',v,true,by,stamp]);});
+      // Store explicit allow/deny rules in the existing six-column schema.
+      ACE_ADMIN_SUBVIEW_KEYS_.forEach(function(v){kept.push([matches[0].name,'SUBVIEW',v,subViews.indexOf(v)>=0,by,stamp]);});
+      teams.forEach(function(t){kept.push([matches[0].name,'TEAM',validTeams[normalizeAdminPermissionKey_(t)],true,by,stamp]);});
+      if(vjScoped) {
+        kept.push([matches[0].name,'VJ_SCOPE','ONLY_SELECTED',true,by,stamp]);
+        vjs.forEach(function(v){var selected=validVjs[normalizeAdminPermissionKey_(v)];kept.push([matches[0].name,'VJ',selected.key,true,by,stamp]);});
+      }
+    }
+    if(last>1)sheet.getRange(2,1,last-1,6).clearContent();
+    if(kept.length)sheet.getRange(2,1,kept.length,6).setValues(kept);
+    var permissionCacheKey='ACE_READ_V2_'+ss.getId()+'_admin_permissions_v3_display_'+last+'_6';
+    var permissionChunkKeys=[];
+    for(var cacheChunk=0;cacheChunk<Math.ceil(last/60);cacheChunk++)permissionChunkKeys.push(permissionCacheKey+'_c'+cacheChunk);
+    CacheService.getScriptCache().removeAll([permissionCacheKey].concat(permissionChunkKeys));
+    writeLog_('ADMIN',by,'ADMIN_PERMISSION_UPDATED','ปรับสิทธิ์ Admin '+matches[0].name+' เป็น '+mode+' (เมนู '+views.length+', ทีม '+teams.length+')',ipAddress,deviceInfo);
+    return {success:true,message:'บันทึกสิทธิ์ของ '+matches[0].name+' แล้ว'};
+  } catch(e) { return {success:false,message:'บันทึกสิทธิ์ไม่สำเร็จ'}; }
+  finally { lock.releaseLock(); }
 }
 
 var ACE_PORTAL_CONTENT_KEY_ = 'ACE_PORTAL_LOGIN_CONTENT_V1';
@@ -1027,7 +2527,7 @@ function parseAnnouncementDateTime_(value) {
 
 function createAnnouncement(data, adminName, ipAddress, deviceInfo, sessionToken) {
   try {
-    var auth = requireSession_(sessionToken, 'ADMIN', ipAddress);
+    var auth = requireAdminSubview_(sessionToken, ipAddress, 'annCreate', 'annCreate.create');
     if (!auth.success) return auth;
     adminName = auth.session.userName;
     if (!data || typeof data !== 'object') return { success: false, message: 'ข้อมูลประกาศไม่ถูกต้อง' };
@@ -1275,14 +2775,15 @@ function getAllMonthData_(selectedMonth, sharedContext) {
   }
 
   var kpiMap = getKPIMap_(selectedMonth, ss, sharedContext && sharedContext.kpiValues);
+  var employmentStatusMap = getVJEmploymentStatusMap_(ss);
   var vjSheet = ss.getSheetByName('vj mc all') || ss.getSheetByName('VJ MC ALL') || ss.getSheetByName('vj_mc_all');
   var vjProfileMap = sharedContext && sharedContext.vjProfileMap ? sharedContext.vjProfileMap : {};
 
   if (vjSheet && !(sharedContext && sharedContext.vjProfileMap)) {
-    var vjValues = getCachedSheetValues_(vjSheet, 'vj_roster', 1000, 30);
+    var vjValues = getCachedSheetValues_(vjSheet, 'vj_roster', 14, 30);
     var hRow = vjValues[0] || [];
-    var nameIdx = 0, stageIdx = 1, teamIdx = 2, roleIdx = 3, shiftIdx = 5, tiktokIdx = 7, statusIdx = 8;
-    
+    var nameIdx = 0, stageIdx = 1, teamIdx = 2, roleIdx = 3, shiftIdx = 5, tiktokIdx = 7, statusIdx = 12, employeeIdIdx = 13;
+
     for (var c = 0; c < hRow.length; c++) {
       var hStr = cleanStr_(hRow[c]).toUpperCase();
       if (hStr === 'NAME' || hStr === 'ชื่อ') nameIdx = c;
@@ -1291,24 +2792,34 @@ function getAllMonthData_(selectedMonth, sharedContext) {
       else if (hStr === 'ROLE' || hStr === 'ตำแหน่ง') roleIdx = c;
       else if (hStr === 'SHIFT' || hStr === 'เวลาทำงาน' || c === 8) shiftIdx = c;
       else if (hStr === 'ID TIKTOK' || hStr === 'TIKTOK ID' || hStr === 'TIKTOK') tiktokIdx = c;
-      else if (hStr === 'STATUS' || hStr === 'สถานะ') statusIdx = c;
+      else if (['EMPLOYEEID','EMPID','STAFFID','รหัสพนักงาน','รหัสบุคลากร'].indexOf(hStr.replace(/[\s_-]+/g, '')) !== -1) employeeIdIdx = c;
+      else if (hStr === 'EMPLOYMENTSTATUS' || hStr === 'สถานะการทำงาน') statusIdx = c;
     }
 
+    var stageProfileCounts = Object.create(null);
     for (var i = 1; i < vjValues.length; i++) {
       var stageName = cleanStr_(vjValues[i][stageIdx]);
       if (!stageName) continue;
       var tiktokVal = tiktokIdx !== -1 ? cleanStr_(vjValues[i][tiktokIdx]) : '';
 
-      vjProfileMap[stageName.toLowerCase()] = {
+      var profile = {
         fullName: cleanStr_(vjValues[i][nameIdx]) || stageName,
         stageName: stageName,
         team: cleanStr_(vjValues[i][teamIdx]) || '-',
         role: cleanStr_(vjValues[i][roleIdx]) || '-',
         shift: cleanStr_(vjValues[i][shiftIdx]) || '-',
         status: cleanStr_(vjValues[i][statusIdx]) || 'ทำงานอยู่',
+        employeeId: cleanStr_(vjValues[i][employeeIdIdx]),
         tiktokId: tiktokVal,
         avatarUrl: getProfilePicUrl_(tiktokVal, stageName)
       };
+      var profileKey = normalizeMappingVjOwner_(stageName) + '|' + normalizeMappingVjOwner_(profile.team);
+      vjProfileMap[profileKey] = profile;
+      // Legacy stage-only lookup is retained only while the name is unique.
+      var stageKey = stageName.toLowerCase();
+      stageProfileCounts[stageKey] = (stageProfileCounts[stageKey] || 0) + 1;
+      if (stageProfileCounts[stageKey] === 1) vjProfileMap[stageKey] = profile;
+      else delete vjProfileMap[stageKey];
     }
     if (sharedContext) sharedContext.vjProfileMap = vjProfileMap;
   }
@@ -1316,7 +2827,7 @@ function getAllMonthData_(selectedMonth, sharedContext) {
   var mData = getCachedSheetValues_(monthSheet, 'month_' + selectedMonth, 37, 25);
   var rawList = [];
   var ignoreKeywords = [
-    'total', 'grand total', 'รวม', 'ยอดรวม', 'สรุป', 'สรุปยอด', 
+    'total', 'grand total', 'รวม', 'ยอดรวม', 'สรุป', 'สรุปยอด',
     'stage name', 'ชื่อการแสดง', 'ลำดับ', 'no.', 'no', 'target', 'เป้าหมาย',
     'subtotal', 'รวมทีม', 'team total', 'group member', '团播成员', '月度流水'
   ];
@@ -1332,8 +2843,8 @@ function getAllMonthData_(selectedMonth, sharedContext) {
     var lowerStage = colE_Stage.toLowerCase();
     var lowerColA = colA_Team.toLowerCase();
     var isIgnore = ignoreKeywords.some(function(kw) {
-      return lowerStage === kw || 
-             lowerStage.indexOf('รวม') !== -1 || 
+      return lowerStage === kw ||
+             lowerStage.indexOf('รวม') !== -1 ||
              lowerStage.indexOf('total') !== -1 ||
              lowerColA.indexOf('รวม') !== -1 ||
              lowerColA.indexOf('total') !== -1;
@@ -1347,7 +2858,7 @@ function getAllMonthData_(selectedMonth, sharedContext) {
       var colIndex = day + 5;
       var rawVal = colIndex < row.length ? cleanStr_(row[colIndex]) : '-';
       var dayVal = parseDiamondVal_(rawVal);
-      
+
       dailyEarnings.push(rawVal !== '' ? rawVal : '-');
       dailySum += dayVal;
     }
@@ -1357,13 +2868,15 @@ function getAllMonthData_(selectedMonth, sharedContext) {
       currentDiamond = dailySum;
     }
 
-    var profile = vjProfileMap[lowerStage] || {
+    var monthlyProfileKey = normalizeMappingVjOwner_(colE_Stage) + '|' + normalizeMappingVjOwner_(colA_Team);
+    var profile = vjProfileMap[monthlyProfileKey] || vjProfileMap[lowerStage] || {
       fullName: colE_Stage,
       stageName: colE_Stage,
       team: colA_Team || 'ไม่ระบุทีม',
       role: '-',
       shift: cleanStr_(row[1]) || '-',
       status: 'ทำงานอยู่',
+      employeeId: '',
       tiktokId: '',
       avatarUrl: getProfilePicUrl_('', colE_Stage)
     };
@@ -1375,15 +2888,19 @@ function getAllMonthData_(selectedMonth, sharedContext) {
 
     rawList.push({
       vjName: colE_Stage,
+      employeeId: profile.employeeId || '',
       fullName: profile.fullName,
       team: profile.team || colA_Team || 'ไม่ระบุทีม',
+      role: profile.role || '-',
       shift: profile.shift || cleanStr_(row[1]) || '-',
       targetDiamond: targetDiamond,
       currentDiamond: currentDiamond,
       remainingDiamond: remDiamond,
       progressPercent: progressPercent,
       status: status,
+      employmentStatus: employmentStatusMap[normalizeMappingVjOwner_(colE_Stage)] || profile.status || 'ทำงานอยู่',
       dailyEarnings: dailyEarnings,
+      dailyTotal: dailySum,
       profilePic: profile.avatarUrl,
       tiktokId: profile.tiktokId,
       workDays: cleanStr_(row[2]) || '0',
@@ -1400,13 +2917,218 @@ function getAllMonthData_(selectedMonth, sharedContext) {
   };
 }
 
+// Monthly operational reports read from the explicitly configured source
+// workbook. Existing workbook schemas are read-only; no rows or columns are
+// created or modified by these report endpoints.
+var ACE_OPERATIONAL_REPORT_SOURCE_ID_ = '1V1RN0Vk9j_cSNVjenbidmY22x8V5SyXGSVvylW0yGic';
+
+function getOperationalOpRosterByTeam_(spreadsheet, policy) {
+  var result = Object.create(null);
+  var sheet = spreadsheet.getSheetByName('OP_Team_Config') || spreadsheet.getSheetByName('OP Team Config');
+  if (!sheet || sheet.getLastRow() < 2) return result;
+  var values = getCachedSheetValues_(sheet, 'op_team_config', 6, 60);
+  if (!values || values.length < 2) return result;
+  var headers = (values[0] || []).map(function(value) { return cleanStr_(value).toUpperCase().replace(/[\s_-]+/g, ''); });
+  var index = { team: headers.indexOf('TEAM'), name: headers.indexOf('OPNAME'), isDefault: headers.indexOf('ISDEFAULT'), active: headers.indexOf('ACTIVE') };
+  if (index.team < 0 || index.name < 0 || index.active < 0) return result;
+
+  function isEnabled(value) {
+    var normalized = cleanStr_(value).toLowerCase();
+    return value === true || normalized === 'true' || normalized === '1' || normalized === 'yes' || normalized === 'active' || normalized === 'ใช้งาน';
+  }
+  var candidates = Object.create(null);
+  for (var i = 1; i < values.length; i++) {
+    var row = values[i] || [];
+    var team = cleanStr_(row[index.team]), opName = cleanStr_(row[index.name]);
+    if (!team || !opName || !isEnabled(row[index.active]) || !adminTeamAllowed_(policy, team)) continue;
+    var key = normalizeAdminPermissionKey_(team);
+    if (!candidates[key]) candidates[key] = { team: team, defaults: [], active: [] };
+    var item = { name: opName, isDefault: index.isDefault >= 0 && isEnabled(row[index.isDefault]), rowIndex: i };
+    candidates[key].active.push(item);
+    if (item.isDefault) candidates[key].defaults.push(item);
+  }
+  Object.keys(candidates).forEach(function(key) {
+    var group = candidates[key];
+    // Every Active row is an assigned OP. Is_Default distinguishes the primary
+    // owner; it must not hide additional active OP assignments for that team.
+    var selected = group.active;
+    var uniqueNames = Object.create(null);
+    result[key] = { team: group.team, members: [] };
+    selected.forEach(function(item) {
+      var nameKey = normalizeMappingVjOwner_(item.name);
+      if (!nameKey || uniqueNames[nameKey]) return;
+      uniqueNames[nameKey] = true;
+      result[key].members.push({ stageName: item.name, fullName: item.name, role: item.isDefault ? 'OP ผู้ดูแลหลัก' : 'OP ผู้ดูแลทีม', status: 'Active · OP_Team_Config' });
+    });
+  });
+  return result;
+}
+
+// Read-only monthly live-hour metadata. Results are restricted to the selected
+// month and teams allowed by the current admin policy.
+function getAcebLiveMetadataForMonth_(source, month, policy, currentTeamMap) {
+  var sheet = source && source.getSheetByName('ACEB_Export_Metadata');
+  if (!sheet) return { rows: [], byTeam: Object.create(null) };
+  var values = getCachedSheetValues_(sheet, 'aceb_export_metadata', 11, 45, true);
+  if (!values || values.length < 2) return { rows: [], byTeam: Object.create(null) };
+  var headers = (values[0] || []).map(function(value) { return cleanStr_(value).toLowerCase().replace(/[\s_-]+/g, ''); });
+  var col = { month: headers.indexOf('monthsheet'), day: headers.indexOf('day'), team: headers.indexOf('team'), studios: headers.indexOf('livestudio'), breaks: headers.indexOf('livebreaks'), hours: headers.indexOf('totalhours'), op: headers.indexOf('op'), mc: headers.indexOf('mc'), updated: headers.indexOf('updatedat'), updatedBy: headers.indexOf('updatedby'), account: headers.indexOf('liveaccount') };
+  if (col.month < 0 || col.team < 0 || col.hours < 0) return { rows: [], byTeam: Object.create(null) };
+  var monthKey = cleanStr_(month).trim().toLowerCase().replace(/\s+/g, ' ');
+  var number = function(value) { if (typeof value === 'number') return isFinite(value) ? value : 0; var n = Number(cleanStr_(value).replace(/,/g, '').trim()); return isFinite(n) ? n : 0; };
+  var rows = [], byTeam = Object.create(null);
+  for (var i = 1; i < values.length; i++) {
+    var row = values[i] || [], rowMonth = cleanStr_(row[col.month]);
+    if (!rowMonth || rowMonth.trim().toLowerCase().replace(/\s+/g, ' ') !== monthKey) continue;
+    var team = cleanStr_(row[col.team]);
+    if (!team || !adminTeamAllowed_(policy, team) || !isCurrentTeamName_(team, currentTeamMap)) continue;
+    var item = { month: rowMonth, day: col.day >= 0 ? cleanStr_(row[col.day]) : '', team: team,
+      studios: col.studios >= 0 ? number(row[col.studios]) : 0, breaks: col.breaks >= 0 ? number(row[col.breaks]) : 0,
+      hours: number(row[col.hours]), op: col.op >= 0 ? cleanStr_(row[col.op]) : '', mc: col.mc >= 0 ? cleanStr_(row[col.mc]) : '',
+      updatedAt: col.updated >= 0 ? cleanStr_(row[col.updated]) : '', updatedBy: col.updatedBy >= 0 ? cleanStr_(row[col.updatedBy]) : '',
+      liveAccount: col.account >= 0 ? cleanStr_(row[col.account]) : '' };
+    rows.push(item);
+    var key = normalizeAdminPermissionKey_(team);
+    if (!byTeam[key]) byTeam[key] = { totalHours: 0, entries: 0, studioCount: 0, breakCount: 0, rooms: Object.create(null), accounts: Object.create(null), mcs: Object.create(null), ops: Object.create(null) };
+    var agg = byTeam[key]; agg.totalHours += item.hours; agg.entries++; agg.studioCount += item.studios; agg.breakCount += item.breaks;
+    if (item.studios) agg.rooms[String(item.studios)] = true;
+    if (item.liveAccount) agg.accounts[item.liveAccount] = true;
+    if (item.mc) agg.mcs[item.mc] = true;
+    if (item.op) agg.ops[item.op] = true;
+  }
+  Object.keys(byTeam).forEach(function(key) { var a = byTeam[key]; a.rooms = Object.keys(a.rooms); a.accounts = Object.keys(a.accounts); a.mcs = Object.keys(a.mcs); a.ops = Object.keys(a.ops); a.totalHours = Math.round(a.totalHours * 100) / 100; });
+  return { rows: rows, byTeam: byTeam };
+}
+
+function getAdminOperationalReportData(reportType, selectedMonth, selectedDay, teamFilter, sessionToken, ipAddress) {
+  var viewKeys = { dailyReview: 'dailyReview', opSummary: 'opSummary', kpiReport: 'kpiReport' };
+  var subViewKeys = { dailyReview: 'dailyReview.records', opSummary: 'opSummary.teams', kpiReport: 'kpiReport.summary' };
+  var viewKey = viewKeys[cleanStr_(reportType)];
+  if (!viewKey) return { success: false, message: 'ไม่พบประเภทรายงานที่ต้องการ' };
+  var auth = requireAdminSubview_(sessionToken, ipAddress, viewKey, subViewKeys[reportType]);
+  if (!auth.success) return auth;
+
+  try {
+    var source = SpreadsheetApp.openById(ACE_OPERATIONAL_REPORT_SOURCE_ID_);
+    var months = getAvailableMonths_(source);
+    var month = cleanStr_(selectedMonth);
+    if (months.indexOf(month) < 0) month = months.length ? months[0] : '';
+    if (!month) return { success: true, reportType: reportType, month: '', availableMonths: [], rows: [], teams: [], summary: {}, message: 'ยังไม่มีชีตข้อมูลรายเดือนในแหล่งข้อมูล' };
+
+    var monthly = getAllMonthData_(month, { spreadsheet: source, availableMonths: months });
+    if (!monthly || !monthly.success && !Array.isArray(monthly.list)) return { success: false, message: 'ไม่สามารถอ่านข้อมูลเดือนที่เลือกได้' };
+    var currentTeams = getCurrentTeamNameMap_(source);
+    if (!currentTeams) currentTeams = getCurrentTeamNameMap_();
+    var allowedTeam = cleanStr_(teamFilter);
+    var scoped = (monthly.list || []).filter(function(item) {
+      if (!isCurrentActiveRecord_(item, currentTeams)) return false;
+      if (!adminTeamAllowed_(auth.policy, item.team)) return false;
+      if (!adminVjAllowed_(auth.policy, item.vjName, item.team)) return false;
+      return !allowedTeam || normalizeAdminPermissionKey_(item.team) === normalizeAdminPermissionKey_(allowedTeam);
+    });
+    var day = Math.max(1, Math.min(31, Number(selectedDay) || new Date().getDate()));
+    var dayIndex = day - 1;
+    var teams = Object.create(null);
+    var rows = scoped.map(function(item) {
+      var daily = Array.isArray(item.dailyEarnings) ? item.dailyEarnings : [];
+      var dailyAmount = dayIndex < daily.length ? parseDiamondVal_(daily[dayIndex]) : 0;
+      // getAllMonthData_ already parses each daily cell once. Reuse the cached
+      // aggregate here instead of parsing up to 31 values again per employee.
+      var sum = Number.isFinite(Number(item.dailyTotal)) ? Number(item.dailyTotal) : daily.reduce(function(total, value) { return total + parseDiamondVal_(value); }, 0);
+      var team = cleanStr_(item.team) || 'ไม่ระบุทีม';
+      if (!teams[team]) teams[team] = { team: team, members: 0, resigned: 0, active: 0, vjCount: 0, mcCount: 0, opMembers: [], target: 0, monthly: 0, daily: 0, workDays: 0, leaveDays: 0, reviewCount: 0 };
+      var group = teams[team];
+      var resigned = isResignedVj_(item);
+      var role = cleanStr_(item.role).toLowerCase();
+      group.members++;
+      if (resigned) group.resigned++; else group.active++;
+      if (role.indexOf('mc') >= 0) group.mcCount++; else if (role.indexOf('vj') >= 0) group.vjCount++;
+      group.target += Number(item.targetDiamond) || 0;
+      group.monthly += Number(item.currentDiamond) || 0;
+      group.daily += dailyAmount;
+      group.workDays += Number(item.workDays) || 0;
+      group.leaveDays += Number(item.leaveDays) || 0;
+      if (sum !== Number(item.currentDiamond || 0)) group.reviewCount++;
+      return {
+        vjName: cleanStr_(item.vjName), employeeId: cleanStr_(item.employeeId), fullName: cleanStr_(item.fullName), team: team, profilePic: cleanStr_(item.profilePic),
+        tiktokId: cleanStr_(item.tiktokId), dailyEarnings: daily,
+        role: cleanStr_(item.role) || '-', employmentStatus: cleanStr_(item.employmentStatus) || 'ไม่ระบุ',
+        dailyAmount: dailyAmount, dailyTotal: sum, monthly: Number(item.currentDiamond) || 0,
+        target: Number(item.targetDiamond) || 0,
+        achievement: Number(item.targetDiamond) > 0 ? Math.round((Number(item.currentDiamond) || 0) / Number(item.targetDiamond) * 100) : 0,
+        reconciliation: sum === Number(item.currentDiamond || 0) ? 'ยอดรวมตรงกัน' : 'ควรตรวจสอบ',
+        workDays: Number(item.workDays) || 0, leaveDays: Number(item.leaveDays) || 0
+      };
+    });
+    var opRoster = reportType === 'opSummary' ? getOperationalOpRosterByTeam_(source, auth.policy) : Object.create(null);
+    var liveMetadata = reportType === 'opSummary' ? getAcebLiveMetadataForMonth_(source, month, auth.policy, currentTeams) : { rows: [], byTeam: Object.create(null) };
+    var teamProfileMap = reportType === 'opSummary' ? getTeamProfileMap_(source) : Object.create(null);
+    if (reportType === 'opSummary' && !Object.keys(teamProfileMap).length) teamProfileMap = getTeamProfileMap_();
+    var profileByName = Object.create(null);
+    (monthly.list || []).forEach(function(item) {
+      var profileKey = normalizeMappingVjOwner_(item.vjName || item.stageName);
+      if (profileKey && item.profilePic) profileByName[profileKey] = item.profilePic;
+    });
+    var teamKeyByNormalizedName = Object.create(null);
+    Object.keys(teams).forEach(function(teamKey) {
+      teamKeyByNormalizedName[normalizeAdminPermissionKey_(teams[teamKey].team)] = teamKey;
+    });
+    Object.keys(opRoster).forEach(function(key) {
+      if (!isCurrentTeamName_(opRoster[key].team, currentTeams)) return;
+      if (allowedTeam && normalizeAdminPermissionKey_(opRoster[key].team) !== normalizeAdminPermissionKey_(allowedTeam)) return;
+      var normalizedTeam = normalizeAdminPermissionKey_(opRoster[key].team);
+      var existingTeamKey = teamKeyByNormalizedName[normalizedTeam];
+      var targetTeamKey = existingTeamKey || opRoster[key].team;
+      if (!teams[targetTeamKey]) {
+        teams[targetTeamKey] = { team: opRoster[key].team, members: 0, resigned: 0, active: 0, vjCount: 0, mcCount: 0, opMembers: [], target: 0, monthly: 0, daily: 0, workDays: 0, leaveDays: 0, reviewCount: 0 };
+        teamKeyByNormalizedName[normalizedTeam] = targetTeamKey;
+      }
+      teams[targetTeamKey].opMembers = opRoster[key].members.map(function(member) {
+        var profileKey = normalizeMappingVjOwner_(member.stageName || member.fullName);
+        return { stageName: member.stageName, fullName: member.fullName, role: member.role, status: member.status, profilePic: profileByName[profileKey] || '' };
+      });
+    });
+    Object.keys(teams).forEach(function(teamKey) {
+      var teamItem = teams[teamKey];
+      teamItem.live = liveMetadata.byTeam[normalizeAdminPermissionKey_(teamItem.team)] || { totalHours: 0, entries: 0, studioCount: 0, breakCount: 0, rooms: [], accounts: [], mcs: [], ops: [] };
+      teamItem.profilePic = teamProfileMap[cleanStr_(teamItem.team).toLowerCase().replace(/\s+/g, ' ').trim()] || '';
+    });
+    var teamRows = Object.keys(teams).map(function(key) {
+      var item = teams[key];
+      item.opCount = (item.opMembers || []).length;
+      item.achievement = item.target > 0 ? Math.round(item.monthly / item.target * 100) : 0;
+      return item;
+    }).sort(function(a, b) { return b.monthly - a.monthly; });
+    rows.sort(function(a, b) { return reportType === 'dailyReview' ? b.dailyAmount - a.dailyAmount : b.monthly - a.monthly; });
+    var summary = {
+      teamCount: teamRows.length, memberCount: rows.length,
+      activeCount: rows.length, resignedCount: 0, dailyTotal: 0, monthlyTotal: 0,
+      targetTotal: 0, reviewCount: 0,
+      opCount: teamRows.reduce(function(total, item) { return total + (Number(item.opCount) || 0); }, 0),
+      liveHours: liveMetadata.rows.reduce(function(total, item) { return total + (Number(item.hours) || 0); }, 0),
+      liveRecordCount: liveMetadata.rows.length,
+      sourceNote: 'ยอด KPI จากชีตเดือน · ชั่วโมงไลฟ์จาก ACEB_Export_Metadata · รายชื่อผู้ดูแลจาก OP_Team_Config · อ่านข้อมูลต้นทางเท่านั้น'
+    };
+    rows.forEach(function(item) {
+      summary.dailyTotal += item.dailyAmount;
+      summary.monthlyTotal += item.monthly;
+      summary.targetTotal += item.target;
+      if (item.reconciliation === 'ควรตรวจสอบ') summary.reviewCount++;
+    });
+    return { success: true, reportType: reportType, month: month, day: day, availableMonths: months, rows: rows, teams: teamRows, summary: summary, liveRows: liveMetadata.rows };
+  } catch (err) {
+    Logger.log('Operational report read failed (' + reportType + '): ' + cleanStr_(err && err.message));
+    return { success: false, message: 'โหลดรายงานไม่สำเร็จ กรุณาตรวจสอบสิทธิ์เข้าถึงชีตข้อมูลต้นทาง' };
+  }
+}
+
 // ------------------------------------------
 // 📈 MOM COMPARISON DATA MODULE
 // ------------------------------------------
 
 function getKpiComparisonData(currentMonth, prevMonth, sessionToken, ipAddress) {
   try {
-    var auth = requireSession_(sessionToken, 'ADMIN', ipAddress);
+    var auth = requireAdminView_(sessionToken, ipAddress, 'kpiCompare');
     if (!auth.success) return auth;
     var availableMonths = getAvailableMonths_();
     if (!currentMonth && availableMonths.length > 0) currentMonth = availableMonths[0];
@@ -1426,8 +3148,13 @@ function getKpiComparisonData(currentMonth, prevMonth, sessionToken, ipAddress) 
       return { success: false, message: 'ไม่พบข้อมูลของเดือน ' + currentMonth };
     }
 
-    var currList = currData.list || [];
-    var prevList = (prevData && prevData.list) ? prevData.list : [];
+    var currentTeams = getCurrentTeamNameMap_();
+    var currList = getCurrentActiveMonthList_(currData.list || [], currentTeams);
+    var prevList = getCurrentActiveMonthList_((prevData && prevData.list) ? prevData.list : [], currentTeams);
+    if (auth.policy.custom) {
+      currList=currList.filter(function(v){return adminTeamAllowed_(auth.policy,v.team)&&adminVjAllowed_(auth.policy,v.vjName||v.stageName,v.team);});
+      prevList=prevList.filter(function(v){return adminTeamAllowed_(auth.policy,v.team)&&adminVjAllowed_(auth.policy,v.vjName||v.stageName,v.team);});
+    }
 
     var prevVjMap = {};
     var prevTotalCompanyDiamonds = 0;
@@ -1463,6 +3190,7 @@ function getKpiComparisonData(currentMonth, prevMonth, sessionToken, ipAddress) 
 
       vjComparisonList.push({
         vjName: currVJ.vjName,
+        employeeId: currVJ.employeeId || '',
         fullName: currVJ.fullName,
         team: currVJ.team,
         currTarget: cTarget,
@@ -1546,6 +3274,8 @@ function getAssistantHistoricalData(sessionToken, ipAddress) {
   try {
     var session = auth.session;
     var isAdmin = session.userType === 'ADMIN';
+    var adminAssistantAuth = isAdmin ? requireAdminView_(sessionToken, ipAddress, 'assistantSummary') : null;
+    if (adminAssistantAuth && !adminAssistantAuth.success) return adminAssistantAuth;
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var monthNames = getAvailableMonths_(ss).slice().sort(function(a, b) { return getMonthSheetSortValue_(a) - getMonthSheetSortValue_(b); });
     var kpiSheet = ss.getSheetByName('KPI_Targets') || ss.getSheetByName('kpi_targets') || ss.getSheetByName('KPI Targets');
@@ -1562,8 +3292,10 @@ function getAssistantHistoricalData(sessionToken, ipAddress) {
     monthNames.forEach(function(monthName) {
       var monthData = getAllMonthData_(monthName, sharedContext);
       if (!monthData || !Array.isArray(monthData.list)) { skippedMonths++; return; }
-      var list = monthData.list;
+      var currentTeams = getCurrentTeamNameMap_(ss);
+      var list = getCurrentActiveMonthList_(monthData.list, currentTeams);
       if (isAdmin) {
+        if (adminAssistantAuth.policy.custom) list = list.filter(function(vj){ return adminTeamAllowed_(adminAssistantAuth.policy, vj.team)&&adminVjAllowed_(adminAssistantAuth.policy,vj.vjName||vj.stageName,vj.team); });
         var monthDiamonds = 0, monthTarget = 0, teamTotals = Object.create(null);
         list.forEach(function(vj, index) {
           var key = cleanStr_(vj.vjName).toLowerCase();
@@ -1597,7 +3329,7 @@ function getAssistantHistoricalData(sessionToken, ipAddress) {
         if (ownRow) {
           var ownDiamonds = Number(ownRow.currentDiamond) || 0, ownTarget = Number(ownRow.targetDiamond) || 0;
           totalDiamonds += ownDiamonds; totalTarget += ownTarget;
-          personalMonths.push({ month: monthName, team: ownRow.team || '-', role: ownRow.role || '-', diamonds: ownDiamonds, target: ownTarget, progress: Number(ownRow.progressPercent) || 0, rank: Number(ownRow.rank) || 0, totalVJs: list.length });
+          personalMonths.push({ month: monthName, team: ownRow.team || '-', role: ownRow.role || '-', diamonds: ownDiamonds, target: ownTarget, progress: Number(ownRow.progressPercent) || 0, rank: Number(ownRow.rank) || 0, totalVJs: list.length, dailyEarnings: (ownRow.dailyEarnings || []).map(function(value) { return parseDiamondVal_(value); }) });
         }
       }
     });
@@ -1606,7 +3338,7 @@ function getAssistantHistoricalData(sessionToken, ipAddress) {
       var vjHistory = Object.keys(vjMap).map(function(key) { return vjMap[key]; }).sort(function(a, b) { return b.totalDiamonds - a.totalDiamonds; });
       var teamHistory = Object.keys(teamMap).map(function(key) { return teamMap[key]; }).sort(function(a, b) { return b.totalDiamonds - a.totalDiamonds; });
       var bestMonth = monthSummaries.slice().sort(function(a, b) { return b.totalDiamonds - a.totalDiamonds; })[0] || null;
-      return { success: true, scope: 'ADMIN', monthCount: monthSummaries.length, skippedMonths: skippedMonths, monthly: monthSummaries, vjHistory: vjHistory, teamHistory: teamHistory, lifetime: { totalDiamonds: totalDiamonds, totalTarget: totalTarget, vjCount: vjHistory.length, teamCount: teamHistory.length, averageMonthlyDiamonds: monthSummaries.length ? Math.round(totalDiamonds / monthSummaries.length) : 0, bestMonth: bestMonth ? bestMonth.month : '', bestMonthDiamonds: bestMonth ? bestMonth.totalDiamonds : 0 } };
+      return { success: true, scope: adminAssistantAuth.policy.custom ? 'ADMIN_TEAM_SCOPED' : 'ADMIN', allowedTeams: adminAssistantAuth.policy.custom ? adminAssistantAuth.policy.allowedTeams : [], monthCount: monthSummaries.length, skippedMonths: skippedMonths, monthly: monthSummaries, vjHistory: vjHistory, teamHistory: teamHistory, lifetime: { totalDiamonds: totalDiamonds, totalTarget: totalTarget, vjCount: vjHistory.length, teamCount: teamHistory.length, averageMonthlyDiamonds: monthSummaries.length ? Math.round(totalDiamonds / monthSummaries.length) : 0, bestMonth: bestMonth ? bestMonth.month : '', bestMonthDiamonds: bestMonth ? bestMonth.totalDiamonds : 0 } };
     }
     personalMonths.sort(function(a, b) { return monthNames.indexOf(a.month) - monthNames.indexOf(b.month); });
     var bestPersonalMonth = personalMonths.slice().sort(function(a, b) { return b.diamonds - a.diamonds; })[0] || null;
@@ -1620,7 +3352,7 @@ function getAssistantHistoricalData(sessionToken, ipAddress) {
         personalUserMapping = {
           summary: userMapResult.report || {},
           users: (userMapResult.list || []).map(function(item) {
-            return { tiktokId: item.tiktokId, userName: item.userName, coinsToday: Number(item.coinsToday) || 0, coinsMonth: Number(item.coinsMonth) || 0, totalDays: Number(item.totalDays) || 0, updatedDate: item.updatedDate };
+            return { tiktokId: item.tiktokId, userName: item.userName, assignedVJ: item.assignedVJ, team: item.team, coinsToday: Number(item.coinsToday) || 0, coinsMonth: Number(item.coinsMonth) || 0, totalDays: Number(item.totalDays) || 0, updatedDate: item.updatedDate };
           })
         };
       }
@@ -1649,6 +3381,8 @@ function getAssistantFallbackData(sessionToken, ipAddress, selectedMonth) {
   var auth = requireSession_(sessionToken, null, ipAddress);
   if (!auth.success) return auth;
   try {
+    var adminAssistantAuth = auth.session.userType === 'ADMIN' ? requireAdminView_(sessionToken, ipAddress, 'assistantSummary') : null;
+    if (adminAssistantAuth && !adminAssistantAuth.success) return adminAssistantAuth;
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var months = getAvailableMonths_(ss);
     var month = cleanStr_(selectedMonth);
@@ -1656,8 +3390,10 @@ function getAssistantFallbackData(sessionToken, ipAddress, selectedMonth) {
     var historical = getAssistantHistoricalData(sessionToken, ipAddress);
     if (!historical || !historical.success) return { success: false, message: 'อ่านข้อมูลฐานข้อมูลสำหรับคำตอบสำรองไม่สำเร็จ' };
     var monthData = month ? getAllMonthData_(month) : { list: [] };
-    var list = monthData && Array.isArray(monthData.list) ? monthData.list : [];
+    var currentTeams = getCurrentTeamNameMap_(ss);
+    var list = getCurrentActiveMonthList_(monthData && Array.isArray(monthData.list) ? monthData.list : [], currentTeams);
     if (auth.session.userType === 'ADMIN') {
+      if (adminAssistantAuth.policy.custom) list = list.filter(function(vj){ return adminTeamAllowed_(adminAssistantAuth.policy,vj.team)&&adminVjAllowed_(adminAssistantAuth.policy,vj.vjName||vj.stageName,vj.team); });
       var teamMap = Object.create(null), total = 0, target = 0;
       list.forEach(function(vj) {
         var name = cleanStr_(vj.team) || 'ไม่ระบุทีม';
@@ -1712,6 +3448,215 @@ function removeAssistantGeminiApiKey(sessionToken, ipAddress) {
   PropertiesService.getScriptProperties().deleteProperty(ACE_ASSISTANT_GEMINI_KEY_);
   writeLog_('ADMIN', auth.session.userName, 'ASSISTANT_AI_DISABLED', 'ปิดการเชื่อมต่อ Gemini ของผู้ช่วย', ipAddress, '-');
   return { success: true, configured: false, message: 'ปิดการเชื่อมต่อ Gemini แล้ว' };
+}
+
+/** Read only the existing VJ roster. TikTok handles are taken from column H;
+ * the source sheet/schema is never modified by this integration. */
+function getTikTokVjDirectory(sessionToken, ipAddress, searchText, teamFilter, roleFilter, statusFilter) {
+  var auth = requireAdminSubview_(sessionToken, ipAddress, 'tiktokLive', 'tiktokLive.report');
+  if (!auth.success) return { success: false, message: auth.message || 'ไม่มีสิทธิ์เข้าถึง', rows: [] };
+  try {
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var sheet = ss.getSheetByName('vj mc all') || ss.getSheetByName('VJ MC ALL') || ss.getSheetByName('vj_mc_all');
+    if (!sheet || sheet.getLastRow() < 2) return { success: true, rows: [], total: 0, teams: [], roles: [] };
+    var values = getCachedSheetValues_(sheet, 'vj_roster', 14, 30, true);
+    var head = values[0] || [], idx = { name: 0, stage: 1, team: 2, role: 3, handle: 7, status: 12, employeeId: 13 };
+    head.forEach(function(cell, i) {
+      var h = cleanStr_(cell).toUpperCase().replace(/[\s_-]+/g, '');
+      if (h === 'NAME' || h === 'ชื่อ') idx.name = i;
+      else if (h === 'STAGENAME' || h === 'STGENAME' || h === 'ชื่อการแสดง') idx.stage = i;
+      else if (h === 'TEAM' || h === 'ทีม') idx.team = i;
+      else if (h === 'ROLE' || h === 'ตำแหน่ง') idx.role = i;
+      else if (h === 'TIKTOKID' || h === 'IDTIKTOK' || h === 'TIKTOK') idx.handle = i;
+      else if (['EMPLOYEEID','EMPID','STAFFID','รหัสพนักงาน','รหัสบุคลากร'].indexOf(h) !== -1) idx.employeeId = i;
+      else if (h === 'EMPLOYMENTSTATUS' || h === 'สถานะการทำงาน') idx.status = i;
+    });
+    var teams = Object.create(null), roles = Object.create(null), all = [], seen = Object.create(null);
+    for (var r = 1; r < values.length; r++) {
+      var row = values[r] || [], stage = cleanStr_(row[idx.stage]), handle = cleanStr_(row[idx.handle]).replace(/^@/, '').toLowerCase();
+      if (!stage || !handle || !/^[a-z0-9._]{2,24}$/.test(handle)) continue;
+      var item = { stageName: stage, employeeId: cleanStr_(row[idx.employeeId]), fullName: cleanStr_(row[idx.name]), team: cleanStr_(row[idx.team]) || '-', role: cleanStr_(row[idx.role]) || '-', status: cleanStr_(row[idx.status]) || 'ไม่ระบุสถานะ', uniqueId: handle, avatarUrl: getProfilePicUrl_(handle, stage) };
+      var identity = stage.toLowerCase() + '|' + item.employeeId.toLowerCase();
+      if (seen[identity]) continue;
+      seen[identity] = true; teams[item.team] = true; roles[item.role] = true; all.push(item);
+    }
+    if (auth.policy && auth.policy.custom && auth.policy.allowedTeams && auth.policy.allowedTeams.length) {
+      var allowedTeams = Object.create(null); auth.policy.allowedTeams.forEach(function(t){ allowedTeams[normalizeAdminPermissionKey_(t)] = true; });
+      all = all.filter(function(item){ return !!allowedTeams[normalizeAdminPermissionKey_(item.team)]; });
+    }
+    if (auth.policy && auth.policy.custom && auth.policy.vjScoped) {
+      all = all.filter(function(item){ return adminVjAllowed_(auth.policy, item.stageName, item.team); });
+    }
+    var q = cleanStr_(searchText).toLowerCase(), team = cleanStr_(teamFilter), role = cleanStr_(roleFilter), status = cleanStr_(statusFilter);
+    all = all.filter(function(item){
+      if (q && [item.stageName,item.employeeId,item.fullName,item.uniqueId,item.team,item.role].join(' ').toLowerCase().indexOf(q) < 0) return false;
+      if (team && team !== 'all' && item.team !== team) return false;
+      if (role && role !== 'all' && item.role !== role) return false;
+      if (status && status !== 'all' && (status === 'active' ? /ลาออก|resign|inactive|ออกแล้ว/i.test(item.status) : !/ลาออก|resign|inactive|ออกแล้ว/i.test(item.status))) return false;
+      return true;
+    });
+    all.sort(function(a,b){return a.team.localeCompare(b.team)||a.stageName.localeCompare(b.stageName);});
+    return { success: true, rows: all, total: all.length,
+      teams: Object.keys(teams).sort(), roles: Object.keys(roles).sort(), source: 'vj mc all · Stage Name + Employee ID column N + TikTok ID column H' };
+  } catch (error) {
+    return { success: false, message: 'อ่านรายชื่อ VJ จากชีตไม่สำเร็จ กรุณาตรวจชื่อชีตและสิทธิ์ของ Apps Script', rows: [] };
+  }
+}
+
+function getTikTokVjProfileDetail(uniqueId, team, role, sessionToken, ipAddress, employeeId) {
+  var auth = requireAdminSubview_(sessionToken, ipAddress, 'tiktokLive', 'tiktokLive.report');
+  if (!auth.success) return { success: false, message: auth.message || 'ไม่มีสิทธิ์เข้าถึง' };
+  var handle = cleanStr_(uniqueId).replace(/^@/, '').toLowerCase();
+  if (!/^[a-z0-9._]{2,24}$/.test(handle)) return { success: false, message: 'TikTok ID ไม่ถูกต้อง' };
+  var directory = getTikTokVjDirectory(sessionToken, ipAddress, '', cleanStr_(team) || 'all', cleanStr_(role) || 'all', 'all');
+  var requestedEmployeeId = cleanStr_(employeeId).toLowerCase();
+  var identity = directory.success && directory.rows.find(function(row) {
+    return row.uniqueId === handle && row.team === (cleanStr_(team) || '-') && row.role === (cleanStr_(role) || '-') &&
+      (!requestedEmployeeId || cleanStr_(row.employeeId).toLowerCase() === requestedEmployeeId);
+  });
+  if (!identity) return { success: false, message: 'บัญชีนี้อยู่นอกขอบเขตสิทธิ์ที่กำหนด' };
+  writeLog_('ADMIN', auth.session.userName, 'TIKTOK_VJ_LIVE_CHECK', 'ตรวจข้อมูลโปรไฟล์และสถานะ LIVE @' + handle + ' · ' + cleanStr_(team), ipAddress, '-');
+  var live = getTikTokLiveSnapshot_(handle);
+  return { success: true, profile: { uniqueId: handle, nickname: identity.stageName, avatarUrl: identity.avatarUrl || getProfilePicUrl_(handle, identity.stageName), bio: '', followerCount: null, followingCount: null, likesCount: null, videoCount: null }, live: live, identity: identity };
+}
+
+/** Scan a small authorized slice of the existing VJ/MC roster.
+ * Uses the same LIVE endpoint as the supplied status project, without reading
+ * Team Data or changing any sheet. Unknown responses remain unknown. */
+function scanTikTokLiveBatch(offset, sessionToken, ipAddress) {
+  var auth = requireAdminSubview_(sessionToken, ipAddress, 'tiktokLive', 'tiktokLive.report');
+  if (!auth.success) return { success: false, message: auth.message || 'ไม่มีสิทธิ์เข้าถึง', rows: [] };
+  var directory = getTikTokVjDirectory(sessionToken, ipAddress, '', 'all', 'all', 'all');
+  if (!directory.success) return directory;
+  var rows = directory.rows || [], start = Math.max(0, Number(offset) || 0);
+  if (!rows.length) return { success: true, rows: [], nextOffset: 0, total: 0, scanned: 0 };
+  if (start >= rows.length) start = 0;
+  var selected = rows.slice(start, Math.min(start + 8, rows.length));
+  var result = selected.map(function(item) {
+    return { uniqueId: item.uniqueId, team: item.team, role: item.role,
+      live: getTikTokLiveSnapshot_(item.uniqueId) };
+  });
+  var next = start + selected.length;
+  writeLog_('ADMIN', auth.session.userName, 'TIKTOK_LIVE_BATCH_SCAN', 'ตรวจสถานะ LIVE ' + selected.length + ' บัญชี', ipAddress, '-');
+  return { success: true, rows: result, scanned: selected.length, total: rows.length, nextOffset: next >= rows.length ? 0 : next };
+}
+
+/**
+ * Best-effort LIVE snapshot using the endpoint present in the user's supplied
+ * status dashboard. This is an undocumented TikTok web endpoint, not an
+ * official/guaranteed API. Only call it after authorization and roster-scope
+ * validation in getTikTokVjProfileDetail. Failures are UNKNOWN, never OFFLINE.
+ */
+function getTikTokLiveSnapshot_(handle) {
+  var checkedAt = Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss');
+  var cleanHandle = cleanStr_(handle).replace(/^@/, '').toLowerCase();
+  var unavailable = function(message) { return { available: false, isLive: null, roomId: '', currentViewers: null, totalViewers: null, durationMinutes: null, checkedAt: checkedAt, message: message }; };
+  if (!/^[a-z0-9._]{2,24}$/.test(cleanHandle)) return unavailable('TikTok ID ไม่ถูกต้อง');
+  var cache = CacheService.getScriptCache(), cacheKey = 'ACE_TT_LIVE_' + cleanHandle;
+  try {
+    var cached = cache.get(cacheKey);
+    if (cached) {
+      var parsedCache = JSON.parse(cached);
+      return parsedCache;
+    }
+  } catch (cacheReadError) { /* Ignore malformed cache and make a fresh request. */ }
+  try {
+    var endpoint = 'https://www.tiktok.com/api-live/user/room?aid=1988&sourceType=54&uniqueId=' + encodeURIComponent(cleanHandle);
+    var response = UrlFetchApp.fetch(endpoint, {
+      method: 'get', muteHttpExceptions: true, followRedirects: true,
+      headers: {
+        'Accept': 'application/json, text/plain, */*',
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36'
+      }
+    });
+    var httpCode = response.getResponseCode();
+    if (httpCode < 200 || httpCode >= 300) return unavailable('TikTok ตอบกลับ HTTP ' + httpCode + ' · สถานะนี้ยังยืนยันไม่ได้');
+    var body = response.getContentText();
+    if (!body || body.length > 1000000) return unavailable('TikTok ส่งข้อมูลว่างหรือมีขนาดเกินกำหนด');
+    var json = JSON.parse(body), data = json && json.data;
+    if (!data || typeof data !== 'object') return unavailable('รูปแบบข้อมูล LIVE จาก TikTok เปลี่ยนแปลงหรือไม่ครบ');
+    var room = data.liveRoom || data.live_room || {};
+    var user = data.user || {};
+    var rawStatus = room.status != null ? room.status : (user.status != null ? user.status : data.status);
+    var roomId = room.roomId || room.roomIdStr || room.streamId || data.roomId || data.room_id || '';
+    var statusRecognized = rawStatus != null || !!(data.liveRoom || data.live_room);
+    if (!statusRecognized) return unavailable('ข้อมูลจาก TikTok ไม่มีฟิลด์สถานะ LIVE ที่ใช้ยืนยันได้');
+    var isLive = (String(rawStatus) === '2') && !!roomId && String(roomId) !== '0';
+    var startTime = Number(room.createTime || room.startTime || data.startTime || data.createTime || 0);
+    var durationMinutes = null;
+    if (isLive && isFinite(startTime) && startTime > 0) {
+      var startMs = startTime < 1000000000000 ? startTime * 1000 : startTime;
+      var elapsed = Math.floor((Date.now() - startMs) / 60000);
+      if (elapsed >= 0 && elapsed <= 7 * 24 * 60) durationMinutes = elapsed;
+    }
+    var currentViewers = Number(room.userCount || room.viewerCount || data.userCount || data.viewerCount || 0);
+    var totalViewers = Number(room.totalUser || room.totalUserCount || data.totalUser || currentViewers);
+    var result = {
+      available: true, isLive: isLive, roomId: isLive ? String(roomId) : '',
+      currentViewers: isFinite(currentViewers) && currentViewers >= 0 ? currentViewers : 0,
+      totalViewers: isFinite(totalViewers) && totalViewers >= 0 ? totalViewers : 0,
+      durationMinutes: durationMinutes, checkedAt: checkedAt,
+      message: isLive ? 'ตรวจพบ LIVE จาก TikTok ณ เวลาที่ตรวจ' : 'ไม่พบห้อง LIVE ที่กำลังถ่ายทอด ณ เวลาที่ตรวจ'
+    };
+    try { cache.put(cacheKey, JSON.stringify(result), 55); } catch (cacheWriteError) { /* Cache is optional. */ }
+    return result;
+  } catch (error) {
+    return unavailable('เชื่อมต่อหรือตีความข้อมูล LIVE จาก TikTok ไม่สำเร็จ');
+  }
+}
+
+/** Run once manually in Apps Script to delete legacy EulerStream secrets. */
+function removeLegacyEulerStreamCredentials() {
+  var props = PropertiesService.getScriptProperties();
+  props.deleteProperty('ACE_EULERSTREAM_API_KEY');
+  props.deleteProperty('ACE_EULERSTREAM_ACCOUNT_ID');
+  return 'ลบข้อมูลเชื่อมต่อเดิมแล้ว';
+}
+/**
+ * Read public TikTok clip metadata through TikTok's official, no-key oEmbed
+ * endpoint. This intentionally accepts canonical video URLs only (no short
+ * links or arbitrary hosts) and does not download or transcribe the video.
+ */
+function getTikTokClipPreview(videoUrl, sessionToken, ipAddress) {
+  var auth = requireAdminSubview_(sessionToken, ipAddress, 'tiktokLive', 'tiktokLive.report');
+  if (!auth.success) return { success: false, message: auth.message || 'ไม่มีสิทธิ์เข้าถึง' };
+  var input = cleanStr_(videoUrl).slice(0, 2048);
+  var match = input.match(/^https:\/\/(?:www\.)?tiktok\.com\/@([A-Za-z0-9._]{2,24})\/video\/(\d{10,24})(?:[/?#].*)?$/i);
+  if (!match) return { success: false, message: 'รองรับลิงก์คลิปแบบ https://www.tiktok.com/@ชื่อบัญชี/video/รหัสคลิป เท่านั้น' };
+  var handle = match[1], videoId = match[2];
+  var cache = CacheService.getScriptCache(), key = 'TT_OEMBED_' + videoId, cached = cache.get(key);
+  try {
+    var metadata;
+    if (cached) metadata = JSON.parse(cached);
+    else {
+      var canonicalUrl = 'https://www.tiktok.com/@' + handle + '/video/' + videoId;
+      var endpoint = 'https://www.tiktok.com/oembed?url=' + encodeURIComponent(canonicalUrl);
+      var response = UrlFetchApp.fetch(endpoint, { method: 'get', muteHttpExceptions: true, followRedirects: true,
+        headers: { 'Accept': 'application/json' } });
+      var code = response.getResponseCode();
+      if (code < 200 || code >= 300) return { success: false, message: code === 429 ? 'TikTok จำกัดการเรียกชั่วคราว กรุณาลองใหม่ภายหลัง' : 'TikTok ยังไม่ส่งข้อมูลคลิปกลับมา (HTTP ' + code + ')' };
+      var body = JSON.parse(response.getContentText());
+      var title = cleanStr_(body.title || '').slice(0, 500);
+      var author = cleanStr_(body.author_name || handle).slice(0, 120);
+      var thumbnail = cleanStr_(body.thumbnail_url || '');
+      if (thumbnail && !/^https:\/\/(?:[^/]+\.)?tiktokcdn\.com\//i.test(thumbnail)) thumbnail = '';
+      metadata = { videoId: videoId, handle: handle, title: title, authorName: author, thumbnailUrl: thumbnail,
+        videoUrl: canonicalUrl, provider: cleanStr_(body.provider_name || 'TikTok') };
+      cache.put(key, JSON.stringify(metadata), 1800);
+    }
+    var tags = (metadata.title.match(/#[\p{L}\p{N}_]+/gu) || []).slice(0, 20);
+    var caption = metadata.title.replace(/#[\p{L}\p{N}_]+/gu, ' ').replace(/\s+/g, ' ').trim();
+    var signals = [];
+    if (/dance|เต้น|cover|choreo|choreography/i.test(caption)) signals.push('คำบรรยายสื่อถึงการเต้น/ท่าเต้น');
+    if (/live|ไลฟ์|stream/i.test(caption)) signals.push('คำบรรยายกล่าวถึง LIVE');
+    if (tags.length) signals.push('พบแฮชแท็ก ' + tags.length + ' รายการ');
+    if (!signals.length) signals.push('ข้อมูลคำบรรยายมีจำกัด จึงยังสรุปแนวคลิปได้ไม่มาก');
+    writeLog_(auth.session.userType || 'ADMIN', auth.session.userName, 'TIKTOK_CLIP_PREVIEW', 'เปิดตัวอย่างคลิป TikTok ' + videoId, ipAddress, '-');
+    return { success: true, clip: metadata, analysis: { caption: caption, hashtags: tags, signals: signals,
+      note: 'สรุปจากชื่อคลิปและแฮชแท็กที่ TikTok เปิดผ่าน oEmbed เท่านั้น ไม่ได้วิเคราะห์ภาพ เสียง หรือเนื้อหาทั้งคลิป' } };
+  } catch (error) {
+    return { success: false, message: 'อ่านข้อมูลคลิปจาก TikTok ไม่สำเร็จ คลิปอาจเป็นส่วนตัว ถูกลบ หรือ TikTok จำกัดคำขอ' };
+  }
 }
 
 function containsAssistantSensitiveInput_(value) {
@@ -1923,7 +3868,7 @@ function recordAssistantFeedback(sessionToken, ipAddress, category, rating) {
 
 /** Admin-only usage statistics. This endpoint returns aggregates, not question text. */
 function getAssistantUsageStats(sessionToken, ipAddress) {
-  var auth = requireSession_(sessionToken, 'ADMIN', ipAddress);
+  var auth = requireAdminView_(sessionToken, ipAddress, 'assistantSummary');
   if (!auth.success) return auth;
   try {
     var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ACE_ASSISTANT_USAGE_SHEET_);
@@ -2040,10 +3985,10 @@ function getVJShiftMap_(selectedMonth, attendanceSpreadsheet) {
   var map = {};
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
-    
+
     var vjSheet = ss.getSheetByName('vj mc all') || ss.getSheetByName('VJ MC ALL') || ss.getSheetByName('vj_mc_all');
     if (vjSheet) {
-      var vValues = getCachedSheetValues_(vjSheet, 'vj_roster', 1000, 30);
+      var vValues = getCachedSheetValues_(vjSheet, 'vj_roster', 13, 30);
       var hRow = vValues[0] || [];
       var stageIdx = 1, teamIdx = 2, shiftIdx = 8;
       for (var c = 0; c < hRow.length; c++) {
@@ -2202,6 +4147,12 @@ function getAttendanceRecords_(selectedMonth, targetVJName) {
         var dateCol = sourceCol(['DATE','WORKDATE']);
         var inCol = sourceCol(['TIMEIN','CLOCKIN','CHECKIN']);
         var outCol = sourceCol(['TIMEOUT','CLOCKOUT','CHECKOUT']);
+        var hoursCol = sourceCol(['WORKHOURS','HOURS','DURATION']);
+        var statusCol = sourceCol(['STATUS','ATTENDANCESTATUS']);
+        var ipCol = sourceCol(['IPADDRESS','IP']);
+        var importedByCol = sourceCol(['IMPORTEDBY','CREATEDBY']);
+        var importedAtCol = sourceCol(['IMPORTEDAT','CREATEDAT']);
+        var deptCol = sourceCol(['DEPT','DEPARTMENT','TEAM']);
         if (nameCol < 0 || dateCol < 0 || inCol < 0 || outCol < 0) throw new Error('หัวคอลัมน์ Attendance_Logs ต้องมี Name, Date, TimeIn และ TimeOut');
 
         for (var i = 1; i < sourceData.length; i++) {
@@ -2217,18 +4168,23 @@ function getAttendanceRecords_(selectedMonth, targetVJName) {
           var clockIn = formatAttendanceTime_(row[inCol]);
           var clockOut = formatAttendanceTime_(row[outCol]);
           var metrics = calculateAttendanceMetrics_(clockIn, clockOut, mapped.shift);
+          var sourceHours = hoursCol >= 0 && row[hoursCol] !== '' && row[hoursCol] !== null ? Number(row[hoursCol]) : NaN;
+          var sourceStatus = statusCol >= 0 ? cleanStr_(row[statusCol]) : '';
           var key = dateVal + '|' + lowerName;
           recordsByKey[key] = {
             id: idCol >= 0 ? cleanStr_(row[idCol]) : 'SOURCE_' + (i + 1), rowIndex: i + 1,
-            date: dateVal, monthYear: monthYear, vjName: vjName, team: mapped.team || '-',
+            date: dateVal, monthYear: monthYear, vjName: vjName, team: mapped.team && mapped.team !== '-' ? mapped.team : (deptCol >= 0 ? cleanStr_(row[deptCol]) : '-') || '-',
             scheduledShift: mapped.shift || '-', clockIn: clockIn, clockOut: metrics.clockOutFixed || clockOut,
-            workHours: metrics.workHours, lateMinutes: metrics.lateMinutes, status: metrics.status,
-            source: 'Attendance_Logs', createdBy: '-', createdAt: '-'
+            workHours: isFinite(sourceHours) ? sourceHours : metrics.workHours,
+            lateMinutes: metrics.lateMinutes, status: sourceStatus || metrics.status,
+            source: 'Attendance_Logs', sourceIp: ipCol >= 0 ? cleanStr_(row[ipCol]) : '',
+            createdBy: importedByCol >= 0 ? cleanStr_(row[importedByCol]) : '-',
+            createdAt: importedAtCol >= 0 ? cleanStr_(row[importedAtCol]) : '-'
           };
         }
       }
     } catch (sourceErr) {
-      sourceWarning = 'อ่านข้อมูลจาก Attendance_Logs ไม่สำเร็จ: ' + sourceErr.toString() + ' โปรดตรวจสิทธิ์บัญชีเจ้าของ Web App ในไฟล์ Attendance_System_Database';
+      sourceWarning = 'อ่านข้อมูลจาก Attendance_Logs ใน Spreadsheet ที่เชื่อมต่อไม่สำเร็จ: ' + sourceErr.toString() + ' โปรดตรวจสิทธิ์บัญชีเจ้าของ Web App สำหรับ Spreadsheet ID ' + ATTENDANCE_SOURCE_SPREADSHEET_ID;
       Logger.log(sourceWarning);
     }
 
@@ -2275,7 +4231,7 @@ function getAttendanceRecords_(selectedMonth, targetVJName) {
 
 function uploadBulkAttendance(recordsArray, adminName, selectedMonth, ipAddress, deviceInfo, sessionToken) {
   try {
-    var auth = requireSession_(sessionToken, 'ADMIN', ipAddress);
+    var auth = requireAdminSubview_(sessionToken, ipAddress, 'attendance', 'attendance.manage');
     if (!auth.success) return auth;
     adminName = auth.session.userName;
     if (!Array.isArray(recordsArray) || recordsArray.length === 0 || recordsArray.length > 1000) {
@@ -2284,17 +4240,19 @@ function uploadBulkAttendance(recordsArray, adminName, selectedMonth, ipAddress,
 
     var sheet = getOrCreateAttendanceSheet_();
     var shiftMap = getVJShiftMap_(selectedMonth);
+    if (auth.policy.custom && recordsArray.some(function(record){var info=shiftMap[cleanStr_(record&&record.vjName).toLowerCase()]||{};return !adminTeamAllowed_(auth.policy,info.team)||!adminVjAllowed_(auth.policy,record&&record.vjName,info.team);})) return {success:false,message:'ข้อมูลมี VJ ที่บัญชีนี้ไม่มีสิทธิ์จัดการ'};
     var nowStr = Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss');
     var createdBy = adminName || 'Admin';
 
-    var data = sheet.getDataRange().getValues();
+    var lastExistingRow = sheet.getLastRow();
+    var data = lastExistingRow > 1 ? sheet.getRange(2, 1, lastExistingRow - 1, 4).getValues() : [];
     var lookupMap = {};
-    for (var i = 1; i < data.length; i++) {
+    for (var i = 0; i < data.length; i++) {
       var rDate = formatDateStandard_(data[i][1]);
       var rVJ = cleanStr_(data[i][3]).toLowerCase();
       if (rDate && rVJ) {
         lookupMap[rDate + '_' + rVJ] = {
-          rowIndex: i + 1,
+          rowIndex: i + 2,
           id: data[i][0]
         };
       }
@@ -2327,19 +4285,29 @@ function uploadBulkAttendance(recordsArray, adminName, selectedMonth, ipAddress,
       if (lookupMap[key]) {
         var rowIdx = lookupMap[key].rowIndex;
         var existingId = lookupMap[key].id || ('ATT_' + new Date().getTime());
-        sheet.getRange(rowIdx, 1, 1, 14).setValues([[
+        lookupMap[key].updates = [
           existingId, dateVal, monthYear, vjName, team, shift, clockIn, finalClockOut, workHrs, lateMins, status, source, createdBy, nowStr
-        ]]);
+        ];
       } else {
         var newId = 'ATT_' + new Date().getTime() + '_' + Math.floor(Math.random() * 1000);
-        sheet.appendRow([
+        var newRow = [
           newId, dateVal, monthYear, vjName, team, shift, clockIn, finalClockOut, workHrs, lateMins, status, source, createdBy, nowStr
-        ]);
-        lookupMap[key] = { rowIndex: sheet.getLastRow(), id: newId };
+        ];
+        lookupMap[key] = { rowIndex: -1, id: newId, updates: newRow };
       }
       count++;
     });
 
+    var updatesByRow = Object.keys(lookupMap).map(function(key){ return lookupMap[key]; }).filter(function(item){return item.rowIndex > 1 && item.updates;}).sort(function(a,b){return a.rowIndex-b.rowIndex;});
+    var start = 0;
+    while (start < updatesByRow.length) {
+      var end = start + 1;
+      while (end < updatesByRow.length && updatesByRow[end].rowIndex === updatesByRow[end - 1].rowIndex + 1) end++;
+      sheet.getRange(updatesByRow[start].rowIndex, 1, end - start, 14).setValues(updatesByRow.slice(start, end).map(function(item){return item.updates;}));
+      start = end;
+    }
+    var newRows = Object.keys(lookupMap).map(function(key){return lookupMap[key];}).filter(function(item){return item.rowIndex === -1 && item.updates;}).map(function(item){return item.updates;});
+    if (newRows.length) sheet.getRange(sheet.getLastRow() + 1, 1, newRows.length, 14).setValues(newRows);
     writeLog_('ADMIN', adminName, 'IMPORT_ATTENDANCE_EXCEL', 'อัปโหลดเวลาเข้างานประจำเดือน ' + selectedMonth + ' จำนวน ' + count + ' รายการ', ipAddress, deviceInfo);
     return { success: true, count: count, message: 'นำเข้าข้อมูลและอัปเดตเรียบร้อยแล้ว ' + count + ' รายการ' };
   } catch (err) {
@@ -2349,7 +4317,7 @@ function uploadBulkAttendance(recordsArray, adminName, selectedMonth, ipAddress,
 
 function saveSingleAttendanceRecord(recordData, adminName, selectedMonth, ipAddress, deviceInfo, sessionToken) {
   try {
-    var auth = requireSession_(sessionToken, 'ADMIN', ipAddress);
+    var auth = requireAdminSubview_(sessionToken, ipAddress, 'attendance', 'attendance.manage');
     if (!auth.success) return auth;
     adminName = auth.session.userName;
     if (!recordData || typeof recordData !== 'object') return { success: false, message: 'ข้อมูลเวลาเข้าออกไม่ถูกต้อง' };
@@ -2361,12 +4329,13 @@ function saveSingleAttendanceRecord(recordData, adminName, selectedMonth, ipAddr
     if (!dateVal || !vjName || vjName.length > 100) return { success: false, message: 'โปรดระบุวันที่และชื่อ VJ ให้ถูกต้อง' };
     var lowerVJ = vjName.toLowerCase();
     var mappedInfo = shiftMap[lowerVJ] || { team: 'ไม่ระบุทีม', shift: 'ไม่ระบุกะ' };
+    if (!adminTeamAllowed_(auth.policy,mappedInfo.team)||!adminVjAllowed_(auth.policy,vjName,mappedInfo.team)) return {success:false,message:'บัญชีนี้ไม่มีสิทธิ์จัดการข้อมูลของ VJ คนนี้'};
 
     var team = recordData.team || mappedInfo.team;
     var shift = recordData.shift || mappedInfo.shift;
     var clockIn = cleanStr_(recordData.checkIn || recordData.clockIn);
     var clockOut = cleanStr_(recordData.checkOut || recordData.clockOut);
-    
+
     var metrics = calculateAttendanceMetrics_(clockIn, clockOut, shift);
     var status = recordData.status || metrics.status;
     var lateMins = metrics.lateMinutes;
@@ -2378,20 +4347,21 @@ function saveSingleAttendanceRecord(recordData, adminName, selectedMonth, ipAddr
     var createdBy = adminName || 'Admin';
     var source = recordData.source || 'Manual';
 
-    var data = sheet.getDataRange().getValues();
+    var lastRow = sheet.getLastRow();
+    var data = lastRow > 1 ? sheet.getRange(2, 2, lastRow - 1, 3).getValues() : [];
     var targetRowIndex = -1;
 
-    for (var i = 1; i < data.length; i++) {
-      var rDate = formatDateStandard_(data[i][1]);
-      var rVJ = cleanStr_(data[i][3]).toLowerCase();
+    for (var i = 0; i < data.length; i++) {
+      var rDate = formatDateStandard_(data[i][0]);
+      var rVJ = cleanStr_(data[i][2]).toLowerCase();
       if (rDate === dateVal && rVJ === lowerVJ) {
-        targetRowIndex = i + 1;
+        targetRowIndex = i + 2;
         break;
       }
     }
 
     if (targetRowIndex > 1) {
-      var existingId = data[targetRowIndex - 1][0] || ('ATT_' + new Date().getTime());
+      var existingId = sheet.getRange(targetRowIndex, 1).getValue() || ('ATT_' + new Date().getTime());
       sheet.getRange(targetRowIndex, 1, 1, 14).setValues([[
         existingId, dateVal, monthYear, vjName, team, shift, clockIn, finalClockOut, workHrs, lateMins, status, source, createdBy, nowStr
       ]]);
@@ -2414,29 +4384,32 @@ function saveSingleAttendanceRecord(recordData, adminName, selectedMonth, ipAddr
 // 🔓 Authentication & Data Return
 // ------------------------------------------
 
-function verifyAndGetPersonalData(vjStageName, inputPassword, selectedMonth, ipAddress, deviceInfo, sessionToken) {
+function verifyAndGetPersonalData(vjStageName, inputPassword, selectedMonth, ipAddress, deviceInfo, sessionToken, deviceType, employeeId) {
   try {
     var isNewLogin = !sessionToken;
     var session = null;
     var targetName = cleanStr_(vjStageName).toLowerCase();
+    var targetEmployeeId = cleanStr_(employeeId);
     if (isNewLogin) {
       if (!targetName || isLoginRateLimited_('VJ', targetName)) return { success: false, message: 'เข้าสู่ระบบไม่สำเร็จ กรุณารอสักครู่แล้วลองใหม่' };
       var permCheck = checkAccessPermission_(vjStageName, ipAddress);
-      if (!permCheck.allowed) return { success: false, message: '⛔ ' + permCheck.reason };
+      if (!permCheck.allowed) return { success: false, code: 'LOCKED', message: '⛔ ' + permCheck.reason };
     } else {
-      var auth = requireSession_(sessionToken, 'VJ', ipAddress);
+      var auth = requireSession_(sessionToken, 'VJ', ipAddress, deviceType);
       if (!auth.success) return auth;
       session = auth.session;
       vjStageName = session.userName;
       targetName = cleanStr_(vjStageName).toLowerCase();
+      targetEmployeeId = cleanStr_(session.employeeId);
     }
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var vjSheet = ss.getSheetByName('vj mc all') || ss.getSheetByName('VJ MC ALL') || ss.getSheetByName('vj_mc_all');
     var targetPass = cleanStr_(inputPassword);
     if (!vjSheet) return { success: false, message: 'ไม่พบข้อมูลบัญชีผู้ใช้' };
-    var vjValues = vjSheet.getDataRange().getValues();
+    var vjLastRow = vjSheet.getLastRow();
+    var vjValues = vjLastRow ? vjSheet.getRange(1, 1, vjLastRow, Math.min(14, Math.max(13, vjSheet.getLastColumn()))).getValues() : [];
     var hRow = vjValues[0] || [];
-    var stageIdx = 1, passIdx = -1, nameIdx = 0, teamIdx = 2, roleIdx = 3, shiftIdx = 5, tiktokIdx = 7;
+    var stageIdx = 1, passIdx = -1, nameIdx = 0, teamIdx = 2, roleIdx = 3, shiftIdx = 5, tiktokIdx = 7, employmentStatusIdx = 12, employeeIdIdx = 13;
     for (var c = 0; c < hRow.length; c++) {
       var hStr = cleanStr_(hRow[c]).toUpperCase().replace(/[\s_-]+/g, '');
       if (hStr === 'STGENAME' || hStr === 'STAGENAME' || hStr === 'ชื่อการแสดง') stageIdx = c;
@@ -2445,11 +4418,19 @@ function verifyAndGetPersonalData(vjStageName, inputPassword, selectedMonth, ipA
       if (hStr === 'ROLE' || hStr === 'ตำแหน่ง') roleIdx = c;
       if (hStr === 'SHIFT' || hStr === 'เวลาทำงาน') shiftIdx = c;
       if (hStr === 'IDTIKTOK' || hStr === 'TIKTOKID' || hStr === 'TIKTOK') tiktokIdx = c;
+      if (['EMPLOYEEID','EMPID','STAFFID','รหัสพนักงาน','รหัสบุคลากร'].indexOf(hStr) !== -1) employeeIdIdx = c;
+      if (hStr === 'EMPLOYMENTSTATUS' || hStr === 'สถานะการทำงาน') employmentStatusIdx = c;
       if (hStr === 'PASSWORD' || hStr === 'PASSCODE' || hStr === 'PIN' || hStr === 'รหัสผ่าน') passIdx = c;
     }
-    var userProfile = null;
+    var userProfile = null, matchingIdentityCount = 0, matchingStageCount = 0;
     for (var i = 1; i < vjValues.length; i++) {
       if (cleanStr_(vjValues[i][stageIdx]).toLowerCase() !== targetName) continue;
+      if (!isResignedStatus_(vjValues[i][employmentStatusIdx])) matchingStageCount++;
+      var rowEmployeeId = cleanStr_(vjValues[i][employeeIdIdx]);
+      if (isNewLogin && (!targetEmployeeId || rowEmployeeId.toLowerCase() !== targetEmployeeId.toLowerCase())) continue;
+      if (!isNewLogin && targetEmployeeId && rowEmployeeId.toLowerCase() !== targetEmployeeId.toLowerCase()) continue;
+      matchingIdentityCount++;
+      if (matchingIdentityCount > 1) { userProfile = null; break; }
       var storedPin = passIdx >= 0 ? cleanStr_(vjValues[i][passIdx]) : '';
       if (isNewLogin && (!storedPin || !targetPass || storedPin !== targetPass)) {
         recordLoginFailure_('VJ', targetName);
@@ -2458,38 +4439,60 @@ function verifyAndGetPersonalData(vjStageName, inputPassword, selectedMonth, ipA
       }
       userProfile = {
         stageName: cleanStr_(vjValues[i][stageIdx]) || cleanStr_(vjStageName),
+        employeeId: rowEmployeeId,
         fullName: cleanStr_(vjValues[i][nameIdx]) || cleanStr_(vjStageName),
         role: cleanStr_(vjValues[i][roleIdx]),
         team: cleanStr_(vjValues[i][teamIdx]) || '-',
         shift: cleanStr_(vjValues[i][shiftIdx]) || '-',
+        employmentStatus: cleanStr_(vjValues[i][employmentStatusIdx]),
         profilePic: getProfilePicUrl_(cleanStr_(vjValues[i][tiktokIdx]), vjStageName)
       };
       break;
     }
     if (!userProfile) {
       if (isNewLogin) recordLoginFailure_('VJ', targetName);
-      writeLog_('VJ', vjStageName, 'LOGIN_FAILED', 'ไม่พบบัญชีผู้ใช้', ipAddress, deviceInfo);
+      writeLog_('VJ', vjStageName, 'LOGIN_FAILED', matchingIdentityCount > 1 ? 'พบบัญชี Stage Name และ Employee ID ซ้ำ ต้องตรวจสอบข้อมูล' : 'ไม่พบบัญชีที่ตรงกับ Stage Name และ Employee ID', ipAddress, deviceInfo);
       return { success: false, message: 'ชื่อบัญชีหรือรหัสผ่านไม่ถูกต้อง' };
+    }
+    if (isResignedStatus_(userProfile.employmentStatus)) {
+      writeLog_('VJ', vjStageName, 'LOGIN_DENIED_RESIGNED', 'ปฏิเสธการเข้าใช้งานบัญชีที่สิ้นสุดการทำงาน', ipAddress, deviceInfo);
+      return { success: false, message: 'บัญชีนี้ไม่สามารถเข้าใช้งานระบบได้ กรุณาติดต่อผู้ดูแลระบบ' };
     }
     if (isNewLogin) {
       clearLoginFailures_('VJ', targetName);
     }
+    var loginTrackingState = loginTrackingEvaluate_({ employeeId: userProfile.employeeId, stageName: userProfile.stageName, team: userProfile.team, role: userProfile.role, ipAddress: ipAddress, deviceInfo: deviceInfo }, true);
+    if (loginTrackingState.status !== 'ACTIVE') {
+      var blockReasons={AUTO_BLOCKED:'ไม่ได้เข้าสู่ระบบติดต่อกันเกิน '+loginTrackingState.policy.maxInactiveDays+' วัน',MANUAL_BLOCKED:loginTrackingState.reason||'ผู้ดูแลระบบระงับบัญชี',TEAM_DISABLED:loginTrackingState.reason||'ทีมถูกปิดใช้งานชั่วคราว',SCHEDULED_OFF:loginTrackingState.reason||'อยู่นอกช่วงเวลาเปิดให้บริการ'};
+      var schedule=loginTrackingState.accountSchedule||{},teamRule=loginTrackingState.teamRule||{};
+      return { success:false,code:loginTrackingState.status,blockedInfo:{status:loginTrackingState.status,stageName:cleanStr_(userProfile.stageName),employeeId:cleanStr_(userProfile.employeeId),team:cleanStr_(userProfile.team),reason:blockReasons[loginTrackingState.status]||loginTrackingState.reason,maxInactiveDays:loginTrackingState.policy.maxInactiveDays,inactiveDays:loginTrackingState.inactive?loginTrackingState.inactive.days:null,inactiveHours:loginTrackingState.inactive?loginTrackingState.inactive.hours:null,lastLogin:loginTrackingState.lastLogin?Utilities.formatDate(loginTrackingState.lastLogin,'Asia/Bangkok','yyyy-MM-dd HH:mm:ss'):'',nextReset:loginTrackingFormatDate_(loginTrackingState.nextReset),scheduledOpenAt:loginTrackingFormatDate_(loginTrackingDate_(schedule.openAt||teamRule.openAt||loginTrackingState.policy.systemScheduleStart)),scheduledCloseAt:loginTrackingFormatDate_(loginTrackingDate_(schedule.closeAt||teamRule.closeAt||loginTrackingState.policy.systemScheduleEnd)),contactMessage:loginTrackingState.policy.blockedContactMessage,contactChannels:loginTrackingState.policy.blockedContactChannels||[]},message:'บัญชีของคุณถูกระงับการเข้าใช้งานชั่วคราว: '+(blockReasons[loginTrackingState.status]||loginTrackingState.reason||'กรุณาติดต่อผู้ดูแลระบบ') };
+    }
 
     var allData = getAllMonthData_(selectedMonth);
+    // Monthly KPI sheets currently identify VJs by Stage Name only. If that
+    // name belongs to more than one employee, never attach ambiguous metrics
+    // to an account even though authentication itself was resolved by ID.
+    if (matchingStageCount > 1) {
+      return { success: false, code: 'AMBIGUOUS_MONTH_IDENTITY', message: 'เข้าสู่ระบบได้ด้วย Employee ID แต่ข้อมูล KPI/ย้อนหลังระบุเฉพาะ Stage Name ซึ่งซ้ำกัน จึงยังจับคู่ข้อมูลของบัญชีนี้อย่างปลอดภัยไม่ได้ กรุณาให้ผู้ดูแลเพิ่ม Employee ID ในแหล่งข้อมูลรายเดือน' };
+    }
     var roleKey = userProfile.role.toUpperCase().trim();
     var isAttendanceRole = roleKey === 'HR' || roleKey === 'MC';
     var attendanceOnly = !allData || !allData.list;
     if (attendanceOnly && !isAttendanceRole) {
-      return { success: false, message: 'ไม่พบข้อมูลประจำเดือน ' + (selectedMonth || '') };
+      return { success: false, code: 'MONTH_DATA_UNAVAILABLE', message: 'ไม่พบข้อมูลประจำเดือน ' + (selectedMonth || '') };
     }
 
-    var sortedList = attendanceOnly ? [] : allData.list;
+    var currentTeams = getCurrentTeamNameMap_();
+    var sortedList = attendanceOnly ? [] : getCurrentActiveMonthList_(allData.list || [], currentTeams);
     var personalData = null;
     var rank = 0;
     var nextRankInfo = null;
 
+    var monthlyIdentityMatches = 0;
     for (var k = 0; k < sortedList.length; k++) {
-      if (sortedList[k].vjName.toLowerCase() === targetName) {
+      if (cleanStr_(sortedList[k].vjName).toLowerCase() === targetName) {
+        monthlyIdentityMatches++;
+        if (monthlyIdentityMatches > 1) { personalData = null; break; }
         personalData = sortedList[k];
         rank = k + 1;
         if (rank > 1) {
@@ -2507,10 +4510,12 @@ function verifyAndGetPersonalData(vjStageName, inputPassword, selectedMonth, ipA
             runnerUpName: runnerUp.vjName
           };
         }
-        break;
       }
     }
 
+    if (monthlyIdentityMatches > 1) {
+      return { success: false, code: 'AMBIGUOUS_MONTH_IDENTITY', message: 'พบ Stage Name ซ้ำในข้อมูลรายเดือน ซึ่งไม่มี Employee ID สำหรับแยกบัญชี กรุณาให้ผู้ดูแลตรวจสอบข้อมูลก่อน' };
+    }
     if (!personalData && isAttendanceRole) {
       attendanceOnly = true;
       personalData = {
@@ -2522,10 +4527,11 @@ function verifyAndGetPersonalData(vjStageName, inputPassword, selectedMonth, ipA
       };
     }
     if (!personalData) {
-      return { success: false, message: 'ไม่พบข้อมูลของ VJ "' + vjStageName + '" ในเดือน ' + selectedMonth };
+      return { success: false, code: 'MONTH_DATA_UNAVAILABLE', message: 'ไม่พบข้อมูลของบัญชีนี้ในเดือน ' + selectedMonth };
     }
 
     personalData.rank = rank;
+    personalData.employeeId = userProfile.employeeId;
     personalData.totalVJs = sortedList.length;
     personalData.nextRankInfo = nextRankInfo;
 
@@ -2536,7 +4542,8 @@ function verifyAndGetPersonalData(vjStageName, inputPassword, selectedMonth, ipA
     var announcements = annRes.success ? annRes.list : [];
 
     if (isNewLogin) {
-      sessionToken = issueSession_('VJ', userProfile.stageName);
+      recordSuccessfulVjLogin_(userProfile, ipAddress, deviceInfo);
+      sessionToken = issueSession_('VJ', userProfile.stageName, deviceType, userProfile.employeeId, userProfile.team);
       writeLog_('VJ', userProfile.stageName, 'LOGIN_SUCCESS', 'เข้าสู่ระบบเดือน: ' + (selectedMonth || '-'), ipAddress, deviceInfo);
     }
 
@@ -2549,7 +4556,9 @@ function verifyAndGetPersonalData(vjStageName, inputPassword, selectedMonth, ipA
       attendanceSourceWarning: attRes.sourceWarning || '',
       announcements: announcements,
       systemVersionInfo: getSystemVersionInfo(),
-      sessionToken: sessionToken
+      sessionToken: sessionToken,
+      sessionDeviceType: session ? session.deviceType : sessionDeviceType_(deviceType),
+      sessionExpiresInSeconds: sessionTtlSeconds_(session ? session.deviceType : deviceType)
     };
   } catch (err) {
     return { success: false, message: 'เกิดข้อผิดพลาด: ' + err.toString() };
@@ -2593,8 +4602,112 @@ function getTeamProfileMap_(spreadsheet) {
   return result;
 }
 
-function getAdminDashboardData(adminName, adminPin, selectedMonth, ipAddress, deviceInfo, sessionToken) {
+/** Returns resigned staff and their score for one selected month. */
+function getAdminEmployeeHistoryData(selectedMonth, sessionToken, ipAddress, vjOnlyReport) {
   try {
+    var auth = requireAdminView_(sessionToken, ipAddress, 'employeeHistory');
+    var staffReportOnly = vjOnlyReport === true;
+    if (!auth.success) {
+      auth = requireAdminView_(sessionToken, ipAddress, 'staffReport');
+      if (!auth.success) return auth;
+      staffReportOnly = true;
+    } else if (auth.policy && auth.policy.custom && auth.policy.allowedViews.indexOf('employeeHistory') < 0 && auth.policy.allowedViews.indexOf('staffReport') >= 0) {
+      staffReportOnly = true;
+    }
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var months = getAvailableMonths_(ss);
+    if (!selectedMonth || months.indexOf(selectedMonth) < 0) selectedMonth = months[0] || '';
+    var scoreMap = Object.create(null);
+    if (selectedMonth) {
+      var monthly = getAllMonthData_(selectedMonth, { spreadsheet: ss, availableMonths: months });
+      (monthly && monthly.list || []).forEach(function(item) {
+        if (staffReportOnly && !(/\bVJ\b|วีเจ/i.test(cleanStr_(item.role || item.position)))) return;
+        var key = normalizeMappingVjOwner_(item.vjName || item.stageName) + '|' + normalizeMappingVjOwner_(item.team);
+        if (!key) return;
+        var score = scoreMap[key] || (scoreMap[key] = { diamonds: 0, target: 0, dailyEarnings: [] });
+        score.diamonds += Number(item.currentDiamond) || 0;
+        score.target += Number(item.targetDiamond) || 0;
+        (item.dailyEarnings || []).forEach(function(value, index) {
+          var dayValue = parseDiamondVal_(value);
+          score.dailyEarnings[index] = (Number(score.dailyEarnings[index]) || 0) + dayValue;
+        });
+      });
+    }
+
+    var sheet = ss.getSheetByName('vj mc all') || ss.getSheetByName('VJ MC ALL') || ss.getSheetByName('vj_mc_all');
+    if (!sheet) return { success: true, month: selectedMonth, availableMonths: months, resignedCount: 0, workingCount: 0, unknownCount: 0, scoredEmployeeCount: 0, totalDiamonds: 0, roleSummary: [], list: [] };
+    var rows = getCachedSheetValues_(sheet, 'vj_roster', 14, 30) || [];
+    var headerRow = -1, bestScore = 0;
+    for (var r = 0; r < Math.min(rows.length, 5); r++) {
+      var headerScore = 0;
+      (rows[r] || []).forEach(function(cell) {
+        var h = cleanStr_(cell).toUpperCase().replace(/[\s_-]+/g, '');
+        if (h === 'STAGENAME' || h === 'STGENAME' || h === 'ชื่อการแสดง') headerScore += 3;
+        if (h === 'ROLE' || h === 'ตำแหน่ง') headerScore += 2;
+        if (h === 'TEAM' || h === 'ทีม') headerScore++;
+        if (h === 'STATUS' || h === 'EMPLOYMENTSTATUS' || h === 'สถานะ' || h === 'สถานะการทำงาน') headerScore++;
+      });
+      if (headerScore > bestScore) { bestScore = headerScore; headerRow = r; }
+    }
+    if (headerRow < 0) headerRow = Math.min(1, Math.max(0, rows.length - 1));
+    var indexes = { fullName: 0, stage: 1, team: 2, role: 3, tiktok: 7, status: 12, employeeId: 13 };
+    (rows[headerRow] || []).forEach(function(cell, index) {
+      var h = cleanStr_(cell).toUpperCase().replace(/[\s_-]+/g, '');
+      if (h === 'NAME' || h === 'FULLNAME' || h === 'ชื่อ' || h === 'ชื่อจริง') indexes.fullName = index;
+      else if (h === 'STAGENAME' || h === 'STGENAME' || h === 'ชื่อการแสดง') indexes.stage = index;
+      else if (h === 'TEAM' || h === 'ทีม') indexes.team = index;
+      else if (h === 'ROLE' || h === 'POSITION' || h === 'ตำแหน่ง') indexes.role = index;
+      else if (h === 'IDTIKTOK' || h === 'TIKTOKID' || h === 'TIKTOK') indexes.tiktok = index;
+      else if (h === 'STATUS' || h === 'EMPLOYMENTSTATUS' || h === 'สถานะ' || h === 'สถานะการทำงาน') indexes.status = index;
+      else if (['EMPLOYEEID','EMPID','STAFFID','รหัสพนักงาน','รหัสบุคลากร'].indexOf(h) !== -1) indexes.employeeId = index;
+    });
+
+    var list = [], seen = Object.create(null), roleCounts = Object.create(null);
+    for (var i = headerRow + 1; i < rows.length; i++) {
+      var row = rows[i] || [], stageName = cleanStr_(row[indexes.stage]);
+      if (!stageName) continue;
+      var team = cleanStr_(row[indexes.team]) || 'ไม่ระบุทีม';
+      if (auth.policy && auth.policy.custom && (!adminTeamAllowed_(auth.policy, team) || !adminVjAllowed_(auth.policy, stageName, team))) continue;
+      var key = normalizeMappingVjOwner_(stageName);
+      var scoreKey = key + '|' + normalizeMappingVjOwner_(team);
+      var score = scoreMap[scoreKey] || scoreMap[key] || { diamonds: 0, target: 0, dailyEarnings: [] };
+      var role = cleanStr_(row[indexes.role]) || 'ไม่ระบุตำแหน่ง';
+      if (staffReportOnly && !(/\bVJ\b|วีเจ/i.test(role))) continue;
+      var employmentStatus = cleanStr_(row[indexes.status]);
+      var employmentState = getEmploymentState_(employmentStatus);
+      var uniqueKey = key + '|' + normalizeMappingVjOwner_(team) + '|' + normalizeMappingVjOwner_(row[indexes.role]);
+      if (seen[uniqueKey]) continue;
+      seen[uniqueKey] = true;
+      var roleKey = normalizeMappingVjOwner_(role) || 'ไม่ระบุตำแหน่ง';
+      if (!roleCounts[roleKey]) roleCounts[roleKey] = { role: role, total: 0, working: 0, resigned: 0, unknown: 0 };
+      roleCounts[roleKey].total++;
+      roleCounts[roleKey][employmentState]++;
+      var tiktokId = cleanStr_(row[indexes.tiktok]);
+      list.push({ stageName: stageName, employeeId: cleanStr_(row[indexes.employeeId]), fullName: cleanStr_(row[indexes.fullName]) || stageName, team: team,
+        role: role, tiktokId: tiktokId,
+        profilePic: getProfilePicUrl_(tiktokId, stageName), employmentStatus: employmentStatus,
+        employmentState: employmentState,
+        monthDiamond: Number(score.diamonds) || 0, targetDiamond: Number(score.target) || 0,
+        dailyEarnings: Array.isArray(score.dailyEarnings) ? score.dailyEarnings : [] });
+    }
+    list.sort(function(a, b) { return b.monthDiamond - a.monthDiamond || a.stageName.localeCompare(b.stageName); });
+    var roleSummary = Object.keys(roleCounts).map(function(key) { return roleCounts[key]; }).sort(function(a, b) { return b.total - a.total || a.role.localeCompare(b.role); });
+    return { success: true, month: selectedMonth, availableMonths: months,
+      employeeCount: list.length,
+      resignedCount: list.filter(function(item) { return item.employmentState === 'resigned'; }).length,
+      workingCount: list.filter(function(item) { return item.employmentState === 'working'; }).length,
+      unknownCount: list.filter(function(item) { return item.employmentState === 'unknown'; }).length,
+      scoredEmployeeCount: list.filter(function(item) { return item.monthDiamond > 0; }).length,
+      totalDiamonds: list.reduce(function(total, item) { return total + item.monthDiamond; }, 0),
+      roleSummary: roleSummary, list: list };
+  } catch (err) {
+    return { success: false, message: 'โหลดประวัติพนักงานไม่สำเร็จ: ' + cleanStr_(err && err.message) };
+  }
+}
+
+function getAdminDashboardData(adminName, adminPin, selectedMonth, ipAddress, deviceInfo, sessionToken, deviceType, deferDashboardExtras) {
+  try {
+    var deferExtras = deferDashboardExtras === true;
     var isNewLogin = !sessionToken;
     var session = null;
     var targetName = cleanStr_(adminName).toLowerCase();
@@ -2603,7 +4716,7 @@ function getAdminDashboardData(adminName, adminPin, selectedMonth, ipAddress, de
       var permission = checkAccessPermission_(adminName, ipAddress);
       if (!permission.allowed) return { success: false, message: '⛔ ' + permission.reason };
     } else {
-      var auth = requireSession_(sessionToken, 'ADMIN', ipAddress);
+      var auth = requireSession_(sessionToken, 'ADMIN', ipAddress, deviceType);
       if (!auth.success) return auth;
       session = auth.session;
       adminName = session.userName;
@@ -2616,17 +4729,21 @@ function getAdminDashboardData(adminName, adminPin, selectedMonth, ipAddress, de
     if (isNewLogin) {
       var inputPin = cleanStr_(adminPin);
       if (adminSheet && inputPin) {
-        var adminValues = adminSheet.getDataRange().getValues();
-        var adminHRow = adminValues[0] || [];
+        var adminLastRow = adminSheet.getLastRow();
+        var adminLastColumn = adminSheet.getLastColumn();
+        var adminHRow = adminLastRow ? adminSheet.getRange(1, 1, 1, adminLastColumn).getValues()[0] : [];
         var nameIdx = 0, pinIdx = 1;
         for (var c = 0; c < adminHRow.length; c++) {
           var hStr = cleanStr_(adminHRow[c]).toUpperCase();
           if (hStr === 'NAME' || hStr === 'ADMIN NAME' || hStr === 'ADMIN' || hStr === 'USERNAME' || hStr === 'ชื่อ') nameIdx = c;
           if (hStr === 'PIN' || hStr === 'PASSWORD' || hStr === 'PASSCODE' || hStr === 'รหัสผ่าน') pinIdx = c;
         }
-        for (var i = 1; i < adminValues.length; i++) {
-          var rowAdminName = cleanStr_(adminValues[i][nameIdx]);
-          var storedPin = cleanStr_(adminValues[i][pinIdx]);
+        var firstCredentialColumn = Math.min(nameIdx, pinIdx) + 1;
+        var credentialWidth = Math.abs(nameIdx - pinIdx) + 1;
+        var credentialRows = adminLastRow > 1 ? adminSheet.getRange(2, firstCredentialColumn, adminLastRow - 1, credentialWidth).getValues() : [];
+        for (var i = 0; i < credentialRows.length; i++) {
+          var rowAdminName = cleanStr_(credentialRows[i][nameIdx + 1 - firstCredentialColumn]);
+          var storedPin = cleanStr_(credentialRows[i][pinIdx + 1 - firstCredentialColumn]);
           if (rowAdminName.toLowerCase() === targetName && storedPin && storedPin === inputPin) {
             actualAdminName = rowAdminName;
             break;
@@ -2642,21 +4759,89 @@ function getAdminDashboardData(adminName, adminPin, selectedMonth, ipAddress, de
       clearLoginFailures_('ADMIN', targetName);
     }
 
-    var allData = (typeof getAllMonthData_ === 'function') ? getAllMonthData_(selectedMonth) : null;
+    var adminSecurityContext = getAdminSecurityContext_(adminName, ss);
+    var adminRole = adminSecurityContext.role;
+    var adminEmployeeId = cleanStr_(adminSecurityContext.employeeId);
+    var permissionPolicy = readAdminPermissionPolicy_(adminName, ss);
+    if (adminRole === 'SUPER_ADMIN') {
+      permissionPolicy.custom = false;
+      permissionPolicy.allowedViews = ACE_ADMIN_VIEW_KEYS_.slice();
+    } else permissionPolicy.allowedViews=permissionPolicy.allowedViews.filter(function(k){return ['password','portalContent','version'].indexOf(k)<0;});
+    // Restricted admins who only need operational pages (for example Logs or
+    // Attendance) should not trigger a full monthly roster/KPI aggregation.
+    var rosterViews=['overall','team','teamSummary','individual','kpiCompare'];
+    var rosterSubViews=['overall.kpi','overall.rankings','team.summary','individual.profiles'];
+    var mayViewRoster=!permissionPolicy.custom || (permissionPolicy.hasSubViewRules
+      ? permissionPolicy.allowedSubViews.some(function(view){return rosterSubViews.indexOf(view)>=0;})
+      : permissionPolicy.allowedViews.some(function(view){return rosterViews.indexOf(view)>=0;}));
+    var allData = mayViewRoster && typeof getAllMonthData_ === 'function' ? getAllMonthData_(selectedMonth) : {list:[]};
     if (!allData || !allData.list) {
       return { success: false, message: 'ไม่พบข้อมูลประจำเดือน ' + selectedMonth };
     }
 
-    var list = allData.list || [];
-    var totalCompanyDiamonds = 0;
+    var rollupList = (allData.list || []).slice();
+    if (permissionPolicy.custom) rollupList = rollupList.filter(function(vj){ return adminTeamAllowed_(permissionPolicy,vj.team)&&adminVjAllowed_(permissionPolicy,vj.vjName||vj.stageName,vj.team); });
+    // Read the current roster independently from the active filter setting:
+    // archive rankings must remain available even if a Super Admin changes
+    // whether archived rows appear in the active tables.
+    var currentTeams = getCurrentTeamNameMap_(ss, true);
+    var list = getCurrentActiveMonthList_(rollupList, currentTeams);
+    var filterSettings = getCurrentDataFilterSettings_();
+    var archivedRows = rollupList.filter(function(item) {
+      return isResignedVj_(item) || (currentTeams && !isCurrentTeamName_(item.team, currentTeams));
+    });
+    var archivedVjMap = Object.create(null), archivedTeamMap = Object.create(null);
+    archivedRows.forEach(function(item) {
+      var vjName = cleanStr_(item.vjName || item.stageName), teamName = cleanStr_(item.team) || 'ไม่ระบุทีม';
+      var employeeId = cleanStr_(item.employeeId);
+      var vKey = normalizeAdminPermissionKey_(vjName) + '|||' + normalizeAdminPermissionKey_(teamName) + '|||' + normalizeAdminPermissionKey_(employeeId);
+      var vr = archivedVjMap[vKey] || (archivedVjMap[vKey] = { vjName: vjName || '-', employeeId: employeeId, team: teamName, diamonds: 0, resigned: false, dissolvedTeam: false, profilePic: item.profilePic || '', employmentStatus: cleanStr_(item.employmentStatus), target: 0, dailyByDay: Array(31).fill(0) });
+      vr.diamonds += Number(item.currentDiamond) || 0;
+      vr.target += Number(item.targetDiamond) || 0;
+      (Array.isArray(item.dailyEarnings) ? item.dailyEarnings : []).forEach(function(value, dayIndex) {
+        if (dayIndex < 31) vr.dailyByDay[dayIndex] += parseDiamondVal_(value);
+      });
+      vr.resigned = vr.resigned || isResignedVj_(item);
+      vr.dissolvedTeam = vr.dissolvedTeam || !!(currentTeams && !isCurrentTeamName_(item.team, currentTeams));
+      if (currentTeams && !isCurrentTeamName_(item.team, currentTeams)) {
+        var tKey = normalizeAdminPermissionKey_(teamName);
+        var tr = archivedTeamMap[tKey] || (archivedTeamMap[tKey] = { teamName: teamName, diamonds: 0, memberCount: 0, members: Object.create(null), dailyByDay: Array(31).fill(0) });
+        tr.diamonds += Number(item.currentDiamond) || 0;
+        var memberKey = normalizeAdminPermissionKey_(vjName);
+        if (!tr.members[memberKey]) {
+          tr.members[memberKey] = { vjName: vjName || '-', employeeId: employeeId, profilePic: item.profilePic || '', diamonds: 0, dailyByDay: Array(31).fill(0) };
+          tr.memberCount++;
+        }
+        tr.members[memberKey].diamonds += Number(item.currentDiamond) || 0;
+        (Array.isArray(item.dailyEarnings) ? item.dailyEarnings : []).forEach(function(value, dayIndex) {
+          if (dayIndex < 31) {
+            var dayAmount = parseDiamondVal_(value);
+            tr.dailyByDay[dayIndex] += dayAmount;
+            tr.members[memberKey].dailyByDay[dayIndex] += dayAmount;
+          }
+        });
+      }
+    });
+    var archivedVjRanking = Object.keys(archivedVjMap).map(function(key) { return archivedVjMap[key]; }).sort(function(a,b) { return b.diamonds-a.diamonds; });
+    var archivedTeamRanking = Object.keys(archivedTeamMap).map(function(key) {
+      var team = archivedTeamMap[key];
+      team.members = Object.keys(team.members).map(function(memberKey) { return team.members[memberKey]; }).sort(function(a,b) { return b.diamonds-a.diamonds; });
+      return team;
+    }).sort(function(a,b) { return b.diamonds-a.diamonds; });
+    var rosterCounts = mayViewRoster ? getVjRosterCounts_(ss, permissionPolicy) : { currentVjCount: 0, allVjCount: 0, employeeCount: 0 };
+    var scopedRosterList = list.slice();
+    // Keep historical/resigned/dissolved scores in the company total; active
+    // lists, headcounts and rankings remain filtered separately.
+    var totalCompanyDiamonds = rollupList.reduce(function(sum, item) { return sum + (Number(item.currentDiamond) || 0); }, 0);
+    var activeCompanyDiamonds = 0;
     var totalCompanyTarget = 0;
     var teamMap = {};
-    var teamProfileMap = getTeamProfileMap_(ss);
+    var teamProfileMap = list.length ? getTeamProfileMap_(ss) : Object.create(null);
 
     list.forEach(function(vj) {
       var diamonds = Number(vj.currentDiamond) || 0;
       var target = Number(vj.targetDiamond) || 0;
-      totalCompanyDiamonds += diamonds;
+      activeCompanyDiamonds += diamonds;
       totalCompanyTarget += target;
 
       var tName = vj.team || 'ไม่ระบุทีม';
@@ -2664,75 +4849,138 @@ function getAdminDashboardData(adminName, adminPin, selectedMonth, ipAddress, de
         teamMap[tName] = {
           teamName: tName,
           totalDiamonds: 0,
+          activeDiamonds: 0,
+          resignedDiamonds: 0,
+          activeTarget: 0,
+          resignedTarget: 0,
           memberCount: 0,
+          resignedCount: 0,
+          resignedMembers: [],
           members: []
         };
       }
       teamMap[tName].totalDiamonds += diamonds;
+      teamMap[tName].activeDiamonds += diamonds;
+      teamMap[tName].activeTarget += target;
       teamMap[tName].memberCount += 1;
       teamMap[tName].members.push(vj);
     });
 
-    var companyKPIPercent = totalCompanyTarget > 0 ? Math.round((totalCompanyDiamonds / totalCompanyTarget) * 100) : 0;
+    var companyKPIPercent = totalCompanyTarget > 0 ? Math.round((activeCompanyDiamonds / totalCompanyTarget) * 100) : 0;
 
     var teamSummaryList = [];
     for (var teamKey in teamMap) {
       var t = teamMap[teamKey];
-      var avgDiamonds = t.memberCount > 0 ? Math.round(t.totalDiamonds / t.memberCount) : 0;
+      var avgDiamonds = t.memberCount > 0 ? Math.round(t.activeDiamonds / t.memberCount) : 0;
       t.members.sort(function(a, b) { return (Number(b.currentDiamond) || 0) - (Number(a.currentDiamond) || 0); });
       teamSummaryList.push({
         teamName: t.teamName,
         totalDiamonds: t.totalDiamonds,
         memberCount: t.memberCount,
+        resignedCount: t.resignedCount,
+        resignedDiamonds: t.resignedDiamonds,
+        activeDiamonds: t.activeDiamonds,
+        totalTarget: t.activeTarget + t.resignedTarget,
+        resignedTarget: t.resignedTarget,
         avgDiamonds: avgDiamonds,
         profilePic: teamProfileMap[cleanStr_(t.teamName).toLowerCase().replace(/\s+/g, ' ').trim()] || '',
-        members: t.members
+        members: t.members,
+        resignedMembers: t.resignedMembers
       });
     }
 
     teamSummaryList.sort(function(a, b) { return b.totalDiamonds - a.totalDiamonds; });
 
-    var attRes = (typeof getAttendanceRecords_ === 'function') ? getAttendanceRecords_(selectedMonth, null) : { success: false };
-    var attendanceList = (attRes && attRes.success) ? attRes.records : [];
+    var canLoadAttendance=permissionPolicy.allowedViews.indexOf('attendance')>=0||permissionPolicy.allowedViews.indexOf('summary')>=0;
+    var attRes = !deferExtras && canLoadAttendance && typeof getAttendanceRecords_ === 'function' ? getAttendanceRecords_(selectedMonth, null) : { success: false, records:[], sourceWarning:'' };
+    var employmentStatusMap = canLoadAttendance && attRes && attRes.success ? getVJEmploymentStatusMap_(ss) : Object.create(null);
+    var attendanceList = (attRes && attRes.success) ? attRes.records.filter(function(r) {
+      return !shouldExcludeResignedVjName_(r.vjName || r.stageName || r.name, employmentStatusMap);
+    }) : [];
+    if (permissionPolicy.custom) attendanceList = attendanceList.filter(function(r){ return scopedRosterList.some(function(v){ return normalizeAdminPermissionKey_(v.vjName||v.stageName)===normalizeAdminPermissionKey_(r.vjName||r.stageName||r.name); }); });
+    var attendanceSummaryList=null;
+    if(permissionPolicy.custom&&permissionPolicy.hasSubViewRules&&!adminSubviewAllowed_(permissionPolicy,'attendance.records')){
+      var attendanceAgg=Object.create(null);
+      attendanceList.forEach(function(row){var name=cleanStr_(row.vjName||row.stageName||row.name);if(!name)return;var key=normalizeAdminPermissionKey_(name);var agg=attendanceAgg[key]||(attendanceAgg[key]={name:name,team:cleanStr_(row.team)||'-',onTime:0,late:0,absent:0,lateMinutes:0});if(row.status==='ตรงเวลา')agg.onTime++;else if(row.status==='สาย'){agg.late++;agg.lateMinutes+=Number(row.lateMinutes)||0;}else agg.absent++;});
+      attendanceSummaryList={summaryOnly:true,groups:Object.keys(attendanceAgg).map(function(key){var row=attendanceAgg[key];return {vjName:row.name,team:row.team,onTime:row.onTime,late:row.late,absent:row.absent,lateMinutes:row.lateMinutes};})};
+      attendanceList=[];
+    }
 
-    var logsRes = (typeof getLogs_ === 'function') ? getLogs_(selectedMonth) : { success: false };
+    var logsRes = !deferExtras && permissionPolicy.allowedViews.indexOf('logs')>=0 && typeof getLogs_ === 'function' ? getLogs_(selectedMonth) : { success: false, logs:[] };
     var logsList = (logsRes && logsRes.success) ? logsRes.logs : [];
+    if(permissionPolicy.custom && permissionPolicy.hasSubViewRules && !adminSubviewAllowed_(permissionPolicy,'logs.records')) logsList=[];
 
-    var annRes = (typeof getActiveAnnouncements_ === 'function') ? getActiveAnnouncements_(adminName, 'ADMIN') : { success: false };
+    var annRes = !deferExtras && (permissionPolicy.allowedViews.indexOf('annCreate')>=0 || permissionPolicy.allowedViews.indexOf('annStats')>=0) && typeof getActiveAnnouncements_ === 'function' ? getActiveAnnouncements_(adminName, 'ADMIN') : { success: false, list:[] };
     var announcements = (annRes && annRes.success) ? annRes.list : [];
+    if(permissionPolicy.custom && permissionPolicy.hasSubViewRules && !adminSubviewAllowed_(permissionPolicy,'annCreate.create')) announcements=[];
 
-    var annStatsRes = (typeof getAnnouncementStats_ === 'function') ? getAnnouncementStats_() : null;
+    var annStatsRes = !deferExtras && permissionPolicy.allowedViews.indexOf('annStats')>=0 && typeof getAnnouncementStats_ === 'function' ? getAnnouncementStats_() : null;
     var announcementStats = (annStatsRes && annStatsRes.success) ? annStatsRes : { stats: [], totalAnnouncements: 0, totalViews: 0 };
+    if(permissionPolicy.custom && permissionPolicy.hasSubViewRules && !adminSubviewAllowed_(permissionPolicy,'annStats.analytics')) announcementStats={stats:[],totalAnnouncements:0,totalViews:0};
 
-    var accessRes = getAccessControlList_();
+    var accessRes = !deferExtras && permissionPolicy.allowedViews.indexOf('accessControl')>=0 ? getAccessControlList_() : {success:false,list:[]};
     var accessList = accessRes.success ? accessRes.list : [];
 
+    if (permissionPolicy.custom) {
+      var allowedViewMap=Object.create(null); permissionPolicy.allowedViews.forEach(function(v){allowedViewMap[v]=true;});
+      if (!allowedViewMap.logs || permissionPolicy.allowedTeams.length) logsList=[];
+      if (!allowedViewMap.accessControl || permissionPolicy.allowedTeams.length) accessList=[];
+      if ((!allowedViewMap.attendance && !allowedViewMap.summary) || !permissionPolicy.allowedViews.some(function(view){return view==='attendance'||view==='summary';})) attendanceList=[];
+      if (!allowedViewMap.annStats || permissionPolicy.allowedTeams.length) announcementStats={stats:[],totalAnnouncements:0,totalViews:0};
+      if (permissionPolicy.allowedTeams.length) announcements=[];
+    }
+
     if (isNewLogin) {
-      sessionToken = issueSession_('ADMIN', adminName);
+      sessionToken = issueSession_('ADMIN', adminName, deviceType);
       writeLog_('ADMIN', adminName, 'LOGIN_SUCCESS', 'เข้าสู่ระบบ Admin Dashboard เดือน: ' + (selectedMonth || '-'), ipAddress, deviceInfo);
+    }
+
+    var responseVjList=list, responseTeamSummaryList=teamSummaryList;
+    var responseArchivedVjRanking=archivedVjRanking, responseArchivedTeamRanking=archivedTeamRanking;
+    var archivedDiamondTotal=archivedRows.reduce(function(sum,item){return sum+(Number(item.currentDiamond)||0);},0);
+    var responseCompanyTotals={totalTarget:totalCompanyTarget,totalEarned:totalCompanyDiamonds,activeEarned:activeCompanyDiamonds,archivedEarned:Math.max(0,totalCompanyDiamonds-activeCompanyDiamonds),percent:companyKPIPercent};
+    if(permissionPolicy.custom&&permissionPolicy.hasSubViewRules){
+      var sub=permissionPolicy.allowedSubViews;
+      var canSeeIndividual=sub.indexOf('individual.profiles')>=0;
+      var canSeeRankings=sub.indexOf('overall.rankings')>=0;
+      var canSeeTeam=sub.indexOf('team.profiles')>=0||sub.indexOf('team.manage')>=0||sub.indexOf('team.summary')>=0;
+      if(!canSeeIndividual&&!canSeeRankings)responseArchivedVjRanking=[];
+      if(!canSeeTeam&&!canSeeRankings)responseArchivedTeamRanking=[];
+      if(sub.indexOf('overall.kpi')<0){archivedDiamondTotal=0;responseCompanyTotals={totalTarget:0,totalEarned:0,percent:0};}
+      if(!canSeeIndividual&&!canSeeRankings)responseVjList=[];
+      if(!canSeeTeam)responseTeamSummaryList=[];
+      else if(!canSeeIndividual)responseTeamSummaryList=teamSummaryList.map(function(team){return {teamName:team.teamName,totalDiamonds:team.totalDiamonds,totalTarget:team.totalTarget,memberCount:team.memberCount,resignedCount:team.resignedCount,resignedDiamonds:team.resignedDiamonds,resignedTarget:team.resignedTarget,activeDiamonds:team.activeDiamonds,avgDiamonds:team.avgDiamonds,profilePic:team.profilePic,members:[],resignedMembers:[]};});
+      if(sub.indexOf('overall.kpi')<0)responseCompanyTotals={totalTarget:0,totalEarned:0,percent:0};
     }
 
     var finalResult = {
       success: true,
       adminName: adminName,
-      adminRole: getAdminSecurityContext_(adminName, ss).role,
+      adminEmployeeId: adminEmployeeId,
+      adminRole: adminRole,
+      adminPermissions: { custom: permissionPolicy.custom, allowedViews: permissionPolicy.allowedViews, allowedSubViews:permissionPolicy.allowedSubViews, hasSubViewRules:permissionPolicy.hasSubViewRules, allowedTeams: permissionPolicy.allowedTeams, vjScoped: permissionPolicy.vjScoped, allowedVjs: permissionPolicy.allowedVjs },
       month: selectedMonth,
-      companyKPISummary: {
-        totalTarget: totalCompanyTarget,
-        totalEarned: totalCompanyDiamonds,
-        percent: companyKPIPercent
-      },
-      totalCompanyDiamonds: totalCompanyDiamonds,
-      vjList: list,
-      teamSummaryList: teamSummaryList,
+      rosterCounts: rosterCounts,
+      companyKPISummary: responseCompanyTotals,
+      totalCompanyDiamonds: responseCompanyTotals.totalEarned,
+      vjList: responseVjList,
+      teamSummaryList: responseTeamSummaryList,
+      archivedVjRanking: responseArchivedVjRanking,
+      archivedTeamRanking: responseArchivedTeamRanking,
+      archivedVjCount: responseArchivedVjRanking.length,
+      archivedTeamCount: responseArchivedTeamRanking.length,
+      archivedDiamondTotal: archivedDiamondTotal,
       attendanceList: attendanceList,
+      attendanceSummaryList: attendanceSummaryList,
       attendanceSourceWarning: attRes.sourceWarning || '',
       logsList: logsList,
       announcements: announcements,
       announcementStats: announcementStats,
       accessList: accessList,
       systemVersionInfo: getSystemVersionInfo(),
-      sessionToken: sessionToken
+      sessionToken: sessionToken,
+      sessionDeviceType: session ? session.deviceType : sessionDeviceType_(deviceType),
+      sessionExpiresInSeconds: sessionTtlSeconds_(session ? session.deviceType : deviceType)
     };
 
     return JSON.parse(JSON.stringify(finalResult));
@@ -2743,14 +4991,96 @@ function getAdminDashboardData(adminName, adminPin, selectedMonth, ipAddress, de
 }
 
 
+/** Load non-critical admin widgets after the dashboard shell has opened. */
+function getAdminDashboardExtras(sessionToken, ipAddress, selectedMonth) {
+  try {
+    var auth = requireSession_(sessionToken, 'ADMIN', ipAddress);
+    if (!auth.success) return auth;
+    var adminName = auth.session.userName;
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var role = getAdminSecurityContext_(adminName, ss).role;
+    var policy = readAdminPermissionPolicy_(adminName, ss);
+    if (role === 'SUPER_ADMIN') {
+      policy.custom = false;
+      policy.allowedViews = ACE_ADMIN_VIEW_KEYS_.slice();
+    } else {
+      policy.allowedViews = policy.allowedViews.filter(function(key) { return ['password', 'portalContent', 'version'].indexOf(key) < 0; });
+    }
+
+    var canAttendance = policy.allowedViews.indexOf('attendance') >= 0 || policy.allowedViews.indexOf('summary') >= 0;
+    var attRes = canAttendance ? getAttendanceRecords_(selectedMonth, null) : { success: false, records: [], sourceWarning: '' };
+    var statusMap = canAttendance && attRes.success ? getVJEmploymentStatusMap_(ss) : Object.create(null);
+    var attendance = attRes.success ? attRes.records.filter(function(row) {
+      var name = row.vjName || row.stageName || row.name;
+      if (shouldExcludeResignedVjName_(name, statusMap)) return false;
+      return !policy.custom || (adminTeamAllowed_(policy, row.team) && adminVjAllowed_(policy, name, row.team));
+    }) : [];
+    var attendanceSummary = null;
+    if (policy.custom && policy.hasSubViewRules && !adminSubviewAllowed_(policy, 'attendance.records')) {
+      var grouped = Object.create(null);
+      attendance.forEach(function(row) {
+        var name = cleanStr_(row.vjName || row.stageName || row.name);
+        if (!name) return;
+        var key = normalizeAdminPermissionKey_(name);
+        var item = grouped[key] || (grouped[key] = { name: name, team: cleanStr_(row.team) || '-', onTime: 0, late: 0, absent: 0, lateMinutes: 0 });
+        if (row.status === 'ตรงเวลา') item.onTime++;
+        else if (row.status === 'สาย') { item.late++; item.lateMinutes += Number(row.lateMinutes) || 0; }
+        else item.absent++;
+      });
+      attendanceSummary = { summaryOnly: true, groups: Object.keys(grouped).map(function(key) {
+        var item = grouped[key];
+        return { vjName: item.name, team: item.team, onTime: item.onTime, late: item.late, absent: item.absent, lateMinutes: item.lateMinutes };
+      }) };
+      attendance = [];
+    }
+
+    var annRes = policy.allowedViews.indexOf('annCreate') >= 0 || policy.allowedViews.indexOf('annStats') >= 0
+      ? getActiveAnnouncements_(adminName, 'ADMIN') : { success: false, list: [] };
+    var announcements = annRes.success ? annRes.list : [];
+    if (policy.custom && policy.hasSubViewRules && !adminSubviewAllowed_(policy, 'annCreate.create')) announcements = [];
+    var statsRes = policy.allowedViews.indexOf('annStats') >= 0 ? getAnnouncementStats_() : null;
+    var accessRes = policy.allowedViews.indexOf('accessControl') >= 0 ? getAccessControlList_() : { success: false, list: [] };
+
+    if (policy.custom) {
+      if (policy.allowedTeams.length) announcements = [];
+      if (policy.allowedTeams.length || policy.allowedViews.indexOf('annStats') < 0 || (policy.hasSubViewRules && !adminSubviewAllowed_(policy, 'annStats.analytics'))) {
+        statsRes = { success: true, stats: [], totalAnnouncements: 0, totalViews: 0 };
+      }
+      if (policy.allowedTeams.length) accessRes = { success: false, list: [] };
+    }
+
+    return {
+      success: true,
+      attendanceList: attendance,
+      attendanceSummaryList: attendanceSummary,
+      attendanceSourceWarning: attRes.sourceWarning || '',
+      announcements: announcements,
+      announcementStats: statsRes && statsRes.success ? statsRes : { stats: [], totalAnnouncements: 0, totalViews: 0 },
+      accessList: accessRes && accessRes.success ? accessRes.list : []
+    };
+  } catch (err) {
+    return { success: false, message: 'โหลดข้อมูลเพิ่มเติมไม่สำเร็จ: ' + err.toString() };
+  }
+}
+
+/** Run log retention work outside the login/dashboard response path. */
+function initializeSystemLogRetention(sessionToken, ipAddress) {
+  var auth = requireSuperAdminSession_(sessionToken, ipAddress);
+  if (!auth.success) return auth;
+  ensureSystemLogCleanupTrigger_();
+  maybeCleanupSystemLogs_();
+  return { success: true };
+}
+
 function getVJAccountSchema_(headers) {
-  var schema = { name: 0, stage: 1, team: 2, role: 3, username: -1, tiktok: -1, password: -1, passwordIsHash: false };
+  var schema = { name: 0, stage: 1, team: 2, role: 3, employeeId: -1, username: -1, tiktok: -1, password: -1, passwordIsHash: false };
   for (var i = 0; i < headers.length; i++) {
     var key = cleanStr_(headers[i]).toUpperCase().replace(/[\s_-]+/g, '');
     if (['STAGENAME', 'STGENAME', 'ชื่อการแสดง'].indexOf(key) !== -1) schema.stage = i;
     if (['NAME', 'FULLNAME', 'REALNAME', 'ชื่อ', 'ชื่อจริง'].indexOf(key) !== -1) schema.name = i;
     if (['TEAM', 'ทีม'].indexOf(key) !== -1) schema.team = i;
     if (['ROLE', 'POSITION', 'ตำแหน่ง'].indexOf(key) !== -1) schema.role = i;
+    if (['EMPLOYEEID', 'EMPID', 'STAFFID', 'รหัสพนักงาน', 'รหัสบุคลากร'].indexOf(key) !== -1) schema.employeeId = i;
     if (['USERNAME', 'USERID', 'LOGINID', 'ACCOUNT', 'ชื่อผู้ใช้'].indexOf(key) !== -1) schema.username = i;
     if (['IDTIKTOK', 'TIKTOKID', 'TIKTOK'].indexOf(key) !== -1) schema.tiktok = i;
     if (['PASSWORD', 'PASSCODE', 'PIN', 'รหัสผ่าน', 'PASSWORDHASH', 'HASHEDPASSWORD'].indexOf(key) !== -1) {
@@ -2775,7 +5105,7 @@ function getPasswordAccountRows_(sheet, includeStatus, targetRowNumber) {
   var firstRow = targetRowNumber ? Number(targetRowNumber) : 2;
   var rowCount = targetRowNumber ? 1 : lastRow - 1;
   if (firstRow < 2 || firstRow > lastRow || (targetRowNumber && firstRow % 1 !== 0)) return { accounts: [], schema: schema };
-  var indexes = [schema.name, schema.stage, schema.team, schema.role, schema.username];
+  var indexes = [schema.name, schema.stage, schema.team, schema.role, schema.employeeId, schema.username];
   if (includeStatus && schema.password >= 0) indexes.push(schema.password);
   var columnValues = {};
   indexes.forEach(function(index) {
@@ -2795,6 +5125,7 @@ function getPasswordAccountRows_(sheet, includeStatus, targetRowNumber) {
       rowNumber: firstRow + offset,
       accountType: 'EMPLOYEE',
       stageName: stageName,
+      employeeId: schema.employeeId >= 0 && columnValues[schema.employeeId] ? cleanStr_(columnValues[schema.employeeId][offset][0]) : '',
       displayName: schema.name >= 0 && columnValues[schema.name] ? cleanStr_(columnValues[schema.name][offset][0]) : stageName,
       username: username,
       team: team || '-',
@@ -3098,6 +5429,14 @@ function userMappingSnapshotDate_() {
   return Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd');
 }
 
+function userMappingHistoryCutoffDate_(daysToKeep) {
+  var days = Math.max(1, Math.floor(Number(daysToKeep) || 7));
+  var today = userMappingSnapshotDate_();
+  var date = new Date(today + 'T00:00:00Z');
+  date.setUTCDate(date.getUTCDate() - (days - 1));
+  return Utilities.formatDate(date, 'UTC', 'yyyy-MM-dd');
+}
+
 function userMappingHistoryRow_(snapshotDate, row) {
   return [snapshotDate, cleanStr_(row[0]), cleanStr_(row[1]), cleanStr_(row[2]), cleanStr_(row[3]), cleanStr_(row[4]), row[5], row[6], row[7], cleanStr_(row[8]), row[9]];
 }
@@ -3184,15 +5523,34 @@ function upsertUserMappingDailySnapshot_(spreadsheet, mappingData) {
     var snapshotDate = userMappingSnapshotDate_();
     var id = cleanStr_(mappingData.tiktokId);
     if (!id) return;
-    var values = history.getDataRange().getValues();
-    var key = snapshotDate + '|' + id.toLowerCase();
+    // Snapshots are appended by date. Search backward in small blocks and stop
+    // as soon as we pass today's block instead of rereading the entire archive
+    // on every mapping save.
     var target = -1;
-    for (var i = 1; i < values.length; i++) {
-      if (cleanStr_(values[i][0]) + '|' + cleanStr_(values[i][1]).toLowerCase() === key) { target = i + 1; break; }
+    var lastRow = history.getLastRow();
+    var blockSize = 500;
+    for (var endRow = lastRow; endRow >= 2 && target < 0; endRow -= blockSize) {
+      var startRow = Math.max(2, endRow - blockSize + 1);
+      var block = history.getRange(startRow, 1, endRow - startRow + 1, 2).getValues();
+      for (var i = block.length - 1; i >= 0; i--) {
+        var rowDate = block[i][0] instanceof Date
+          ? Utilities.formatDate(block[i][0], 'Asia/Bangkok', 'yyyy-MM-dd')
+          : cleanStr_(block[i][0]).slice(0, 10);
+        if (rowDate < snapshotDate) break;
+        if (rowDate === snapshotDate && cleanStr_(block[i][1]).toLowerCase() === id.toLowerCase()) {
+          target = startRow + i;
+          break;
+        }
+      }
+      // Once this block contains only older snapshots, no earlier block can match.
+      var oldestDate = block.length
+        ? (block[0][0] instanceof Date ? Utilities.formatDate(block[0][0], 'Asia/Bangkok', 'yyyy-MM-dd') : cleanStr_(block[0][0]).slice(0, 10))
+        : '';
+      if (target < 0 && oldestDate && oldestDate < snapshotDate) break;
     }
     var snapshot = [snapshotDate, id, cleanStr_(mappingData.userName), cleanStr_(mappingData.tiktokUrl), cleanStr_(mappingData.assignedVJ), cleanStr_(mappingData.team), mappingData.coinsToday || 0, mappingData.coinsMonth || 0, Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss'), cleanStr_(mappingData.uploadedBy), mappingData.totalDays || 0];
     if (target > 1) history.getRange(target, 1, 1, snapshot.length).setValues([snapshot]);
-    else history.appendRow(snapshot);
+    else history.getRange(lastRow + 1, 1, 1, snapshot.length).setValues([snapshot]);
   } finally {
     lock.releaseLock();
   }
@@ -3253,20 +5611,22 @@ function getUserMappingAvatarData(avatarIds, userName, userType, sessionToken, i
     if (!auth.success) return { success: false, message: auth.message, avatars: {} };
     userType = auth.session.userType;
     userName = auth.session.userName;
+    var adminAvatarAuth = userType === 'ADMIN' ? requireAdminView_(sessionToken,ipAddress,'userMap') : null;
+    if(adminAvatarAuth&&!adminAvatarAuth.success)return {success:false,message:adminAvatarAuth.message,avatars:{}};
     var ids = Array.isArray(avatarIds) ? avatarIds.map(function(id) { return cleanStr_(id); }).filter(Boolean).slice(0, 10) : [];
     if (!ids.length) return { success: true, avatars: {} };
     var database = getUserMappingDatabase_();
     var mappingSheet = getOrCreateUserMappingSheet_(database);
     var mappingLastRow = mappingSheet.getLastRow();
-    var mappingRows = mappingLastRow > 0 ? mappingSheet.getRange(1, 1, mappingLastRow, 4).getValues() : [];
+    var mappingRows = mappingLastRow > 0 ? mappingSheet.getRange(1, 1, mappingLastRow, 5).getValues() : [];
     var cleanType = cleanStr_(userType).toUpperCase();
-    var cleanUser = cleanStr_(userName).toLowerCase();
+    var cleanUser = normalizeMappingVjOwner_(userName);
     if (cleanType !== 'ADMIN' && cleanType !== 'VJ') return { success: false, message: 'ไม่สามารถตรวจสอบสิทธิ์โหลดภาพได้', avatars: {} };
     var allowed = Object.create(null);
     for (var r = 1; r < mappingRows.length; r++) {
       var id = cleanStr_(mappingRows[r][0]);
-      var assigned = cleanStr_(mappingRows[r][3]).toLowerCase();
-      if (id && (cleanType === 'ADMIN' || assigned === cleanUser)) allowed[id.toLowerCase()] = id;
+      var assigned = normalizeMappingVjOwner_(mappingRows[r][3]);
+      if (id && ((cleanType === 'ADMIN' && adminTeamAllowed_(adminAvatarAuth.policy,mappingRows[r][4]) && adminVjAllowed_(adminAvatarAuth.policy,mappingRows[r][3],mappingRows[r][4])) || (cleanType === 'VJ' && assigned === cleanUser))) allowed[id.toLowerCase()] = id;
     }
     var historySheetForAccess = database.getSheetByName(USER_MAPPING_HISTORY_SHEET);
     if (cleanType === 'VJ' && historySheetForAccess) {
@@ -3274,7 +5634,7 @@ function getUserMappingAvatarData(avatarIds, userName, userType, sessionToken, i
       var historicalRows = historyAccessLastRow > 0 ? historySheetForAccess.getRange(1, 1, historyAccessLastRow, 5).getValues() : [];
       for (var hr = 1; hr < historicalRows.length; hr++) {
         var historicalId = cleanStr_(historicalRows[hr][1]);
-        var historicalVj = cleanStr_(historicalRows[hr][4]).toLowerCase();
+        var historicalVj = normalizeMappingVjOwner_(historicalRows[hr][4]);
         if (historicalId && historicalVj === cleanUser) allowed[historicalId.toLowerCase()] = historicalId;
       }
     }
@@ -3295,13 +5655,19 @@ function getUserMappingAvatarData(avatarIds, userName, userType, sessionToken, i
       if (vjLastRow > 1 && vjLastColumn > idCol) {
         var vjFirstColumn = Math.min(stageCol, idCol);
         var vjColumnCount = Math.min(vjLastColumn - vjFirstColumn, Math.abs(idCol - stageCol) + 1);
-        var vjProfileRows = vjColumnCount > 0
+      var vjProfileRows = vjColumnCount > 0
           ? vjSheet.getRange(2, vjFirstColumn + 1, vjLastRow - 1, vjColumnCount).getValues()
           : [];
+        var allowedAdminVjNames=null;
+        if(cleanType==='ADMIN'&&adminAvatarAuth.policy.custom){
+          allowedAdminVjNames=Object.create(null);
+          var availableMonths=getAvailableMonths_(), currentData=availableMonths.length?getAllMonthData_(availableMonths[0]):{list:[]}, currentTeams=getCurrentTeamNameMap_();
+          (currentData&&currentData.list||[]).forEach(function(vj){if(isCurrentActiveRecord_(vj,currentTeams)&&adminTeamAllowed_(adminAvatarAuth.policy,vj.team)&&adminVjAllowed_(adminAvatarAuth.policy,vj.vjName||vj.stageName,vj.team))allowedAdminVjNames[normalizeMappingVjOwner_(vj.vjName||vj.stageName)]=true;});
+        }
         for (var v = 0; v < vjProfileRows.length; v++) {
           var stage = cleanStr_(vjProfileRows[v][stageCol - vjFirstColumn]);
           var vjId = cleanStr_(vjProfileRows[v][idCol - vjFirstColumn]);
-          if (vjId && (cleanType === 'ADMIN' || stage.toLowerCase() === cleanUser)) allowed[vjId.toLowerCase()] = vjId;
+          if (vjId && ((cleanType === 'ADMIN' && (!allowedAdminVjNames || allowedAdminVjNames[normalizeMappingVjOwner_(stage)])) || (cleanType === 'VJ' && normalizeMappingVjOwner_(stage) === cleanUser))) allowed[vjId.toLowerCase()] = vjId;
         }
       }
     }
@@ -3363,6 +5729,14 @@ function buildUserMappingReport_(list, availableTeams) {
   var uniqueUsers = Object.keys(uniqueById).map(function(key) { return uniqueById[key]; });
   var todayCoins = 0, monthCoins = 0;
   uniqueUsers.forEach(function(item) { todayCoins += Number(item.coinsToday) || 0; monthCoins += Number(item.coinsMonth) || 0; });
+  // Use the newest date actually present in the mapping data. The server's
+  // calendar date may have no submissions yet, so ranking against "today"
+  // would incorrectly show an empty or stale leaderboard.
+  var latestDataDate = uniqueUsers.reduce(function(latest, item) {
+    var date = cleanStr_(item.snapshotDate || item.updatedDate).match(/^(\d{4}-\d{2}-\d{2})/);
+    var value = date ? date[1] : '';
+    return value && value > latest ? value : latest;
+  }, '');
 
   function aggregate(keyFn) {
     var groups = Object.create(null);
@@ -3387,11 +5761,29 @@ function buildUserMappingReport_(list, availableTeams) {
     return (Number(b.totalDays) || 0) - (Number(a.totalDays) || 0) || (Number(b.coinsMonth) || 0) - (Number(a.coinsMonth) || 0);
   })[0] || null;
   if (topUser) topUser = { tiktokId: topUser.tiktokId, userName: topUser.userName, totalDays: topUser.totalDays };
+  function topUsersBy(field, dateFilter) {
+    return uniqueUsers.filter(function(item) {
+      if (!dateFilter) return true;
+      var match = cleanStr_(item.snapshotDate || item.updatedDate).match(/^(\d{4}-\d{2}-\d{2})/);
+      return !!match && match[1] === dateFilter;
+    }).slice().sort(function(a, b) {
+      return (Number(b[field]) || 0) - (Number(a[field]) || 0) || cleanStr_(a.userName || a.tiktokId).localeCompare(cleanStr_(b.userName || b.tiktokId));
+    }).slice(0, 10).map(function(item, index) {
+      return { rank: index + 1, tiktokId: item.tiktokId, userName: item.userName, assignedVJ: item.assignedVJ, team: item.team, coinsToday: item.coinsToday, coinsMonth: item.coinsMonth, totalDays: item.totalDays };
+    });
+  }
   return {
     uniqueUserCount: uniqueUsers.length,
     todayCoins: todayCoins,
     monthCoins: monthCoins,
     topUser: topUser,
+    latestDataDate: latestDataDate,
+    topUsersLatestDay: latestDataDate ? topUsersBy('coinsToday', latestDataDate) : [],
+    // Backward compatible alias for older clients.
+    topUsersToday: latestDataDate ? topUsersBy('coinsToday', latestDataDate) : [],
+    topUsersMonth: topUsersBy('coinsMonth'),
+    // Total Days is the durable activity measure available in the existing A:J schema.
+    topUsersOverall: topUsersBy('totalDays'),
     byVj: byVj,
     byTeam: byTeam,
     daily: Object.keys(daily).sort().slice(-24).map(function(date) { return { date: date, count: daily[date] }; }),
@@ -3406,6 +5798,12 @@ function getUserMappingData(userName, userType, sessionToken, ipAddress, history
     userName = auth.session.userName;
     userType = auth.session.userType;
     options = options && typeof options === 'object' ? options : {};
+    var requestedAdminSubview = userType === 'ADMIN' ? (cleanStr_(options.subview) || 'userMap.overview') : '';
+    var adminMapAuth = null;
+    if (userType === 'ADMIN') {
+      adminMapAuth = requireAdminSubview_(sessionToken, ipAddress, 'userMap', requestedAdminSubview);
+      if (!adminMapAuth.success) return {success:false,message:adminMapAuth.message,list:[],historyList:[]};
+    }
     var reportMode = options.reportMode === true;
     var historyOnly = options.historyOnly === true;
     var includeHistory = historyOnly || !reportMode || options.includeHistory === true;
@@ -3413,7 +5811,7 @@ function getUserMappingData(userName, userType, sessionToken, ipAddress, history
     var sheet = historyOnly ? database.getSheetByName('User_Mapping') : getOrCreateUserMappingSheet_(database);
     var liveLastRow = sheet ? sheet.getLastRow() : 0;
     // User_Mapping A:J is the only live range needed; never read sheet columns beyond J.
-    var data = !historyOnly && liveLastRow > 0 ? sheet.getRange(1, 1, liveLastRow, 10).getValues() : [];
+    var data = !historyOnly && liveLastRow > 0 ? getCachedSheetValues_(sheet, 'user_mapping_live', 10, 20, false) : [];
     if (!data || !data.length) data = [[]];
     var todayStr = userMappingSnapshotDate_();
     var archiveProperties = PropertiesService.getScriptProperties();
@@ -3453,14 +5851,18 @@ function getUserMappingData(userName, userType, sessionToken, ipAddress, history
     }
     if (historyData === null) historyData = [];
 
+    var activeSs = SpreadsheetApp.getActiveSpreadsheet();
+    var resignedVjStatusMap = getVJEmploymentStatusMap_(activeSs);
+    var currentTeamMap = getCurrentTeamNameMap_(activeSs);
     var vjProfileMap = Object.create(null);
-    if (!historyOnly) {
-      var activeSs = SpreadsheetApp.getActiveSpreadsheet();
+    var needsVjIdentityJoin = !historyOnly && (userType !== 'ADMIN' || requestedAdminSubview === 'userMap.overview' || requestedAdminSubview === 'userMap.teams');
+    if (needsVjIdentityJoin) {
       var vjSheet = activeSs.getSheetByName('vj mc all') || activeSs.getSheetByName('VJ MC ALL') || activeSs.getSheetByName('vj_mc_all');
       if (vjSheet && vjSheet.getLastRow() > 0 && vjSheet.getLastColumn() > 0) {
         var vjLastRow = vjSheet.getLastRow();
         var vjLastColumn = vjSheet.getLastColumn();
-        var hRow = vjSheet.getRange(1, 1, 1, vjLastColumn).getValues()[0] || [];
+        var cachedVjRows = getCachedSheetValues_(vjSheet, 'vj_roster', 13, 30, false);
+        var hRow = cachedVjRows[0] || [];
         // VJ TikTok IDs are stored in column H of `vj mc all`.
         var stageIdx = 1, tiktokIdx = 7;
         for (var c = 0; c < hRow.length; c++) {
@@ -3470,24 +5872,31 @@ function getUserMappingData(userName, userType, sessionToken, ipAddress, history
         if (vjLastRow > 1 && vjLastColumn > tiktokIdx) {
           var firstColumn = Math.min(stageIdx, tiktokIdx);
           var columnCount = Math.min(vjLastColumn - firstColumn, Math.abs(tiktokIdx - stageIdx) + 1);
-          var profileRows = columnCount > 0 ? vjSheet.getRange(2, firstColumn + 1, vjLastRow - 1, columnCount).getValues() : [];
+          var profileRows = columnCount > 0 ? cachedVjRows.slice(1).map(function(row){return row.slice(firstColumn, firstColumn + columnCount);}) : [];
           for (var v = 0; v < profileRows.length; v++) {
             var stage = cleanStr_(profileRows[v][stageIdx - firstColumn]);
-            if (stage) vjProfileMap[stage.toLowerCase()] = cleanStr_(profileRows[v][tiktokIdx - firstColumn]);
+            if (stage && !shouldExcludeResignedVjName_(stage, resignedVjStatusMap)) vjProfileMap[normalizeMappingVjOwner_(stage)] = cleanStr_(profileRows[v][tiktokIdx - firstColumn]);
           }
         }
       }
     }
 
-    var cleanUser = cleanStr_(userName).toLowerCase();
+    var cleanUser = normalizeMappingVjOwner_(userName);
     var cleanType = cleanStr_(userType).toUpperCase();
+    if (cleanType === 'ADMIN' && adminMapAuth.policy.custom && adminMapAuth.policy.allowedTeams.length) {
+      var allowedVjNames=Object.create(null), availableMonths=getAvailableMonths_(), monthRoster=availableMonths.length?getAllMonthData_(availableMonths[0]):{list:[]};
+      (monthRoster&&monthRoster.list||[]).forEach(function(vj){if(adminTeamAllowed_(adminMapAuth.policy,vj.team)&&adminVjAllowed_(adminMapAuth.policy,vj.vjName||vj.stageName,vj.team))allowedVjNames[normalizeMappingVjOwner_(vj.vjName||vj.stageName)]=true;});
+      Object.keys(vjProfileMap).forEach(function(stageKey){if(!allowedVjNames[stageKey])delete vjProfileMap[stageKey];});
+    }
     function makeItem(row, index, isHistory) {
       var offset = isHistory ? 1 : 0;
       var tiktokId = cleanStr_(row[offset]);
       var uName = cleanStr_(row[offset + 1]);
       var tiktokUrl = cleanStr_(row[offset + 2]);
       var assignedVJ = cleanStr_(row[offset + 3]);
+      if (shouldExcludeResignedVjName_(assignedVJ, resignedVjStatusMap)) return null;
       var team = cleanStr_(row[offset + 4]);
+      if (!isCurrentTeamName_(team, currentTeamMap)) return null;
       var updatedRaw = row[offset + 7];
       var updatedText = '-';
       var updatedDateOnly = '';
@@ -3508,7 +5917,7 @@ function getUserMappingData(userName, userType, sessionToken, ipAddress, history
         assignedVJ: assignedVJ, team: team,
         coinsToday: parseDiamondVal_(row[offset + 5]), coinsMonth: parseDiamondVal_(row[offset + 6]),
         updatedDate: updatedText, recordedBy: cleanStr_(row[offset + 8]), totalDays: parseDiamondVal_(row[offset + 9]),
-        vjTikTokId: vjProfileMap[assignedVJ.toLowerCase()] || '',
+        vjTikTokId: vjProfileMap[normalizeMappingVjOwner_(assignedVJ)] || '',
         isUpdatedToday: (isHistory ? snapshotDate : updatedDateOnly) === todayStr
       };
     }
@@ -3516,20 +5925,22 @@ function getUserMappingData(userName, userType, sessionToken, ipAddress, history
     var list = [], historyList = [], todayUpdatedCount = 0, availableTeamMap = Object.create(null);
     var query = cleanStr_(options.query).toLowerCase().slice(0, 100);
     var teamFilter = cleanStr_(options.team).toLowerCase();
-    var vjFilter = cleanStr_(options.vj).toLowerCase();
+    var vjFilter = normalizeMappingVjOwner_(options.vj);
     var dateFrom = /^\d{4}-\d{2}-\d{2}$/.test(cleanStr_(options.dateFrom)) ? cleanStr_(options.dateFrom) : '';
     var dateTo = /^\d{4}-\d{2}-\d{2}$/.test(cleanStr_(options.dateTo)) ? cleanStr_(options.dateTo) : '';
     for (var i = 1; !historyOnly && i < data.length; i++) {
       var liveRow = data[i];
-      if (cleanType === 'VJ' && cleanStr_(liveRow[3]).toLowerCase() !== cleanUser) continue;
+      if (cleanType === 'VJ' && normalizeMappingVjOwner_(liveRow[3]) !== cleanUser) continue;
       var item = makeItem(liveRow, i, false);
+      if (!item) continue;
       if (!item.tiktokId && !item.userName && !item.assignedVJ) continue;
+      if (userType === 'ADMIN' && (!adminTeamAllowed_(adminMapAuth.policy,item.team)||!adminVjAllowed_(adminMapAuth.policy,item.assignedVJ,item.team))) continue;
       if (item.team) availableTeamMap[item.team] = true;
       var rowDateMatch = cleanStr_(item.updatedDate).match(/^(\d{4}-\d{2}-\d{2})/);
       var rowDate = rowDateMatch ? rowDateMatch[1] : '';
       if (query && [item.tiktokId,item.userName,item.assignedVJ,item.team].join(' ').toLowerCase().indexOf(query) === -1) continue;
       if (teamFilter && item.team.toLowerCase() !== teamFilter) continue;
-      if (vjFilter && item.assignedVJ.toLowerCase() !== vjFilter) continue;
+      if (vjFilter && normalizeMappingVjOwner_(item.assignedVJ) !== vjFilter) continue;
       if (dateFrom && (!rowDate || rowDate < dateFrom)) continue;
       if (dateTo && (!rowDate || rowDate > dateTo)) continue;
       list.push(item);
@@ -3544,18 +5955,28 @@ function getUserMappingData(userName, userType, sessionToken, ipAddress, history
       var skippedHistory = 0;
       var historyRowCursor = historyLastRow;
       var historyChunkSize = 500;
+      // Admin keeps access to the complete archive; VJ accounts are limited
+      // to the most recent seven daily snapshots.
+      var historyCutoffDate = cleanType === 'ADMIN' ? '' : userMappingHistoryCutoffDate_(7);
       while (historyRowCursor >= 2 && historyList.length <= historyPageSize && !historyHasMore) {
         var chunkStart = Math.max(2, historyRowCursor - historyChunkSize + 1);
         var historyChunk = historySheet.getRange(chunkStart, 1, historyRowCursor - chunkStart + 1, 11).getValues();
+        var reachedHistoryCutoff = false;
         for (var hc = historyChunk.length - 1; hc >= 0 && historyList.length <= historyPageSize && !historyHasMore; hc--) {
           var historyRow = historyChunk[hc];
+          var historyDate = cleanStr_(historyRow[0]).slice(0, 10);
+          if (historyCutoffDate && /^\d{4}-\d{2}-\d{2}$/.test(historyDate) && historyDate < historyCutoffDate) { reachedHistoryCutoff = true; break; }
           if (!cleanStr_(historyRow[1]) && !cleanStr_(historyRow[2]) && !cleanStr_(historyRow[4])) continue;
-          if (cleanType === 'VJ' && cleanStr_(historyRow[4]).toLowerCase() !== cleanUser) continue;
+          if (shouldExcludeResignedVjName_(historyRow[4], resignedVjStatusMap) || !isCurrentTeamName_(historyRow[5], currentTeamMap)) continue;
+          if (userType === 'ADMIN' && (!adminTeamAllowed_(adminMapAuth.policy,cleanStr_(historyRow[5]))||!adminVjAllowed_(adminMapAuth.policy,cleanStr_(historyRow[4]),cleanStr_(historyRow[5])))) continue;
+          if (cleanType === 'VJ' && normalizeMappingVjOwner_(historyRow[4]) !== cleanUser) continue;
           if (skippedHistory < safeHistoryOffset) { skippedHistory++; continue; }
           if (historyList.length === historyPageSize) { historyHasMore = true; break; }
           var actualRowIndex = chunkStart + hc;
-          historyList.push(makeItem(historyRow, actualRowIndex - 1, true));
+          var historyItem = makeItem(historyRow, actualRowIndex - 1, true);
+          if (historyItem) historyList.push(historyItem);
         }
+        if (reachedHistoryCutoff) break;
         historyRowCursor = chunkStart - 1;
       }
       historyTotalCount = null; // Avoid scanning the whole archive solely to count old pages.
@@ -3564,13 +5985,16 @@ function getUserMappingData(userName, userType, sessionToken, ipAddress, history
       for (var h = 1; h < historyData.length; h++) {
         var legacyHistoryRow = historyData[h];
         if (!cleanStr_(legacyHistoryRow[1]) && !cleanStr_(legacyHistoryRow[2]) && !cleanStr_(legacyHistoryRow[4])) continue;
-        if (cleanType === 'VJ' && cleanStr_(legacyHistoryRow[4]).toLowerCase() !== cleanUser) continue;
+        if (shouldExcludeResignedVjName_(legacyHistoryRow[4], resignedVjStatusMap) || !isCurrentTeamName_(legacyHistoryRow[5], currentTeamMap)) continue;
+        if (userType === 'ADMIN' && (!adminTeamAllowed_(adminMapAuth.policy,cleanStr_(legacyHistoryRow[5]))||!adminVjAllowed_(adminMapAuth.policy,cleanStr_(legacyHistoryRow[4]),cleanStr_(legacyHistoryRow[5])))) continue;
+        if (cleanType === 'VJ' && normalizeMappingVjOwner_(legacyHistoryRow[4]) !== cleanUser) continue;
         matchingHistoryRows.push({ row: legacyHistoryRow, index: h });
       }
       var historyEnd = Math.max(0, matchingHistoryRows.length - safeHistoryOffset);
       var historyStart = Math.max(0, historyEnd - historyPageSize);
       matchingHistoryRows.slice(historyStart, historyEnd).reverse().forEach(function(entry) {
-        historyList.push(makeItem(entry.row, entry.index, true));
+        var legacyItem = makeItem(entry.row, entry.index, true);
+        if (legacyItem) historyList.push(legacyItem);
       });
       historyHasMore = historyStart > 0;
       historyTotalCount = matchingHistoryRows.length;
@@ -3579,19 +6003,72 @@ function getUserMappingData(userName, userType, sessionToken, ipAddress, history
     if (reportMode) {
       var availableTeams = Object.keys(availableTeamMap).sort(function(a,b) { return a.localeCompare(b); });
       var report = buildUserMappingReport_(list, availableTeams);
+      if (cleanType === 'ADMIN') {
+        var vjByTikTokId = Object.create(null);
+        Object.keys(vjProfileMap).forEach(function(stageName) {
+          var normalizedVjId = cleanStr_(vjProfileMap[stageName]).replace(/^@/, '').trim().toLowerCase();
+          if (normalizedVjId) (vjByTikTokId[normalizedVjId] || (vjByTikTokId[normalizedVjId] = [])).push(stageName);
+        });
+        var duplicateRows = [];
+        var duplicateTotalAvailable = 0;
+        var duplicateQuery = cleanStr_(options.duplicateQuery).toLowerCase().slice(0, 100);
+        for (var duplicateIndex = 1; duplicateIndex < data.length; duplicateIndex++) {
+          var item = makeItem(data[duplicateIndex], duplicateIndex, false);
+          if (!item) continue;
+          if (userType === 'ADMIN' && (!adminTeamAllowed_(adminMapAuth.policy,item.team)||!adminVjAllowed_(adminMapAuth.policy,item.assignedVJ,item.team))) continue;
+          var normalizedUserId = cleanStr_(item.tiktokId).replace(/^@/, '').trim().toLowerCase();
+          var matchingStages = normalizedUserId ? vjByTikTokId[normalizedUserId] : null;
+          if (!matchingStages || !matchingStages.length) continue;
+          duplicateTotalAvailable++;
+          var duplicateItem = {
+            tiktokId: item.tiktokId,
+            userName: item.userName,
+            team: item.team,
+            assignedVJ: item.assignedVJ,
+            matchingVJs: matchingStages.slice(0, 10)
+          };
+          if (duplicateQuery && [duplicateItem.tiktokId, duplicateItem.userName, duplicateItem.team, duplicateItem.assignedVJ].concat(duplicateItem.matchingVJs).join(' ').toLowerCase().indexOf(duplicateQuery) === -1) continue;
+          duplicateRows.push(duplicateItem);
+        }
+        duplicateRows.sort(function(a, b) {
+          return cleanStr_(a.userName).localeCompare(cleanStr_(b.userName)) || cleanStr_(a.tiktokId).localeCompare(cleanStr_(b.tiktokId));
+        });
+        var duplicatePageSize = Math.max(1, Math.min(100, Math.floor(Number(options.duplicatePageSize) || 25)));
+        var duplicatePage = Math.max(1, Math.floor(Number(options.duplicatePage) || 1));
+        var duplicateTotalPages = Math.ceil(duplicateRows.length / duplicatePageSize);
+        if (duplicateTotalPages && duplicatePage > duplicateTotalPages) duplicatePage = duplicateTotalPages;
+        var duplicateStart = (duplicatePage - 1) * duplicatePageSize;
+        report.duplicateVjAccounts = duplicateRows.slice(duplicateStart, duplicateStart + duplicatePageSize);
+        report.duplicateVjCount = duplicateRows.length;
+        report.duplicateVjTotalCount = duplicateTotalAvailable;
+        report.duplicateVjPage = duplicatePage;
+        report.duplicateVjPageSize = duplicatePageSize;
+        report.duplicateVjTotalPages = duplicateTotalPages;
+      }
+      var vjIdByStage = Object.create(null);
+      list.forEach(function(item) {
+        var stageKey = normalizeMappingVjOwner_(item.assignedVJ);
+        if (stageKey && item.vjTikTokId && !vjIdByStage[stageKey]) vjIdByStage[stageKey] = item.vjTikTokId;
+      });
       report.byVj.forEach(function(group) {
-        var profile = list.find(function(item) { return cleanStr_(item.assignedVJ).toLowerCase() === cleanStr_(group.name).toLowerCase() && item.vjTikTokId; });
-        group.tiktokId = profile ? profile.vjTikTokId : '';
+        group.tiktokId = vjIdByStage[cleanStr_(group.name).toLowerCase()] || '';
       });
       var pageSize = options.exportAll === true ? 10000 : Math.max(1, Math.min(500, Math.floor(Number(options.pageSize) || 50)));
       var page = options.exportAll === true ? 1 : Math.max(1, Math.floor(Number(options.page) || 1));
       var totalPages = Math.ceil(list.length / pageSize);
       if (totalPages && page > totalPages) page = totalPages;
       var start = (page - 1) * pageSize;
+      var reportPayload = report;
+      var responseList = list.slice(start, start + pageSize);
+      if (cleanType === 'ADMIN' && requestedAdminSubview !== 'userMap.accounts') responseList = [];
+      if (cleanType === 'ADMIN' && requestedAdminSubview === 'userMap.accounts') {
+        // Account listing gets only its requested page plus numeric summary fields.
+        reportPayload = {uniqueUserCount:report.uniqueUserCount,todayCoins:report.todayCoins,monthCoins:report.monthCoins,latestDataDate:report.latestDataDate};
+      }
       return {
-        success: true, userType: cleanType, list: list.slice(start, start + pageSize),
+        success: true, userType: cleanType, list: responseList,
         page: page, pageSize: pageSize, totalPages: totalPages, totalCount: list.length,
-        todayUpdatedCount: todayUpdatedCount, todayStr: todayStr, report: report,
+        todayUpdatedCount: todayUpdatedCount, todayStr: todayStr, report: reportPayload,
         availableTeams: availableTeams, historyList: [], historyNextOffset: 0,
         historyHasMore: false, historyTotalCount: 0
       };
@@ -3611,9 +6088,12 @@ function getUserMappingData(userName, userType, sessionToken, ipAddress, history
 // Read-only Gift_Details report joined to User_Mapping by TikTok ID.
 // The User_Mapping A:J schema is intentionally not modified by this report.
 function normalizeGiftMappingKey_(value) {
-  var key = cleanStr_(value).toLowerCase();
-  key = key.replace(/^https?:\/\/(?:www\.)?tiktok\.com\//, '').replace(/^@/, '').replace(/\/$/, '');
-  return key;
+  var key = cleanStr_(value).replace(/[\u200B-\u200D\uFEFF]/g, '').toLowerCase();
+  key = key.replace(/^https?:\/\/(?:www\.)?tiktok\.com\//, '').replace(/^www\.tiktok\.com\//, '').split(/[?#]/)[0];
+  key = key.replace(/^\/+/, '').replace(/^@/, '').replace(/\/$/, '');
+  // Profile URLs and plain @usernames should join to the same account key.
+  if (key.indexOf('/') !== -1) key = key.split('/')[0];
+  return key.replace(/^@/, '').trim();
 }
 
 function giftDetailsEventTime_(value) {
@@ -3624,10 +6104,43 @@ function giftDetailsEventTime_(value) {
     var serialDate = new Date(Math.round((value - 25569) * 86400000));
     return isNaN(serialDate.getTime()) ? '' : Utilities.formatDate(serialDate, 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss');
   }
-  var text = cleanStr_(value);
+  var text = cleanStr_(value).replace(/[\u200B-\u200D\uFEFF]/g, '').trim();
   if (!text) return '';
   var iso = text.match(/^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}(?::\d{2})?))?/);
-  if (iso) return iso[1] + (iso[2] ? ' ' + (iso[2].length === 5 ? iso[2] + ':00' : iso[2]) : '');
+  if (iso) {
+    var isoDate = iso[1];
+    var isoYear = Number(isoDate.slice(0, 4));
+    if (isoYear > 2400) isoDate = String(isoYear - 543) + isoDate.slice(4);
+    return isoDate + (iso[2] ? ' ' + (iso[2].length === 5 ? iso[2] + ':00' : iso[2]) : '');
+  }
+  // Imported CSVs often store dates as Thai-locale D/M/YYYY strings rather
+  // than native Sheets Date values. Normalize those before applying filters.
+  var dmy = text.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})(?:[ T,]+(\d{1,2}:\d{2}(?::\d{2})?))?/);
+  if (dmy) {
+    var day = Number(dmy[1]), month = Number(dmy[2]), year = Number(dmy[3]);
+    if (year > 2400) year -= 543;
+    if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+      var time = dmy[4] || '';
+      if (time && time.length === 4) time = '0' + time;
+      if (time && time.length === 5) time += ':00';
+      return String(year).padStart(4, '0') + '-' + String(month).padStart(2, '0') + '-' + String(day).padStart(2, '0') + (time ? ' ' + time : '');
+    }
+  }
+  var ymd = text.match(/^(\d{4})[\/.-](\d{1,2})[\/.-](\d{1,2})(?:[ T,]+(\d{1,2}:\d{2}(?::\d{2})?))?/);
+  if (ymd) {
+    var ymdYear = Number(ymd[1]);
+    if (ymdYear > 2400) ymdYear -= 543;
+    var ymdTime = ymd[4] || '';
+    if (ymdTime && ymdTime.length === 4) ymdTime = '0' + ymdTime;
+    if (ymdTime && ymdTime.length === 5) ymdTime += ':00';
+    return String(ymdYear).padStart(4, '0') + '-' + String(Number(ymd[2])).padStart(2, '0') + '-' + String(Number(ymd[3])).padStart(2, '0') + (ymdTime ? ' ' + ymdTime : '');
+  }
+  // Date strings exported with Buddhist Era years (for example "Oct 15 2569")
+  // are not consistently parsed by Apps Script's JavaScript runtime.
+  text = text.replace(/\b(2\d{3})\b/g, function(yearText) {
+    var yearNumber = Number(yearText);
+    return yearNumber > 2400 ? String(yearNumber - 543) : yearText;
+  });
   var parsed = new Date(text);
   return isNaN(parsed.getTime()) ? text : Utilities.formatDate(parsed, 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss');
 }
@@ -3777,25 +6290,46 @@ function getGiftDetailsData(sessionToken, ipAddress, options) {
     var userType = cleanStr_(auth.session.userType).toUpperCase();
     var userName = cleanStr_(auth.session.userName);
     if (userType !== 'ADMIN' && userType !== 'VJ') return { success: false, message: 'ไม่มีสิทธิ์เข้าถึงรายงาน Gift_Details', list: [], summaryByMapping: [] };
+    if(userType==='ADMIN'){var giftAuth=requireAdminSubview_(sessionToken,ipAddress,'userMap','userMap.gifts');if(!giftAuth.success)return {success:false,message:giftAuth.message,list:[],summaryByMapping:[]};}
 
     options = options && typeof options === 'object' ? options : {};
     var page = Math.max(1, Math.floor(Number(options.page) || 1));
     var pageSize = 50;
     var dateFrom = /^\d{4}-\d{2}-\d{2}$/.test(cleanStr_(options.dateFrom)) ? cleanStr_(options.dateFrom) : '';
     var dateTo = /^\d{4}-\d{2}-\d{2}$/.test(cleanStr_(options.dateTo)) ? cleanStr_(options.dateTo) : '';
+    var summaryPeriod = cleanStr_(options.summaryPeriod).toLowerCase() === 'month' ? 'month' : 'day';
+    var recentDaysOnly = options.recentDaysOnly === true;
+    var recentCutoffDate = recentDaysOnly ? userMappingHistoryCutoffDate_(7) : '';
+    var reportToday = userMappingSnapshotDate_();
+    if (userType === 'VJ' && summaryPeriod === 'month') {
+      // User accounts may inspect the current monthly summary; keep the scope
+      // server-enforced so a modified client cannot request older months.
+      dateFrom = reportToday.slice(0, 7) + '-01';
+      dateTo = reportToday;
+      recentDaysOnly = false;
+    } else if (recentDaysOnly) {
+      if (!dateFrom || dateFrom < recentCutoffDate) dateFrom = recentCutoffDate;
+      if (!dateTo || dateTo > reportToday) dateTo = reportToday;
+    }
     var teamFilter = cleanStr_(options.team).toLowerCase();
     var vjFilter = cleanStr_(options.vj).toLowerCase();
+    // Optional exact account filter used by the USER profile popup.
+    // Validate ownership on the server; never rely on the client to scope gift rows.
+    var targetMappingId = normalizeGiftMappingKey_(options.mappingId);
     var query = cleanStr_(options.query).toLowerCase().slice(0, 80);
 
-    // Open the external spreadsheet once per request and read each tab in one batch.
+    // Open the external spreadsheet once per request. Large Gift_Details tabs
+    // are streamed in bounded row batches below to keep peak memory predictable.
     var database = getUserMappingDatabase_();
     var giftSheet = database.getSheetByName('Gift_Details');
     if (!giftSheet) return { success: false, message: 'ไม่พบชีต Gift_Details ในไฟล์ฐานข้อมูล User Mapping', list: [], summaryByMapping: [] };
     var lastRow = giftSheet.getLastRow();
-    if (lastRow < 2) return { success: true, list: [], summaryByMapping: [], summary: { totalCoins: 0, eventCount: 0, uniqueGifters: 0, mappedRecords: 0 }, page: 1, pageSize: pageSize, totalPages: 0, totalRecords: 0 };
+    if (lastRow < 2) return { success: true, list: [], summaryByMapping: [], summaryByGifter: [], summaryByGift: [], dailySummary: [], summary: { totalCoins: 0, eventCount: 0, uniqueGifters: 0, mappedRecords: 0 }, dateRange: recentDaysOnly ? { from: dateFrom, to: dateTo } : undefined, page: 1, pageSize: pageSize, totalPages: 0, totalRecords: 0 };
+    // Never retain more rows than exist in the source sheet, even if a client
+    // submits an oversized page number.
+    page = Math.min(page, Math.max(1, Math.ceil((lastRow - 1) / pageSize)));
     // Only read B:K: the report does not need Record Key (A), Collection ID (L), or Uploaded By (M).
-    var giftRows = giftSheet.getRange(1, 2, lastRow, 10).getValues();
-    var headers = giftRows[0] || [];
+    var headers = giftSheet.getRange(1, 2, 1, 10).getValues()[0] || [];
     var columns = {
       eventTime: giftDetailsColumn_(headers, ['Event Time', 'EventTime', 'Timestamp'], 0),
       round: giftDetailsColumn_(headers, ['Round'], 1),
@@ -3811,41 +6345,104 @@ function getGiftDetailsData(sessionToken, ipAddress, options) {
     };
     var mappingSheet = database.getSheetByName('User_Mapping');
     var mappingRows = mappingSheet && mappingSheet.getLastRow() > 1
-      ? mappingSheet.getRange(1, 1, mappingSheet.getLastRow(), 5).getValues()
+      ? getCachedSheetValues_(mappingSheet, 'user_mapping_live', 10, 20, false)
       : [];
+    var rosterSpreadsheet = SpreadsheetApp.getActiveSpreadsheet();
+    var currentTeamMap = getCurrentTeamNameMap_(rosterSpreadsheet);
+    var currentEmploymentStatusMap = getVJEmploymentStatusMap_(rosterSpreadsheet);
+    var currentVjRosterMap = getCurrentVjRosterMap_(rosterSpreadsheet, currentTeamMap);
     var mappingById = Object.create(null);
+    var mappingByIdForViewer = Object.create(null);
+    var excludedMappingIds = Object.create(null);
+    var viewerOwnerKey = normalizeMappingVjOwner_(userName);
     for (var m = 1; m < mappingRows.length; m++) {
       var mappingKey = normalizeGiftMappingKey_(mappingRows[m][0]);
-      if (mappingKey) mappingById[mappingKey] = {
-        userName: cleanStr_(mappingRows[m][1]),
-        assignedVJ: cleanStr_(mappingRows[m][3]),
-        team: cleanStr_(mappingRows[m][4])
-      };
+      if (mappingKey) {
+        var mappingRecord = {
+          userName: cleanStr_(mappingRows[m][1]),
+          assignedVJ: cleanStr_(mappingRows[m][3]),
+          team: cleanStr_(mappingRows[m][4])
+        };
+        var assignedVjKey = normalizeMappingVjOwner_(mappingRecord.assignedVJ);
+        if ((assignedVjKey && shouldExcludeResignedVjName_(mappingRecord.assignedVJ, currentEmploymentStatusMap)) || !isCurrentTeamName_(mappingRecord.team, currentTeamMap) || !isCurrentRosterVj_(mappingRecord.assignedVJ, currentVjRosterMap)) {
+          excludedMappingIds[mappingKey] = true;
+          continue;
+        }
+        // TikTok IDs can appear more than once in the legacy mapping sheet.
+        // Keep a separate owner-specific entry so another VJ's duplicate row
+        // cannot hide a record that belongs to the signed-in VJ.
+        mappingById[mappingKey] = mappingRecord;
+        if (userType === 'VJ' && normalizeMappingVjOwner_(mappingRecord.assignedVJ) === viewerOwnerKey) {
+          mappingByIdForViewer[mappingKey] = mappingRecord;
+        }
+      }
     }
 
-    var userKey = userName.toLowerCase();
+    if (targetMappingId) {
+      var targetMapping = userType === 'VJ' ? mappingByIdForViewer[targetMappingId] : mappingById[targetMappingId];
+      if (!targetMapping) return { success: false, message: 'ไม่พบบัญชีที่เลือกใน User_Mapping', list: [], summaryByMapping: [] };
+    }
+
+    var userKey = normalizeMappingVjOwner_(userName);
     var rows = [];
     var uniqueGifters = Object.create(null);
     var mappingTotals = Object.create(null);
     var gifterTotals = Object.create(null);
+    var giftTotals = Object.create(null);
+    var dailyTotals = Object.create(null);
     var totalCoins = 0;
     var mappedRecords = 0;
-    for (var r = 1; r < giftRows.length; r++) {
+    var matchedRecordCount = 0;
+    var retainedRowLimit = page * pageSize;
+    var targetAccountRows = 0;
+    var targetAccountRowsInDateRange = 0;
+    var targetAccountDateMin = '';
+    var targetAccountDateMax = '';
+    // Keep the common-size sheet to one fast read; only split unusually large
+    // imports into 2,000-row batches to avoid timeouts and high peak memory.
+    var giftBatchSize = lastRow <= 10001 ? lastRow - 1 : 2000;
+    for (var batchStart = 2; batchStart <= lastRow; batchStart += giftBatchSize) {
+      var batchLength = Math.min(giftBatchSize, lastRow - batchStart + 1);
+      var giftRows = giftSheet.getRange(batchStart, 2, batchLength, 10).getValues();
+      for (var r = 0; r < giftRows.length; r++) {
       var source = giftRows[r];
       var eventTime = giftDetailsEventTime_(source[columns.eventTime]);
       var eventDateMatch = eventTime.match(/^(\d{4}-\d{2}-\d{2})/);
       var eventDate = eventDateMatch ? eventDateMatch[1] : '';
       var tiktokId = cleanStr_(source[columns.tiktokId]);
-      var mapped = mappingById[normalizeGiftMappingKey_(tiktokId)] || null;
+      if (targetMappingId && normalizeGiftMappingKey_(tiktokId) !== targetMappingId) continue;
+      if (targetMappingId) {
+        targetAccountRows++;
+        if (eventDate) {
+          if (!targetAccountDateMin || eventDate < targetAccountDateMin) targetAccountDateMin = eventDate;
+          if (!targetAccountDateMax || eventDate > targetAccountDateMax) targetAccountDateMax = eventDate;
+        }
+        if ((!dateFrom || (eventDate && eventDate >= dateFrom)) && (!dateTo || (eventDate && eventDate <= dateTo))) targetAccountRowsInDateRange++;
+      }
+      var eventMappingKey = normalizeGiftMappingKey_(tiktokId);
+      if (eventMappingKey && excludedMappingIds[eventMappingKey]) continue;
+      var mapped = (userType === 'VJ' && mappingByIdForViewer[eventMappingKey])
+        || mappingById[eventMappingKey]
+        || null;
       var vj = cleanStr_(source[columns.vj]);
       if (!eventTime && !tiktokId && !cleanStr_(source[columns.giftName])) continue;
+      if (vj && !isCurrentRosterVj_(vj, currentVjRosterMap)) continue;
       if (userType === 'VJ') {
-        if (vj && vj.toLowerCase() !== userKey) continue;
-        if (!vj && (!mapped || mapped.assignedVJ.toLowerCase() !== userKey)) continue;
+        var mappingBelongsToViewer = !!(mapped && normalizeMappingVjOwner_(mapped.assignedVJ) === userKey);
+        // For an exact, server-authorized USER profile lookup, User_Mapping is
+        // the ownership source of truth. Gift_Details' VJ field can be blank,
+        // stale, or formatted differently, so it must not hide that account's
+        // events after the mapping ownership check above has passed.
+        if (targetMappingId) {
+          if (!mappingBelongsToViewer) continue;
+        } else {
+          if (vj && vj.toLowerCase() !== userKey) continue;
+          if (!vj && !mappingBelongsToViewer) continue;
+        }
         // A Gift_Details row may mention this VJ while its TikTok ID is mapped
         // to somebody else's account. Keep the event visible to its VJ owner,
         // but never expose another mapping's name, team, or aggregate.
-        if (mapped && mapped.assignedVJ.toLowerCase() !== userKey) mapped = null;
+        if (mapped && !mappingBelongsToViewer) mapped = null;
       }
       var effectiveVj = vj || (mapped && mapped.assignedVJ) || '';
       if (vjFilter && effectiveVj.toLowerCase() !== vjFilter) continue;
@@ -3862,6 +6459,11 @@ function getGiftDetailsData(sessionToken, ipAddress, options) {
       var unitPrice = parseDiamondVal_(source[columns.unitPrice]);
       var coins = parseDiamondVal_(source[columns.totalCoins]);
       totalCoins += coins;
+      if (eventDate) {
+        var dailyAggregate = dailyTotals[eventDate] || (dailyTotals[eventDate] = { date: eventDate, totalCoins: 0, eventCount: 0 });
+        dailyAggregate.totalCoins += coins;
+        dailyAggregate.eventCount++;
+      }
       if (mapped) {
         mappedRecords++;
         var mapKey = normalizeGiftMappingKey_(tiktokId);
@@ -3881,8 +6483,19 @@ function getGiftDetailsData(sessionToken, ipAddress, options) {
         gifterAggregate.totalCoins += coins;
         gifterAggregate.eventCount++;
       }
+      var giftKey = normalizeGiftMappingKey_(giftName) || giftName.toLowerCase();
+      if (giftKey) {
+        var giftAggregate = giftTotals[giftKey] || (giftTotals[giftKey] = { giftName: giftName || 'ไม่ระบุชื่อของขวัญ', quantity: 0, totalCoins: 0, eventCount: 0, gifters: Object.create(null) });
+        giftAggregate.quantity += quantity;
+        giftAggregate.totalCoins += coins;
+        giftAggregate.eventCount++;
+        var giftGifter = giftAggregate.gifters[gifterKey] || (giftAggregate.gifters[gifterKey] = { tiktokId: tiktokId, gifterName: gifterName || tiktokId || 'ไม่ระบุผู้ส่ง', quantity: 0, totalCoins: 0 });
+        giftGifter.quantity += quantity;
+        giftGifter.totalCoins += coins;
+      }
+      matchedRecordCount++;
       rows.push({
-        sourceRow: r + 1,
+        sourceRow: batchStart + r,
         eventTime: eventTime,
         eventDate: eventDate,
         round: round,
@@ -3899,12 +6512,16 @@ function getGiftDetailsData(sessionToken, ipAddress, options) {
         mappedVJ: mapped ? mapped.assignedVJ : '',
         team: team
       });
+      }
+      // Keep only the newest rows needed for this page. Aggregates above still
+      // cover every match, while pagination no longer stores the full result set.
+      rows.sort(function(a, b) {
+        if (a.eventTime !== b.eventTime) return a.eventTime < b.eventTime ? 1 : -1;
+        return b.sourceRow - a.sourceRow;
+      });
+      if (rows.length > retainedRowLimit) rows.length = retainedRowLimit;
     }
-    rows.sort(function(a, b) {
-      if (a.eventTime !== b.eventTime) return a.eventTime < b.eventTime ? 1 : -1;
-      return b.sourceRow - a.sourceRow;
-    });
-    var totalRecords = rows.length;
+    var totalRecords = matchedRecordCount;
     var totalPages = Math.ceil(totalRecords / pageSize);
     if (totalPages && page > totalPages) page = totalPages;
     var start = (page - 1) * pageSize;
@@ -3917,16 +6534,34 @@ function getGiftDetailsData(sessionToken, ipAddress, options) {
     topMappings.sort(function(a, b) { return b.totalCoins - a.totalCoins; });
     var topGifters = Object.keys(gifterTotals).map(function(key) { return gifterTotals[key]; });
     topGifters.sort(function(a, b) { return b.totalCoins - a.totalCoins; });
+    var topGifts = Object.keys(giftTotals).map(function(key) {
+      var gift = giftTotals[key];
+      var gifters = Object.keys(gift.gifters).map(function(gifterKey) { return gift.gifters[gifterKey]; });
+      gifters.sort(function(a, b) { return b.quantity - a.quantity || b.totalCoins - a.totalCoins; });
+      return { giftName: gift.giftName, quantity: gift.quantity, totalCoins: gift.totalCoins, eventCount: gift.eventCount, topGifter: gifters[0] || null, imageUrl: giftImageUrlFromName_(gift.giftName) };
+    });
+    topGifts.sort(function(a, b) { return b.quantity - a.quantity || b.totalCoins - a.totalCoins; });
     return {
       success: true,
       list: pageRows,
       summaryByMapping: topMappings.slice(0, 30),
       summaryByGifter: topGifters.slice(0, 30),
+      summaryByGift: topGifts.slice(0, 50),
+      dailySummary: Object.keys(dailyTotals).sort().reverse().map(function(date) { return dailyTotals[date]; }),
       summary: { totalCoins: totalCoins, eventCount: totalRecords, uniqueGifters: Object.keys(uniqueGifters).length, mappedRecords: mappedRecords },
+      dateRange: recentDaysOnly ? { from: dateFrom, to: dateTo } : undefined,
       page: page,
       pageSize: pageSize,
       totalPages: totalPages,
-      totalRecords: totalRecords
+      totalRecords: totalRecords,
+      accountDiagnostics: targetMappingId ? {
+        matchedAccountRows: targetAccountRows,
+        matchedRowsInDateRange: targetAccountRowsInDateRange,
+        firstEventDate: targetAccountDateMin,
+        lastEventDate: targetAccountDateMax,
+        appliedDateFrom: dateFrom,
+        appliedDateTo: dateTo
+      } : undefined
     };
   } catch (err) {
     Logger.log('Gift_Details report failed: ' + err.toString());
@@ -3939,7 +6574,7 @@ function getGiftDetailsData(sessionToken, ipAddress, options) {
  */
 function saveUserMappingRecord(mappingData, adminName, sessionToken, ipAddress) {
   try {
-    var auth = requireSession_(sessionToken, 'ADMIN', ipAddress);
+    var auth = requireAdminSubview_(sessionToken, ipAddress, 'userMap', 'userMap.manage');
     if (!auth.success) return auth;
     adminName = auth.session.userName;
     if (!mappingData || typeof mappingData !== 'object') return { success: false, message: 'ข้อมูล User Mapping ไม่ถูกต้อง' };
@@ -3953,6 +6588,7 @@ function saveUserMappingRecord(mappingData, adminName, sessionToken, ipAddress) 
     var tiktokUrl = cleanStr_(mappingData.tiktokUrl);
     var assignedVJ = safeSheetText_(mappingData.assignedVJ);
     var team = safeSheetText_(mappingData.team);
+    if (!adminTeamAllowed_(auth.policy,team)||!adminVjAllowed_(auth.policy,assignedVJ,team)) return {success:false,message:'บัญชีนี้ไม่มีสิทธิ์จัดการ User Mapping ของ VJ คนนี้'};
     var coinsToday = mappingData.coinsToday;
     var coinsMonth = mappingData.coinsMonth;
     var totalDays = mappingData.totalDays;
@@ -3963,23 +6599,30 @@ function saveUserMappingRecord(mappingData, adminName, sessionToken, ipAddress) 
     if (tiktokId.length > 100 || uName.length > 150 || assignedVJ.length > 100 || team.length > 100) return { success: false, message: 'ข้อมูล User Mapping ยาวเกินกำหนด' };
     if (tiktokUrl && !/^https:\/\/(?:[a-z0-9-]+\.)*tiktok\.com(?:\/|$)/i.test(tiktokUrl)) return { success: false, message: 'ลิงก์โปรไฟล์ต้องเป็น HTTPS ของ TikTok' };
 
-    var data = sheet.getDataRange().getValues();
     var targetRow = -1;
+    var lastRow = sheet.getLastRow();
+    var existingRow = null;
 
     if (mappingData.rowIndex && Number(mappingData.rowIndex) > 1) {
       targetRow = Number(mappingData.rowIndex);
-      if (!Number.isInteger(targetRow) || targetRow > sheet.getLastRow()) return { success: false, message: 'ไม่พบบรรทัด User Mapping ที่ต้องการแก้ไข' };
+      if (!Number.isInteger(targetRow) || targetRow > lastRow) return { success: false, message: 'ไม่พบบรรทัด User Mapping ที่ต้องการแก้ไข' };
+      existingRow = sheet.getRange(targetRow, 1, 1, 10).getValues()[0];
     } else {
-      for (var i = 1; i < data.length; i++) {
-        if (cleanStr_(data[i][0]).toLowerCase() === tiktokId.toLowerCase()) {
-          targetRow = i + 1;
-          break;
+      // TikTok ID is the unique lookup key. TextFinder searches only column A,
+      // avoiding a full A:J read just to find one row.
+      if (lastRow > 1) {
+        var match = sheet.getRange(2, 1, lastRow - 1, 1).createTextFinder(tiktokId)
+          .matchCase(false).matchEntireCell(true).findNext();
+        if (match) {
+          targetRow = match.getRow();
+          existingRow = sheet.getRange(targetRow, 1, 1, 10).getValues()[0];
         }
       }
     }
 
     if (targetRow > 1) {
-      var existingRow = data[targetRow - 1] || [];
+      existingRow = existingRow || sheet.getRange(targetRow, 1, 1, 10).getValues()[0];
+      if (!adminTeamAllowed_(auth.policy,existingRow[4]) || !adminVjAllowed_(auth.policy,existingRow[3],existingRow[4])) return {success:false,message:'บัญชีนี้ไม่มีสิทธิ์แก้ไขรายการ User Mapping เดิมนี้'};
       if (coinsToday === undefined) coinsToday = existingRow[5] || 0;
       if (coinsMonth === undefined) coinsMonth = existingRow[6] || 0;
       if (totalDays === undefined) totalDays = existingRow[9] || 0;
@@ -3995,6 +6638,8 @@ function saveUserMappingRecord(mappingData, adminName, sessionToken, ipAddress) 
       ]);
     }
 
+    invalidateCachedSheetValues_(sheet, 'user_mapping_live', 10, false);
+
     upsertUserMappingDailySnapshot_(database, { tiktokId: tiktokId, userName: uName, tiktokUrl: tiktokUrl, assignedVJ: assignedVJ, team: team, coinsToday: coinsToday, coinsMonth: coinsMonth, uploadedBy: recorder, totalDays: totalDays });
     writeLog_('ADMIN', adminName, 'USER_MAPPING_SAVE', 'บันทึก User Mapping ID TikTok: ' + tiktokId + ' ให้ VJ: ' + assignedVJ);
 
@@ -4009,14 +6654,18 @@ function saveUserMappingRecord(mappingData, adminName, sessionToken, ipAddress) 
  */
 function deleteUserMappingRecord(rowIndex, adminName, sessionToken, ipAddress) {
   try {
-    var auth = requireSession_(sessionToken, 'ADMIN', ipAddress);
+    var auth = requireAdminSubview_(sessionToken, ipAddress, 'userMap', 'userMap.manage');
     if (!auth.success) return auth;
     adminName = auth.session.userName;
     var database = getUserMappingDatabase_();
     var sheet = getOrCreateUserMappingSheet_(database);
     var row = Number(rowIndex);
     if (Number.isInteger(row) && row > 1 && row <= sheet.getLastRow()) {
+      var targetTeam=cleanStr_(sheet.getRange(row,5).getDisplayValue());
+      var targetVj=cleanStr_(sheet.getRange(row,4).getDisplayValue());
+      if(!adminTeamAllowed_(auth.policy,targetTeam)||!adminVjAllowed_(auth.policy,targetVj,targetTeam))return {success:false,message:'บัญชีนี้ไม่มีสิทธิ์ลบรายการของ VJ คนนี้'};
       sheet.deleteRow(row);
+      invalidateCachedSheetValues_(sheet, 'user_mapping_live', 10, false);
       writeLog_('ADMIN', adminName, 'USER_MAPPING_DELETE', 'ลบข้อมูลบรรทัดที่ ' + row);
       return { success: true, message: 'ลบรายการ User Mapping เรียบร้อยแล้ว' };
     }
