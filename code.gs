@@ -6990,7 +6990,12 @@ function saveBackupSettingsForAdmin(payload, sessionToken, ipAddress, deviceInfo
     aceSyncDailyTrigger_(ACE_BACKUP_TRIGGER_HANDLER_, settings.enabled, settings.hour);
   } catch (err) {
     aceRecordError_('SERVER', 'saveBackupSettingsForAdmin', err, auth.session.userName, '');
-    return { success: false, message: 'ตั้งเวลาสำรองข้อมูลไม่สำเร็จ: เจ้าของสคริปต์ต้องอนุญาตสิทธิ์ Drive และ Trigger ก่อน' };
+    // เก็บการตั้งค่าไว้ก่อน แล้วให้เจ้าของสคริปต์รัน aceSetupPermissions ใน editor เพื่อติดตั้งตัวตั้งเวลา
+    aceWriteBackupSettings_(settings);
+    var pending = aceBackupSettingsResponse_(settings);
+    pending.success = false;
+    pending.message = 'บันทึกการตั้งค่าแล้ว แต่ตั้งเวลาอัตโนมัติไม่ได้ (' + aceErrorText_(err).slice(0, 160) + ') ให้เจ้าของสคริปต์เปิด Apps Script editor แล้วรันฟังก์ชัน aceSetupPermissions 1 ครั้ง';
+    return pending;
   }
   aceWriteBackupSettings_(settings);
   writeLog_('ADMIN', auth.session.userName, 'BACKUP_SETTINGS_UPDATED', (settings.enabled ? 'เปิด' : 'ปิด') + 'สำรองข้อมูลอัตโนมัติ เวลา ' + settings.hour + ':00 เก็บ ' + settings.retentionDays + ' วัน', ipAddress, deviceInfo);
@@ -7014,6 +7019,34 @@ function runBackupNowForAdmin(sessionToken, ipAddress, deviceInfo) {
   } finally {
     lock.releaseLock();
   }
+}
+
+// ---------- ขอสิทธิ์และติดตั้งตัวตั้งเวลา (รันจาก editor) ----------
+/**
+ * เจ้าของสคริปต์รันฟังก์ชันนี้ 1 ครั้งใน Apps Script editor:
+ * Google จะขอสิทธิ์ที่ระบบใช้ทั้งหมด (Sheets, Drive, Trigger, อีเมล, UrlFetch)
+ * แล้วติดตั้งตัวตั้งเวลาสำรองข้อมูลและรายงานอีเมลตามที่ตั้งค่าไว้ในหน้าเว็บ
+ * ไม่ส่งอีเมลและไม่สำรองข้อมูลระหว่างรัน
+ */
+function aceSetupPermissions() {
+  var lines = [];
+  lines.push('ไฟล์หลัก: ' + SpreadsheetApp.getActiveSpreadsheet().getName());
+  lines.push('Drive: ' + DriveApp.getRootFolder().getName());
+  lines.push('อีเมลที่ส่งได้วันนี้: ' + MailApp.getRemainingDailyQuota());
+  lines.push('Trigger เดิม: ' + ScriptApp.getProjectTriggers().length);
+  ScriptApp.getOAuthToken();
+  try { UrlFetchApp.fetch('https://www.google.com/generate_204', { muteHttpExceptions: true }); lines.push('UrlFetch: OK'); } catch (fetchErr) { lines.push('UrlFetch: ' + aceErrorText_(fetchErr)); }
+  var backup = aceReadBackupSettings_();
+  if (backup.enabled) aceGetBackupFolder_(backup);
+  aceSyncDailyTrigger_(ACE_BACKUP_TRIGGER_HANDLER_, backup.enabled, backup.hour);
+  aceWriteBackupSettings_(backup);
+  lines.push('สำรองข้อมูลอัตโนมัติ: ' + (backup.enabled ? 'เปิด เวลา ' + backup.hour + ':00' : 'ปิด'));
+  var report = aceReadReportSettings_();
+  aceSyncDailyTrigger_(ACE_REPORT_TRIGGER_HANDLER_, report.enabled, report.hour);
+  lines.push('รายงานอีเมล: ' + (report.enabled ? 'เปิด ' + report.frequency + ' เวลา ' + report.hour + ':00' : 'ปิด'));
+  var message = 'ตั้งค่าสิทธิ์เรียบร้อย\n' + lines.join('\n');
+  console.log(message);
+  return message;
 }
 
 // ---------- บันทึก Error ----------
@@ -7543,7 +7576,8 @@ function saveReportScheduleForAdmin(payload, sessionToken, ipAddress, deviceInfo
     aceSyncDailyTrigger_(ACE_REPORT_TRIGGER_HANDLER_, settings.enabled, settings.hour);
   } catch (err) {
     aceRecordError_('SERVER', 'saveReportScheduleForAdmin', err, auth.session.userName, '');
-    return { success: false, message: 'ตั้งเวลาส่งไม่สำเร็จ: เจ้าของสคริปต์ต้องอนุญาตสิทธิ์ Trigger และอีเมลก่อน' };
+    aceWriteReportSettings_(settings);
+    return { success: false, settings: settings, message: 'บันทึกการตั้งค่าแล้ว แต่ตั้งเวลาส่งอัตโนมัติไม่ได้ (' + aceErrorText_(err).slice(0, 160) + ') ให้เจ้าของสคริปต์เปิด Apps Script editor แล้วรันฟังก์ชัน aceSetupPermissions 1 ครั้ง' };
   }
   aceWriteReportSettings_(settings);
   writeLog_('ADMIN', auth.session.userName, 'EMAIL_REPORT_SETTINGS_UPDATED', (settings.enabled ? 'เปิด' : 'ปิด') + 'รายงานอีเมล ' + settings.frequency + ' ผู้รับ ' + recipients.length + ' คน', ipAddress, deviceInfo);

@@ -362,3 +362,20 @@ test('attendance metrics detect late, on time, absent and overnight shifts', () 
   assert.equal(context.formatDateStandard_('5/3/2026'), '2026-03-05');
   assert.equal(context.attendanceMonthFromDate_('2026-12-31'), 'DECEMBER 2026');
 });
+
+test('aceSetupPermissions asks for every service and installs saved triggers', () => {
+  const created = [];
+  const trigger = { timeBased: () => trigger, everyDays: () => trigger, atHour: () => trigger, inTimezone: () => trigger, create: () => created.push(1) };
+  const { context, props } = loadBackend({
+    DriveApp: { getRootFolder: () => ({ getName: () => 'My Drive' }), getFolderById: () => ({ getName: () => 'f', getUrl: () => 'u' }), getFoldersByName: () => ({ hasNext: () => false }), createFolder: () => ({ getId: () => 'F'.repeat(30) }) },
+    MailApp: { getRemainingDailyQuota: () => 100 },
+    UrlFetchApp: { fetch: () => ({}) },
+    ScriptApp: { getProjectTriggers: () => [], deleteTrigger: () => {}, getOAuthToken: () => 't', newTrigger: () => trigger }
+  });
+  props.set('ACE_BACKUP_SETTINGS_V1', JSON.stringify({ enabled: true, hour: 2, sources: ['main'] }));
+  props.set('ACE_EMAIL_REPORT_SETTINGS_V1', JSON.stringify({ enabled: true, hour: 8, recipients: ['a@b.co'] }));
+  const message = context.aceSetupPermissions();
+  assert.match(message, /สำรองข้อมูลอัตโนมัติ: เปิด/);
+  assert.match(message, /รายงานอีเมล: เปิด/);
+  assert.equal(created.length, 2);
+});

@@ -381,7 +381,8 @@ function saveReportScheduleForAdmin(payload, sessionToken, ipAddress, deviceInfo
     aceSyncDailyTrigger_(ACE_REPORT_TRIGGER_HANDLER_, settings.enabled, settings.hour);
   } catch (err) {
     aceRecordError_('SERVER', 'saveReportScheduleForAdmin', err, auth.session.userName, '');
-    return { success: false, message: 'ตั้งเวลาส่งไม่สำเร็จ: เจ้าของสคริปต์ต้องอนุญาตสิทธิ์ Trigger และอีเมลก่อน' };
+    aceWriteReportSettings_(settings);
+    return { success: false, settings: settings, message: 'บันทึกการตั้งค่าแล้ว แต่ตั้งเวลาส่งอัตโนมัติไม่ได้ (' + aceErrorText_(err).slice(0, 160) + ') ให้เจ้าของสคริปต์เปิด Apps Script editor แล้วรันฟังก์ชัน aceSetupPermissions 1 ครั้ง' };
   }
   aceWriteReportSettings_(settings);
   writeLog_('ADMIN', auth.session.userName, 'EMAIL_REPORT_SETTINGS_UPDATED', (settings.enabled ? 'เปิด' : 'ปิด') + 'รายงานอีเมล ' + settings.frequency + ' ผู้รับ ' + recipients.length + ' คน', ipAddress, deviceInfo);
