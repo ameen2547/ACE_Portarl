@@ -11,7 +11,7 @@ function doGet(e) {
       .setTitle('ACE Content - ระบบตรวจสอบข้อมูล VJ/MC & Admin')
       .addMetaTag('viewport', 'width=device-width, initial-scale=1.0');
   } catch (error) {
-    Logger.log('Web app rendering failed: ' + error.toString());
+    aceLog_('Web app rendering failed: ' + error.toString());
     return HtmlService.createHtmlOutput('ไม่สามารถโหลดระบบได้ในขณะนี้ กรุณาติดต่อผู้ดูแลระบบ');
   }
 }
@@ -141,7 +141,7 @@ function getSystemVersionInfo() {
       };
     }
   } catch (err) {
-    Logger.log('Error reading system version info: ' + err.toString());
+    aceLog_('Error reading system version info: ' + err.toString());
   }
   return {
     success: true,
@@ -179,7 +179,7 @@ function saveSystemVersionInfo(version, title, changelogText, adminName, ipAddre
       versionInfo: getSystemVersionInfo()
     };
   } catch (err) {
-    Logger.log('System version update failed: ' + err.toString());
+    aceLog_('System version update failed: ' + err.toString());
     return { success: false, message: 'เกิดข้อผิดพลาดในการบันทึกเวอร์ชัน' };
   }
 }
@@ -285,7 +285,7 @@ function saveDataFilterSettingsForAdmin(input, sessionToken, ipAddress, deviceIn
 var ACE_ACCOUNT_SOUND_DATABASE_ID_ = '1V1RN0Vk9j_cSNVjenbidmY22x8V5SyXGSVvylW0yGic';
 var ACE_ACCOUNT_SOUND_SHEET_NAME_ = 'Acount Sound';
 function getAccountSoundSheet_() {
-  var ss = SpreadsheetApp.openById(ACE_ACCOUNT_SOUND_DATABASE_ID_);
+  var ss = aceOpenSpreadsheet_('accountSound');
   var sheet = ss.getSheetByName(ACE_ACCOUNT_SOUND_SHEET_NAME_);
   if (!sheet) throw new Error('ไม่พบชีต Acount Sound');
   return sheet;
@@ -322,7 +322,7 @@ function getAccountSoundAccounts(sessionToken, ipAddress) {
     writeLog_('ADMIN', auth.session.userName, 'ACCOUNT_SOUND_LIST_VIEW', 'เปิดรายการบัญชีเสียง · ' + accounts.length + ' รายการ', ipAddress);
     return { success: true, accounts: accounts };
   } catch (err) {
-    return { success: false, message: cleanStr_(err && err.message) || 'โหลดรายการบัญชีเสียงไม่สำเร็จ', accounts: [] };
+    aceCaptureServerError_(err); return { success: false, message: cleanStr_(err && err.message) || 'โหลดรายการบัญชีเสียงไม่สำเร็จ', accounts: [] };
   }
 }
 function saveAccountSoundAccount(payload, sessionToken, ipAddress, deviceInfo) {
@@ -381,7 +381,7 @@ function revealAccountSoundPassword(rowNumber, accountDescriptor, superAdminPass
     writeLog_('ADMIN', adminName, 'ACCOUNT_SOUND_PASSWORD_VIEW', 'ดูรหัสบัญชีเสียง · ' + cleanStr_(descriptor.account) + ' · ' + cleanStr_(descriptor.user), ipAddress, deviceInfo);
     return { success: true, account: cleanStr_(descriptor.account), user: cleanStr_(descriptor.user), password: secret };
   } catch (err) {
-    Logger.log('Account Sound password reveal failed.');
+    aceLog_('Account Sound password reveal failed.');
     return { success: false, message: 'ตรวจสอบรหัสผ่านไม่สำเร็จ กรุณาลองอีกครั้ง' };
   }
 }
@@ -438,14 +438,14 @@ function getCurrentTeamNameMap_(spreadsheet, forceRead) {
     }
     return sawTeam || statusOverrides ? teamMap : null;
   } catch (err) {
-    Logger.log('Current team roster lookup failed: ' + cleanStr_(err && err.message));
+    aceLog_('Current team roster lookup failed: ' + cleanStr_(err && err.message));
     return null;
   }
 }
 
 function getTeamStatusOverrides_() {
   try {
-    var ss = SpreadsheetApp.openById(ACE_TEAM_STATUS_DATABASE_ID_);
+    var ss = aceOpenSpreadsheet_('teamStatus');
     var sheet = ss.getSheetByName(ACE_TEAM_STATUS_SHEET_NAME_);
     if (!sheet || sheet.getLastRow() < 2) return null;
     var rows = getCachedSheetValues_(sheet, 'team_status_overrides', 4, 30, true) || [];
@@ -467,7 +467,7 @@ function getTeamStatusOverrides_() {
     }
     return Object.keys(result).length ? result : null;
   } catch (err) {
-    Logger.log('Team status override lookup failed; using Team Data roster fallback.');
+    aceLog_('Team status override lookup failed; using Team Data roster fallback.');
     return null;
   }
 }
@@ -1238,6 +1238,7 @@ function recordModuleUsage(sessionToken, ipAddress, moduleKey, deviceInfo) {
   var auth = requireSession_(sessionToken, null, ipAddress);
   if (!auth.success) return auth;
   var moduleLabels = {
+    leave: 'ลางาน / สลับกะ', leaveRequests: 'คำขอลา / สลับกะ', systemTools: 'เครื่องมือระบบ',
     perf: 'KPI / ภาพรวมส่วนตัว', userMap: 'User Mapping', att: 'เวลาเข้าออก',
     ann: 'ประกาศข่าวสาร', assistantSummary: 'ผู้ช่วย AI', overall: 'ยอดรวมทั้งหมด',
     team: 'รายทีม', teamSummary: 'สรุปทีม', individual: 'รายบุคคล',
@@ -1257,7 +1258,7 @@ function recordModuleUsage(sessionToken, ipAddress, moduleKey, deviceInfo) {
     writeLog_(auth.session.userType, auth.session.userName, 'MODULE_VIEW', moduleLabels[key], ipAddress, cleanStr_(deviceInfo).slice(0, 120));
     return { success: true, recorded: true };
   } catch (err) {
-    Logger.log('Module usage log failed: ' + err.toString());
+    aceLog_('Module usage log failed: ' + err.toString());
     return { success: false, message: 'บันทึกการเข้าเมนูไม่สำเร็จ' };
   }
 }
@@ -1293,7 +1294,7 @@ function recordUserActivity(sessionToken, ipAddress, activityKey, targetLabel, d
     writeLog_(auth.session.userType, auth.session.userName, 'USER_ACTIVITY', detail, ipAddress, cleanStr_(deviceInfo).slice(0, 120));
     return { success: true, recorded: true };
   } catch (err) {
-    Logger.log('User activity log failed: ' + err.toString());
+    aceLog_('User activity log failed: ' + err.toString());
     return { success: false, message: 'บันทึกกิจกรรมไม่สำเร็จ' };
   }
 }
@@ -1326,7 +1327,7 @@ function writeLog_(userType, userName, action, details, ipAddress, deviceInfo) {
     var monthYearStr = Utilities.formatDate(now, 'Asia/Bangkok', 'MMMM yyyy').toUpperCase();
     logSheet.appendRow([nowStr, userType || 'SYSTEM', userName || '-', action || '-', details || '-', ipAddress || '-', deviceInfo || '-', monthYearStr]);
   } catch (err) {
-    Logger.log('Error writing log: ' + err.toString());
+    aceLog_('Error writing log: ' + err.toString());
   }
 }
 
@@ -1352,7 +1353,7 @@ function ensureSystemLogCleanupTrigger_() {
     try {
       PropertiesService.getScriptProperties().setProperty('ACE_LOG_CLEANUP_TRIGGER_CHECKED', Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd'));
     } catch (ignore) {}
-    Logger.log('System log cleanup trigger setup unavailable: ' + err.toString());
+    aceLog_('System log cleanup trigger setup unavailable: ' + err.toString());
   }
 }
 
@@ -1364,7 +1365,7 @@ function maybeCleanupSystemLogs_() {
     if (Date.now() - lastRun < 24 * 60 * 60 * 1000) return;
     runSystemLogCleanup_();
   } catch (err) {
-    Logger.log('System log retention fallback failed: ' + err.toString());
+    aceLog_('System log retention fallback failed: ' + err.toString());
   }
 }
 
@@ -1380,7 +1381,7 @@ function cleanupSystemLogs() {
     runSystemLogCleanup_();
     removeLegacyEulerStreamCredentials_();
   } catch (err) {
-    Logger.log('System log cleanup failed: ' + err.toString());
+    aceLog_('System log cleanup failed: ' + err.toString());
   }
 }
 
@@ -1458,7 +1459,7 @@ function recordInterfaceActivity(sessionToken, ipAddress, pageLabel, eventType, 
     writeLog_(auth.session.userType, auth.session.userName, 'UI_ACTIVITY', detail, ipAddress, cleanStr_(deviceInfo).slice(0, 120));
     return { success: true, recorded: true };
   } catch (err) {
-    Logger.log('UI activity log failed: ' + err.toString());
+    aceLog_('UI activity log failed: ' + err.toString());
     return { success: false, message: 'บันทึกกิจกรรมไม่สำเร็จ' };
   }
 }
@@ -1517,7 +1518,7 @@ function getLogs_(selectedMonth, startDate, endDate) {
 
     return { success: true, logs: logs };
   } catch (err) {
-    return { success: false, message: err.toString() };
+    aceCaptureServerError_(err); return { success: false, message: err.toString() };
   }
 }
 
@@ -1573,7 +1574,7 @@ function checkAccessPermission_(userName, ipAddress) {
     }
     return { allowed: true };
   } catch (err) {
-    Logger.log('Access check error: ' + err.toString());
+    aceLog_('Access check error: ' + err.toString());
     return { allowed: false, reason: 'ไม่สามารถตรวจสอบสิทธิ์ได้ในขณะนี้ กรุณาลองใหม่ภายหลัง' };
   }
 }
@@ -1595,7 +1596,7 @@ function getAccessControlList_() {
         updatedBy: cleanStr_(data[i][byIdx]), updatedAt: data[i][atIdx] ? (data[i][atIdx] instanceof Date ? Utilities.formatDate(data[i][atIdx], 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss') : cleanStr_(data[i][atIdx])) : '-' });
     }
     return { success: true, list: list };
-  } catch (err) { return { success: false, message: err.toString() }; }
+  } catch (err) { aceCaptureServerError_(err); return { success: false, message: err.toString() }; }
 }
 function updateAccessRule(type, target, team, status, reason, adminName, ipAddress, deviceInfo, sessionToken) {
   var result = updateAccessRulesBatch([{type:type,target:target,team:team}], status, reason, adminName, ipAddress, deviceInfo, sessionToken);
@@ -1760,7 +1761,7 @@ function getKPIMap_(selectedMonth, spreadsheet, dataOverride) {
       }
     }
   } catch (err) {
-    Logger.log('Error reading KPI_Targets sheet: ' + err.toString());
+    aceLog_('Error reading KPI_Targets sheet: ' + err.toString());
   }
   return kpiMap;
 }
@@ -1822,8 +1823,8 @@ function getVJListForLogin_(spreadsheet) {
     }
     return { success: true, vjList: vjList };
   } catch (err) {
-    Logger.log('Error loading VJ login list: ' + err.toString());
-    return { success: false, message: 'โหลดรายชื่อ VJ ไม่สำเร็จ: ' + err.toString(), vjList: [] };
+    aceLog_('Error loading VJ login list: ' + err.toString());
+    aceCaptureServerError_(err); return { success: false, message: 'โหลดรายชื่อ VJ ไม่สำเร็จ: ' + err.toString(), vjList: [] };
   }
 }
 
@@ -1848,7 +1849,7 @@ function getTeamProfileManagementData(sessionToken, ipAddress) {
     }
     return { success: true, teams: teams };
   } catch (err) {
-    Logger.log('Team profile management list failed.');
+    aceLog_('Team profile management list failed.');
     return { success: false, message: 'โหลดข้อมูลทีมไม่สำเร็จ', teams: [] };
   }
 }
@@ -1885,7 +1886,7 @@ function updateTeamProfileData(payload, sessionToken, ipAddress, deviceInfo) {
     writeLog_('ADMIN', cleanStr_(auth.session.userName), 'UPDATE_TEAM_PROFILE', 'อัปเดตรูปโปรไฟล์ทีม ' + teamName, ipAddress, deviceInfo);
     return { success: true, message: 'บันทึกข้อมูลโปรไฟล์ทีมแล้ว' };
   } catch (err) {
-    Logger.log('Team profile update failed.');
+    aceLog_('Team profile update failed.');
     return { success: false, message: 'บันทึกโปรไฟล์ทีมไม่สำเร็จ กรุณาลองใหม่' };
   } finally {
     lock.releaseLock();
@@ -1926,7 +1927,7 @@ function getAdminNames_(spreadsheet) {
     }
     return { success: true, adminList: adminList };
   } catch (err) {
-    Logger.log('Error loading admin names: ' + err.toString());
+    aceLog_('Error loading admin names: ' + err.toString());
     return { success: false, adminList: [], message: 'โหลดรายชื่อ Admin ไม่สำเร็จ' };
   }
 }
@@ -2062,7 +2063,7 @@ function requireSuperAdminSession_(sessionToken, ipAddress) {
 // Admins and business data schemas remain unchanged. No permission rows means
 // legacy access (all modules/teams); explicit CUSTOM mode is deny-by-default.
 var ACE_ADMIN_PERMISSION_HEADERS_ = ['Admin_Username', 'Rule_Type', 'Rule_Key', 'Allowed', 'Updated_By', 'Updated_At'];
-var ACE_ADMIN_VIEW_KEYS_ = ['overall','team','teamSummary','individual','kpiCompare','kpiReport','dailyReview','opSummary','staffReport','version','portalContent','accessControl','password','attendance','summary','annCreate','annStats','logs','userMap','assistantSummary','employeeHistory','accountSound','tiktokLive','legacyCompetition'];
+var ACE_ADMIN_VIEW_KEYS_ = ['overall','team','teamSummary','individual','kpiCompare','kpiReport','dailyReview','opSummary','staffReport','version','portalContent','accessControl','password','attendance','summary','annCreate','annStats','logs','userMap','assistantSummary','employeeHistory','accountSound','tiktokLive','legacyCompetition','leaveRequests','systemTools'];
 var ACE_ADMIN_SUBVIEW_KEYS_ = ['userMap.overview','userMap.accounts','userMap.teams','userMap.history','userMap.gifts','userMap.manage','logs.records','attendance.records','attendance.manage','summary.attendance','dailyReview.records','opSummary.teams','kpiReport.summary','staffReport.summary','annCreate.create','annStats.analytics','team.profiles','team.manage','team.summary','overall.kpi','overall.rankings','individual.profiles','accountSound.records','tiktokLive.report'];
 
 function normalizeAdminPermissionKey_(value) {
@@ -2344,7 +2345,7 @@ function getPortalLoginBackgroundImage() {
 
 function movePortalBackgroundToConfiguredFolder_() {
   try {
-    var folder = DriveApp.getFolderById(ACE_PORTAL_BACKGROUND_FOLDER_ID_);
+    var folder = DriveApp.getFolderById(aceResourceId_('backgroundFolder'));
     var fileId = PropertiesService.getScriptProperties().getProperty(ACE_PORTAL_BACKGROUND_FILE_KEY_);
     if (!fileId) return { success: true, moved: false, message: 'โฟลเดอร์จัดเก็บพร้อมใช้งาน · ยังไม่มีภาพเดิมที่ต้องย้าย' };
     var file = DriveApp.getFileById(fileId);
@@ -2363,7 +2364,7 @@ function movePortalBackgroundToConfiguredFolder_() {
 
 function moveAnnouncementImagesToConfiguredFolder_() {
   try {
-    var targetFolder = DriveApp.getFolderById(ACE_PORTAL_BACKGROUND_FOLDER_ID_);
+    var targetFolder = DriveApp.getFolderById(aceResourceId_('backgroundFolder'));
     var oldFolders = DriveApp.getFoldersByName('Announcement_Images');
     var moved = 0;
     while (oldFolders.hasNext()) {
@@ -2395,7 +2396,7 @@ function savePortalBackgroundImageForAdmin(dataUrl, sessionToken, ipAddress, dev
     if (!bytes.length || bytes.length > 400 * 1024) return { success: false, message: 'ไฟล์ภาพหลังบีบอัดต้องมีขนาดไม่เกิน 400 KB' };
     var extension = mimeType === 'image/jpeg' ? 'jpg' : mimeType.split('/')[1];
     var blob = Utilities.newBlob(bytes, mimeType, 'ACE-Portal-Login-Background.' + extension);
-    var folder = DriveApp.getFolderById(ACE_PORTAL_BACKGROUND_FOLDER_ID_);
+    var folder = DriveApp.getFolderById(aceResourceId_('backgroundFolder'));
     var file = folder.createFile(blob);
     var properties = PropertiesService.getScriptProperties();
     var oldFileId = properties.getProperty(ACE_PORTAL_BACKGROUND_FILE_KEY_);
@@ -2546,7 +2547,7 @@ function createAnnouncement(data, adminName, ipAddress, deviceInfo, sessionToken
         if (data.imageBase64.length > 6000000) throw new Error('ไฟล์ภาพต้องมีขนาดไม่เกิน 4 MB');
         var imageParts = data.imageBase64.match(/^data:(image\/(?:jpeg|png|webp|gif));base64,([A-Za-z0-9+/=]+)$/i);
         if (!imageParts) throw new Error('ไฟล์รูปภาพไม่ถูกต้อง');
-        var targetFolder = DriveApp.getFolderById(ACE_PORTAL_BACKGROUND_FOLDER_ID_);
+        var targetFolder = DriveApp.getFolderById(aceResourceId_('backgroundFolder'));
         var mimeType = imageParts[1].toLowerCase();
         var extension = mimeType.split('/')[1].replace('jpeg', 'jpg');
         var blob = Utilities.newBlob(Utilities.base64Decode(imageParts[2]), mimeType, id + '.' + extension);
@@ -2580,7 +2581,7 @@ function createAnnouncement(data, adminName, ipAddress, deviceInfo, sessionToken
     writeLog_('ADMIN', adminName, 'CREATE_ANNOUNCEMENT', 'สร้างประกาศข่าวสาร: ' + data.title, ipAddress, deviceInfo);
     return { success: true, id: id, message: 'สร้างประกาศข่าวสารเรียบร้อยแล้ว' };
   } catch (err) {
-    return { success: false, message: err.toString() };
+    aceCaptureServerError_(err); return { success: false, message: err.toString() };
   }
 }
 
@@ -2635,7 +2636,7 @@ function getActiveAnnouncements_(userName, userType) {
     }
     return { success: true, list: list };
   } catch (err) {
-    return { success: false, message: err.toString() };
+    aceCaptureServerError_(err); return { success: false, message: err.toString() };
   }
 }
 
@@ -2682,7 +2683,7 @@ function recordAnnouncementRead(announcementId, userName, userType, acknowledged
     }
     return { success: true };
   } catch (err) {
-    return { success: false, message: err.toString() };
+    aceCaptureServerError_(err); return { success: false, message: err.toString() };
   }
 }
 
@@ -2749,7 +2750,7 @@ function getAnnouncementStats_() {
       totalViews: totalViews
     };
   } catch (err) {
-    return { success: false, message: err.toString() };
+    aceCaptureServerError_(err); return { success: false, message: err.toString() };
   }
 }
 
@@ -3003,7 +3004,7 @@ function getAdminOperationalReportData(reportType, selectedMonth, selectedDay, t
   if (!auth.success) return auth;
 
   try {
-    var source = SpreadsheetApp.openById(ACE_OPERATIONAL_REPORT_SOURCE_ID_);
+    var source = aceOpenSpreadsheet_('opReport');
     var months = getAvailableMonths_(source);
     var month = cleanStr_(selectedMonth);
     if (months.indexOf(month) < 0) month = months.length ? months[0] : '';
@@ -3111,7 +3112,7 @@ function getAdminOperationalReportData(reportType, selectedMonth, selectedDay, t
     });
     return { success: true, reportType: reportType, month: month, day: day, availableMonths: months, rows: rows, teams: teamRows, summary: summary, liveRows: liveMetadata.rows };
   } catch (err) {
-    Logger.log('Operational report read failed (' + reportType + '): ' + cleanStr_(err && err.message));
+    aceLog_('Operational report read failed (' + reportType + '): ' + cleanStr_(err && err.message));
     return { success: false, message: 'โหลดรายงานไม่สำเร็จ กรุณาตรวจสอบสิทธิ์เข้าถึงชีตข้อมูลต้นทาง' };
   }
 }
@@ -3253,7 +3254,7 @@ function getKpiComparisonData(currentMonth, prevMonth, sessionToken, ipAddress) 
       teamComparisonList: teamComparisonList
     };
   } catch (err) {
-    return { success: false, message: err.toString() };
+    aceCaptureServerError_(err); return { success: false, message: err.toString() };
   }
 }
 
@@ -3351,7 +3352,7 @@ function getAssistantHistoricalData(sessionToken, ipAddress) {
         };
       }
     } catch (userMapError) {
-      Logger.log('Assistant personal User Mapping summary unavailable.');
+      aceLog_('Assistant personal User Mapping summary unavailable.');
     }
     try {
       var giftResult = getGiftDetailsData(sessionToken, ipAddress, { page: 1 });
@@ -3361,11 +3362,11 @@ function getAssistantHistoricalData(sessionToken, ipAddress) {
         topGifters: giftResult.summaryByGifter || []
       };
     } catch (giftError) {
-      Logger.log('Assistant personal gift summary unavailable.');
+      aceLog_('Assistant personal gift summary unavailable.');
     }
     return { success: true, scope: 'VJ', userName: session.userName, monthCount: personalMonths.length, skippedMonths: skippedMonths, monthly: personalMonths, userMapping: personalUserMapping, gifts: personalGiftSummary, lifetime: { totalDiamonds: totalDiamonds, totalTarget: totalTarget, averageMonthlyDiamonds: personalMonths.length ? Math.round(totalDiamonds / personalMonths.length) : 0, bestMonth: bestPersonalMonth ? bestPersonalMonth.month : '', bestMonthDiamonds: bestPersonalMonth ? bestPersonalMonth.diamonds : 0 } };
   } catch (err) {
-    Logger.log('Assistant historical calculation failed: ' + cleanStr_(err && err.message));
+    aceLog_('Assistant historical calculation failed: ' + cleanStr_(err && err.message));
     return { success: false, message: 'คำนวณข้อมูลย้อนหลังไม่สำเร็จ กรุณาลองใหม่', scope: '' };
   }
 }
@@ -3409,7 +3410,7 @@ function getAssistantFallbackData(sessionToken, ipAddress, selectedMonth) {
     var personal = list.find(function(vj) { return cleanStr_(vj.vjName).toLowerCase() === identity; }) || null;
     return { success: true, scope: 'VJ', month: month, current: { month: month, personalData: personal }, historical: historical };
   } catch (err) {
-    Logger.log('Assistant database fallback read failed.');
+    aceLog_('Assistant database fallback read failed.');
     return { success: false, message: 'อ่านข้อมูลฐานข้อมูลสำหรับคำตอบสำรองไม่สำเร็จ' };
   }
 }
@@ -3701,7 +3702,7 @@ function saveAssistantChatExchange(sessionToken, ipAddress, question, answer, ca
     ]);
     return { success: true, conversationId: conversationId };
   } catch (err) {
-    Logger.log('Assistant chat history write failed.');
+    aceLog_('Assistant chat history write failed.');
     return { success: false, message: 'บันทึกประวัติแชทไม่สำเร็จ' };
   } finally {
     lock.releaseLock();
@@ -3721,7 +3722,7 @@ function getAssistantChatLogs(sessionToken, ipAddress, limit) {
     });
     return { success: true, rows: rows };
   } catch (err) {
-    Logger.log('Assistant chat history read failed.');
+    aceLog_('Assistant chat history read failed.');
     return { success: false, message: 'โหลดประวัติแชทไม่สำเร็จ', rows: [] };
   }
 }
@@ -3779,7 +3780,7 @@ function askAssistantWithGemini(question, recentHistory, sessionToken, ipAddress
     var statusCode = response.getResponseCode();
     var body = JSON.parse(response.getContentText() || '{}');
     if (statusCode < 200 || statusCode >= 300) {
-      Logger.log('Gemini request failed with HTTP ' + statusCode + '.');
+      aceLog_('Gemini request failed with HTTP ' + statusCode + '.');
       return { success: false, message: statusCode === 429 ? 'AI ใช้งานเกินโควตาชั่วคราว กรุณาลองใหม่ภายหลัง' : 'เชื่อมต่อ AI ไม่สำเร็จ กรุณาตรวจสอบการตั้งค่า Gemini' };
     }
     var answer = cleanStr_(body.output_text);
@@ -3788,7 +3789,7 @@ function askAssistantWithGemini(question, recentHistory, sessionToken, ipAddress
     if (!answer) return { success: false, message: 'AI ไม่ส่งข้อความตอบกลับ กรุณาลองถามใหม่' };
     return { success: true, answer: answer, scope: history.scope, source: 'gemini' };
   } catch (err) {
-    Logger.log('Gemini assistant request failed.');
+    aceLog_('Gemini assistant request failed.');
     return { success: false, message: 'เกิดข้อผิดพลาดระหว่างเชื่อมต่อ AI กรุณาลองใหม่' };
   }
 }
@@ -3826,7 +3827,7 @@ function recordAssistantUsage(sessionToken, ipAddress, category, outcome) {
     }
     return { success: true };
   } catch (err) {
-    Logger.log('Assistant usage metadata logging failed.');
+    aceLog_('Assistant usage metadata logging failed.');
     return { success: false, message: 'บันทึกสถิติการใช้งานไม่สำเร็จ' };
   }
 }
@@ -3853,7 +3854,7 @@ function recordAssistantFeedback(sessionToken, ipAddress, category, rating) {
     sheet.appendRow([new Date(), cleanStr_(auth.session.userType).toUpperCase(), cleanStr_(auth.session.userName), normalizedCategory, normalizedRating]);
     return { success: true };
   } catch (err) {
-    Logger.log('Assistant feedback metadata logging failed.');
+    aceLog_('Assistant feedback metadata logging failed.');
     return { success: false, message: 'บันทึกการประเมินไม่สำเร็จ' };
   } finally {
     lock.releaseLock();
@@ -3902,7 +3903,7 @@ function getAssistantUsageStats(sessionToken, ipAddress) {
     }
     return { success: true, totalEvents: rows.length, uniqueUsers: Object.keys(unique).length, topUsers: topUsers, daily: daily, categories: categories, outcomes: outcomeMap, feedback: feedback };
   } catch (err) {
-    Logger.log('Assistant usage statistics failed.');
+    aceLog_('Assistant usage statistics failed.');
     return { success: false, message: 'โหลดสถิติการใช้งานผู้ช่วยไม่สำเร็จ' };
   }
 }
@@ -3972,7 +3973,7 @@ function attendanceMonthFromDate_(dateText) {
 }
 
 function getAttendanceSourceSpreadsheet_() {
-  return SpreadsheetApp.openById(ATTENDANCE_SOURCE_SPREADSHEET_ID);
+  return aceOpenSpreadsheet_('attendance');
 }
 
 function getVJShiftMap_(selectedMonth, attendanceSpreadsheet) {
@@ -4047,7 +4048,7 @@ function getVJShiftMap_(selectedMonth, attendanceSpreadsheet) {
       }
     }
   } catch (err) {
-    Logger.log('Error in getVJShiftMap_: ' + err.toString());
+    aceLog_('Error in getVJShiftMap_: ' + err.toString());
   }
   return map;
 }
@@ -4179,7 +4180,7 @@ function getAttendanceRecords_(selectedMonth, targetVJName) {
       }
     } catch (sourceErr) {
       sourceWarning = 'อ่านข้อมูลจาก Attendance_Logs ใน Spreadsheet ที่เชื่อมต่อไม่สำเร็จ: ' + sourceErr.toString() + ' โปรดตรวจสิทธิ์บัญชีเจ้าของ Web App สำหรับ Spreadsheet ID ' + ATTENDANCE_SOURCE_SPREADSHEET_ID;
-      Logger.log(sourceWarning);
+      aceLog_(sourceWarning);
     }
 
     // Admin corrections/imports stay in the ACE workbook and override the external row by date + VJ.
@@ -4215,11 +4216,16 @@ function getAttendanceRecords_(selectedMonth, targetVJName) {
         }
       }
     }
+    try {
+      aceApplyApprovedRequestsToAttendance_(recordsByKey, aceReadLeaveRequests_().filter(function(r) { return r.status === 'APPROVED'; }), filterMonth, filterVJ, shiftMap);
+    } catch (leaveErr) {
+      aceRecordError_('SERVER', 'getAttendanceRecords_', leaveErr, '', 'นำคำขอลา/สลับกะมาแสดงไม่สำเร็จ');
+    }
     var records = Object.keys(recordsByKey).map(function(key) { return recordsByKey[key]; });
     records.sort(function(a,b) { return a.date === b.date ? a.vjName.localeCompare(b.vjName) : (a.date < b.date ? 1 : -1); });
     return { success: true, records: records, source: 'Attendance_Logs', sourceWarning: sourceWarning };
   } catch (err) {
-    return { success: false, message: err.toString(), records: [], source: 'Attendance_Logs' };
+    aceCaptureServerError_(err); return { success: false, message: err.toString(), records: [], source: 'Attendance_Logs' };
   }
 }
 
@@ -4305,7 +4311,7 @@ function uploadBulkAttendance(recordsArray, adminName, selectedMonth, ipAddress,
     writeLog_('ADMIN', adminName, 'IMPORT_ATTENDANCE_EXCEL', 'อัปโหลดเวลาเข้างานประจำเดือน ' + selectedMonth + ' จำนวน ' + count + ' รายการ', ipAddress, deviceInfo);
     return { success: true, count: count, message: 'นำเข้าข้อมูลและอัปเดตเรียบร้อยแล้ว ' + count + ' รายการ' };
   } catch (err) {
-    return { success: false, message: err.toString() };
+    aceCaptureServerError_(err); return { success: false, message: err.toString() };
   }
 }
 
@@ -4370,7 +4376,7 @@ function saveSingleAttendanceRecord(recordData, adminName, selectedMonth, ipAddr
 
     return { success: true, message: 'บันทึกข้อมูลเรียบร้อยแล้ว' };
   } catch (err) {
-    return { success: false, message: err.toString() };
+    aceCaptureServerError_(err); return { success: false, message: err.toString() };
   }
 }
 
@@ -4555,7 +4561,7 @@ function verifyAndGetPersonalData(vjStageName, inputPassword, selectedMonth, ipA
       sessionExpiresInSeconds: sessionTtlSeconds_(session ? session.deviceType : deviceType)
     };
   } catch (err) {
-    return { success: false, message: 'เกิดข้อผิดพลาด: ' + err.toString() };
+    aceCaptureServerError_(err); return { success: false, message: 'เกิดข้อผิดพลาด: ' + err.toString() };
   }
 }
 
@@ -4591,7 +4597,7 @@ function getTeamProfileMap_(spreadsheet) {
       if (profile) result[teamName.toLowerCase().replace(/\s+/g, ' ').trim()] = profile;
     }
   } catch (err) {
-    Logger.log('Team Data profile lookup failed: ' + cleanStr_(err && err.message));
+    aceLog_('Team Data profile lookup failed: ' + cleanStr_(err && err.message));
   }
   return result;
 }
@@ -4695,7 +4701,7 @@ function getAdminEmployeeHistoryData(selectedMonth, sessionToken, ipAddress, vjO
       totalDiamonds: list.reduce(function(total, item) { return total + item.monthDiamond; }, 0),
       roleSummary: roleSummary, list: list };
   } catch (err) {
-    return { success: false, message: 'โหลดประวัติพนักงานไม่สำเร็จ: ' + cleanStr_(err && err.message) };
+    aceCaptureServerError_(err); return { success: false, message: 'โหลดประวัติพนักงานไม่สำเร็จ: ' + cleanStr_(err && err.message) };
   }
 }
 
@@ -4980,7 +4986,7 @@ function getAdminDashboardData(adminName, adminPin, selectedMonth, ipAddress, de
     return JSON.parse(JSON.stringify(finalResult));
 
   } catch (err) {
-    return { success: false, message: 'เกิดข้อผิดพลาด: ' + err.toString() };
+    aceCaptureServerError_(err); return { success: false, message: 'เกิดข้อผิดพลาด: ' + err.toString() };
   }
 }
 
@@ -5053,7 +5059,7 @@ function getAdminDashboardExtras(sessionToken, ipAddress, selectedMonth) {
       accessList: accessRes && accessRes.success ? accessRes.list : []
     };
   } catch (err) {
-    return { success: false, message: 'โหลดข้อมูลเพิ่มเติมไม่สำเร็จ: ' + err.toString() };
+    aceCaptureServerError_(err); return { success: false, message: 'โหลดข้อมูลเพิ่มเติมไม่สำเร็จ: ' + err.toString() };
   }
 }
 
@@ -5244,7 +5250,7 @@ function getPasswordAccountPage(query, statusFilter, page, pageSize, sessionToke
     var start = (safePage - 1) * safePageSize;
     return { success: true, accounts: filtered.slice(start, start + safePageSize), page: safePage, pageSize: safePageSize, total: total, hasMore: start + safePageSize < total };
   } catch (err) {
-    Logger.log('Password account lookup failed.');
+    aceLog_('Password account lookup failed.');
     return { success: false, message: 'ค้นหาบัญชีไม่สำเร็จ กรุณาลองอีกครั้ง', accounts: [] };
   }
 }
@@ -5296,7 +5302,7 @@ function getPasswordAuditHistory(filters, page, pageSize, sessionToken, ipAddres
     var start = (safePage - 1) * safePageSize;
     return { success: true, records: records.slice(start, start + safePageSize), total: total, page: safePage, pageSize: safePageSize, hasMore: start + safePageSize < total, summary: summary };
   } catch (err) {
-    Logger.log('Password audit lookup failed.');
+    aceLog_('Password audit lookup failed.');
     return { success: false, message: 'ค้นหาประวัติไม่สำเร็จ กรุณาลองอีกครั้ง', records: [] };
   }
 }
@@ -5372,7 +5378,7 @@ function getVjPasswordForAdmin(accountDescriptor, superAdminPassword, sessionTok
     writeLog_('ADMIN', adminName, 'PASSWORD_VIEW', passwordAuditTargetDetail_(account), ipAddress, deviceInfo);
     return { success: true, accountType: account.accountType, stageName: account.stageName, username: account.username, displayName: account.displayName, team: account.team, role: account.role, password: password };
   } catch (err) {
-    Logger.log('Super Admin password reveal failed.');
+    aceLog_('Super Admin password reveal failed.');
     if (targetForAudit) writeLog_('ADMIN', cleanStr_(auth && auth.session && auth.session.userName), 'PASSWORD_VIEW_DENIED', passwordAuditTargetDetail_(targetForAudit), ipAddress, deviceInfo);
     return { success: false, message: 'ตรวจสอบรหัสผ่านไม่สำเร็จ กรุณาลองอีกครั้ง' };
   }
@@ -5391,7 +5397,7 @@ var USER_MAPPING_HISTORY_SHEET = 'User_Mapping_History';
 var USER_MAPPING_HISTORY_HEADERS = ['Snapshot Date', 'ID TikTok', 'User Name', 'TikTok URL', 'Assigned VJ', 'Team', 'เหรียญวันนี้', 'เหรียญเดือนนี้', 'Last Updated', 'Uploaded By', 'Total Days'];
 
 function getUserMappingDatabase_() {
-  return SpreadsheetApp.openById(USER_MAPPING_DATABASE_ID);
+  return aceOpenSpreadsheet_('userMapping');
 }
 
 function getOrCreateUserMappingSheet_(spreadsheet) {
@@ -5707,7 +5713,7 @@ function getUserMappingAvatarData(avatarIds, userName, userType, sessionToken, i
     if (newCacheRows.length) cacheSheet.getRange(cacheSheet.getLastRow() + 1, 1, newCacheRows.length, USER_MAPPING_AVATAR_HEADERS.length).setValues(newCacheRows);
     return { success: true, avatars: result };
   } catch (err) {
-    return { success: false, message: err.toString(), avatars: {} };
+    aceCaptureServerError_(err); return { success: false, message: err.toString(), avatars: {} };
   }
 }
 
@@ -6075,7 +6081,7 @@ function getUserMappingData(userName, userType, sessionToken, ipAddress, history
       totalCount: list.length, todayUpdatedCount: todayUpdatedCount, todayStr: todayStr
     };
   } catch (err) {
-    return { success: false, message: 'เกิดข้อผิดพลาดในระบบ User Mapping: ' + err.toString(), list: [], historyList: [] };
+    aceCaptureServerError_(err); return { success: false, message: 'เกิดข้อผิดพลาดในระบบ User Mapping: ' + err.toString(), list: [], historyList: [] };
   }
 }
 
@@ -6216,7 +6222,7 @@ function getGiftImageUrls_(giftNames) {
       }
     }
   } catch (err) {
-    Logger.log('Gift image catalogue lookup failed: ' + err.toString());
+    aceLog_('Gift image catalogue lookup failed: ' + err.toString());
   }
   // Negative-cache unknown names so a missing gift does not trigger a network
   // fetch on every page navigation. A later cache refresh can pick up new gifts.
@@ -6235,7 +6241,7 @@ function getGiftImageUrls_(giftNames) {
         compactMap[key] = imageMap[key]; compactCount++;
       });
       cache.put(GIFT_IMAGE_CACHE_KEY, JSON.stringify(compactMap), 21600);
-    } catch (e) { Logger.log('Gift image cache write skipped: ' + e.toString()); }
+    } catch (e) { aceLog_('Gift image cache write skipped: ' + e.toString()); }
   }
   return imageMap;
 }
@@ -6267,7 +6273,7 @@ function getGiftImageData_(imageUrl) {
     }
     return dataUrl;
   } catch (err) {
-    Logger.log('Gift image proxy unavailable.');
+    aceLog_('Gift image proxy unavailable.');
     return '';
   }
 }
@@ -6558,8 +6564,8 @@ function getGiftDetailsData(sessionToken, ipAddress, options) {
       } : undefined
     };
   } catch (err) {
-    Logger.log('Gift_Details report failed: ' + err.toString());
-    return { success: false, message: 'โหลดรายงาน Gift_Details ไม่สำเร็จ: ' + err.toString(), list: [], summaryByMapping: [] };
+    aceLog_('Gift_Details report failed: ' + err.toString());
+    aceCaptureServerError_(err); return { success: false, message: 'โหลดรายงาน Gift_Details ไม่สำเร็จ: ' + err.toString(), list: [], summaryByMapping: [] };
   }
 }
 
@@ -6639,7 +6645,7 @@ function saveUserMappingRecord(mappingData, adminName, sessionToken, ipAddress) 
 
     return { success: true, message: 'บันทึกข้อมูล User Mapping เรียบร้อยแล้ว' };
   } catch (err) {
-    return { success: false, message: 'เกิดข้อผิดพลาดในการบันทึก: ' + err.toString() };
+    aceCaptureServerError_(err); return { success: false, message: 'เกิดข้อผิดพลาดในการบันทึก: ' + err.toString() };
   }
 }
 
@@ -6665,6 +6671,1197 @@ function deleteUserMappingRecord(rowIndex, adminName, sessionToken, ipAddress) {
     }
     return { success: false, message: 'ไม่พบบรรทัดข้อมูลที่ต้องการลบ' };
   } catch (err) {
-    return { success: false, message: 'เกิดข้อผิดพลาดในการลบ: ' + err.toString() };
+    aceCaptureServerError_(err); return { success: false, message: 'เกิดข้อผิดพลาดในการลบ: ' + err.toString() };
   }
+}
+
+// =====================================================================
+// 🧰 เครื่องมือระบบ (Super Admin): ตั้งค่าไฟล์ข้อมูล, สำรองข้อมูล, บันทึก Error
+// =====================================================================
+
+// ---------- ตั้งค่า ID ของ Spreadsheet / โฟลเดอร์ Drive ----------
+// ค่าเริ่มต้นยังเป็น ID เดิมในโค้ด ระบบจะใช้ค่าที่ Super Admin บันทึกไว้ใน
+// Script Properties ก่อน ทำให้เปลี่ยนไฟล์หรือแยกไฟล์ทดสอบได้โดยไม่ต้องแก้โค้ด
+var ACE_RESOURCE_CONFIG_PROPERTY_ = 'ACE_RESOURCE_IDS_V1';
+var ACE_RESOURCE_OVERRIDES_ = null;
+
+function aceResourceDefinitions_() {
+  return [
+    { key: 'userMapping', label: 'ฐานข้อมูล User Mapping และ Gift_Details', type: 'spreadsheet', defaultId: USER_MAPPING_DATABASE_ID },
+    { key: 'attendance', label: 'ไฟล์เวลาเข้า–ออกงาน (Attendance_Logs)', type: 'spreadsheet', defaultId: ATTENDANCE_SOURCE_SPREADSHEET_ID },
+    { key: 'teamStatus', label: 'สถานะทีมและรายชื่อทีมปัจจุบัน', type: 'spreadsheet', defaultId: ACE_TEAM_STATUS_DATABASE_ID_ },
+    { key: 'accountSound', label: 'Account Sound', type: 'spreadsheet', defaultId: ACE_ACCOUNT_SOUND_DATABASE_ID_ },
+    { key: 'opReport', label: 'รายงาน OP และตรวจยอดรายวัน', type: 'spreadsheet', defaultId: ACE_OPERATIONAL_REPORT_SOURCE_ID_ },
+    { key: 'backgroundFolder', label: 'โฟลเดอร์ Drive สำหรับรูปพื้นหลังและรูปประกาศ', type: 'folder', defaultId: ACE_PORTAL_BACKGROUND_FOLDER_ID_ }
+  ];
+}
+
+function aceResourceDefinition_(key) {
+  var defs = aceResourceDefinitions_();
+  for (var i = 0; i < defs.length; i++) if (defs[i].key === key) return defs[i];
+  return null;
+}
+
+function aceReadResourceOverrides_() {
+  try {
+    var raw = PropertiesService.getScriptProperties().getProperty(ACE_RESOURCE_CONFIG_PROPERTY_);
+    var parsed = raw ? JSON.parse(raw) : {};
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch (err) {
+    return {};
+  }
+}
+
+function aceIsDriveId_(value) {
+  return /^[A-Za-z0-9_-]{20,120}$/.test(cleanStr_(value));
+}
+
+/** รับ ID หรือ URL ของ Google Sheets / Drive แล้วคืนเฉพาะ ID */
+function aceExtractDriveId_(input) {
+  var text = cleanStr_(input);
+  if (!text) return '';
+  var patterns = [/\/spreadsheets\/d\/([A-Za-z0-9_-]{20,120})/, /\/folders\/([A-Za-z0-9_-]{20,120})/, /\/file\/d\/([A-Za-z0-9_-]{20,120})/, /\/d\/([A-Za-z0-9_-]{20,120})/, /[?&]id=([A-Za-z0-9_-]{20,120})/];
+  for (var i = 0; i < patterns.length; i++) {
+    var match = text.match(patterns[i]);
+    if (match) return match[1];
+  }
+  return aceIsDriveId_(text) ? text : '';
+}
+
+function aceResourceId_(key) {
+  var def = aceResourceDefinition_(key);
+  if (!def) throw new Error('ไม่รู้จักการตั้งค่าไฟล์: ' + key);
+  if (ACE_RESOURCE_OVERRIDES_ === null) ACE_RESOURCE_OVERRIDES_ = aceReadResourceOverrides_();
+  var ids = ACE_RESOURCE_OVERRIDES_.ids || {};
+  var id = cleanStr_(ids[key]);
+  return aceIsDriveId_(id) ? id : def.defaultId;
+}
+
+function aceOpenSpreadsheet_(key) {
+  return SpreadsheetApp.openById(aceResourceId_(key));
+}
+
+function aceProbeResource_(def, id) {
+  try {
+    if (def.type === 'folder') return { ok: true, name: DriveApp.getFolderById(id).getName() };
+    var ss = SpreadsheetApp.openById(id);
+    return { ok: true, name: ss.getName(), sheetCount: ss.getSheets().length };
+  } catch (err) {
+    return { ok: false, message: 'เปิดไม่ได้ ตรวจสอบว่า ID ถูกต้องและบัญชีเจ้าของสคริปต์มีสิทธิ์เข้าถึง' };
+  }
+}
+
+function getSystemResourceSettings(sessionToken, ipAddress) {
+  var auth = requireSuperAdminSession_(sessionToken, ipAddress);
+  if (!auth.success) return auth;
+  ACE_RESOURCE_OVERRIDES_ = aceReadResourceOverrides_();
+  var ids = ACE_RESOURCE_OVERRIDES_.ids || {};
+  var main = SpreadsheetApp.getActiveSpreadsheet();
+  return {
+    success: true,
+    mainSpreadsheet: { id: main.getId(), name: main.getName(), url: main.getUrl() },
+    updatedAt: cleanStr_(ACE_RESOURCE_OVERRIDES_.updatedAt),
+    updatedBy: cleanStr_(ACE_RESOURCE_OVERRIDES_.updatedBy),
+    resources: aceResourceDefinitions_().map(function(def) {
+      var custom = aceIsDriveId_(ids[def.key]) ? cleanStr_(ids[def.key]) : '';
+      return { key: def.key, label: def.label, type: def.type, defaultId: def.defaultId, currentId: custom || def.defaultId, isCustom: !!custom && custom !== def.defaultId };
+    })
+  };
+}
+
+function testSystemResource(key, idOrUrl, sessionToken, ipAddress) {
+  var auth = requireSuperAdminSession_(sessionToken, ipAddress);
+  if (!auth.success) return auth;
+  var def = aceResourceDefinition_(cleanStr_(key));
+  if (!def) return { success: false, message: 'ไม่รู้จักรายการนี้' };
+  var id = aceExtractDriveId_(idOrUrl) || def.defaultId;
+  var probe = aceProbeResource_(def, id);
+  return probe.ok ? { success: true, id: id, name: probe.name, sheetCount: probe.sheetCount || 0 } : { success: false, id: id, message: probe.message };
+}
+
+/** updates = { key: 'ID หรือ URL' } ค่าว่างหมายถึงกลับไปใช้ค่าเริ่มต้น */
+function saveSystemResourceSettings(updates, sessionToken, ipAddress, deviceInfo) {
+  var auth = requireSuperAdminSession_(sessionToken, ipAddress);
+  if (!auth.success) return auth;
+  if (!updates || typeof updates !== 'object') return { success: false, message: 'ข้อมูลไม่ถูกต้อง' };
+  var current = aceReadResourceOverrides_();
+  var ids = current.ids && typeof current.ids === 'object' ? current.ids : {};
+  var changes = [];
+  var keys = Object.keys(updates);
+  for (var i = 0; i < keys.length; i++) {
+    var def = aceResourceDefinition_(keys[i]);
+    if (!def) continue;
+    var raw = cleanStr_(updates[keys[i]]);
+    var id = raw ? aceExtractDriveId_(raw) : '';
+    if (raw && !id) return { success: false, message: def.label + ': รูปแบบ ID หรือ URL ไม่ถูกต้อง' };
+    if (!id || id === def.defaultId) {
+      if (ids[def.key]) changes.push(def.label + ' → ค่าเริ่มต้น');
+      delete ids[def.key];
+      continue;
+    }
+    if (ids[def.key] === id) continue;
+    var probe = aceProbeResource_(def, id);
+    if (!probe.ok) return { success: false, message: def.label + ': ' + probe.message };
+    ids[def.key] = id;
+    changes.push(def.label + ' → ' + probe.name);
+  }
+  var next = { ids: ids, updatedAt: Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss'), updatedBy: auth.session.userName };
+  PropertiesService.getScriptProperties().setProperty(ACE_RESOURCE_CONFIG_PROPERTY_, JSON.stringify(next));
+  ACE_RESOURCE_OVERRIDES_ = next;
+  if (changes.length) writeLog_('ADMIN', auth.session.userName, 'RESOURCE_SETTINGS_UPDATED', 'เปลี่ยนไฟล์ข้อมูล: ' + changes.join(', ').slice(0, 900), ipAddress, deviceInfo);
+  var result = getSystemResourceSettings(sessionToken, ipAddress);
+  result.message = changes.length ? 'บันทึกแล้ว ' + changes.length + ' รายการ มีผลกับคำขอถัดไปทันที' : 'ไม่มีรายการที่เปลี่ยน';
+  return result;
+}
+
+// ---------- สำรองข้อมูลอัตโนมัติทุกคืน ----------
+var ACE_BACKUP_SETTINGS_PROPERTY_ = 'ACE_BACKUP_SETTINGS_V1';
+var ACE_BACKUP_TRIGGER_HANDLER_ = 'runAceNightlyBackup';
+var ACE_BACKUP_FILE_PREFIX_ = 'ACE Backup ';
+var ACE_BACKUP_FOLDER_NAME_ = 'ACE Content Portal Backups';
+var ACE_BACKUP_SOURCES_ = ['main', 'userMapping', 'teamStatus', 'accountSound', 'opReport', 'attendance'];
+
+function aceDefaultBackupSettings_() {
+  return { enabled: false, hour: 2, retentionDays: 30, folderId: '', sources: ['main', 'userMapping', 'teamStatus'], lastRunAt: '', lastStatus: '', lastMessage: '' };
+}
+
+function aceReadBackupSettings_() {
+  var settings = aceDefaultBackupSettings_();
+  try {
+    var saved = JSON.parse(PropertiesService.getScriptProperties().getProperty(ACE_BACKUP_SETTINGS_PROPERTY_) || '{}');
+    Object.keys(settings).forEach(function(key) { if (saved[key] !== undefined) settings[key] = saved[key]; });
+  } catch (ignore) {}
+  settings.enabled = settings.enabled === true;
+  settings.hour = Math.max(0, Math.min(23, Math.floor(Number(settings.hour) || 0)));
+  settings.retentionDays = Math.max(3, Math.min(365, Math.floor(Number(settings.retentionDays) || 30)));
+  settings.sources = (Array.isArray(settings.sources) ? settings.sources : []).filter(function(key) { return ACE_BACKUP_SOURCES_.indexOf(key) >= 0; });
+  if (!settings.sources.length) settings.sources = ['main'];
+  return settings;
+}
+
+function aceWriteBackupSettings_(settings) {
+  PropertiesService.getScriptProperties().setProperty(ACE_BACKUP_SETTINGS_PROPERTY_, JSON.stringify(settings));
+}
+
+function aceBackupSourceSpreadsheetId_(key) {
+  if (key === 'main') return SpreadsheetApp.getActiveSpreadsheet().getId();
+  return aceResourceId_(key);
+}
+
+function aceBackupSourceLabel_(key) {
+  if (key === 'main') return 'ไฟล์หลักของระบบ (KPI, รายชื่อ, Logs)';
+  var def = aceResourceDefinition_(key);
+  return def ? def.label : key;
+}
+
+function aceGetBackupFolder_(settings) {
+  if (aceIsDriveId_(settings.folderId)) {
+    try { return DriveApp.getFolderById(settings.folderId); } catch (ignore) {}
+  }
+  var found = DriveApp.getFoldersByName(ACE_BACKUP_FOLDER_NAME_);
+  var folder = found.hasNext() ? found.next() : DriveApp.createFolder(ACE_BACKUP_FOLDER_NAME_);
+  settings.folderId = folder.getId();
+  return folder;
+}
+
+/** ตั้ง/ลบ trigger รายวันให้ตรงกับการตั้งค่า */
+function aceSyncDailyTrigger_(handler, enabled, hour) {
+  ScriptApp.getProjectTriggers().forEach(function(trigger) {
+    if (trigger.getHandlerFunction() === handler) ScriptApp.deleteTrigger(trigger);
+  });
+  if (enabled) ScriptApp.newTrigger(handler).timeBased().everyDays(1).atHour(hour).inTimezone('Asia/Bangkok').create();
+}
+
+/** ลบไฟล์สำรองที่เก่ากว่าระยะเวลาที่กำหนด (ย้ายไปถังขยะ กู้คืนได้อีก 30 วัน) */
+function aceCleanupOldBackups_(folder, retentionDays, now) {
+  var cutoff = (now || new Date()).getTime() - retentionDays * 24 * 60 * 60 * 1000;
+  var removed = 0;
+  var files = folder.getFiles();
+  while (files.hasNext()) {
+    var file = files.next();
+    if (file.getName().indexOf(ACE_BACKUP_FILE_PREFIX_) !== 0) continue;
+    if (file.getDateCreated().getTime() < cutoff) { file.setTrashed(true); removed++; }
+  }
+  return removed;
+}
+
+function aceRunBackup_(settings, actor) {
+  var folder = aceGetBackupFolder_(settings);
+  var stamp = Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HHmm');
+  var copied = [], failed = [], seen = {};
+  settings.sources.forEach(function(key) {
+    var id = '';
+    try {
+      id = aceBackupSourceSpreadsheetId_(key);
+      if (seen[id]) return; // หลายรายการใช้ไฟล์เดียวกัน สำรองครั้งเดียวพอ
+      seen[id] = true;
+      var source = DriveApp.getFileById(id);
+      var copy = source.makeCopy(ACE_BACKUP_FILE_PREFIX_ + stamp + ' · ' + source.getName(), folder);
+      copied.push({ source: aceBackupSourceLabel_(key), name: copy.getName(), url: copy.getUrl() });
+    } catch (err) {
+      failed.push(aceBackupSourceLabel_(key));
+      aceRecordError_('SERVER', 'aceRunBackup_', err, actor, 'สำรองไฟล์ ' + key + ' ไม่สำเร็จ');
+    }
+  });
+  var removed = 0;
+  try { removed = aceCleanupOldBackups_(folder, settings.retentionDays); } catch (cleanupErr) { aceRecordError_('SERVER', 'aceCleanupOldBackups_', cleanupErr, actor, ''); }
+  settings.lastRunAt = Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss');
+  settings.lastStatus = failed.length ? (copied.length ? 'PARTIAL' : 'FAILED') : 'OK';
+  settings.lastMessage = 'สำรอง ' + copied.length + ' ไฟล์' + (failed.length ? ' · ไม่สำเร็จ: ' + failed.join(', ') : '') + (removed ? ' · ลบไฟล์เก่า ' + removed + ' ไฟล์' : '');
+  aceWriteBackupSettings_(settings);
+  writeLog_('SYSTEM', actor || 'SYSTEM', 'DATA_BACKUP', settings.lastMessage, '-', '-');
+  return { copied: copied, failed: failed, removed: removed };
+}
+
+/** ตัวจัดการ trigger รายคืน; เรียกซ้ำภายใน 20 ชั่วโมงจะถูกข้าม */
+function runAceNightlyBackup() {
+  var settings = aceReadBackupSettings_();
+  if (!settings.enabled) return { success: false, message: 'ยังไม่ได้เปิดการสำรองอัตโนมัติ' };
+  var props = PropertiesService.getScriptProperties();
+  var last = Number(props.getProperty('ACE_BACKUP_LAST_AUTO_RUN') || 0);
+  if (Date.now() - last < 20 * 60 * 60 * 1000) return { success: false, message: 'สำรองข้อมูลไปแล้ววันนี้' };
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(1000)) return { success: false, message: 'กำลังสำรองข้อมูลอยู่' };
+  try {
+    props.setProperty('ACE_BACKUP_LAST_AUTO_RUN', String(Date.now()));
+    aceRunBackup_(settings, 'SYSTEM');
+    return { success: true };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function aceListBackups_(settings, limit) {
+  if (!aceIsDriveId_(settings.folderId)) return [];
+  var list = [];
+  try {
+    var files = DriveApp.getFolderById(settings.folderId).getFiles();
+    while (files.hasNext()) {
+      var file = files.next();
+      if (file.getName().indexOf(ACE_BACKUP_FILE_PREFIX_) !== 0) continue;
+      list.push({ name: file.getName(), url: file.getUrl(), createdAt: Utilities.formatDate(file.getDateCreated(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm'), sizeMb: Math.round((file.getSize() || 0) / 104857.6) / 10 });
+    }
+  } catch (ignore) {}
+  list.sort(function(a, b) { return a.createdAt < b.createdAt ? 1 : -1; });
+  return list.slice(0, limit || 60);
+}
+
+function aceBackupSettingsResponse_(settings) {
+  var folderUrl = '';
+  if (aceIsDriveId_(settings.folderId)) { try { folderUrl = DriveApp.getFolderById(settings.folderId).getUrl(); } catch (ignore) {} }
+  return {
+    success: true,
+    settings: settings,
+    folderUrl: folderUrl,
+    sourceOptions: ACE_BACKUP_SOURCES_.map(function(key) { return { key: key, label: aceBackupSourceLabel_(key) }; }),
+    backups: aceListBackups_(settings, 60)
+  };
+}
+
+function getBackupSettingsForAdmin(sessionToken, ipAddress) {
+  var auth = requireSuperAdminSession_(sessionToken, ipAddress);
+  if (!auth.success) return auth;
+  return aceBackupSettingsResponse_(aceReadBackupSettings_());
+}
+
+function saveBackupSettingsForAdmin(payload, sessionToken, ipAddress, deviceInfo) {
+  var auth = requireSuperAdminSession_(sessionToken, ipAddress);
+  if (!auth.success) return auth;
+  payload = payload && typeof payload === 'object' ? payload : {};
+  var settings = aceReadBackupSettings_();
+  settings.enabled = payload.enabled === true;
+  var hour = Number(payload.hour), days = Number(payload.retentionDays);
+  if (!isFinite(hour) || hour < 0 || hour > 23 || Math.floor(hour) !== hour) return { success: false, message: 'เวลาสำรองต้องเป็น 0–23 นาฬิกา' };
+  if (!isFinite(days) || days < 3 || days > 365 || Math.floor(days) !== days) return { success: false, message: 'เก็บย้อนหลังได้ 3–365 วัน' };
+  settings.hour = hour;
+  settings.retentionDays = days;
+  var sources = (Array.isArray(payload.sources) ? payload.sources : []).filter(function(key) { return ACE_BACKUP_SOURCES_.indexOf(key) >= 0; });
+  if (!sources.length) return { success: false, message: 'เลือกไฟล์ที่ต้องการสำรองอย่างน้อย 1 รายการ' };
+  settings.sources = sources;
+  var folderInput = cleanStr_(payload.folder);
+  if (folderInput) {
+    var folderId = aceExtractDriveId_(folderInput);
+    if (!folderId) return { success: false, message: 'รูปแบบ ID หรือ URL ของโฟลเดอร์ไม่ถูกต้อง' };
+    try { DriveApp.getFolderById(folderId).getName(); } catch (err) { return { success: false, message: 'เปิดโฟลเดอร์ปลายทางไม่ได้ ตรวจสอบสิทธิ์ของบัญชีเจ้าของสคริปต์' }; }
+    settings.folderId = folderId;
+  }
+  try {
+    if (settings.enabled) aceGetBackupFolder_(settings);
+    aceSyncDailyTrigger_(ACE_BACKUP_TRIGGER_HANDLER_, settings.enabled, settings.hour);
+  } catch (err) {
+    aceRecordError_('SERVER', 'saveBackupSettingsForAdmin', err, auth.session.userName, '');
+    return { success: false, message: 'ตั้งเวลาสำรองข้อมูลไม่สำเร็จ: เจ้าของสคริปต์ต้องอนุญาตสิทธิ์ Drive และ Trigger ก่อน' };
+  }
+  aceWriteBackupSettings_(settings);
+  writeLog_('ADMIN', auth.session.userName, 'BACKUP_SETTINGS_UPDATED', (settings.enabled ? 'เปิด' : 'ปิด') + 'สำรองข้อมูลอัตโนมัติ เวลา ' + settings.hour + ':00 เก็บ ' + settings.retentionDays + ' วัน', ipAddress, deviceInfo);
+  var result = aceBackupSettingsResponse_(settings);
+  result.message = settings.enabled ? 'เปิดสำรองข้อมูลทุกคืนเวลา ' + settings.hour + ':00 น. แล้ว' : 'ปิดการสำรองข้อมูลอัตโนมัติแล้ว';
+  return result;
+}
+
+function runBackupNowForAdmin(sessionToken, ipAddress, deviceInfo) {
+  var auth = requireSuperAdminSession_(sessionToken, ipAddress);
+  if (!auth.success) return auth;
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(3000)) return { success: false, message: 'มีการสำรองข้อมูลอยู่ กรุณารอสักครู่' };
+  try {
+    var settings = aceReadBackupSettings_();
+    var outcome = aceRunBackup_(settings, auth.session.userName);
+    var result = aceBackupSettingsResponse_(settings);
+    result.success = outcome.copied.length > 0;
+    result.message = settings.lastMessage;
+    return result;
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// ---------- บันทึก Error ----------
+// เก็บใน System_Errors ของไฟล์หลัก รวม Error ที่ซ้ำกันเป็นแถวเดียวและนับจำนวน
+var ACE_ERROR_SHEET_NAME_ = 'System_Errors';
+var ACE_ERROR_HEADERS_ = ['First_Seen', 'Last_Seen', 'Source', 'Where', 'Message', 'Detail', 'User', 'Count'];
+var ACE_ERROR_HOURLY_LIMIT_ = 300;
+
+function aceErrorText_(error) {
+  if (error === null || error === undefined) return '';
+  if (typeof error === 'string') return error;
+  return String(error.message || error.toString && error.toString() || error);
+}
+
+/** ชื่อฟังก์ชันที่เรียก (ข้าม frame ของตัวบันทึกเอง) */
+function aceCallerName_(depth) {
+  try {
+    var lines = String(new Error().stack || '').split('\n');
+    var frames = [];
+    lines.forEach(function(line) { var m = line.match(/at\s+([A-Za-z0-9_$.]+)\s*\(/); if (m) frames.push(m[1]); });
+    var skip = ['aceCallerName_', 'aceRecordError_', 'aceCaptureServerError_', 'aceLog_'];
+    frames = frames.filter(function(name) { return skip.indexOf(name) < 0; });
+    return frames[depth || 0] || '-';
+  } catch (ignore) {
+    return '-';
+  }
+}
+
+function aceGetErrorSheet_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName(ACE_ERROR_SHEET_NAME_);
+  if (!sheet) {
+    sheet = ss.insertSheet(ACE_ERROR_SHEET_NAME_);
+    sheet.appendRow(ACE_ERROR_HEADERS_);
+    sheet.getRange(1, 1, 1, ACE_ERROR_HEADERS_.length).setFontWeight('bold').setBackground('#fee2e2');
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+function aceErrorSignature_(source, where, message) {
+  var text = [source, where, String(message || '').replace(/\d+/g, '#').slice(0, 160)].join('|');
+  var digest = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, text);
+  return Utilities.base64EncodeWebSafe(digest).replace(/=+$/g, '').slice(0, 32);
+}
+
+/** บันทึก Error โดยไม่โยน Error ต่อ ใช้ได้ทุกที่ */
+function aceRecordError_(source, where, error, userName, detail) {
+  try {
+    var message = aceErrorText_(error).slice(0, 500);
+    if (!message) return;
+    source = /^(SERVER|CLIENT|TRIGGER)$/.test(source) ? source : 'SERVER';
+    where = cleanStr_(where || '-').slice(0, 80);
+    var cache = CacheService.getScriptCache();
+    var hourKey = 'ACE_ERR_HOUR_' + Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyyMMddHH');
+    var hourly = Number(cache.get(hourKey)) || 0;
+    if (hourly >= ACE_ERROR_HOURLY_LIMIT_) return;
+    cache.put(hourKey, String(hourly + 1), 3700);
+    var stack = error && error.stack ? String(error.stack).split('\n').slice(0, 4).join(' | ') : '';
+    var info = [cleanStr_(detail), stack].filter(String).join(' | ').slice(0, 900);
+    var now = Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss');
+    var signature = aceErrorSignature_(source, where, message);
+    var rowKey = 'ACE_ERR_ROW_' + signature;
+    var sheet = aceGetErrorSheet_();
+    var cachedRow = Number(cache.get(rowKey)) || 0;
+    if (cachedRow > 1 && cachedRow <= sheet.getLastRow()) {
+      var countCell = sheet.getRange(cachedRow, 8);
+      var whereCell = sheet.getRange(cachedRow, 4).getValue();
+      if (cleanStr_(whereCell) === where) {
+        sheet.getRange(cachedRow, 2).setValue(now);
+        countCell.setValue((Number(countCell.getValue()) || 1) + 1);
+        return;
+      }
+    }
+    sheet.appendRow([now, now, source, where, message, info, cleanStr_(userName || '-').slice(0, 80), 1]);
+    cache.put(rowKey, String(sheet.getLastRow()), 6 * 60 * 60);
+  } catch (ignore) {
+    try { Logger.log('aceRecordError_ failed: ' + ignore); } catch (ignore2) {}
+  }
+}
+
+/** ใช้ใน catch ที่ส่ง Error กลับไปให้ผู้ใช้ เพื่อให้แอดมินเห็นในหน้า Error */
+function aceCaptureServerError_(error, detail) {
+  aceRecordError_('SERVER', aceCallerName_(0), error, '', detail || '');
+}
+
+/** แทน Logger.log: เขียน log ตามเดิม และบันทึกข้อความที่เป็น Error ลงหน้า Error */
+function aceLog_(message) {
+  try { Logger.log(message); } catch (ignore) {}
+  var text = aceErrorText_(message);
+  if (/error|fail|exception|ไม่สำเร็จ|ผิดพลาด|ไม่พบชีต/i.test(text)) aceRecordError_('SERVER', aceCallerName_(0), text, '', '');
+}
+
+/** หน้าเว็บส่ง Error ที่เกิดฝั่งผู้ใช้ หรือคำขอที่เซิร์ฟเวอร์ล้มเหลว (จำกัดจำนวนต่อชั่วโมง) */
+function reportClientError(payload, sessionToken) {
+  try {
+    payload = payload && typeof payload === 'object' ? payload : {};
+    var session = sessionToken ? readSession_(sessionToken) : null;
+    var kind = cleanStr_(payload.kind) === 'server-call' ? 'SERVER' : 'CLIENT';
+    var where = cleanStr_(payload.where).replace(/[^A-Za-z0-9_$.:\/ -]/g, '').slice(0, 80) || '-';
+    var message = cleanStr_(payload.message).slice(0, 400);
+    if (!message) return { success: false };
+    var detail = (kind === 'SERVER' ? 'คำขอจากหน้าเว็บล้มเหลว' : 'หน้าเว็บ') + (payload.view ? ' · หน้า ' + cleanStr_(payload.view).slice(0, 40) : '') + (payload.detail ? ' · ' + cleanStr_(payload.detail).slice(0, 300) : '');
+    aceRecordError_(kind, where, message, session ? session.userName : '', detail);
+    return { success: true };
+  } catch (err) {
+    return { success: false };
+  }
+}
+
+function getSystemErrorsForAdmin(options, sessionToken, ipAddress) {
+  var auth = requireSuperAdminSession_(sessionToken, ipAddress);
+  if (!auth.success) return auth;
+  options = options && typeof options === 'object' ? options : {};
+  var source = cleanStr_(options.source).toUpperCase();
+  var query = cleanStr_(options.query).toLowerCase().slice(0, 80);
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName(ACE_ERROR_SHEET_NAME_);
+  if (!sheet || sheet.getLastRow() < 2) return { success: true, list: [], total: 0, last24h: 0, occurrences24h: 0 };
+  var lastRow = sheet.getLastRow();
+  var start = Math.max(2, lastRow - 1999);
+  var rows = sheet.getRange(start, 1, lastRow - start + 1, ACE_ERROR_HEADERS_.length).getDisplayValues();
+  var dayAgo = Utilities.formatDate(new Date(Date.now() - 24 * 60 * 60 * 1000), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss');
+  var last24h = 0, occurrences24h = 0;
+  var list = [];
+  for (var i = rows.length - 1; i >= 0; i--) {
+    var r = rows[i];
+    var item = { firstSeen: r[0], lastSeen: r[1], source: r[2], where: r[3], message: r[4], detail: r[5], user: r[6], count: Number(r[7]) || 1 };
+    if (item.lastSeen >= dayAgo) { last24h++; occurrences24h += item.count; }
+    if (source && item.source !== source) continue;
+    if (query && (item.where + ' ' + item.message + ' ' + item.user).toLowerCase().indexOf(query) < 0) continue;
+    list.push(item);
+  }
+  list.sort(function(a, b) { return a.lastSeen < b.lastSeen ? 1 : -1; });
+  return { success: true, list: list.slice(0, 300), total: list.length, last24h: last24h, occurrences24h: occurrences24h };
+}
+
+function clearSystemErrorsForAdmin(sessionToken, ipAddress, deviceInfo) {
+  var auth = requireSuperAdminSession_(sessionToken, ipAddress);
+  if (!auth.success) return auth;
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ACE_ERROR_SHEET_NAME_);
+  if (sheet && sheet.getLastRow() > 1) sheet.deleteRows(2, sheet.getLastRow() - 1);
+  writeLog_('ADMIN', auth.session.userName, 'SYSTEM_ERRORS_CLEARED', 'ล้างรายการ Error ทั้งหมด', ipAddress, deviceInfo);
+  return { success: true, list: [], total: 0, last24h: 0, occurrences24h: 0, message: 'ล้างรายการแล้ว' };
+}
+
+// =====================================================================
+// 📧 รายงานสรุปทางอีเมลอัตโนมัติ (รายวัน / รายสัปดาห์ / รายเดือน)
+// =====================================================================
+var ACE_REPORT_SETTINGS_PROPERTY_ = 'ACE_EMAIL_REPORT_SETTINGS_V1';
+var ACE_REPORT_TRIGGER_HANDLER_ = 'runAceScheduledReport';
+var ACE_REPORT_MAX_RECIPIENTS_ = 20;
+
+function aceDefaultReportSettings_() {
+  return { enabled: false, frequency: 'weekly', weekday: 1, dayOfMonth: 1, hour: 8, recipients: [], sections: { kpi: true, gifts: true, attendance: true, leave: true, errors: true }, attachExcel: true, lastSentAt: '', lastSentKey: '', lastStatus: '', lastMessage: '' };
+}
+
+function aceIsEmail_(value) {
+  return /^[^\s@<>(),;:"]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(cleanStr_(value));
+}
+
+function aceReadReportSettings_() {
+  var settings = aceDefaultReportSettings_();
+  try {
+    var saved = JSON.parse(PropertiesService.getScriptProperties().getProperty(ACE_REPORT_SETTINGS_PROPERTY_) || '{}');
+    Object.keys(settings).forEach(function(key) { if (saved[key] !== undefined) settings[key] = saved[key]; });
+  } catch (ignore) {}
+  settings.enabled = settings.enabled === true;
+  settings.frequency = ['daily', 'weekly', 'monthly'].indexOf(settings.frequency) >= 0 ? settings.frequency : 'weekly';
+  settings.weekday = Math.max(0, Math.min(6, Math.floor(Number(settings.weekday) || 0)));
+  settings.dayOfMonth = Math.max(1, Math.min(28, Math.floor(Number(settings.dayOfMonth) || 1)));
+  settings.hour = Math.max(0, Math.min(23, Math.floor(Number(settings.hour) || 0)));
+  settings.recipients = (Array.isArray(settings.recipients) ? settings.recipients : []).filter(aceIsEmail_).slice(0, ACE_REPORT_MAX_RECIPIENTS_);
+  var sections = settings.sections && typeof settings.sections === 'object' ? settings.sections : {};
+  settings.sections = { kpi: sections.kpi !== false, gifts: sections.gifts !== false, attendance: sections.attendance !== false, leave: sections.leave !== false, errors: sections.errors !== false };
+  settings.attachExcel = settings.attachExcel !== false;
+  return settings;
+}
+
+function aceWriteReportSettings_(settings) {
+  PropertiesService.getScriptProperties().setProperty(ACE_REPORT_SETTINGS_PROPERTY_, JSON.stringify(settings));
+}
+
+function aceDateKey_(date) {
+  return Utilities.formatDate(date, 'Asia/Bangkok', 'yyyy-MM-dd');
+}
+
+function aceParseDateKey_(key) {
+  var m = cleanStr_(key).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0) : null;
+}
+
+function aceAddDays_(key, days) {
+  var date = aceParseDateKey_(key);
+  date.setDate(date.getDate() + days);
+  return aceDateKey_(date);
+}
+
+/**
+ * ช่วงเวลาของรายงานตามความถี่ (นับจากวันที่ส่ง ไม่รวมวันนี้)
+ * daily = เมื่อวาน, weekly = 7 วันก่อนหน้า, monthly = เดือนที่แล้วทั้งเดือน
+ */
+function aceReportPeriod_(frequency, todayKey) {
+  var today = aceParseDateKey_(todayKey);
+  if (frequency === 'monthly') {
+    var firstThisMonth = new Date(today.getFullYear(), today.getMonth(), 1, 12);
+    var lastPrev = new Date(firstThisMonth.getTime()); lastPrev.setDate(0);
+    var firstPrev = new Date(lastPrev.getFullYear(), lastPrev.getMonth(), 1, 12);
+    return { start: aceDateKey_(firstPrev), end: aceDateKey_(lastPrev), label: 'เดือน ' + Utilities.formatDate(firstPrev, 'Asia/Bangkok', 'MMMM yyyy') };
+  }
+  var end = aceAddDays_(todayKey, -1);
+  var start = frequency === 'daily' ? end : aceAddDays_(todayKey, -7);
+  return { start: start, end: end, label: start === end ? 'วันที่ ' + start : start + ' ถึง ' + end };
+}
+
+/** วันนี้ถึงรอบส่งหรือยัง */
+function aceReportIsDue_(settings, todayKey) {
+  if (!settings.enabled || !settings.recipients.length) return false;
+  if (settings.lastSentKey === todayKey) return false;
+  var today = aceParseDateKey_(todayKey);
+  if (settings.frequency === 'weekly') return today.getDay() === settings.weekday;
+  if (settings.frequency === 'monthly') return today.getDate() === settings.dayOfMonth;
+  return true;
+}
+
+/** หาแท็บข้อมูลรายเดือนที่ตรงกับวันที่ (เช่น DECEMBER 2026) */
+function aceFindMonthSheetForDate_(dateKey, months) {
+  var date = aceParseDateKey_(dateKey);
+  var target = date.getFullYear() * 100 + (date.getMonth() + 1);
+  for (var i = 0; i < months.length; i++) if (getMonthSheetSortValue_(months[i]) === target) return months[i];
+  return '';
+}
+
+function aceSumDailyInPeriod_(dailyEarnings, monthDateKey, period) {
+  var date = aceParseDateKey_(monthDateKey);
+  var prefix = Utilities.formatDate(date, 'Asia/Bangkok', 'yyyy-MM-');
+  var total = 0;
+  (dailyEarnings || []).forEach(function(value, index) {
+    var key = prefix + (index < 9 ? '0' : '') + (index + 1);
+    if (key >= period.start && key <= period.end) total += parseDiamondVal_(value) || 0;
+  });
+  return total;
+}
+
+function aceBuildKpiSection_(period) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var months = getAvailableMonths_(ss);
+  var monthName = aceFindMonthSheetForDate_(period.end, months);
+  if (!monthName) return { available: false, note: 'ไม่พบแท็บข้อมูลรายเดือนของ ' + period.end };
+  var data = getAllMonthData_(monthName, { spreadsheet: ss, availableMonths: months });
+  var list = data && Array.isArray(data.list) ? getCurrentActiveMonthList_(data.list, getCurrentTeamNameMap_()) : [];
+  var total = 0, target = 0, periodTotal = 0, teams = {};
+  var vjs = list.map(function(item) {
+    var diamonds = Number(item.currentDiamond) || 0, goal = Number(item.targetDiamond) || 0;
+    var inPeriod = aceSumDailyInPeriod_(item.dailyEarnings, period.end, period);
+    total += diamonds; target += goal; periodTotal += inPeriod;
+    var team = cleanStr_(item.team) || 'ไม่ระบุทีม';
+    var t = teams[team] || (teams[team] = { team: team, members: 0, diamonds: 0, target: 0, period: 0, achieved: 0 });
+    t.members++; t.diamonds += diamonds; t.target += goal; t.period += inPeriod;
+    if (goal > 0 && diamonds >= goal) t.achieved++;
+    return { vjName: cleanStr_(item.vjName), team: team, diamonds: diamonds, target: goal, period: inPeriod, progress: goal > 0 ? Math.round(diamonds / goal * 1000) / 10 : 0 };
+  });
+  vjs.sort(function(a, b) { return b.diamonds - a.diamonds; });
+  var teamList = Object.keys(teams).map(function(k) { var t = teams[k]; t.progress = t.target > 0 ? Math.round(t.diamonds / t.target * 1000) / 10 : 0; return t; });
+  teamList.sort(function(a, b) { return b.diamonds - a.diamonds; });
+  return {
+    available: true, month: monthName, total: total, target: target, periodTotal: periodTotal,
+    progress: target > 0 ? Math.round(total / target * 1000) / 10 : 0,
+    achievedCount: vjs.filter(function(v) { return v.target > 0 && v.diamonds >= v.target; }).length,
+    vjCount: vjs.length, topVjs: vjs.slice(0, 10), allVjs: vjs, teams: teamList
+  };
+}
+
+function aceGiftDateKey_(value) {
+  if (value instanceof Date) return aceDateKey_(value);
+  var text = cleanStr_(value);
+  var iso = text.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (iso) return iso[1] + '-' + ('0' + iso[2]).slice(-2) + '-' + ('0' + iso[3]).slice(-2);
+  var dmy = text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  if (dmy) return dmy[3] + '-' + ('0' + dmy[2]).slice(-2) + '-' + ('0' + dmy[1]).slice(-2);
+  return '';
+}
+
+function aceBuildGiftSection_(period) {
+  var sheet = aceOpenSpreadsheet_('userMapping').getSheetByName('Gift_Details');
+  if (!sheet || sheet.getLastRow() < 2) return { available: false, note: 'ไม่พบข้อมูล Gift_Details' };
+  var lastColumn = Math.min(sheet.getLastColumn(), 20);
+  var headers = sheet.getRange(1, 1, 1, lastColumn).getValues()[0].map(function(h) { return cleanStr_(h).toUpperCase().replace(/[\s_-]+/g, ''); });
+  var col = function(names) { for (var i = 0; i < names.length; i++) { var idx = headers.indexOf(names[i]); if (idx >= 0) return idx; } return -1; };
+  var timeCol = col(['EVENTTIME', 'TIME', 'DATE']), vjCol = col(['VJ']), gifterCol = col(['GIFTERNAME', 'GIFTER']), coinsCol = col(['TOTALCOINS', 'COINS']), giftCol = col(['GIFTNAME', 'GIFT']);
+  if (timeCol < 0 || coinsCol < 0) return { available: false, note: 'หัวคอลัมน์ Gift_Details ต้องมี Event Time และ Total Coins' };
+  var totalCoins = 0, count = 0, byVj = {}, byGifter = {}, byGift = {};
+  var lastRow = sheet.getLastRow(), batch = 5000;
+  for (var start = 2; start <= lastRow; start += batch) {
+    var rows = sheet.getRange(start, 1, Math.min(batch, lastRow - start + 1), lastColumn).getValues();
+    for (var r = 0; r < rows.length; r++) {
+      var key = aceGiftDateKey_(rows[r][timeCol]);
+      if (!key || key < period.start || key > period.end) continue;
+      var coins = Number(String(rows[r][coinsCol]).replace(/,/g, '')) || 0;
+      totalCoins += coins; count++;
+      var vj = vjCol >= 0 ? cleanStr_(rows[r][vjCol]) || '-' : '-';
+      var gifter = gifterCol >= 0 ? cleanStr_(rows[r][gifterCol]) || '-' : '-';
+      var gift = giftCol >= 0 ? cleanStr_(rows[r][giftCol]) || '-' : '-';
+      byVj[vj] = (byVj[vj] || 0) + coins;
+      byGifter[gifter] = (byGifter[gifter] || 0) + coins;
+      byGift[gift] = (byGift[gift] || 0) + coins;
+    }
+  }
+  var top = function(map, n) { return Object.keys(map).map(function(k) { return { name: k, coins: map[k] }; }).sort(function(a, b) { return b.coins - a.coins; }).slice(0, n); };
+  return { available: true, totalCoins: totalCoins, count: count, topVjs: top(byVj, 10), topGifters: top(byGifter, 10), topGifts: top(byGift, 5) };
+}
+
+function aceBuildAttendanceSection_(period) {
+  var months = {}, records = [];
+  for (var key = period.start; key <= period.end; key = aceAddDays_(key, 1)) months[attendanceMonthFromDate_(key)] = true;
+  Object.keys(months).forEach(function(month) {
+    var res = getAttendanceRecords_(month, '');
+    (res.records || []).forEach(function(r) { if (r.date >= period.start && r.date <= period.end) records.push(r); });
+  });
+  var counts = { onTime: 0, late: 0, absent: 0, leave: 0 }, lateBy = {};
+  records.forEach(function(r) {
+    var status = cleanStr_(r.status);
+    if (status.indexOf('ลา') === 0) counts.leave++;
+    else if (status === 'สาย') { counts.late++; lateBy[r.vjName] = (lateBy[r.vjName] || 0) + (Number(r.lateMinutes) || 0); }
+    else if (status === 'ขาดงาน') counts.absent++;
+    else counts.onTime++;
+  });
+  var topLate = Object.keys(lateBy).map(function(k) { return { name: k, minutes: lateBy[k] }; }).sort(function(a, b) { return b.minutes - a.minutes; }).slice(0, 10);
+  return { available: true, total: records.length, counts: counts, topLate: topLate };
+}
+
+function aceBuildLeaveSection_(period) {
+  var rows = aceReadLeaveRequests_();
+  var pending = rows.filter(function(r) { return r.status === 'PENDING'; }).length;
+  var inPeriod = rows.filter(function(r) { return r.createdAt.slice(0, 10) >= period.start && r.createdAt.slice(0, 10) <= period.end; });
+  return { available: true, pending: pending, created: inPeriod.length, approved: inPeriod.filter(function(r) { return r.status === 'APPROVED'; }).length, rejected: inPeriod.filter(function(r) { return r.status === 'REJECTED'; }).length };
+}
+
+function aceBuildErrorSection_(period) {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ACE_ERROR_SHEET_NAME_);
+  if (!sheet || sheet.getLastRow() < 2) return { available: true, distinct: 0, occurrences: 0, top: [] };
+  var rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, ACE_ERROR_HEADERS_.length).getDisplayValues();
+  var list = rows.filter(function(r) { return r[1].slice(0, 10) >= period.start && r[0].slice(0, 10) <= period.end; })
+    .map(function(r) { return { where: r[3], message: r[4], count: Number(r[7]) || 1 }; });
+  list.sort(function(a, b) { return b.count - a.count; });
+  return { available: true, distinct: list.length, occurrences: list.reduce(function(s, e) { return s + e.count; }, 0), top: list.slice(0, 5) };
+}
+
+function aceBuildReportData_(settings, todayKey) {
+  var period = aceReportPeriod_(settings.frequency, todayKey);
+  var data = { period: period, frequency: settings.frequency, generatedAt: Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm') };
+  var run = function(name, fn) {
+    if (!settings.sections[name]) return;
+    try { data[name] = fn(period); } catch (err) { aceRecordError_('SERVER', 'aceBuildReportData_.' + name, err, 'SYSTEM', ''); data[name] = { available: false, note: 'สร้างส่วนนี้ไม่สำเร็จ' }; }
+  };
+  run('kpi', aceBuildKpiSection_);
+  run('gifts', aceBuildGiftSection_);
+  run('attendance', aceBuildAttendanceSection_);
+  run('leave', aceBuildLeaveSection_);
+  run('errors', aceBuildErrorSection_);
+  return data;
+}
+
+function aceHtml_(value) {
+  return String(value === null || value === undefined ? '' : value).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function aceNum_(value) {
+  var n = Math.round(Number(value) || 0);
+  return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+
+function aceRenderReportHtml_(data) {
+  var freqLabel = { daily: 'รายวัน', weekly: 'รายสัปดาห์', monthly: 'รายเดือน' }[data.frequency] || '';
+  var card = function(label, value) { return '<td style="padding:10px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px"><div style="font-size:11px;color:#64748b">' + aceHtml_(label) + '</div><div style="font-size:18px;font-weight:800;color:#1e293b">' + aceHtml_(value) + '</div></td>'; };
+  var table = function(headers, rows) {
+    return '<table style="width:100%;border-collapse:collapse;font-size:12px;margin-top:6px"><tr>' + headers.map(function(h) { return '<th style="text-align:left;padding:6px;border-bottom:2px solid #cbd5e1;color:#475569">' + aceHtml_(h) + '</th>'; }).join('') + '</tr>' +
+      rows.map(function(row) { return '<tr>' + row.map(function(c) { return '<td style="padding:6px;border-bottom:1px solid #e2e8f0">' + aceHtml_(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</table>';
+  };
+  var section = function(title, body) { return '<h2 style="font-size:15px;color:#312e81;margin:22px 0 6px">' + aceHtml_(title) + '</h2>' + body; };
+  var note = function(s) { return '<p style="color:#94a3b8;font-size:12px">' + aceHtml_(s && s.note || 'ไม่มีข้อมูล') + '</p>'; };
+  var html = '<div style="font-family:Tahoma,Arial,sans-serif;max-width:720px;margin:auto;color:#1e293b">' +
+    '<div style="background:linear-gradient(90deg,#312e81,#6d28d9);color:#fff;padding:18px 20px;border-radius:14px"><div style="font-size:12px;opacity:.85">ACE Content Portal · รายงานสรุป' + freqLabel + '</div><div style="font-size:20px;font-weight:800">' + aceHtml_(data.period.label) + '</div></div>';
+  if (data.kpi) {
+    var k = data.kpi;
+    html += section('💎 KPI', k.available ? '<p style="font-size:12px;color:#64748b">ยอดสะสมของแท็บ ' + aceHtml_(k.month) + '</p><table style="width:100%;border-spacing:6px"><tr>' + card('ยอดในช่วงรายงาน', aceNum_(k.periodTotal)) + card('ยอดสะสมทั้งเดือน', aceNum_(k.total)) + card('เป้าหมายรวม', aceNum_(k.target)) + card('ความคืบหน้า', k.progress + '%') + '</tr></table>' +
+      '<p style="font-size:12px">ถึงเป้าแล้ว ' + k.achievedCount + ' จาก ' + k.vjCount + ' คน</p>' +
+      table(['อันดับ', 'VJ', 'ทีม', 'ยอดช่วงนี้', 'ยอดสะสม', '%'], k.topVjs.map(function(v, i) { return [i + 1, v.vjName, v.team, aceNum_(v.period), aceNum_(v.diamonds), v.progress + '%']; })) +
+      table(['ทีม', 'คน', 'ยอดช่วงนี้', 'ยอดสะสม', 'เป้า', '%', 'ถึงเป้า'], k.teams.map(function(t) { return [t.team, t.members, aceNum_(t.period), aceNum_(t.diamonds), aceNum_(t.target), t.progress + '%', t.achieved]; })) : note(k));
+  }
+  if (data.gifts) {
+    var g = data.gifts;
+    html += section('🎁 Gift', g.available ? '<table style="width:100%;border-spacing:6px"><tr>' + card('Coins รวม', aceNum_(g.totalCoins)) + card('จำนวนรายการ', aceNum_(g.count)) + '</tr></table>' +
+      table(['VJ ที่ได้ Coins มากสุด', 'Coins'], g.topVjs.map(function(v) { return [v.name, aceNum_(v.coins)]; })) +
+      table(['ผู้ส่งของขวัญสูงสุด', 'Coins'], g.topGifters.map(function(v) { return [v.name, aceNum_(v.coins)]; })) : note(g));
+  }
+  if (data.attendance) {
+    var a = data.attendance;
+    html += section('⏱️ การเข้างาน', a.available ? '<table style="width:100%;border-spacing:6px"><tr>' + card('ตรงเวลา', a.counts.onTime) + card('สาย', a.counts.late) + card('ขาดงาน', a.counts.absent) + card('ลา', a.counts.leave) + '</tr></table>' +
+      (a.topLate.length ? table(['สายรวมมากที่สุด', 'นาที'], a.topLate.map(function(v) { return [v.name, aceNum_(v.minutes)]; })) : '') : note(a));
+  }
+  if (data.leave) {
+    var l = data.leave;
+    html += section('📝 คำขอลา / สลับกะ', l.available ? '<table style="width:100%;border-spacing:6px"><tr>' + card('รออนุมัติตอนนี้', l.pending) + card('ยื่นใหม่ในช่วงนี้', l.created) + card('อนุมัติ', l.approved) + card('ไม่อนุมัติ', l.rejected) + '</tr></table>' : note(l));
+  }
+  if (data.errors) {
+    var e = data.errors;
+    html += section('⚠️ Error ของระบบ', e.available ? '<p style="font-size:12px">' + e.distinct + ' รายการ เกิดรวม ' + e.occurrences + ' ครั้ง</p>' + (e.top.length ? table(['ตำแหน่ง', 'ข้อความ', 'ครั้ง'], e.top.map(function(x) { return [x.where, String(x.message).slice(0, 120), x.count]; })) : '') : note(e));
+  }
+  html += '<p style="margin-top:24px;font-size:11px;color:#94a3b8">สร้างอัตโนมัติเมื่อ ' + aceHtml_(data.generatedAt) + ' · ตั้งค่าหรือยกเลิกได้ที่เมนู เครื่องมือระบบ ใน ACE Content Portal</p></div>';
+  return html;
+}
+
+/** สร้างไฟล์ Excel แนบ: ใช้ Google Sheet ชั่วคราวแล้ว export เป็น .xlsx */
+function aceBuildReportExcel_(data, fileName) {
+  var temp = null;
+  try {
+    temp = SpreadsheetApp.create(fileName);
+    var sheets = [];
+    if (data.kpi && data.kpi.available) {
+      sheets.push(['KPI_VJ', [['VJ', 'ทีม', 'ยอดช่วงรายงาน', 'ยอดสะสม', 'เป้าหมาย', '%']].concat(data.kpi.allVjs.map(function(v) { return [v.vjName, v.team, v.period, v.diamonds, v.target, v.progress]; }))]);
+      sheets.push(['KPI_ทีม', [['ทีม', 'คน', 'ยอดช่วงรายงาน', 'ยอดสะสม', 'เป้าหมาย', '%', 'ถึงเป้า']].concat(data.kpi.teams.map(function(t) { return [t.team, t.members, t.period, t.diamonds, t.target, t.progress, t.achieved]; }))]);
+    }
+    if (data.gifts && data.gifts.available) {
+      sheets.push(['Gift_VJ', [['VJ', 'Coins']].concat(data.gifts.topVjs.map(function(v) { return [v.name, v.coins]; }))]);
+      sheets.push(['Gift_ผู้ส่ง', [['ผู้ส่ง', 'Coins']].concat(data.gifts.topGifters.map(function(v) { return [v.name, v.coins]; }))]);
+    }
+    if (data.attendance && data.attendance.available) {
+      var c = data.attendance.counts;
+      sheets.push(['เข้างาน', [['สถานะ', 'จำนวน'], ['ตรงเวลา', c.onTime], ['สาย', c.late], ['ขาดงาน', c.absent], ['ลา', c.leave]]]);
+    }
+    if (!sheets.length) return null;
+    var first = temp.getSheets()[0];
+    sheets.forEach(function(entry, index) {
+      var sheet = index === 0 ? first.setName(entry[0]) : temp.insertSheet(entry[0]);
+      sheet.getRange(1, 1, entry[1].length, entry[1][0].length).setValues(entry[1]);
+      sheet.getRange(1, 1, 1, entry[1][0].length).setFontWeight('bold');
+    });
+    SpreadsheetApp.flush();
+    var response = UrlFetchApp.fetch('https://docs.google.com/spreadsheets/d/' + temp.getId() + '/export?format=xlsx', { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
+    if (response.getResponseCode() !== 200) throw new Error('export xlsx HTTP ' + response.getResponseCode());
+    return response.getBlob().setName(fileName + '.xlsx');
+  } catch (err) {
+    aceRecordError_('SERVER', 'aceBuildReportExcel_', err, 'SYSTEM', '');
+    return null;
+  } finally {
+    if (temp) { try { DriveApp.getFileById(temp.getId()).setTrashed(true); } catch (ignore) {} }
+  }
+}
+
+function aceSendReport_(settings, todayKey, actor) {
+  var data = aceBuildReportData_(settings, todayKey);
+  var freqLabel = { daily: 'รายวัน', weekly: 'รายสัปดาห์', monthly: 'รายเดือน' }[settings.frequency];
+  var subject = 'ACE Content Portal · รายงานสรุป' + freqLabel + ' · ' + data.period.label;
+  var options = { to: settings.recipients.join(','), subject: subject, htmlBody: aceRenderReportHtml_(data), name: 'ACE Content Portal' };
+  if (settings.attachExcel) {
+    var blob = aceBuildReportExcel_(data, 'ACE-Report-' + data.period.start + '_' + data.period.end);
+    if (blob) options.attachments = [blob];
+  }
+  MailApp.sendEmail(options);
+  settings.lastSentAt = Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss');
+  settings.lastSentKey = todayKey;
+  settings.lastStatus = 'OK';
+  settings.lastMessage = 'ส่งถึง ' + settings.recipients.length + ' คน · ' + data.period.label + (options.attachments ? ' · แนบ Excel' : '');
+  aceWriteReportSettings_(settings);
+  writeLog_('SYSTEM', actor || 'SYSTEM', 'EMAIL_REPORT_SENT', settings.lastMessage, '-', '-');
+  return data;
+}
+
+/** ตัวจัดการ trigger รายวัน: ส่งเฉพาะวันที่ถึงรอบ และไม่ส่งซ้ำในวันเดียวกัน */
+function runAceScheduledReport() {
+  var settings = aceReadReportSettings_();
+  var todayKey = aceDateKey_(new Date());
+  if (!aceReportIsDue_(settings, todayKey)) return { success: false, message: 'ยังไม่ถึงรอบส่ง' };
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(1000)) return { success: false, message: 'กำลังส่งรายงานอยู่' };
+  try {
+    settings = aceReadReportSettings_();
+    if (!aceReportIsDue_(settings, todayKey)) return { success: false, message: 'ส่งไปแล้ววันนี้' };
+    aceSendReport_(settings, todayKey, 'SYSTEM');
+    return { success: true };
+  } catch (err) {
+    aceRecordError_('TRIGGER', 'runAceScheduledReport', err, 'SYSTEM', '');
+    settings.lastStatus = 'FAILED';
+    settings.lastMessage = 'ส่งไม่สำเร็จ: ' + aceErrorText_(err).slice(0, 200);
+    settings.lastSentKey = todayKey; // ไม่ส่งซ้ำวนทั้งวัน
+    aceWriteReportSettings_(settings);
+    return { success: false, message: settings.lastMessage };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function getReportScheduleForAdmin(sessionToken, ipAddress) {
+  var auth = requireSuperAdminSession_(sessionToken, ipAddress);
+  if (!auth.success) return auth;
+  var remaining = -1;
+  try { remaining = MailApp.getRemainingDailyQuota(); } catch (ignore) {}
+  return { success: true, settings: aceReadReportSettings_(), remainingQuota: remaining };
+}
+
+function saveReportScheduleForAdmin(payload, sessionToken, ipAddress, deviceInfo) {
+  var auth = requireSuperAdminSession_(sessionToken, ipAddress);
+  if (!auth.success) return auth;
+  payload = payload && typeof payload === 'object' ? payload : {};
+  var settings = aceReadReportSettings_();
+  var recipients = String(payload.recipients || '').split(/[\s,;]+/).map(cleanStr_).filter(String);
+  var invalid = recipients.filter(function(e) { return !aceIsEmail_(e); });
+  if (invalid.length) return { success: false, message: 'อีเมลไม่ถูกต้อง: ' + invalid.slice(0, 3).join(', ') };
+  recipients = recipients.filter(function(e, i) { return recipients.indexOf(e) === i; });
+  if (recipients.length > ACE_REPORT_MAX_RECIPIENTS_) return { success: false, message: 'ใส่ผู้รับได้ไม่เกิน ' + ACE_REPORT_MAX_RECIPIENTS_ + ' อีเมล' };
+  if (payload.enabled === true && !recipients.length) return { success: false, message: 'กรุณาใส่อีเมลผู้รับอย่างน้อย 1 อีเมล' };
+  if (['daily', 'weekly', 'monthly'].indexOf(payload.frequency) < 0) return { success: false, message: 'เลือกความถี่ไม่ถูกต้อง' };
+  var hour = Number(payload.hour), weekday = Number(payload.weekday), dom = Number(payload.dayOfMonth);
+  if (!(hour >= 0 && hour <= 23 && Math.floor(hour) === hour)) return { success: false, message: 'เวลาส่งต้องเป็น 0–23 นาฬิกา' };
+  if (!(weekday >= 0 && weekday <= 6)) return { success: false, message: 'เลือกวันในสัปดาห์ไม่ถูกต้อง' };
+  if (!(dom >= 1 && dom <= 28)) return { success: false, message: 'วันที่ส่งรายเดือนต้องเป็น 1–28' };
+  var sections = payload.sections && typeof payload.sections === 'object' ? payload.sections : {};
+  settings.enabled = payload.enabled === true;
+  settings.frequency = payload.frequency;
+  settings.hour = hour; settings.weekday = Math.floor(weekday); settings.dayOfMonth = Math.floor(dom);
+  settings.recipients = recipients;
+  settings.sections = { kpi: sections.kpi === true, gifts: sections.gifts === true, attendance: sections.attendance === true, leave: sections.leave === true, errors: sections.errors === true };
+  if (!Object.keys(settings.sections).some(function(k) { return settings.sections[k]; })) return { success: false, message: 'เลือกหัวข้อในรายงานอย่างน้อย 1 หัวข้อ' };
+  settings.attachExcel = payload.attachExcel === true;
+  try {
+    aceSyncDailyTrigger_(ACE_REPORT_TRIGGER_HANDLER_, settings.enabled, settings.hour);
+  } catch (err) {
+    aceRecordError_('SERVER', 'saveReportScheduleForAdmin', err, auth.session.userName, '');
+    return { success: false, message: 'ตั้งเวลาส่งไม่สำเร็จ: เจ้าของสคริปต์ต้องอนุญาตสิทธิ์ Trigger และอีเมลก่อน' };
+  }
+  aceWriteReportSettings_(settings);
+  writeLog_('ADMIN', auth.session.userName, 'EMAIL_REPORT_SETTINGS_UPDATED', (settings.enabled ? 'เปิด' : 'ปิด') + 'รายงานอีเมล ' + settings.frequency + ' ผู้รับ ' + recipients.length + ' คน', ipAddress, deviceInfo);
+  return { success: true, settings: settings, message: settings.enabled ? 'บันทึกแล้ว ระบบจะส่งรายงานตามรอบที่ตั้งไว้' : 'บันทึกแล้ว (ปิดการส่งอัตโนมัติ)' };
+}
+
+function previewReportForAdmin(frequency, sessionToken, ipAddress) {
+  var auth = requireSuperAdminSession_(sessionToken, ipAddress);
+  if (!auth.success) return auth;
+  var settings = aceReadReportSettings_();
+  if (['daily', 'weekly', 'monthly'].indexOf(frequency) >= 0) settings.frequency = frequency;
+  var data = aceBuildReportData_(settings, aceDateKey_(new Date()));
+  return { success: true, html: aceRenderReportHtml_(data), period: data.period };
+}
+
+function sendReportNowForAdmin(sessionToken, ipAddress, deviceInfo) {
+  var auth = requireSuperAdminSession_(sessionToken, ipAddress);
+  if (!auth.success) return auth;
+  var settings = aceReadReportSettings_();
+  if (!settings.recipients.length) return { success: false, message: 'กรุณาบันทึกอีเมลผู้รับก่อน' };
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(3000)) return { success: false, message: 'กำลังส่งรายงานอยู่' };
+  try {
+    var keep = settings.lastSentKey;
+    aceSendReport_(settings, aceDateKey_(new Date()), auth.session.userName);
+    // การส่งด้วยมือไม่ทำให้รอบอัตโนมัติของวันนี้ถูกข้าม
+    settings.lastSentKey = keep;
+    aceWriteReportSettings_(settings);
+    return { success: true, settings: settings, message: settings.lastMessage };
+  } catch (err) {
+    aceRecordError_('SERVER', 'sendReportNowForAdmin', err, auth.session.userName, '');
+    return { success: false, message: 'ส่งรายงานไม่สำเร็จ: ' + aceErrorText_(err).slice(0, 200) };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+// =====================================================================
+// 📝 ยื่นลางาน / ขอสลับกะ และการอนุมัติของแอดมิน
+// ผลที่อนุมัติแล้วถูกนำไปแสดงในข้อมูลเวลาเข้า–ออกงานตอนอ่าน (ไม่เขียนทับข้อมูลสแกนนิ้ว)
+// =====================================================================
+var ACE_LEAVE_SHEET_NAME_ = 'Leave_Requests';
+var ACE_LEAVE_HEADERS_ = ['Request_ID', 'Created_At', 'Employee_ID', 'Stage_Name', 'Team', 'Request_Type', 'Leave_Type', 'Start_Date', 'End_Date', 'Swap_With', 'Own_Shift', 'Swap_Shift', 'Reason', 'Status', 'Reviewed_By', 'Reviewed_At', 'Review_Note'];
+var ACE_LEAVE_TYPES_ = ['ลาป่วย', 'ลากิจ', 'ลาพักร้อน', 'ลาอื่นๆ'];
+var ACE_LEAVE_STATUS_LABELS_ = { PENDING: 'รออนุมัติ', APPROVED: 'อนุมัติแล้ว', REJECTED: 'ไม่อนุมัติ', CANCELLED: 'ยกเลิกแล้ว' };
+var ACE_LEAVE_MAX_DAYS_ = 31;
+
+function aceGetLeaveSheet_(createIfMissing) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName(ACE_LEAVE_SHEET_NAME_);
+  if (!sheet && createIfMissing) {
+    sheet = ss.insertSheet(ACE_LEAVE_SHEET_NAME_);
+    sheet.appendRow(ACE_LEAVE_HEADERS_);
+    sheet.getRange(1, 1, 1, ACE_LEAVE_HEADERS_.length).setFontWeight('bold').setBackground('#e0e7ff');
+    sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+
+function aceLeaveRowToObject_(row, rowIndex) {
+  var text = function(v) { return v instanceof Date ? Utilities.formatDate(v, 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss') : cleanStr_(v); };
+  var dateText = function(v) { return v instanceof Date ? Utilities.formatDate(v, 'Asia/Bangkok', 'yyyy-MM-dd') : cleanStr_(v); };
+  var status = cleanStr_(row[13]).toUpperCase() || 'PENDING';
+  return {
+    rowIndex: rowIndex, id: cleanStr_(row[0]), createdAt: text(row[1]), employeeId: cleanStr_(row[2]), stageName: cleanStr_(row[3]), team: cleanStr_(row[4]) || '-',
+    type: cleanStr_(row[5]).toUpperCase() === 'SWAP' ? 'SWAP' : 'LEAVE', leaveType: cleanStr_(row[6]), startDate: dateText(row[7]), endDate: dateText(row[8]) || dateText(row[7]),
+    swapWith: cleanStr_(row[9]), ownShift: cleanStr_(row[10]), swapShift: cleanStr_(row[11]), reason: cleanStr_(row[12]),
+    status: status, statusLabel: ACE_LEAVE_STATUS_LABELS_[status] || status, reviewedBy: cleanStr_(row[14]), reviewedAt: text(row[15]), reviewNote: cleanStr_(row[16])
+  };
+}
+
+function aceReadLeaveRequests_() {
+  var sheet = aceGetLeaveSheet_(false);
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  var rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, ACE_LEAVE_HEADERS_.length).getValues();
+  return rows.map(function(row, i) { return aceLeaveRowToObject_(row, i + 2); }).filter(function(r) { return r.id; });
+}
+
+/** รายชื่อพนักงานจากชีต vj mc all (หาแถวหัวตารางอัตโนมัติ) */
+function aceReadRoster_() {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sheet = ss.getSheetByName('vj mc all') || ss.getSheetByName('VJ MC ALL') || ss.getSheetByName('vj_mc_all');
+  if (!sheet) return [];
+  var rows = getCachedSheetValues_(sheet, 'vj_roster', 14, 30) || [];
+  var headerRow = 0, idx = { stage: 1, name: 0, team: 2, role: 3, shift: 5, status: 12, employeeId: 13 };
+  for (var r = 0; r < Math.min(rows.length, 5); r++) {
+    var found = false;
+    (rows[r] || []).forEach(function(cell, c) {
+      var h = cleanStr_(cell).toUpperCase().replace(/[\s_-]+/g, '');
+      if (h === 'STAGENAME' || h === 'STGENAME' || h === 'ชื่อการแสดง') { idx.stage = c; found = true; }
+      if (h === 'TEAM' || h === 'ทีม') idx.team = c;
+      if (h === 'ROLE' || h === 'ตำแหน่ง') idx.role = c;
+      if (h === 'SHIFT' || h === 'เวลาทำงาน') idx.shift = c;
+      if (h === 'EMPLOYMENTSTATUS' || h === 'สถานะการทำงาน') idx.status = c;
+      if (['EMPLOYEEID', 'EMPID', 'STAFFID', 'รหัสพนักงาน', 'รหัสบุคลากร'].indexOf(h) >= 0) idx.employeeId = c;
+    });
+    if (found) { headerRow = r; break; }
+  }
+  var list = [];
+  for (var i = headerRow + 1; i < rows.length; i++) {
+    var row = rows[i] || [];
+    var stage = cleanStr_(row[idx.stage]);
+    if (!stage || isResignedStatus_(row[idx.status])) continue;
+    list.push({ stageName: stage, team: cleanStr_(row[idx.team]) || '-', role: cleanStr_(row[idx.role]), shift: cleanStr_(row[idx.shift]) || '-', employeeId: cleanStr_(row[idx.employeeId]) });
+  }
+  return list;
+}
+
+function aceIsOwnLeave_(request, session) {
+  var sameName = normalizeMappingVjOwner_(request.stageName) === normalizeMappingVjOwner_(session.userName);
+  if (!sameName) return false;
+  return !session.employeeId || !request.employeeId || cleanStr_(request.employeeId).toLowerCase() === cleanStr_(session.employeeId).toLowerCase();
+}
+
+function aceLeaveDayCount_(startKey, endKey) {
+  var a = aceParseDateKey_(startKey), b = aceParseDateKey_(endKey);
+  if (!a || !b) return 0;
+  return Math.round((b.getTime() - a.getTime()) / 86400000) + 1;
+}
+
+function aceLeaveForClient_(r) {
+  var copy = {};
+  Object.keys(r).forEach(function(k) { if (k !== 'rowIndex') copy[k] = r[k]; });
+  copy.days = aceLeaveDayCount_(r.startDate, r.endDate);
+  return copy;
+}
+
+function getMyLeaveRequests(sessionToken, ipAddress) {
+  var auth = requireSession_(sessionToken, 'VJ', ipAddress);
+  if (!auth.success) return auth;
+  var session = auth.session;
+  var roster = aceReadRoster_();
+  var me = roster.filter(function(p) { return normalizeMappingVjOwner_(p.stageName) === normalizeMappingVjOwner_(session.userName); })[0] || { shift: '-', team: session.team || '-' };
+  var team = cleanStr_(session.team || me.team);
+  var teammates = roster.filter(function(p) {
+    return normalizeMappingVjOwner_(p.team) === normalizeMappingVjOwner_(team) && normalizeMappingVjOwner_(p.stageName) !== normalizeMappingVjOwner_(session.userName);
+  }).map(function(p) { return { stageName: p.stageName, shift: p.shift }; }).sort(function(a, b) { return a.stageName.localeCompare(b.stageName); });
+  var list = aceReadLeaveRequests_().filter(function(r) {
+    return aceIsOwnLeave_(r, session) || (r.type === 'SWAP' && normalizeMappingVjOwner_(r.swapWith) === normalizeMappingVjOwner_(session.userName));
+  }).map(function(r) { var c = aceLeaveForClient_(r); c.isMine = aceIsOwnLeave_(r, session); return c; });
+  list.sort(function(a, b) { return a.createdAt < b.createdAt ? 1 : -1; });
+  return { success: true, list: list.slice(0, 100), teammates: teammates, myShift: me.shift || '-', team: team, leaveTypes: ACE_LEAVE_TYPES_ };
+}
+
+/** ตรวจสอบคำขอ คืนข้อความ Error หรือ '' ถ้าถูกต้อง (แยกไว้เพื่อทดสอบได้) */
+function aceValidateLeavePayload_(payload, todayKey) {
+  if (!payload || typeof payload !== 'object') return 'ข้อมูลคำขอไม่ถูกต้อง';
+  var type = cleanStr_(payload.type).toUpperCase();
+  if (type !== 'LEAVE' && type !== 'SWAP') return 'เลือกประเภทคำขอ';
+  var start = cleanStr_(payload.startDate), end = type === 'SWAP' ? start : cleanStr_(payload.endDate || payload.startDate);
+  if (!aceParseDateKey_(start) || !aceParseDateKey_(end)) return 'กรุณาเลือกวันที่ให้ถูกต้อง';
+  if (end < start) return 'วันสิ้นสุดต้องไม่ก่อนวันเริ่ม';
+  if (aceLeaveDayCount_(start, end) > ACE_LEAVE_MAX_DAYS_) return 'ยื่นได้ครั้งละไม่เกิน ' + ACE_LEAVE_MAX_DAYS_ + ' วัน';
+  if (start < aceAddDays_(todayKey, -30)) return 'ยื่นย้อนหลังได้ไม่เกิน 30 วัน';
+  if (start > aceAddDays_(todayKey, 180)) return 'ยื่นล่วงหน้าได้ไม่เกิน 180 วัน';
+  if (type === 'LEAVE' && ACE_LEAVE_TYPES_.indexOf(cleanStr_(payload.leaveType)) < 0) return 'เลือกประเภทการลา';
+  if (type === 'SWAP' && !cleanStr_(payload.swapWith)) return 'เลือกเพื่อนที่ต้องการสลับกะ';
+  var reason = cleanStr_(payload.reason);
+  if (reason.length < 3) return 'กรุณาระบุเหตุผลอย่างน้อย 3 ตัวอักษร';
+  if (reason.length > 500) return 'เหตุผลยาวได้ไม่เกิน 500 ตัวอักษร';
+  return '';
+}
+
+function submitLeaveRequest(payload, sessionToken, ipAddress, deviceInfo) {
+  var auth = requireSession_(sessionToken, 'VJ', ipAddress);
+  if (!auth.success) return auth;
+  var session = auth.session;
+  var todayKey = aceDateKey_(new Date());
+  var error = aceValidateLeavePayload_(payload, todayKey);
+  if (error) return { success: false, message: error };
+  var type = cleanStr_(payload.type).toUpperCase();
+  var start = cleanStr_(payload.startDate), end = type === 'SWAP' ? start : cleanStr_(payload.endDate || payload.startDate);
+  var roster = aceReadRoster_();
+  var me = roster.filter(function(p) { return normalizeMappingVjOwner_(p.stageName) === normalizeMappingVjOwner_(session.userName); })[0] || { shift: '-', team: session.team || '-' };
+  var team = cleanStr_(session.team || me.team) || '-';
+  var swapWith = '', swapShift = '';
+  if (type === 'SWAP') {
+    var mate = roster.filter(function(p) { return normalizeMappingVjOwner_(p.stageName) === normalizeMappingVjOwner_(payload.swapWith) && normalizeMappingVjOwner_(p.team) === normalizeMappingVjOwner_(team); })[0];
+    if (!mate || normalizeMappingVjOwner_(mate.stageName) === normalizeMappingVjOwner_(session.userName)) return { success: false, message: 'สลับกะได้เฉพาะกับเพื่อนในทีมเดียวกัน' };
+    swapWith = mate.stageName; swapShift = mate.shift || '-';
+  }
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return { success: false, message: 'มีผู้ใช้งานพร้อมกันจำนวนมาก กรุณาลองใหม่' };
+  try {
+    var existing = aceReadLeaveRequests_().filter(function(r) { return aceIsOwnLeave_(r, session) && (r.status === 'PENDING' || r.status === 'APPROVED'); });
+    var overlap = existing.filter(function(r) { return r.startDate <= end && r.endDate >= start; })[0];
+    if (overlap) return { success: false, message: 'มีคำขอ' + (overlap.type === 'SWAP' ? 'สลับกะ' : 'ลา') + 'ในช่วงวันที่นี้แล้ว (' + overlap.statusLabel + ')' };
+    if (existing.filter(function(r) { return r.status === 'PENDING'; }).length >= 10) return { success: false, message: 'มีคำขอรออนุมัติครบ 10 รายการแล้ว' };
+    var sheet = aceGetLeaveSheet_(true);
+    var id = 'LV' + Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyMMddHHmmss') + Math.floor(Math.random() * 900 + 100);
+    var now = Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss');
+    // เก็บวันที่เป็นข้อความเพื่อไม่ให้ Sheets แปลงเป็นเวลาท้องถิ่น
+    sheet.appendRow([id, now, session.employeeId || '', session.userName, team, type, type === 'LEAVE' ? cleanStr_(payload.leaveType) : '', "'" + start, "'" + end, swapWith, me.shift || '-', swapShift, cleanStr_(payload.reason), 'PENDING', '', '', '']);
+    writeLog_('VJ', session.userName, type === 'SWAP' ? 'SHIFT_SWAP_REQUESTED' : 'LEAVE_REQUESTED', (type === 'SWAP' ? 'ขอสลับกะกับ ' + swapWith : cleanStr_(payload.leaveType)) + ' ' + start + (end !== start ? ' ถึง ' + end : ''), ipAddress, deviceInfo);
+  } finally {
+    lock.releaseLock();
+  }
+  var result = getMyLeaveRequests(sessionToken, ipAddress);
+  result.message = 'ส่งคำขอแล้ว รอแอดมินอนุมัติ';
+  return result;
+}
+
+function cancelLeaveRequest(requestId, sessionToken, ipAddress, deviceInfo) {
+  var auth = requireSession_(sessionToken, 'VJ', ipAddress);
+  if (!auth.success) return auth;
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return { success: false, message: 'กรุณาลองใหม่อีกครั้ง' };
+  try {
+    var request = aceReadLeaveRequests_().filter(function(r) { return r.id === cleanStr_(requestId); })[0];
+    if (!request || !aceIsOwnLeave_(request, auth.session)) return { success: false, message: 'ไม่พบคำขอนี้' };
+    if (request.status !== 'PENDING') return { success: false, message: 'ยกเลิกได้เฉพาะคำขอที่รออนุมัติ' };
+    var sheet = aceGetLeaveSheet_(false);
+    sheet.getRange(request.rowIndex, 14, 1, 4).setValues([['CANCELLED', auth.session.userName, Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss'), 'ผู้ยื่นยกเลิกเอง']]);
+    writeLog_('VJ', auth.session.userName, 'LEAVE_REQUEST_CANCELLED', 'ยกเลิกคำขอ ' + request.id, ipAddress, deviceInfo);
+  } finally {
+    lock.releaseLock();
+  }
+  var result = getMyLeaveRequests(sessionToken, ipAddress);
+  result.message = 'ยกเลิกคำขอแล้ว';
+  return result;
+}
+
+function getLeaveRequestsForAdmin(options, sessionToken, ipAddress) {
+  var auth = requireAdminView_(sessionToken, ipAddress, 'leaveRequests');
+  if (!auth.success) return auth;
+  options = options && typeof options === 'object' ? options : {};
+  var status = cleanStr_(options.status).toUpperCase();
+  var month = /^\d{4}-\d{2}$/.test(cleanStr_(options.month)) ? cleanStr_(options.month) : '';
+  var query = cleanStr_(options.query).toLowerCase().slice(0, 60);
+  var all = aceReadLeaveRequests_().filter(function(r) { return adminTeamAllowed_(auth.policy, r.team) && adminVjAllowed_(auth.policy, r.stageName, r.team); });
+  var counts = { PENDING: 0, APPROVED: 0, REJECTED: 0, CANCELLED: 0 };
+  all.forEach(function(r) { if (counts[r.status] !== undefined) counts[r.status]++; });
+  var list = all.filter(function(r) {
+    if (status && status !== 'ALL' && r.status !== status) return false;
+    if (month && r.startDate.slice(0, 7) !== month && r.endDate.slice(0, 7) !== month) return false;
+    if (query && (r.stageName + ' ' + r.team + ' ' + r.swapWith + ' ' + r.reason).toLowerCase().indexOf(query) < 0) return false;
+    return true;
+  });
+  list.sort(function(a, b) {
+    if ((a.status === 'PENDING') !== (b.status === 'PENDING')) return a.status === 'PENDING' ? -1 : 1;
+    return a.createdAt < b.createdAt ? 1 : -1;
+  });
+  return { success: true, list: list.slice(0, 300).map(aceLeaveForClient_), total: list.length, counts: counts };
+}
+
+function reviewLeaveRequest(requestId, decision, note, sessionToken, ipAddress, deviceInfo) {
+  var auth = requireAdminView_(sessionToken, ipAddress, 'leaveRequests');
+  if (!auth.success) return auth;
+  decision = cleanStr_(decision).toUpperCase();
+  if (decision !== 'APPROVE' && decision !== 'REJECT') return { success: false, message: 'คำสั่งไม่ถูกต้อง' };
+  note = cleanStr_(note).slice(0, 300);
+  if (decision === 'REJECT' && !note) return { success: false, message: 'กรุณาระบุเหตุผลที่ไม่อนุมัติ' };
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(5000)) return { success: false, message: 'กรุณาลองใหม่อีกครั้ง' };
+  try {
+    var request = aceReadLeaveRequests_().filter(function(r) { return r.id === cleanStr_(requestId); })[0];
+    if (!request) return { success: false, message: 'ไม่พบคำขอนี้' };
+    if (!adminTeamAllowed_(auth.policy, request.team) || !adminVjAllowed_(auth.policy, request.stageName, request.team)) return { success: false, message: 'บัญชีนี้ไม่มีสิทธิ์จัดการคำขอของทีมนี้' };
+    if (request.status !== 'PENDING') return { success: false, message: 'คำขอนี้ถูกดำเนินการไปแล้ว (' + request.statusLabel + ')' };
+    var status = decision === 'APPROVE' ? 'APPROVED' : 'REJECTED';
+    aceGetLeaveSheet_(false).getRange(request.rowIndex, 14, 1, 4).setValues([[status, auth.session.userName, Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss'), note]]);
+    writeLog_('ADMIN', auth.session.userName, status === 'APPROVED' ? 'LEAVE_REQUEST_APPROVED' : 'LEAVE_REQUEST_REJECTED', request.stageName + ' · ' + (request.type === 'SWAP' ? 'สลับกะกับ ' + request.swapWith : request.leaveType) + ' ' + request.startDate + (request.endDate !== request.startDate ? ' ถึง ' + request.endDate : ''), ipAddress, deviceInfo);
+  } finally {
+    lock.releaseLock();
+  }
+  var result = getLeaveRequestsForAdmin({ status: 'PENDING' }, sessionToken, ipAddress);
+  result.message = decision === 'APPROVE' ? 'อนุมัติแล้ว ผลจะแสดงในหน้าเวลาเข้า–ออกงาน' : 'บันทึกว่าไม่อนุมัติแล้ว';
+  return result;
+}
+
+/**
+ * นำคำขอที่อนุมัติแล้วมาแสดงในข้อมูลเวลาเข้า–ออกงาน
+ * - ลา: วันที่ไม่มีข้อมูลสแกนจะแสดงเป็น "ลา · ประเภท" และวันที่ถูกนับว่าขาดงานจะเปลี่ยนเป็นลา
+ * - สลับกะ: เปลี่ยนกะของทั้งสองคนในวันนั้น แล้วคำนวณสาย/ตรงเวลาใหม่
+ */
+function aceApplyApprovedRequestsToAttendance_(recordsByKey, approved, filterMonth, filterVJ, shiftMap) {
+  var inMonth = function(dateKey) {
+    if (!filterMonth) return true;
+    return attendanceMonthFromDate_(dateKey) === filterMonth || dateKey.substring(0, 7) === filterMonth;
+  };
+  var applyShift = function(name, dateKey, shift, request) {
+    var key = dateKey + '|' + name.toLowerCase();
+    var record = recordsByKey[key];
+    if (!record || !shift || shift === '-') return;
+    var metrics = calculateAttendanceMetrics_(record.clockIn, record.clockOut, shift);
+    record.scheduledShift = shift;
+    record.lateMinutes = metrics.lateMinutes;
+    if (!/^ลา/.test(cleanStr_(record.status))) record.status = metrics.status;
+    record.note = 'สลับกะ (คำขอ ' + request.id + ')';
+  };
+  approved.forEach(function(request) {
+    if (request.status !== 'APPROVED') return;
+    if (request.type === 'SWAP') {
+      if (!inMonth(request.startDate)) return;
+      if (!filterVJ || filterVJ === request.stageName.toLowerCase()) applyShift(request.stageName, request.startDate, request.swapShift, request);
+      if (!filterVJ || filterVJ === request.swapWith.toLowerCase()) applyShift(request.swapWith, request.startDate, request.ownShift, request);
+      return;
+    }
+    if (filterVJ && filterVJ !== request.stageName.toLowerCase()) return;
+    var days = Math.min(ACE_LEAVE_MAX_DAYS_, aceLeaveDayCount_(request.startDate, request.endDate));
+    for (var d = 0; d < days; d++) {
+      var dateKey = aceAddDays_(request.startDate, d);
+      if (!inMonth(dateKey)) continue;
+      var key = dateKey + '|' + request.stageName.toLowerCase();
+      var label = 'ลา · ' + (request.leaveType || 'ลา');
+      var existing = recordsByKey[key];
+      if (existing) {
+        if (existing.status === 'ขาดงาน' || (!existing.clockIn && !existing.clockOut)) { existing.status = label; existing.lateMinutes = 0; existing.note = 'คำขอ ' + request.id; }
+        continue;
+      }
+      var mapped = (shiftMap || {})[request.stageName.toLowerCase()] || {};
+      recordsByKey[key] = {
+        id: request.id + '_' + d, rowIndex: 0, date: dateKey, monthYear: attendanceMonthFromDate_(dateKey), vjName: request.stageName,
+        team: mapped.team && mapped.team !== '-' ? mapped.team : request.team, scheduledShift: mapped.shift || request.ownShift || '-',
+        clockIn: '', clockOut: '', workHours: 0, lateMinutes: 0, status: label, source: 'Leave_Request',
+        createdBy: request.reviewedBy || '-', createdAt: request.reviewedAt || '-', note: request.reason
+      };
+    }
+  });
+  return recordsByKey;
 }
