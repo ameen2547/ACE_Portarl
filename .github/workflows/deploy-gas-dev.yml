@@ -1,0 +1,72 @@
+# Push code.gs, index.html and appsscript.json to Google Apps Script (/dev only).
+#
+# Runs on every push to main, or manually from the Actions tab.
+# It only updates the HEAD (test) deployment, so the /dev URL gets the new code.
+# It never creates a version or touches the /exec production deployment.
+#
+# Needs one repository secret:
+#   CLASPRC_JSON  full contents of the .clasprc.json file created by `clasp login`
+# Optional repository variable:
+#   GAS_SCRIPT_ID  overrides the Script ID below
+
+name: Deploy to Apps Script (/dev)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: gas-dev-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  CLASP_VERSION: 3.4.1
+  DEFAULT_SCRIPT_ID: 1Y5C8xnW4Ond9v2DA1_Po1Kacz-Cw6cLGCdkgyC1Uo1TQeK_Un0zaMo9Y
+
+jobs:
+  push-dev:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Run tests
+        run: npm test
+
+      - name: Check secret
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+        run: |
+          if [ -z "$CLASPRC_JSON" ]; then
+            echo "::error::Missing repository secret CLASPRC_JSON (contents of .clasprc.json from clasp login)."
+            exit 1
+          fi
+
+      - name: Write clasp credentials and project binding
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          SCRIPT_ID: ${{ vars.GAS_SCRIPT_ID || env.DEFAULT_SCRIPT_ID }}
+        run: |
+          umask 077
+          printf '%s' "$CLASPRC_JSON" > "$HOME/.clasprc.json"
+          node -e 'JSON.parse(require("fs").readFileSync(process.env.HOME + "/.clasprc.json", "utf8"))' \
+            || { echo "::error::CLASPRC_JSON is not valid JSON."; exit 1; }
+          # .clasp.json is git-ignored; generate it here with only the Script ID.
+          printf '{"scriptId":"%s","rootDir":"."}\n' "$SCRIPT_ID" > .clasp.json
+
+      - name: Show files that will be pushed
+        run: npx --yes "@google/clasp@${CLASP_VERSION}" status
+
+      - name: Push to Apps Script (HEAD / dev)
+        run: npx --yes "@google/clasp@${CLASP_VERSION}" push --force
+
+      - name: Remove credentials
+        if: always()
+        run: rm -f "$HOME/.clasprc.json" .clasp.json
