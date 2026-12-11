@@ -23,7 +23,8 @@ ACE CENTRAL คือการรวมระบบ ACE ทั้งหมดไ
 | `portal` | สเปรดชีตที่ผูกกับโปรเจกต์ (Admins, Admin_Permissions, Logs) | — |
 | `tracking` | vj mc all, Team Data, KPI_Targets, Team_Status, Acount Sound | `ACE_SHEET_TRACKING` |
 | `userMapping` | User_Mapping, Gift_Details, Game_Rounds, Game_Sessions | `ACE_SHEET_USER_MAPPING` |
-| `attendance` | Attendance_Logs, Shift_Settings | `ACE_SHEET_ATTENDANCE` |
+| `attendance` | Attendance_Logs, Shift_Settings, Overtime_Logs, vj mc all (สำเนาในระบบเวลาเข้างาน) | `ACE_SHEET_ATTENDANCE` |
+| (roster ต้นฉบับของ Attendance) | ไฟล์ `vj mc all` ต้นฉบับที่ระบบเวลาเข้างานซิงค์รายชื่อ | `ACE_SHEET_ATTENDANCE_ROSTER` (หรือ `SOURCE_SPREADSHEET_ID` เดิม) — ไม่มีค่าเริ่มต้น ต้องตั้งเอง |
 
 ถ้าไม่ได้ตั้ง Script Property ระบบใช้ ID เดิมที่ใช้อยู่ก่อนรวมระบบ
 
@@ -48,7 +49,7 @@ ACE CENTRAL คือการรวมระบบ ACE ทั้งหมดไ
 
 1. ✅ Core: router, login กลาง, ทะเบียนสเปรดชีตและโมดูล
 2. ✅ TikTok User Management (`modules/tiktok`, สถานะ `beta`) — `tiktok-vj-management` เลิกใช้ เพราะเป็นเวอร์ชันเก่าของระบบนี้
-3. ACE Attendance (`ACE-ATD_PORTRAL`)
+3. ✅ ACE Attendance (`modules/attendance`, สถานะ `beta`)
 4. ✅ ACE LIVE MC (`modules/live`, สถานะ `beta`)
 5. ACE Tracking (`ace-tracking-system`)
 6. รวมบัญชี `Admin_Users` เข้าชีต `Admins` และปิดลิงก์ระบบเก่า
@@ -68,3 +69,14 @@ ACE CENTRAL คือการรวมระบบ ACE ทั้งหมดไ
 - ชื่อผู้แก้ KPI / ผู้สร้างรายงาน Google Docs มาจาก session; การลบ KPI ตรวจ Role จาก session (เฉพาะ Super Admin ตามกติกาเดิม ซึ่งระบบเดิมไม่ได้ตรวจจริง)
 - แก้ข้อผิดพลาดไวยากรณ์ในซอร์สเดิม (ขึ้นบรรทัดใหม่กลางข้อความในส่วนสร้าง Google Docs)
 - ข้อมูลอยู่ในสเปรดชีต `tracking` เดิม
+
+## โมดูล attendance
+
+- สร้างจาก `ACE-ATD_PORTRAL` ด้วย `python3 scripts/port/port_attendance.py <โฟลเดอร์ repo เดิม> modules/attendance`
+- ลบ login พนักงาน/แอดมินของระบบเดิม ใช้ login กลางแทน และแปลงสิทธิ์ดังนี้
+  - Super Admin (ชีต `Admins`) → Super Admin ของระบบเวลาเข้างาน
+  - Admin → Admin
+  - VJ/MC → พนักงาน โดยจับคู่ Stage Name กับชีต `vj mc all` ของระบบเวลาเข้างาน (บัญชี Resigned / Locked เข้าไม่ได้เหมือนเดิม)
+- การตรวจสิทธิ์ภายในของระบบเดิม (`isAuthorizedUser_`) ยังทำงานเหมือนเดิม แต่ใช้ session จาก login กลาง
+- ต้องตั้ง Script Property `ACE_SHEET_ATTENDANCE_ROSTER` (ค่าเดียวกับ `SOURCE_SPREADSHEET_ID` ของโปรเจกต์เดิม) เพื่อให้ปุ่มซิงค์รายชื่อทำงาน
+- หน้าจัดการบัญชี Admin_Users และรหัสผ่านพนักงานของระบบเดิมยังอยู่ จะย้าย/ปิดในขั้นรวมบัญชี

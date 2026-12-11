@@ -35,7 +35,8 @@ moduleIds.forEach(id => {
     assert.equal(typeof call, 'function', `${id}Call missing`);
     assert.equal(call('bad', 'anything', []).__aceCentralError, true);
     assert.equal(call('good', 'doGet', []).code, 'NOT_FOUND');
-    const api = context[Object.keys(context).find(k => /PublicApi_$/.test(k) && k.startsWith(id === 'tiktok' ? 'tk' : id))]();
+    const apiFn = read(`modules/${id}/${id}.gs`).match(/^function ([A-Za-z0-9_]+PublicApi_)\(/m)[1];
+    const api = context[apiFn]();
     Object.keys(api).forEach(name => assert.equal(typeof context[api[name]], 'function', `${id}: ${name} -> ${api[name]} missing`));
   });
 
@@ -44,7 +45,7 @@ moduleIds.forEach(id => {
     const source = read(`modules/${id}/${id}.gs`);
     assert.ok(page.includes("aceCentralInclude_('core/module_auth')"));
     assert.equal(page.split(/^\s*google\.script\.run\s*$/m).length - 1, 1, 'only the bridge may call google.script.run');
-    assert.ok(!/openById\(|function doGet\(/.test(source));
+    assert.ok(!/openById\(['"]|["'](?=[A-Za-z0-9_-]*[A-Za-z0-9])(?=[^'"]*\d)[A-Za-z0-9_-]{40,}["']|function doGet\(/.test(source), 'no hard-coded spreadsheet IDs or doGet');
   });
 });
 
@@ -64,4 +65,38 @@ test('live module injects the session user into KPI writes', () => {
   assert.deepEqual(JSON.parse(JSON.stringify(seen[0])), [{ vjName: 'a', updatedBy: 'staff' }, { vjName: 'b', updatedBy: 'staff' }]);
   context.liveCall('t', 'deleteKPITarget', [5]);
   assert.equal(seen[1][1], 'ADMIN');
+});
+
+test('attendance module maps ACE CENTRAL users to Work Attendance sessions', () => {
+  const context = { console, PropertiesService: { getScriptProperties: () => ({ getProperty: () => null }) } };
+  context.globalThis = context;
+  vm.createContext(context);
+  vm.runInContext(read('core/central.gs') + '\n;\n' + read('modules/attendance/attendance.gs'), context);
+  const sessions = { sa: { userType: 'ADMIN', userName: 'boss' }, vj: { userType: 'VJ', userName: 'Mint', team: 'T1' } };
+  context.requireSession_ = token => sessions[token] ? { success: true, session: sessions[token] } : { success: false, message: 'x' };
+  context.getAdminSecurityContext_ = name => ({ role: name === 'boss' ? 'SUPER_ADMIN' : 'ADMIN' });
+  context.readAdminPermissionPolicy_ = () => ({ custom: false, allowedViews: [] });
+  context.ACE_CENTRAL_MODULES_.forEach(m => { if (m.id === 'attendance') m.status = 'ready'; });
+  const roster = [['NAME', 'STGE NAME', 'TEAM', 'ROLE', 'STATUS', 'EMPLOYMENT_STATUS'], ['Real Name', 'Mint', 'T1', 'VJ', 'Active', 'Active']];
+  context.atdGetDatabase_ = () => ({ getSheetByName: () => ({ getDataRange: () => ({ getValues: () => roster }) }) });
+  context.atdGetTeamShiftConfig_ = () => ({ workStart: '09:00:00' });
+  let seenSession = null;
+  context.atdGetOvertimeLogs_ = () => { seenSession = context.atdIsAuthorizedUser_({}, 'Admin'); return { success: true }; };
+
+  const admin = context.attendanceCall('sa', 'getCentralUser', []);
+  assert.equal(admin.user.userType, 'Admin');
+  assert.equal(admin.user.role, 'Super Admin');
+  context.attendanceCall('sa', 'getOvertimeLogs', ['2026-12', {}]);
+  assert.equal(seenSession.username, 'boss');
+
+  const vj = context.attendanceCall('vj', 'getCentralUser', []);
+  assert.equal(vj.user.userType, 'Employee');
+  assert.equal(vj.user.stgeName, 'Mint');
+  assert.equal(vj.user.workStart, '09:00:00');
+  seenSession = 'unset';
+  context.attendanceCall('vj', 'getOvertimeLogs', ['2026-12', {}]);
+  assert.equal(seenSession, null, 'employees must not pass admin checks');
+
+  roster[1][5] = 'Resigned';
+  assert.equal(context.attendanceCall('vj', 'getCentralUser', []).code, 'NO_PROFILE');
 });
