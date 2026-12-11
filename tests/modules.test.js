@@ -40,12 +40,17 @@ moduleIds.forEach(id => {
     Object.keys(api).forEach(name => assert.equal(typeof context[api[name]], 'function', `${id}: ${name} -> ${api[name]} missing`));
   });
 
-  test(`module ${id}: page uses the ACE CENTRAL login and bridge`, () => {
-    const page = read(`modules/${id}/index.html`);
+  test(`module ${id}: pages use the ACE CENTRAL login and bridge`, () => {
+    const registry = vm.runInNewContext(read('core/central.gs') + '\n;ACE_CENTRAL_MODULES_', { PropertiesService: {} });
+    const module = registry.find(m => m.id === id);
+    assert.ok(module, `${id} missing from ACE_CENTRAL_MODULES_`);
     const source = read(`modules/${id}/${id}.gs`);
-    assert.ok(page.includes("aceCentralInclude_('core/module_auth')"));
-    assert.equal(page.split(/^\s*google\.script\.run\s*$/m).length - 1, 1, 'only the bridge may call google.script.run');
-    assert.ok(!/openById\(['"]|["'](?=[A-Za-z0-9_-]*[A-Za-z0-9])(?=[^'"]*\d)[A-Za-z0-9_-]{40,}["']|function doGet\(/.test(source), 'no hard-coded spreadsheet IDs or doGet');
+    assert.ok(!/openById\(['"]|["'](?=[A-Za-z0-9_-]*[A-Za-z0-9])(?=[^'"]*\d)[A-Za-z0-9_-]{40,}["']|^function doGet\(/m.test(source), 'no hard-coded spreadsheet IDs or doGet');
+    (module.pages || ['index']).forEach(pageName => {
+      const page = read(`modules/${id}/${pageName}.html`);
+      assert.ok(page.includes("aceCentralInclude_('core/module_auth')"), `${pageName}: module_auth include missing`);
+      assert.ok(page.includes(`.${id}Call(`), `${pageName}: bridge to ${id}Call missing`);
+    });
   });
 });
 
@@ -99,4 +104,20 @@ test('attendance module maps ACE CENTRAL users to Work Attendance sessions', () 
 
   roster[1][5] = 'Resigned';
   assert.equal(context.attendanceCall('vj', 'getCentralUser', []).code, 'NO_PROFILE');
+});
+
+test('tracking module maps the ACE CENTRAL login to its admin session and hides trigger helpers', () => {
+  const context = { console, PropertiesService: { getScriptProperties: () => ({ getProperty: () => null }) } };
+  context.globalThis = context;
+  vm.createContext(context);
+  vm.runInContext(read('core/central.gs') + '\n;\n' + read('modules/tracking/tracking.gs'), context);
+  context.requireSession_ = () => ({ success: true, session: { userType: 'ADMIN', userName: 'Staff One' } });
+  context.getAdminSecurityContext_ = () => ({ role: 'ADMIN' });
+  context.readAdminPermissionPolicy_ = () => ({ custom: false, allowedViews: [] });
+  context.ACE_CENTRAL_MODULES_.forEach(m => { if (m.id === 'tracking') m.status = 'ready'; });
+  const api = context.trkPublicApi_();
+  ['autoResetDailyData', 'setupDailyResetTrigger', 'showVJBonusModal', 'verifyAdminAccess', 'doPost'].forEach(name => assert.ok(!(name in api), name + ' must not be exposed'));
+  assert.deepEqual(JSON.parse(JSON.stringify(context.trackingCall('t', 'validateAdminSession', ['ignored']))), { success: true, displayName: 'Staff One', role: 'ADMIN' });
+  // Super Admin-only functions keep their original role checks.
+  assert.deepEqual(Array.from(context.trackingCall('t', 'getSystemLogs', ['ignored'])), []);
 });

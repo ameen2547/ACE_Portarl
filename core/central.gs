@@ -52,13 +52,16 @@ function aceCentralOpen_(key) {
  * viewKey: Admin_Permissions VIEW key. null = always available to logged-in users.
  * audience: session types (ADMIN / VJ) that may open the module.
  * source: original repository, kept for traceability during migration.
+ * pages: files in modules/<id>/ that ?page= may open (first = default); pageAliases: old ?page= names.
  */
 var ACE_CENTRAL_MODULES_ = [
   { id: 'content', title: 'ACE Content', subtitle: 'KPI, User Mapping, ประกาศ, เวลาเข้างาน', icon: '🏠', status: 'ready', viewKey: null, audience: ['ADMIN', 'VJ'], source: 'ACE_Portarl' },
-  { id: 'tiktok', title: 'TikTok User Management', subtitle: 'นำเข้า/คัดกรอง User TikTok และรายงานเกม MCA', icon: '🎵', status: 'beta', viewKey: 'modTiktok', audience: ['ADMIN'], source: 'tiktok-user-management' },
-  { id: 'attendance', title: 'ACE Attendance', subtitle: 'นำเข้าสแกนนิ้ว, OT, กะงาน, รายงานเข้างาน', icon: '⏱️', status: 'beta', viewKey: 'modAttendance', audience: ['ADMIN', 'VJ'], source: 'ACE-ATD_PORTRAL' },
-  { id: 'live', title: 'ACE LIVE MC', subtitle: 'MC บันทึกยอด Diamond รายวันตามทีม', icon: '💎', status: 'beta', viewKey: 'modLive', audience: ['ADMIN'], source: 'ace-live-tracking-mc' },
-  { id: 'tracking', title: 'ACE Tracking', subtitle: 'Dashboard, TV, รายสัปดาห์, Bonus, MC, KPI', icon: '📊', status: 'planned', viewKey: 'modTracking', audience: ['ADMIN'], source: 'ace-tracking-system' }
+  { id: 'tiktok', title: 'TikTok User Management', subtitle: 'นำเข้า/คัดกรอง User TikTok และรายงานเกม MCA', icon: '🎵', status: 'beta', viewKey: 'modTiktok', audience: ['ADMIN'], source: 'tiktok-user-management', pages: ['index'] },
+  { id: 'attendance', title: 'ACE Attendance', subtitle: 'นำเข้าสแกนนิ้ว, OT, กะงาน, รายงานเข้างาน', icon: '⏱️', status: 'beta', viewKey: 'modAttendance', audience: ['ADMIN', 'VJ'], source: 'ACE-ATD_PORTRAL', pages: ['index'] },
+  { id: 'live', title: 'ACE LIVE MC', subtitle: 'MC บันทึกยอด Diamond รายวันตามทีม', icon: '💎', status: 'beta', viewKey: 'modLive', audience: ['ADMIN'], source: 'ace-live-tracking-mc', pages: ['index'] },
+  { id: 'tracking', title: 'ACE Tracking', subtitle: 'Dashboard, TV, รายสัปดาห์, Bonus, MC, KPI', icon: '📊', status: 'beta', viewKey: 'modTracking', audience: ['ADMIN'], source: 'ace-tracking-system',
+    pages: ['moshi', 'view_data', 'weekly_tab', 'daily_summary', 'VJ_Bonus', 'MC_W', 'kpi_vj_data', 'KPI_data'],
+    pageAliases: { tv: 'view_data', viewdata: 'view_data', weekly: 'weekly_tab', vj_bonus: 'VJ_Bonus', vjbonus: 'VJ_Bonus', mc_w: 'MC_W', kpi_vj: 'kpi_vj_data', M: 'kpi_vj_data', kpi_data: 'KPI_data', kpi: 'KPI_data' } }
 ];
 
 function aceCentralFindModule_(moduleId) {
@@ -140,8 +143,7 @@ function aceCentralRenderModule_(e) {
   var module = aceCentralFindModule_(params.module);
   var template;
   if (module && (module.status === 'ready' || module.status === 'beta') && module.id !== 'content') {
-    var page = String(params.page || 'index').replace(/[^A-Za-z0-9_-]/g, '') || 'index';
-    template = HtmlService.createTemplateFromFile('modules/' + module.id + '/' + page);
+    template = HtmlService.createTemplateFromFile('modules/' + module.id + '/' + aceCentralResolvePage_(module, params.page));
   } else {
     template = HtmlService.createTemplateFromFile('core/module_placeholder');
   }
@@ -153,6 +155,14 @@ function aceCentralRenderModule_(e) {
   return template.evaluate()
     .setTitle('ACE CENTRAL - ' + (module ? module.title : 'ไม่พบระบบ'))
     .addMetaTag('viewport', 'width=device-width, initial-scale=1.0');
+}
+
+/** Map ?page= (including old aliases) to an allowed page file of the module. */
+function aceCentralResolvePage_(module, requested) {
+  var pages = module.pages || ['index'];
+  var page = String(requested || '').trim();
+  if (module.pageAliases && Object.prototype.hasOwnProperty.call(module.pageAliases, page)) page = module.pageAliases[page];
+  return pages.indexOf(page) >= 0 ? page : pages[0];
 }
 
 /** Shared client snippet for module pages: <?!= aceCentralInclude_('core/module_auth') ?> */

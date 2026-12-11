@@ -1,0 +1,523 @@
+  <!DOCTYPE html>
+  <html lang="th">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ACE Tracking — VJ Bonus System</title>
+
+    <!-- Tailwind CSS & FontAwesome Icons -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+      body { font-family: 'Prompt', sans-serif; }
+      .tier-badge-0 { background-color: #f3f4f6; color: #4b5563; border: 1px solid #d1d5db; }
+      .tier-badge-1 { background-color: #dbeafe; color: #1e40af; border: 1px solid #93c5fd; }
+      .tier-badge-2 { background-color: #dcfce7; color: #166534; border: 1px solid #86efac; }
+      .tier-badge-3 { background-color: #fef3c7; color: #92400e; border: 1px solid #fde047; }
+      .tier-badge-4 { background-color: #f3e8ff; color: #6b21a8; border: 1px solid #d8b4fe; }
+      .tier-badge-max { background-image: linear-gradient(135deg, #ec4899, #8b5cf6); color: #ffffff; }
+    </style>
+  <script>
+  window.ACE_CENTRAL_PAGE = { moduleId: 'tracking', appUrl: <?!= JSON.stringify(appUrl) ?> };
+</script>
+<?!= aceCentralInclude_('core/module_auth') ?>
+<script>
+  // ACE CENTRAL bridge: replace google.script.run with a runner that sends every
+  // call through trackingCall(sessionToken, method, args). Existing page code and
+  // the shared auth_gate status bridge keep using google.script.run unchanged.
+  (function() {
+    if (!(window.google && google.script && google.script.run) || google.script.run.__aceCentralBridge) return;
+    var realRun = google.script.run;
+    function makeRunner(onSuccess, onFailure, userObject) {
+      var base = {
+        __aceCentralBridge: true,
+        withSuccessHandler: function(fn) { return makeRunner(fn, onFailure, userObject); },
+        withFailureHandler: function(fn) { return makeRunner(onSuccess, fn, userObject); },
+        withUserObject: function(obj) { return makeRunner(onSuccess, onFailure, obj); }
+      };
+      return new Proxy(base, { get: function(target, name) {
+        if (name in target) return target[name];
+        if (typeof name !== 'string') return undefined;
+        return function() {
+          var args = Array.prototype.slice.call(arguments);
+          realRun
+            .withSuccessHandler(function(res) {
+              if (res && res.__aceCentralError) {
+                var err = new Error(res.message || 'ไม่มีสิทธิ์ใช้งาน');
+                if (onFailure) onFailure(err, userObject); else console.error(err);
+                return;
+              }
+              if (onSuccess) onSuccess(res, userObject);
+            })
+            .withFailureHandler(function(err) { if (onFailure) onFailure(err, userObject); else console.error(err); })
+            .trackingCall(AceCentral.token(), name, args);
+        };
+      }});
+    }
+    var runner = makeRunner(null, null, undefined);
+    try { google.script.run = runner; } catch (ignore) {}
+    if (google.script.run !== runner) Object.defineProperty(google.script, 'run', { configurable: true, get: function() { return runner; } });
+  })();
+</script>
+<?!= trkInclude_('auth_gate'); ?>
+  </head>
+
+  <body class="bg-slate-900 text-slate-100 min-h-screen pb-12">
+
+    <!-- Header Control Bar -->
+    <header class="bg-slate-800 border-b border-slate-700 sticky top-0 z-30 shadow-lg">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+        
+          <!-- Logo & Title -->
+          <div class="flex items-center space-x-3">
+            <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-indigo-500 to-purple-600 flex items-center justify-center shadow-md">
+              <i class="fa-solid fa-gem text-amber-300 text-xl"></i>
+            </div>
+            <div>
+              <h1 class="text-xl font-bold text-white flex items-center gap-2">
+                <span id="vj-bonus-title">ACE Tracking — VJ Bonus System</span>
+              </h1>
+              <p id="vj-bonus-subtitle" class="text-xs text-slate-400">คำนวณโบนัส VJ รายวัน (Tier Bonus) และสรุปสะสมรายเดือน</p>
+            </div>
+          </div>
+
+          <!-- Sheet Selector & Filters -->
+          <div class="flex flex-wrap items-center gap-3">
+            <div>
+              <label id="vj-sheet-label" class="block text-[10px] text-slate-400 mb-0.5">เลือกชีตเดือน</label>
+              <select id="sheetSelect" onchange="loadVJBonusData()" class="bg-slate-700 border border-slate-600 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                <!-- Populated by GAS -->
+              </select>
+            </div>
+
+            <div>
+              <label id="vj-date-label" class="block text-[10px] text-slate-400 mb-0.5">เลือกวันที่</label>
+              <input type="date" id="dateInput" onchange="loadVJBonusData()" class="bg-slate-700 border border-slate-600 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            </div>
+
+            <div>
+              <label id="vj-search-label" class="block text-[10px] text-slate-400 mb-0.5">ค้นหา VJ / ทีม</label>
+              <div class="relative">
+                <input type="text" id="searchInput" oninput="applySearchFilter()" placeholder="ค้นหาชื่อ VJ..." class="bg-slate-700 border border-slate-600 rounded-lg pl-8 pr-3 py-1.5 text-xs text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 w-36 sm:w-44">
+                <i class="fa-solid fa-magnifying-glass absolute left-2.5 top-2.5 text-slate-400 text-xs"></i>
+              </div>
+            </div>
+
+            <button onclick="loadVJBonusData()" class="mt-4 sm:mt-0 bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-2 rounded-lg text-xs font-medium transition flex items-center gap-1.5 shadow">
+              <i class="fa-solid fa-rotate-right"></i> <span id="vj-refresh-label">รีเฟรช</span>
+            </button>
+            <button type="button" onclick="openVJBonusReportPreview_()" class="mt-4 sm:mt-0 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 px-3 py-2 text-xs font-bold text-white shadow-lg">👁️ พรีวิวรายงาน</button>
+            <select id="lang-select" onchange="switchVJBonusLanguage(this.value)" aria-label="Language" class="mt-4 sm:mt-0 bg-slate-700 border border-slate-600 rounded-lg px-2.5 py-2 text-xs text-white"><option value="th">🇹🇭 ไทย</option><option value="zh">🇨🇳 中文</option></select>
+          </div>
+
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
+
+      <!-- KPI Summary Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      
+        <!-- Card 1: Daily Diamonds Total -->
+        <div class="bg-slate-800 rounded-2xl p-5 border border-slate-700/60 shadow-md flex items-center justify-between">
+          <div>
+            <p id="vj-stat-diamonds-label" class="text-xs font-medium text-slate-400">ยอดไดมอนด์รวมวันนี้</p>
+            <h3 id="statDailyDiamonds" class="text-2xl font-bold text-cyan-400 mt-1">0 💎</h3>
+            <p class="text-[11px] text-slate-400 mt-1" id="statVJsCount">0 คนที่มีผลงาน</p>
+          </div>
+          <div class="w-12 h-12 rounded-xl bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-400 text-2xl">
+            <i class="fa-solid fa-gem"></i>
+          </div>
+        </div>
+
+        <!-- Card 2: Daily Bonus Paid -->
+        <div class="bg-slate-800 rounded-2xl p-5 border border-slate-700/60 shadow-md flex items-center justify-between">
+          <div>
+            <p class="text-xs font-medium text-slate-400">โบนัสรายวันจ่ายรวมวันนี้</p>
+            <h3 id="statDailyBonus" class="text-2xl font-bold text-emerald-400 mt-1">฿0</h3>
+            <p id="vj-stat-daily-tier-label" class="text-[11px] text-slate-400 mt-1">ตามเกณฑ์ Tier รายวัน</p>
+          </div>
+          <div class="w-12 h-12 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 text-2xl">
+            <i class="fa-solid fa-sack-dollar"></i>
+          </div>
+        </div>
+
+        <!-- Card 3: Qualifying VJs Today -->
+        <div class="bg-slate-800 rounded-2xl p-5 border border-slate-700/60 shadow-md flex items-center justify-between">
+          <div>
+            <p id="vj-stat-qualify-label" class="text-xs font-medium text-slate-400">VJ ผ่านเกณฑ์วันนี้ (>=30k)</p>
+            <h3 id="statQualifyingVJs" class="text-2xl font-bold text-amber-400 mt-1">0 คน</h3>
+            <p id="vj-stat-qualify-sub-label" class="text-[11px] text-slate-400 mt-1">ได้รับโบนัส Tier รายวัน</p>
+          </div>
+          <div class="w-12 h-12 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 text-2xl">
+            <i class="fa-solid fa-circle-check"></i>
+          </div>
+        </div>
+
+        <!-- Card 4: Monthly Bonus Total -->
+        <div class="bg-slate-800 rounded-2xl p-5 border border-slate-700/60 shadow-md flex items-center justify-between">
+          <div>
+            <p id="vj-stat-monthly-label" class="text-xs font-medium text-slate-400">โบนัสสะสมทั้งเดือนรวม</p>
+            <h3 id="statMonthlyBonus" class="text-2xl font-bold text-purple-400 mt-1">฿0</h3>
+            <p id="vj-stat-monthly-sub-label" class="text-[11px] text-slate-400 mt-1">เฉพาะวันที่ผ่านเกณฑ์</p>
+          </div>
+          <div class="w-12 h-12 rounded-xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400 text-2xl">
+            <i class="fa-solid fa-trophy"></i>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Navigation Tabs -->
+      <div class="border-b border-slate-700 flex space-x-4">
+        <button id="btnTabDaily" onclick="switchTab('daily')" class="pb-3 text-sm font-semibold border-b-2 border-indigo-500 text-indigo-400 flex items-center gap-2">
+          <i class="fa-solid fa-calendar-day"></i> <span id="vj-tab-daily-label">โบนัส VJ รายวัน (Daily Bonus Tier)</span>
+        </button>
+        <button id="btnTabMonthly" onclick="switchTab('monthly')" class="pb-3 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center gap-2">
+          <i class="fa-solid fa-award text-amber-400"></i> <span id="vj-tab-monthly-label">สรุปผลสะสมรายเดือน (Monthly Summary)</span>
+        </button>
+      </div>
+
+      <!-- TAB 1: Daily Bonus View -->
+      <div id="tabDaily" class="space-y-4">
+        <div class="bg-slate-800 rounded-2xl border border-slate-700 overflow-hidden shadow-xl">
+          <div class="p-4 bg-slate-800/80 border-b border-slate-700 flex justify-between items-center">
+            <h2 class="text-sm font-semibold text-white flex items-center gap-2">
+              <i class="fa-solid fa-list text-indigo-400"></i> <span id="vj-daily-table-title">ตารางคำนวณโบนัสรายวัน VJ</span>
+              <span id="selectedDateLabel" class="text-xs text-indigo-400 bg-indigo-500/10 px-2 py-0.5 rounded-md border border-indigo-500/20"></span>
+            </h2>
+            <span class="text-xs text-slate-400">เงื่อนไข: ยอด 30,000 💎 = 300 บาท (+300 บาท ทุกๆ 30k)</span>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs text-slate-300">
+              <thead class="bg-slate-900/80 text-slate-400 uppercase text-[11px] tracking-wider">
+                <tr>
+                  <th class="py-3 px-4">อันดับ</th>
+                  <th class="py-3 px-4">รูป & ชื่อ VJ</th>
+                  <th class="py-3 px-4">สังกัดทีม</th>
+                  <th class="py-3 px-4 text-right">ไดมอนด์รายวัน</th>
+                  <th class="py-3 px-4 text-center">ระดับ Tier</th>
+                  <th class="py-3 px-4 text-right">โบนัสรายวัน (บาท)</th>
+                  <th class="py-3 px-4">ขาดอีก (เพื่อ Tier ถัดไป)</th>
+                  <th class="py-3 px-4 text-center">วันผ่านเกณฑ์สะสม</th>
+                  <th class="py-3 px-4 text-right">โบนัสสะสมเดือนนี้</th>
+                </tr>
+              </thead>
+              <tbody id="dailyBonusTbody" class="divide-y divide-slate-700/50">
+                <!-- JS rendered -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: Monthly Summary View -->
+      <div id="tabMonthly" class="hidden space-y-4">
+        <div class="bg-slate-800 rounded-2xl border border-slate-700 overflow-hidden shadow-xl">
+          <div class="p-4 bg-slate-800/80 border-b border-slate-700 flex justify-between items-center">
+            <h2 class="text-sm font-semibold text-white flex items-center gap-2">
+              <i class="fa-solid fa-trophy text-amber-400"></i> <span id="vj-monthly-table-title">ตารางสรุปเงินโบนัสสะสมประจำเดือน</span>
+            </h2>
+            <span class="text-xs text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-500/20">
+              นับเฉพาะวันที่ยอด >= 30,000 💎 เท่านั้น
+            </span>
+          </div>
+
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs text-slate-300">
+              <thead class="bg-slate-900/80 text-slate-400 uppercase text-[11px] tracking-wider">
+                <tr>
+                  <th class="py-3 px-4">อันดับเดือน</th>
+                  <th class="py-3 px-4">รูป & ชื่อ VJ</th>
+                  <th class="py-3 px-4">สังกัดทีม</th>
+                  <th class="py-3 px-4 text-right">ไดมอนด์รวมทั้งเดือน</th>
+                  <th class="py-3 px-4 text-center">จำนวนวันผ่านเกณฑ์ (>=30k)</th>
+                  <th class="py-3 px-4 text-right">โบนัสสะสมรวมทั้งเดือน</th>
+                  <th class="py-3 px-4 text-center">สถานะสิทธิ์</th>
+                </tr>
+              </thead>
+              <tbody id="monthlyBonusTbody" class="divide-y divide-slate-700/50">
+                <!-- JS rendered -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- Loading Spinner Overlay -->
+      <div id="loadingOverlay" class="hidden fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex flex-col items-center justify-center">
+        <div class="w-12 h-12 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin mb-3"></div>
+        <p class="text-sm text-slate-200 font-medium">กำลังโหลดข้อมูล VJ Bonus...</p>
+      </div>
+
+    </main>
+
+    <script>
+      var globalDailyList = [];
+      var globalMonthlyList = [];
+      var globalVJBonusSummary = {};
+      var currentVJBonusLanguage = 'th';
+
+      function openVJBonusReportPreview_() {
+        const month = document.getElementById('sheetSelect')?.value || 'VJ Bonus';
+        const day = document.getElementById('dateInput')?.value || '';
+        const period = [month, day].filter(Boolean).join(' · ');
+        const text = id => document.getElementById(id)?.textContent.trim() || '-';
+        window.openACEReportTablePreview_({
+          title: 'รายงานสรุปโบนัส VJ', previewTitle: 'พรีวิวรายงานโบนัส VJ',
+          reportType: 'Official VJ Bonus Report', period, filename: 'ACE_VJ_Bonus_' + [month, day].filter(Boolean).join('_'), orientation: 'landscape',
+          summaryCards: [
+            { label: 'Diamond รายวัน', value: text('statDailyDiamonds') },
+            { label: 'โบนัสรายวัน', value: text('statDailyBonus') },
+            { label: 'VJ ผ่านเกณฑ์', value: text('statQualifyingVJs') },
+            { label: 'โบนัสสะสมเดือนนี้', value: text('statMonthlyBonus') }
+          ],
+          sections: [
+            { title: 'ตารางคำนวณโบนัสรายวัน VJ', table: '#dailyBonusTbody' },
+            { title: 'สรุปโบนัสสะสมรายเดือน VJ', table: '#monthlyBonusTbody' }
+          ]
+        });
+      }
+
+      function switchVJBonusLanguage(lang) {
+        var isZh = lang === 'zh';
+        currentVJBonusLanguage = isZh ? 'zh' : 'th';
+        if (window.setACECurrentLanguage_) window.setACECurrentLanguage_(lang);
+        var labels = isZh ? {
+          title:'ACE Tracking — VJ 奖金系统', subtitle:'每日 VJ 分级奖金计算与月度累计汇总', sheet:'选择月份工作表', date:'选择日期', search:'搜索 VJ / 团队', searchPlaceholder:'搜索 VJ 姓名...', refresh:'刷新',
+          diamonds:'今日 Diamond 总额', dailyTier:'按每日分级标准计算', qualify:'今日达标 VJ (>=30k)', qualifySub:'获得每日分级奖金', monthly:'本月累计奖金总额', monthlySub:'仅统计达标日期', tabDaily:'VJ 每日奖金 (分级奖金)', tabMonthly:'月度累计汇总',
+          dailyTable:'VJ 每日奖金计算表', condition:'条件：30,000 💎 = 300 泰铢（每增加 30k 加 300 泰铢）', rank:'排名', name:'照片与 VJ 姓名', team:'所属团队', dailyDiamond:'每日 Diamond', tier:'等级', dailyBonus:'每日奖金 (泰铢)', gap:'距离下一等级', qualifiedDays:'达标天数', monthlyBonus:'本月累计奖金',
+          monthlyTable:'月度奖金累计汇总表', conditionMonthly:'仅统计ยอด >= 30,000 💎 的日期', monthRank:'月排名', monthlyDiamond:'月度 Diamond 总额', qualifyingDays:'达标天数 (>=30k)', totalBonus:'月度奖金总额', eligibility:'资格状态', loading:'正在加载 VJ 奖金数据...'
+        } : {
+          title:'ACE Tracking — VJ Bonus System', subtitle:'คำนวณโบนัส VJ รายวัน (Tier Bonus) และสรุปสะสมรายเดือน', sheet:'เลือกชีตเดือน', date:'เลือกวันที่', search:'ค้นหา VJ / ทีม', searchPlaceholder:'ค้นหาชื่อ VJ...', refresh:'รีเฟรช',
+          diamonds:'ยอดไดมอนด์รวมวันนี้', dailyTier:'ตามเกณฑ์ Tier รายวัน', qualify:'VJ ผ่านเกณฑ์วันนี้ (>=30k)', qualifySub:'ได้รับโบนัส Tier รายวัน', monthly:'โบนัสสะสมทั้งเดือนรวม', monthlySub:'เฉพาะวันที่ผ่านเกณฑ์', tabDaily:'โบนัส VJ รายวัน (Daily Bonus Tier)', tabMonthly:'สรุปผลสะสมรายเดือน (Monthly Summary)',
+          dailyTable:'ตารางคำนวณโบนัสรายวัน VJ', condition:'เงื่อนไข: ยอด 30,000 💎 = 300 บาท (+300 บาท ทุกๆ 30k)', rank:'อันดับ', name:'รูป & ชื่อ VJ', team:'สังกัดทีม', dailyDiamond:'ไดมอนด์รายวัน', tier:'ระดับ Tier', dailyBonus:'โบนัสรายวัน (บาท)', gap:'ขาดอีก (เพื่อ Tier ถัดไป)', qualifiedDays:'วันผ่านเกณฑ์สะสม', monthlyBonus:'โบนัสสะสมเดือนนี้',
+          monthlyTable:'ตารางสรุปเงินโบนัสสะสมประจำเดือน', conditionMonthly:'นับเฉพาะวันที่ยอด >= 30,000 💎 เท่านั้น', monthRank:'อันดับเดือน', monthlyDiamond:'ไดมอนด์รวมทั้งเดือน', qualifyingDays:'จำนวนวันผ่านเกณฑ์ (>=30k)', totalBonus:'โบนัสสะสมรวมทั้งเดือน', eligibility:'สถานะสิทธิ์', loading:'กำลังโหลดข้อมูล VJ Bonus...'
+        };
+        var ids = { 'vj-bonus-title':'title','vj-bonus-subtitle':'subtitle','vj-sheet-label':'sheet','vj-date-label':'date','vj-search-label':'search','vj-refresh-label':'refresh','vj-stat-diamonds-label':'diamonds','vj-stat-daily-tier-label':'dailyTier','vj-stat-qualify-label':'qualify','vj-stat-qualify-sub-label':'qualifySub','vj-stat-monthly-label':'monthly','vj-stat-monthly-sub-label':'monthlySub','vj-tab-daily-label':'tabDaily','vj-tab-monthly-label':'tabMonthly' };
+        Object.keys(ids).forEach(function(id){var el=document.getElementById(id);if(el)el.textContent=labels[ids[id]];});
+        document.getElementById('searchInput').placeholder = labels.searchPlaceholder;
+        var headings = document.querySelectorAll('#tabDaily thead th');
+        [labels.rank,labels.name,labels.team,labels.dailyDiamond,labels.tier,labels.dailyBonus,labels.gap,labels.qualifiedDays,labels.monthlyBonus].forEach(function(v,i){if(headings[i])headings[i].textContent=v;});
+        var monthlyHeadings = document.querySelectorAll('#tabMonthly thead th');
+        [labels.monthRank,labels.name,labels.team,labels.monthlyDiamond,labels.qualifyingDays,labels.totalBonus,labels.eligibility].forEach(function(v,i){if(monthlyHeadings[i])monthlyHeadings[i].textContent=v;});
+        var dailyTitle=document.getElementById('vj-daily-table-title');if(dailyTitle)dailyTitle.textContent=labels.dailyTable;
+        var monthlyTitle=document.getElementById('vj-monthly-table-title');if(monthlyTitle)monthlyTitle.textContent=labels.monthlyTable;
+        var conditionLabels=document.querySelectorAll('#tabDaily .p-4 > span, #tabMonthly .p-4 > span');
+        if(conditionLabels[0])conditionLabels[0].textContent=labels.condition;
+        if(conditionLabels[1])conditionLabels[1].textContent=labels.conditionMonthly;
+        var loadText=document.querySelector('#loadingOverlay p');if(loadText)loadText.textContent=labels.loading;
+        if (globalVJBonusSummary.totalVJsCount !== undefined) document.getElementById('statVJsCount').textContent = globalVJBonusSummary.totalVJsCount + (isZh ? ' 位有业绩' : ' คนที่มีผลงาน');
+        if (globalVJBonusSummary.totalQualifyingVJsToday !== undefined) document.getElementById('statQualifyingVJs').textContent = globalVJBonusSummary.totalQualifyingVJsToday + (isZh ? ' 人' : ' คน');
+        if (globalDailyList.length) renderDailyTable(globalDailyList);
+        if (globalMonthlyList.length) renderMonthlyTable(globalMonthlyList);
+      }
+
+      window.addEventListener('DOMContentLoaded', function() {
+        switchVJBonusLanguage(document.getElementById('lang-select').value);
+        var today = new Date().toISOString().split('T')[0];
+        document.getElementById('dateInput').value = today;
+
+        requireACELoginOnStartup_(function(sessionToken) {
+          google.script.run
+            .withSuccessHandler(populateSheetsDropdown)
+            .withFailureHandler(function(err) { console.error(err); })
+            .getSheetList(sessionToken);
+        });
+      });
+
+      function populateSheetsDropdown(res) {
+        var select = document.getElementById('sheetSelect');
+        select.innerHTML = '';
+
+        if (res && res.success && res.sheetNames && res.sheetNames.length > 0) {
+          res.sheetNames.forEach(function(name) {
+            var opt = document.createElement('option');
+            opt.value = name;
+            opt.textContent = name;
+            select.appendChild(opt);
+          });
+        } else {
+          var opt = document.createElement('option');
+          opt.value = '';
+          opt.textContent = 'ไม่พบแผ่นงาน';
+          select.appendChild(opt);
+        }
+
+        loadVJBonusData();
+      }
+
+      function loadVJBonusData() {
+        var sheetName = document.getElementById('sheetSelect').value;
+        var dateStr = document.getElementById('dateInput').value;
+
+        document.getElementById('loadingOverlay').classList.remove('hidden');
+
+        requireACELoginOnStartup_(sessionToken => google.script.run
+          .withSuccessHandler(onDataLoaded)
+          .withFailureHandler(onDataError)
+          .getVJBonusPayload(sheetName, dateStr, sessionToken), onDataError);
+      }
+
+      function onDataLoaded(res) {
+        document.getElementById('loadingOverlay').classList.add('hidden');
+
+        if (!res || !res.success) {
+          alert('เกิดข้อผิดพลาด: ' + (res ? res.error : 'ไม่พบข้อมูล'));
+          return;
+        }
+
+        var summary = res.summary || {};
+        globalVJBonusSummary = summary;
+        globalDailyList = res.dailyVJList || [];
+        globalMonthlyList = res.monthlyVJSummaryList || [];
+
+        document.getElementById('statDailyDiamonds').textContent = (summary.totalDailyDiamonds || 0).toLocaleString() + ' 💎';
+        document.getElementById('statVJsCount').textContent = (summary.totalVJsCount || 0) + (currentVJBonusLanguage === 'zh' ? ' 位有业绩' : ' คนที่มีผลงาน');
+        document.getElementById('statDailyBonus').textContent = '฿' + (summary.totalDailyBonus || 0).toLocaleString();
+        document.getElementById('statQualifyingVJs').textContent = (summary.totalQualifyingVJsToday || 0) + (currentVJBonusLanguage === 'zh' ? ' 人' : ' คน');
+        document.getElementById('statMonthlyBonus').textContent = '฿' + (summary.totalMonthlyBonusAllVJ || 0).toLocaleString();
+
+        document.getElementById('selectedDateLabel').textContent = (currentVJBonusLanguage === 'zh' ? '日期 ' : 'วันที่ ') + res.selectedDay;
+
+        renderDailyTable(globalDailyList);
+        renderMonthlyTable(globalMonthlyList);
+      }
+
+      function onDataError(err) {
+        document.getElementById('loadingOverlay').classList.add('hidden');
+        alert('ล้มเหลวในการเชื่อมต่อเซิร์ฟเวอร์: ' + err);
+      }
+
+      function renderDailyTable(list) {
+        var tbody = document.getElementById('dailyBonusTbody');
+        tbody.innerHTML = '';
+
+        if (list.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="9" class="py-8 text-center text-slate-500">' + (currentVJBonusLanguage === 'zh' ? '所选日期没有 VJ 数据' : 'ไม่พบข้อมูล VJ ในวันที่เลือก') + '</td></tr>';
+          return;
+        }
+
+        list.forEach(function(item) {
+          var tr = document.createElement('tr');
+          tr.className = 'hover:bg-slate-700/40 transition border-b border-slate-700/40';
+
+          var tierBadgeClass = 'tier-badge-0';
+          if (item.tierLevel === 1) tierBadgeClass = 'tier-badge-1';
+          else if (item.tierLevel === 2) tierBadgeClass = 'tier-badge-2';
+          else if (item.tierLevel === 3) tierBadgeClass = 'tier-badge-3';
+          else if (item.tierLevel >= 4) tierBadgeClass = 'tier-badge-4';
+
+          var fallbackUrl = 'https://ui-avatars.com/api/?name=' + encodeURIComponent(item.name) + '&background=6366f1&color=ffffff&bold=true';
+          var avatarSrc = item.avatar || fallbackUrl;
+          var safeAvatarSrc = escapeHtml(avatarSrc);
+
+          var html = '';
+          html += '<td class="py-3 px-4 font-bold text-slate-400">#' + item.rank + '</td>';
+          html += '<td class="py-3 px-4">';
+          html += '  <div class="flex items-center space-x-3">';
+          html += '    <img src="' + safeAvatarSrc + '" alt="' + escapeHtml(item.name) + '" data-vj-name="' + escapeHtml(item.name) + '" loading="lazy" decoding="async" onerror="this.onerror=null; this.src=\'' + escapeHtml(fallbackUrl) + '\';" class="w-9 h-9 rounded-full object-cover border border-indigo-500/40 shadow">';
+          html += '    <div><div class="font-semibold text-white">' + escapeHtml(item.name) + '</div></div>';
+          html += '  </div>';
+          html += '</td>';
+          html += '<td class="py-3 px-4"><span class="bg-slate-700 text-slate-300 px-2 py-0.5 rounded text-[11px]">' + escapeHtml(item.team) + '</span></td>';
+          html += '<td class="py-3 px-4 text-right font-bold text-cyan-300">' + item.dailyDiamonds.toLocaleString() + ' 💎</td>';
+          html += '<td class="py-3 px-4 text-center"><span class="px-2.5 py-1 rounded-full text-[11px] font-semibold ' + tierBadgeClass + '">' + escapeHtml(item.tierText) + '</span></td>';
+          html += '<td class="py-3 px-4 text-right font-bold ' + (item.dailyBonus > 0 ? 'text-emerald-400 text-sm' : 'text-slate-500') + '">฿' + item.dailyBonus.toLocaleString() + '</td>';
+          html += '<td class="py-3 px-4 text-xs text-slate-400">' + (item.neededNextTier > 0 ? ((currentVJBonusLanguage === 'zh' ? '还差 ' : 'อีก ') + item.neededNextTier.toLocaleString() + ' 💎') : '<span class="text-amber-400">' + (currentVJBonusLanguage === 'zh' ? '当前最高等级' : 'สูงสุด Tier ปัจจุบัน') + '</span>') + '</td>';
+          html += '<td class="py-3 px-4 text-center"><span class="bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 px-2 py-0.5 rounded-full font-semibold">' + item.monthlyQualifyingDays + (currentVJBonusLanguage === 'zh' ? ' 天' : ' วัน') + '</span></td>';
+          html += '<td class="py-3 px-4 text-right font-semibold text-purple-300">฿' + item.monthlyBonus.toLocaleString() + '</td>';
+
+          tr.innerHTML = html;
+          tbody.appendChild(tr);
+        });
+      }
+
+      function renderMonthlyTable(list) {
+        var tbody = document.getElementById('monthlyBonusTbody');
+        tbody.innerHTML = '';
+
+        if (list.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-slate-500">' + (currentVJBonusLanguage === 'zh' ? '暂无月度汇总数据' : 'ไม่พบข้อมูลสรุปรายเดือน') + '</td></tr>';
+          return;
+        }
+
+        list.forEach(function(item) {
+          var tr = document.createElement('tr');
+          tr.className = 'hover:bg-slate-700/40 transition border-b border-slate-700/40';
+
+          var fallbackUrl = 'https://ui-avatars.com/api/?name=' + encodeURIComponent(item.name) + '&background=6366f1&color=ffffff&bold=true';
+          var avatarSrc = item.avatar || fallbackUrl;
+          var safeAvatarSrc = escapeHtml(avatarSrc);
+
+          var rankDisplay = item.rank === 1 ? '🥇 1' : item.rank === 2 ? '🥈 2' : item.rank === 3 ? '🥉 3' : '#' + item.rank;
+          var rankClass = item.rank <= 3 ? 'text-amber-400 text-base font-bold' : 'text-slate-400 font-bold';
+
+          var html = '';
+          html += '<td class="py-3 px-4 ' + rankClass + '">' + rankDisplay + '</td>';
+          html += '<td class="py-3 px-4">';
+          html += '  <div class="flex items-center space-x-3">';
+          html += '    <img src="' + safeAvatarSrc + '" alt="' + escapeHtml(item.name) + '" data-vj-name="' + escapeHtml(item.name) + '" loading="lazy" decoding="async" onerror="this.onerror=null; this.src=\'' + escapeHtml(fallbackUrl) + '\';" class="w-9 h-9 rounded-full object-cover border border-purple-500/40 shadow">';
+          html += '    <div class="font-semibold text-white">' + escapeHtml(item.name) + '</div>';
+          html += '  </div>';
+          html += '</td>';
+          html += '<td class="py-3 px-4"><span class="bg-slate-700 text-slate-300 px-2 py-0.5 rounded text-[11px]">' + escapeHtml(item.team) + '</span></td>';
+          html += '<td class="py-3 px-4 text-right font-bold text-cyan-300">' + item.monthlyDiamonds.toLocaleString() + ' 💎</td>';
+          html += '<td class="py-3 px-4 text-center"><span class="bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-3 py-1 rounded-full font-bold text-xs">' + item.qualifyingDays + (currentVJBonusLanguage === 'zh' ? ' 天' : ' วัน') + '</span></td>';
+          html += '<td class="py-3 px-4 text-right font-bold text-purple-300 text-sm">฿' + item.monthlyBonus.toLocaleString() + '</td>';
+        
+          if (item.monthlyBonus > 0) {
+            html += '<td class="py-3 px-4 text-center"><span class="bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2.5 py-0.5 rounded text-[11px]"><i class="fa-solid fa-check"></i> ' + (currentVJBonusLanguage === 'zh' ? '符合奖金资格' : 'ผ่านเกณฑ์รับโบนัส') + '</span></td>';
+          } else {
+            html += '<td class="py-3 px-4 text-center"><span class="bg-slate-700 text-slate-400 px-2.5 py-0.5 rounded text-[11px]">' + (currentVJBonusLanguage === 'zh' ? '未达到条件' : 'ไม่ผ่านเกณฑ์') + '</span></td>';
+          }
+
+          tr.innerHTML = html;
+          tbody.appendChild(tr);
+        });
+      }
+
+      function switchTab(tab) {
+        var tabDaily = document.getElementById('tabDaily');
+        var tabMonthly = document.getElementById('tabMonthly');
+        var btnDaily = document.getElementById('btnTabDaily');
+        var btnMonthly = document.getElementById('btnTabMonthly');
+
+        if (tab === 'daily') {
+          tabDaily.classList.remove('hidden');
+          tabMonthly.classList.add('hidden');
+          btnDaily.className = "pb-3 text-sm font-semibold border-b-2 border-indigo-500 text-indigo-400 flex items-center gap-2";
+          btnMonthly.className = "pb-3 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center gap-2";
+        } else {
+          tabDaily.classList.add('hidden');
+          tabMonthly.classList.remove('hidden');
+          btnMonthly.className = "pb-3 text-sm font-semibold border-b-2 border-purple-500 text-purple-400 flex items-center gap-2";
+          btnDaily.className = "pb-3 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center gap-2";
+        }
+      }
+
+      function applySearchFilter() {
+        var q = document.getElementById('searchInput').value.toLowerCase().trim();
+
+        var filteredDaily = globalDailyList.filter(function(item) {
+          return item.name.toLowerCase().indexOf(q) !== -1 || item.team.toLowerCase().indexOf(q) !== -1;
+        });
+        renderDailyTable(filteredDaily);
+
+        var filteredMonthly = globalMonthlyList.filter(function(item) {
+          return item.name.toLowerCase().indexOf(q) !== -1 || item.team.toLowerCase().indexOf(q) !== -1;
+        });
+        renderMonthlyTable(filteredMonthly);
+      }
+
+      function escapeHtml(str) {
+        return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+      }
+    </script>
+  </body>
+  </html>

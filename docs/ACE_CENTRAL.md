@@ -10,7 +10,8 @@ ACE CENTRAL คือการรวมระบบ ACE ทั้งหมดไ
 | `core/central.gs` | ทะเบียนสเปรดชีต, ทะเบียนโมดูล, ตรวจสิทธิ์โมดูล, router `?module=` |
 | `core/module_auth.html` | สคริปต์ฝั่งหน้าเว็บที่ทุกหน้าโมดูลใช้ร่วมกัน อ่าน session จากการ login ที่หน้าหลัก |
 | `core/module_placeholder.html` | หน้าชั่วคราวของโมดูลที่ยังย้ายไม่เสร็จ |
-| `modules/<id>/` | หน้าของแต่ละระบบที่ย้ายเข้ามาแล้ว (เปิดด้วย `?module=<id>&page=<ชื่อไฟล์>`) |
+| `modules/<id>/` | หน้าของแต่ละระบบที่ย้ายเข้ามาแล้ว (เปิดด้วย `?module=<id>&page=<ชื่อหน้า>` ได้เฉพาะหน้าที่อยู่ใน `pages` ของโมดูล) |
+| `scripts/port/` | สคริปต์ย้ายระบบเดิมเข้ามาเป็นโมดูล (รันซ้ำได้ถ้าระบบเดิมถูกแก้ก่อนปิด) |
 
 ไฟล์ทั้งหมดใน `core/` และ `modules/` ถูกส่งขึ้น Apps Script อัตโนมัติ (ดู `.claspignore`)
 
@@ -51,7 +52,7 @@ ACE CENTRAL คือการรวมระบบ ACE ทั้งหมดไ
 2. ✅ TikTok User Management (`modules/tiktok`, สถานะ `beta`) — `tiktok-vj-management` เลิกใช้ เพราะเป็นเวอร์ชันเก่าของระบบนี้
 3. ✅ ACE Attendance (`modules/attendance`, สถานะ `beta`)
 4. ✅ ACE LIVE MC (`modules/live`, สถานะ `beta`)
-5. ACE Tracking (`ace-tracking-system`)
+5. ✅ ACE Tracking (`modules/tracking`, สถานะ `beta`)
 6. รวมบัญชี `Admin_Users` เข้าชีต `Admins` และปิดลิงก์ระบบเก่า
 
 ## โมดูล tiktok
@@ -80,3 +81,21 @@ ACE CENTRAL คือการรวมระบบ ACE ทั้งหมดไ
 - การตรวจสิทธิ์ภายในของระบบเดิม (`isAuthorizedUser_`) ยังทำงานเหมือนเดิม แต่ใช้ session จาก login กลาง
 - ต้องตั้ง Script Property `ACE_SHEET_ATTENDANCE_ROSTER` (ค่าเดียวกับ `SOURCE_SPREADSHEET_ID` ของโปรเจกต์เดิม) เพื่อให้ปุ่มซิงค์รายชื่อทำงาน
 - หน้าจัดการบัญชี Admin_Users และรหัสผ่านพนักงานของระบบเดิมยังอยู่ จะย้าย/ปิดในขั้นรวมบัญชี
+
+## โมดูล tracking
+
+- สร้างจาก `ace-tracking-system` ด้วย `python3 scripts/port/port_tracking.py <โฟลเดอร์ repo เดิม> modules/tracking`
+- หน้า: `moshi` (หลัก), `view_data` (TV), `weekly_tab`, `daily_summary`, `VJ_Bonus`, `MC_W`, `kpi_vj_data`, `KPI_data` — ชื่อเดิมของ `?page=` (`tv`, `weekly`, `kpi`, `kpi_vj`, `vjbonus`, `mc_w`) ยังใช้ได้ผ่าน `?module=tracking&page=...`
+- หน้า login ของ `Admin_Users` ถูกแทนด้วย login กลาง: Super Admin → SUPER_ADMIN, Admin → ADMIN การตรวจสิทธิ์เดิมในแต่ละฟังก์ชันยังทำงานเหมือนเดิม
+- `google.script.run` ในหน้าเดิมถูกแทนที่ทั้งหน้าด้วยตัวเชื่อมที่ส่งผ่าน `trackingCall()` จึงไม่ต้องแก้โค้ดหน้าเว็บเดิม
+- เปิดให้เรียกจากหน้าเว็บได้เฉพาะฟังก์ชันที่หน้าเว็บใช้จริง (ฟังก์ชัน trigger/เมนูชีต เช่น `autoResetDailyData` เรียกจาก browser ไม่ได้แล้ว)
+- ยกเลิก: `doPost` และ JSON endpoint `?action=api_dashboard` ของระบบเดิม (หน้าเว็บเดิมไม่ได้ใช้แล้ว)
+- **Trigger รีเซ็ตยอดรายวัน 04:00** ยังอยู่ในโปรเจกต์ Tracking เดิม อย่าติดตั้งซ้ำใน ACE CENTRAL จนกว่าจะปิดโปรเจกต์เดิม ไม่เช่นนั้นจะรีเซ็ตซ้ำ 2 รอบ
+
+## ก่อนเปิดใช้งานจริง (checklist)
+
+1. Deploy ไป `/dev` แล้ว Super Admin เปิดแต่ละโมดูลจากเมนู "ACE CENTRAL · ระบบอื่น" ทดสอบการอ่าน/บันทึกกับข้อมูลทดสอบ
+2. เจ้าของ Web App อนุญาตสิทธิ์ใหม่ (Docs, LanguageApp, Triggers, UrlFetch) เมื่อระบบขอ และต้องมีสิทธิ์เข้าถึงสเปรดชีตทุกไฟล์
+3. ตั้ง Script Property `ACE_SHEET_ATTENDANCE_ROSTER`
+4. เปลี่ยน `status` ของโมดูลที่ผ่านแล้วเป็น `ready` และกำหนดสิทธิ์ `mod*` ให้ Admin
+5. แจ้งผู้ใช้ให้ใช้ลิงก์ ACE CENTRAL แล้วค่อยปิด deployment เดิม (และย้าย trigger ที่จำเป็นมาไว้ที่นี่)

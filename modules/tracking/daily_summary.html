@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ACE Tracking - Daily Summary Dashboard</title>
+  
+  <!-- Tailwind CSS & FontAwesome & Chart.js -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Prompt', sans-serif;
+      background: #0f172a;
+      background-image: radial-gradient(at 50% 0%, #1e1b4b 0px, transparent 75%), radial-gradient(at 0% 100%, #0f172a 0px, transparent 50%);
+      background-attachment: fixed;
+      color: #f8fafc;
+    }
+    .glass-dark {
+      background: rgba(15, 23, 42, 0.75);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .glass-card {
+      background: rgba(30, 41, 59, 0.7);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+  </style>
+<script>
+  window.ACE_CENTRAL_PAGE = { moduleId: 'tracking', appUrl: <?!= JSON.stringify(appUrl) ?> };
+</script>
+<?!= aceCentralInclude_('core/module_auth') ?>
+<script>
+  // ACE CENTRAL bridge: replace google.script.run with a runner that sends every
+  // call through trackingCall(sessionToken, method, args). Existing page code and
+  // the shared auth_gate status bridge keep using google.script.run unchanged.
+  (function() {
+    if (!(window.google && google.script && google.script.run) || google.script.run.__aceCentralBridge) return;
+    var realRun = google.script.run;
+    function makeRunner(onSuccess, onFailure, userObject) {
+      var base = {
+        __aceCentralBridge: true,
+        withSuccessHandler: function(fn) { return makeRunner(fn, onFailure, userObject); },
+        withFailureHandler: function(fn) { return makeRunner(onSuccess, fn, userObject); },
+        withUserObject: function(obj) { return makeRunner(onSuccess, onFailure, obj); }
+      };
+      return new Proxy(base, { get: function(target, name) {
+        if (name in target) return target[name];
+        if (typeof name !== 'string') return undefined;
+        return function() {
+          var args = Array.prototype.slice.call(arguments);
+          realRun
+            .withSuccessHandler(function(res) {
+              if (res && res.__aceCentralError) {
+                var err = new Error(res.message || 'ไม่มีสิทธิ์ใช้งาน');
+                if (onFailure) onFailure(err, userObject); else console.error(err);
+                return;
+              }
+              if (onSuccess) onSuccess(res, userObject);
+            })
+            .withFailureHandler(function(err) { if (onFailure) onFailure(err, userObject); else console.error(err); })
+            .trackingCall(AceCentral.token(), name, args);
+        };
+      }});
+    }
+    var runner = makeRunner(null, null, undefined);
+    try { google.script.run = runner; } catch (ignore) {}
+    if (google.script.run !== runner) Object.defineProperty(google.script, 'run', { configurable: true, get: function() { return runner; } });
+  })();
+</script>
+<?!= trkInclude_('auth_gate'); ?>
+</head>
+<body class="min-h-screen flex flex-col antialiased">
+
+  <!-- HEADER & CONTROLS -->
+  <header class="bg-slate-900/90 backdrop-blur-md border-b border-slate-800 sticky top-0 z-50 px-4 py-3">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
+      <div class="flex items-center space-x-3">
+        <div class="h-10 w-10 rounded-xl bg-gradient-to-tr from-indigo-500 to-rose-500 flex items-center justify-center text-white font-bold text-lg shadow-lg">
+          <i class="fa-solid fa-chart-line"></i>
+        </div>
+        <div>
+          <h1 id="txt-title" class="text-base font-extrabold text-white tracking-wide">ระบบสรุปข้อมูลรายวัน</h1>
+          <p id="txt-subtitle" class="text-xs text-slate-400">Daily Summary Dashboard</p>
+        </div>
+      </div>
+
+      <!-- Control Bar -->
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Sheet Selector -->
+        <select id="sheet-select" onchange="fetchDailyData()" class="bg-slate-800 text-amber-300 text-xs font-bold px-3 py-2 rounded-xl border border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <option value="">กำลังโหลดชีต...</option>
+        </select>
+
+        <!-- Date Selector (1-31) -->
+        <select id="day-select" onchange="fetchDailyData()" class="bg-slate-800 text-indigo-300 text-xs font-bold px-3 py-2 rounded-xl border border-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <!-- Populated by JS -->
+        </select>
+
+        <!-- Multi-language Switcher -->
+        <select id="lang-select" onchange="switchLanguage(this.value)" class="bg-slate-800 text-slate-200 text-xs font-bold px-3 py-2 rounded-xl border border-slate-700 focus:outline-none">
+          <option value="TH">🇹🇭 TH</option>
+          <option value="ZH">🇨🇳 ZH-CN</option>
+          <option value="EN">🇺🇸 EN</option>
+        </select>
+
+        <button id="daily-preview-button" type="button" onclick="openDailyReportPreview()" class="rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 px-4 py-2 text-xs font-bold text-white shadow-lg">👁️ พรีวิวและดาวน์โหลดรายงาน</button>
+
+          <a href="<?= ScriptApp.getService().getUrl() ?>?module=tracking" target="_top" class="flex items-center space-x-2 px-4 py-2 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:bg-slate-700 transition">
+            <i class="fa-solid fa-house"></i>
+            <span>Home </span>
+          </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT -->
+  <main class="max-w-7xl mx-auto px-4 py-6 flex-grow w-full space-y-6">
+
+    <!-- KPI OVERVIEW CARDS -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="glass-card p-4 rounded-2xl border-l-4 border-rose-500">
+        <p id="kpi-total-title" class="text-xs font-bold text-slate-400 uppercase">ยอดรวมไดมอนด์ประจำวัน</p>
+        <h3 id="kpi-total-diamonds" class="text-2xl font-black text-rose-400 mt-1">0</h3>
+      </div>
+      <div class="glass-card p-4 rounded-2xl border-l-4 border-indigo-500">
+        <p id="kpi-vj-title" class="text-xs font-bold text-slate-400 uppercase">จำนวน VJ ทั้งหมด</p>
+        <h3 id="kpi-vj-count" class="text-2xl font-black text-indigo-400 mt-1">0 คน</h3>
+      </div>
+      <div class="glass-card p-4 rounded-2xl border-l-4 border-amber-500">
+        <p id="kpi-topteam-title" class="text-xs font-bold text-slate-400 uppercase">ทีมอันดับ #1 ประจำวัน</p>
+        <h3 id="kpi-top-team" class="text-xl font-black text-amber-400 mt-1 truncate">-</h3>
+      </div>
+      <div class="glass-card p-4 rounded-2xl border-l-4 border-emerald-500">
+        <p id="kpi-topvj-title" class="text-xs font-bold text-slate-400 uppercase">VJ อันดับ #1 ประจำวัน</p>
+        <h3 id="kpi-top-vj" class="text-xl font-black text-emerald-400 mt-1 truncate">-</h3>
+      </div>
+    </div>
+
+    <!-- LEADERBOARDS (TOP TEAMS & TOP VJS) -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <!-- Top Teams -->
+      <div class="glass-dark p-5 rounded-2xl">
+        <h2 id="lbl-top-teams" class="text-sm font-extrabold text-amber-400 uppercase mb-4 flex items-center gap-2">
+          <i class="fa-solid fa-trophy"></i> Top Teams ประจำวัน
+        </h2>
+        <div id="top-teams-list" class="space-y-3">
+          <!-- JS Inject -->
+        </div>
+      </div>
+
+      <!-- Top VJs -->
+      <div class="glass-dark p-5 rounded-2xl">
+        <h2 id="lbl-top-vjs" class="text-sm font-extrabold text-emerald-400 uppercase mb-4 flex items-center gap-2">
+          <i class="fa-solid fa-crown"></i> Top VJs ประจำวัน
+        </h2>
+        <div id="top-vjs-list" class="space-y-3">
+          <!-- JS Inject -->
+        </div>
+      </div>
+    </div>
+
+    <!-- VISUAL ANALYTICS CHARTS -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="glass-dark p-5 rounded-2xl">
+        <h3 id="lbl-chart-team" class="text-xs font-bold text-slate-300 mb-3">เปรียบเทียบยอดรวมรายทีม (💎)</h3>
+        <div class="h-64"><canvas id="teamChart"></canvas></div>
+      </div>
+      <div class="glass-dark p-5 rounded-2xl">
+        <h3 id="lbl-chart-vj" class="text-xs font-bold text-slate-300 mb-3">Top 10 VJs ประจำวัน (💎)</h3>
+        <div class="h-64"><canvas id="vjChart"></canvas></div>
+      </div>
+    </div>
+
+    <!-- TABLES: TEAM SUMMARY & INDIVIDUAL VJ SUMMARY -->
+    <div class="space-y-6">
+      <!-- Team Summary Table -->
+      <div class="glass-dark p-5 rounded-2xl overflow-hidden">
+        <h3 id="lbl-tbl-team" class="text-sm font-bold text-indigo-300 mb-4">สรุปข้อมูลรายทีม (Team Summary)</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-800 text-slate-300 font-bold uppercase">
+              <tr>
+                <th class="p-3">อันดับ</th>
+                <th class="p-3">ชื่อทีม</th>
+                <th class="p-3">จำนวนสมาชิก</th>
+                <th class="p-3">ยอดรวมไดมอนด์</th>
+                <th class="p-3">ค่าเฉลี่ย/คน</th>
+              </tr>
+            </thead>
+            <tbody id="team-table-body" class="divide-y divide-slate-800 text-slate-200">
+              <!-- JS Inject -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Individual VJ Summary Table -->
+      <div class="glass-dark p-5 rounded-2xl overflow-hidden">
+        <h3 id="lbl-tbl-vj" class="text-sm font-bold text-emerald-300 mb-4">สรุปข้อมูลรายบุคคล (Individual VJ Summary)</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead class="bg-slate-800 text-slate-300 font-bold uppercase">
+              <tr>
+                <th class="p-3">อันดับ</th>
+                <th class="p-3">ชื่อ VJ</th>
+                <th class="p-3">สังกัดทีม</th>
+                <th class="p-3">ยอดทำได้จริง</th>
+                <th class="p-3">เป้าหมายรายวัน</th>
+                <th class="p-3">% Achievement</th>
+              </tr>
+            </thead>
+            <tbody id="vj-table-body" class="divide-y divide-slate-800 text-slate-200">
+              <!-- JS Inject -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- JAVASCRIPT LOGIC -->
+  <script>
+    let currentLang = 'TH';
+    let teamChartInstance = null;
+    let vjChartInstance = null;
+    let globalData = null;
+
+    const i18n = {
+      TH: {
+        title: "ระบบสรุปข้อมูลรายวัน",
+        subtitle: "Daily Summary Dashboard",
+        home: "หน้าหลัก",
+        kpiTotal: "ยอดรวมไดมอนด์ประจำวัน",
+        kpiVJ: "จำนวน VJ ทั้งหมด",
+        kpiTopTeam: "ทีมอันดับ #1 ประจำวัน",
+        kpiTopVJ: "VJ อันดับ #1 ประจำวัน",
+        topTeams: "Top Teams ประจำวัน",
+        topVJs: "Top VJs ประจำวัน",
+        chartTeam: "เปรียบเทียบยอดรวมรายทีม (💎)",
+        chartVJ: "Top 10 VJs ประจำวัน (💎)",
+        tblTeam: "สรุปข้อมูลรายทีม (Team Summary)",
+        tblVJ: "สรุปข้อมูลรายบุคคล (Individual VJ Summary)"
+      },
+      ZH: {
+        title: "每日数据汇总系统",
+        subtitle: "Daily Summary Dashboard",
+        home: "首页",
+        kpiTotal: "每日钻石总数",
+        kpiVJ: "VJ 总人数",
+        kpiTopTeam: "每日冠军团队",
+        kpiTopVJ: "每日冠军 VJ",
+        topTeams: "每日热门团队",
+        topVJs: "每日热门 VJ",
+        chartTeam: "团队总额对比 (💎)",
+        chartVJ: "每日 Top 10 VJs (💎)",
+        tblTeam: "团队数据汇总 (Team Summary)",
+        tblVJ: "个人数据汇总 (Individual VJ Summary)"
+      },
+      EN: {
+        title: "Daily Summary Dashboard",
+        subtitle: "Daily Summary Dashboard",
+        home: "Home",
+        kpiTotal: "Total Daily Diamonds",
+        kpiVJ: "Total VJs Count",
+        kpiTopTeam: "Top Team Today",
+        kpiTopVJ: "Top VJ Today",
+        topTeams: "Daily Top Teams",
+        topVJs: "Daily Top VJs",
+        chartTeam: "Team Comparison (💎)",
+        chartVJ: "Top 10 VJs Today (💎)",
+        tblTeam: "Team Summary",
+        tblVJ: "Individual VJ Summary"
+      }
+    };
+
+    window.onload = function() {
+      requireACELoginOnStartup_(() => {
+        initDaySelect();
+        loadSheetList();
+      });
+    };
+
+    function initDaySelect() {
+      const select = document.getElementById('day-select');
+      const today = new Date().getDate();
+      select.innerHTML = '';
+      for (let d = 1; d <= 31; d++) {
+        const opt = document.createElement('option');
+        opt.value = d;
+        opt.textContent = `วันที่ ${d}`;
+        if (d === today) opt.selected = true;
+        select.appendChild(opt);
+      }
+    }
+
+    function loadSheetList() {
+      requireACELoginOnStartup_(sessionToken => google.script.run.withSuccessHandler(res => {
+        if (res.success) {
+          const select = document.getElementById('sheet-select');
+          select.innerHTML = '';
+          res.sheetNames.forEach(name => {
+            const opt = document.createElement('option');
+            opt.value = name;
+            opt.textContent = name;
+            select.appendChild(opt);
+          });
+          fetchDailyData();
+        }
+      }).getSheetList(sessionToken), error => console.error(error));
+    }
+
+    function fetchDailyData() {
+      const sheet = document.getElementById('sheet-select').value;
+      const day = document.getElementById('day-select').value;
+      
+      requireACELoginOnStartup_(sessionToken => google.script.run.withSuccessHandler(renderData).getDailySummaryData(sheet, day, sessionToken));
+    }
+
+    function renderData(res) {
+      if (!res || !res.success) return;
+      globalData = res;
+
+      // KPIs
+      document.getElementById('kpi-total-diamonds').textContent = (res.totalDailyDiamonds || 0).toLocaleString();
+      document.getElementById('kpi-vj-count').textContent = `${res.vjCount || 0} คน`;
+      document.getElementById('kpi-top-team').textContent = res.topTeam ? `${res.topTeam.teamName} (${res.topTeam.totalDiamonds.toLocaleString()})` : '-';
+      document.getElementById('kpi-top-vj').textContent = res.topVJ ? `${res.topVJ.name} (${res.topVJ.diamonds.toLocaleString()})` : '-';
+
+      // Leaderboards
+      renderLeaderboards(res.teamStats, res.vjStatsList);
+
+      // Render Charts
+      renderCharts(res.teamStats, res.vjStatsList);
+
+      // Render Tables
+      renderTables(res.teamStats, res.vjStatsList);
+    }
+
+    function showDailyVJProfile(index) {
+      const vj = globalData && Array.isArray(globalData.vjStatsList) ? globalData.vjStatsList[index] : null;
+      if (!vj) return;
+      const esc = window.aceEscapeHtml_;
+      const tiktokId = String(vj.tiktokId || '').replace(/^@/, '').trim();
+      const fallback = 'https://ui-avatars.com/api/?name=' + encodeURIComponent(vj.name || 'VJ') + '&background=4f46e5&color=fff&bold=true';
+      const avatar = getAvatarUrl(vj.avatarUrl, vj.name) || fallback;
+      const overlay = document.createElement('div');
+      overlay.className = 'fixed inset-0 z-[120] grid place-items-center bg-slate-950/75 p-4 backdrop-blur-sm';
+      overlay.setAttribute('role', 'dialog');
+      overlay.setAttribute('aria-modal', 'true');
+      overlay.setAttribute('aria-label', 'รายละเอียดโปรไฟล์ VJ');
+      overlay.innerHTML = `<section class="relative w-full max-w-sm rounded-3xl border border-indigo-400/30 bg-slate-900 p-6 text-center shadow-2xl"><button type="button" class="absolute right-3 top-3 grid h-10 w-10 place-items-center rounded-full bg-slate-800 text-2xl text-white" aria-label="ปิด">×</button><img class="mx-auto mb-3 h-24 w-24 rounded-full border-4 border-indigo-400 object-cover" src="${esc(avatar)}" alt="${esc(vj.name)}"><h2 class="text-xl font-extrabold text-white">${esc(vj.name)}</h2><p class="mb-4 text-sm text-indigo-300">${esc(vj.team)}</p><dl class="space-y-2 text-left text-sm"><div class="flex justify-between border-t border-slate-700 pt-2"><dt class="text-slate-400">อันดับรายวัน</dt><dd class="font-bold text-white">#${esc(vj.rank)}</dd></div><div class="flex justify-between border-t border-slate-700 pt-2"><dt class="text-slate-400">ยอด Diamond</dt><dd class="font-bold text-emerald-300">${esc(Number(vj.diamonds || 0).toLocaleString())}</dd></div><div class="flex justify-between border-t border-slate-700 pt-2"><dt class="text-slate-400">เป้าหมายรายวัน</dt><dd class="font-bold text-white">${esc(Math.round(vj.dailyTarget || 0).toLocaleString())}</dd></div><div class="flex justify-between border-t border-slate-700 pt-2"><dt class="text-slate-400">Achievement</dt><dd class="font-bold text-amber-300">${esc(Number(vj.achievedRate || 0).toFixed(1))}%</dd></div><div class="flex justify-between border-t border-slate-700 pt-2"><dt class="text-slate-400">TikTok ID</dt><dd class="font-bold text-sky-300">${tiktokId ? '@' + esc(tiktokId) : 'ไม่มีข้อมูล'}</dd></div></dl>${tiktokId ? `<a class="mt-5 block rounded-xl bg-indigo-600 px-4 py-3 font-bold text-white" href="https://www.tiktok.com/@${encodeURIComponent(tiktokId)}" target="_blank" rel="noopener noreferrer">เปิดโปรไฟล์ TikTok ↗</a>` : ''}</section>`;
+      const image = overlay.querySelector('img');
+      image.onerror = function () { this.onerror = null; this.src = fallback; };
+      overlay.querySelector('button').addEventListener('click', () => overlay.remove());
+      overlay.addEventListener('click', event => { if (event.target === overlay) overlay.remove(); });
+      document.body.appendChild(overlay);
+    }
+
+    function openDailyReportPreview() {
+      if (!globalData || !Array.isArray(globalData.vjStatsList) || !globalData.vjStatsList.length) {
+        window.alert('ยังไม่มีข้อมูลรายวันสำหรับพรีวิว');
+        return;
+      }
+      window.openACEReportPreview_({
+        title: 'พรีวิวรายงานสรุปและจัดอันดับรายวัน',
+        orientation: 'landscape',
+        html: buildDailyReportHtml_(),
+        onExport: (format, paper) => downloadDailyReport(format, paper)
+      });
+    }
+
+    function buildDailyReportHtml_() {
+      const esc = window.aceEscapeHtml_;
+      const teams = globalData.teamStats || [];
+      const vjs = globalData.vjStatsList || [];
+      const topTeam = globalData.topTeam ? `${globalData.topTeam.teamName} (${Number(globalData.topTeam.totalDiamonds || 0).toLocaleString()})` : '-';
+      const topVJ = globalData.topVJ ? `${globalData.topVJ.name} (${Number(globalData.topVJ.diamonds || 0).toLocaleString()})` : '-';
+      const dateLabel = `${Number(globalData.selectedDay || 0)}/${Number(globalData.month || 0) + 1}/${globalData.year || ''}`;
+      const now = new Intl.DateTimeFormat('th-TH', { timeZone:'Asia/Bangkok', dateStyle:'medium', timeStyle:'short' }).format(new Date());
+      const teamRows = teams.map((team,index) => `<tr><td class="ace-report-rank">#${index+1}</td><td>${esc(team.teamName)}</td><td class="ace-report-num">${esc(team.vjCount)}</td><td class="ace-report-num">${Number(team.totalDiamonds||0).toLocaleString()} 💎</td><td class="ace-report-num">${Number(team.avgPerVJ||0).toLocaleString()}</td><td class="ace-report-num">${globalData.totalDailyDiamonds ? (team.totalDiamonds/globalData.totalDailyDiamonds*100).toFixed(1) : '0.0'}%</td></tr>`).join('');
+      const topCards = vjs.slice(0,10).map((vj,index) => `<div class="ace-report-top-card"><div><strong><span class="ace-report-rank">#${index+1}</span> ${esc(vj.name)}</strong><small>ทีม: ${esc(vj.team)} · TikTok: ${vj.tiktokId ? '@'+esc(vj.tiktokId) : '-'}</small></div><span class="ace-report-top-score">${Number(vj.diamonds||0).toLocaleString()} 💎</span></div>`).join('');
+      const vjRows = vjs.map((vj,index) => `<tr><td class="ace-report-rank">#${index+1}</td><td><strong>${esc(vj.name)}</strong></td><td>${vj.tiktokId ? '@'+esc(vj.tiktokId) : '-'}</td><td>${esc(vj.team)}</td><td class="ace-report-num">${Number(vj.diamonds||0).toLocaleString()} 💎</td><td class="ace-report-num">${Math.round(vj.dailyTarget||0).toLocaleString()}</td><td class="ace-report-num">${Number(vj.achievedRate||0).toFixed(1)}%</td></tr>`).join('');
+      const averagePerDay = Number(globalData.totalDailyDiamonds || 0);
+      return `<header class="ace-report-header"><div class="ace-report-brand"><div class="ace-report-logo">ACE</div><div><strong>ACE LIVE TRACKING</strong><span>Official Daily Performance Report</span></div></div><div class="ace-report-meta">แผ่นงาน: ${esc(globalData.sheetName||'')}<br>วันที่จัดทำ: ${esc(now)}<br>วันที่รายงาน: ${esc(dateLabel)}</div></header><h1 class="ace-report-title">รายงานสรุปและจัดอันดับประจำวัน</h1><p class="ace-report-subtitle">ข้อมูลประจำวันที่ ${esc(dateLabel)} · แผ่นงาน ${esc(globalData.sheetName||'')}</p><section class="ace-report-kpis"><div class="ace-report-kpi-card"><span class="ace-report-kpi-label">ยอด Diamond รวม</span><strong class="ace-report-kpi-value">${Number(globalData.totalDailyDiamonds||0).toLocaleString()} 💎</strong></div><div class="ace-report-kpi-card"><span class="ace-report-kpi-label">ทีมอันดับหนึ่ง</span><strong class="ace-report-kpi-value">${esc(topTeam)}</strong></div><div class="ace-report-kpi-card"><span class="ace-report-kpi-label">VJ MVP ประจำวัน</span><strong class="ace-report-kpi-value">${esc(topVJ)}</strong></div><div class="ace-report-kpi-card"><span class="ace-report-kpi-label">ยอดเฉลี่ย / วัน</span><strong class="ace-report-kpi-value">${averagePerDay.toLocaleString()} 💎</strong></div></section><section class="ace-report-section"><h2 class="ace-report-purple">1. สรุปผลงานแยกตามทีม (TEAM PERFORMANCE SUMMARY)</h2><table class="ace-report-table"><thead><tr><th>อันดับ</th><th>ทีม</th><th class="ace-report-num">จำนวน VJ</th><th class="ace-report-num">ยอด Diamond</th><th class="ace-report-num">เฉลี่ย/คน</th><th class="ace-report-num">สัดส่วน</th></tr></thead><tbody>${teamRows || '<tr><td colspan="6">ไม่มีข้อมูล</td></tr>'}</tbody></table></section><section class="ace-report-section"><h2 class="ace-report-orange">2. อันดับ TOP 10 VJ ประจำวัน (DAILY VJ LEADERBOARD)</h2><div class="ace-report-top-grid">${topCards || '<p>ไม่มีข้อมูล</p>'}</div></section><section class="ace-report-section"><h2>3. รายละเอียดผลงาน VJ รายบุคคล (DETAILED VJ PERFORMANCE)</h2><table class="ace-report-table"><thead><tr><th>อันดับ</th><th>ชื่อ VJ</th><th>TikTok ID</th><th>ทีม</th><th class="ace-report-num">Diamond</th><th class="ace-report-num">เป้าหมาย/วัน</th><th class="ace-report-num">Achievement</th></tr></thead><tbody>${vjRows || '<tr><td colspan="7">ไม่มีข้อมูล</td></tr>'}</tbody></table></section><section class="ace-report-signatures"><div class="ace-report-signature"><strong>ผู้จัดทำ (Prepared By)</strong><span></span>วันที่ ____ / ____ / ____</div><div class="ace-report-signature"><strong>ผู้ตรวจสอบ (Verified By)</strong><span></span>วันที่ ____ / ____ / ____</div><div class="ace-report-signature"><strong>ผู้รับทราบ (Acknowledged By)</strong><span></span>วันที่ ____ / ____ / ____</div><div class="ace-report-signature"><strong>ผู้อนุมัติ (Approved By)</strong><span></span>วันที่ ____ / ____ / ____</div></section><footer class="ace-report-footer"><span>ACE LIVE Tracking System © Official Daily Report</span><span>เอกสารสำหรับใช้ภายในองค์กร</span></footer>`;
+    }
+
+    function downloadDailyReport(format, paper) {
+      if (!globalData || !Array.isArray(globalData.vjStatsList) || !globalData.vjStatsList.length) {
+        window.alert('ยังไม่มีข้อมูลรายวันสำหรับดาวน์โหลด');
+        return;
+      }
+      const esc = window.aceEscapeHtml_;
+      const sheet = String(globalData.sheetName || 'ACE').replace(/[^\w\-]+/g, '_');
+      const dateLabel = `${Number(globalData.selectedDay || 0)}/${Number(globalData.month || 0) + 1}/${globalData.year || ''}`;
+      const filename = `ACE_Daily_${sheet}_${dateLabel.replace(/[^\w-]+/g, '_')}`;
+      const vjs = globalData.vjStatsList || [];
+      const teams = globalData.teamStats || [];
+      if (format === 'excel') {
+        if (!window.XLSX) { window.alert('โหลดเครื่องมือ Excel ไม่สำเร็จ กรุณาลองใหม่'); return; }
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([
+          ['ACE Tracking — Daily Summary'], ['แผ่นงาน', globalData.sheetName || ''], ['วันที่', dateLabel], ['ยอดรวม Diamond', Number(globalData.totalDailyDiamonds || 0)], ['จำนวน VJ', Number(globalData.vjCount || 0)]
+        ]), 'Summary');
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(teams.map(t => ({ Rank: t.rank, Team: t.teamName, VJ_Count: t.vjCount, Diamonds: t.totalDiamonds, Average_Per_VJ: t.avgPerVJ }))), 'Team Performance');
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(vjs.slice(0,10).map(v => ({ Rank: v.rank, VJ: v.name, Team: v.team, TikTok_ID: v.tiktokId || '', Diamonds: v.diamonds, TikTok_Profile: v.tiktokUrl || '' }))), 'Top 10 VJ');
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(vjs.map(v => ({ Rank: v.rank, VJ: v.name, Team: v.team, TikTok_ID: v.tiktokId || '', Diamonds: v.diamonds, Daily_Target: Math.round(v.dailyTarget || 0), Achievement_Percent: Number(v.achievedRate || 0), TikTok_Profile: v.tiktokUrl || '' }))), 'Detailed VJ');
+        XLSX.writeFile(wb, filename + '.xlsx');
+        return;
+      }
+      if (!paper) { openDailyReportPreview(); return; }
+      if (format === 'pdf') {
+        window.exportACEReportDocument_({ format: 'pdf', paper, filename, orientation: 'landscape' });
+        return;
+      }
+      window.exportACEReportDocument_({ format: 'word', paper, filename, orientation: 'landscape' });
+    }
+
+    function renderLeaderboards(teams, vjs) {
+      const topTeamsContainer = document.getElementById('top-teams-list');
+      const topVjsContainer = document.getElementById('top-vjs-list');
+
+      const badges = ['🥇', '🥈', '🥉'];
+
+      topTeamsContainer.innerHTML = (teams || []).slice(0, 3).map((t, idx) => `
+        <div class="flex items-center justify-between p-3 rounded-xl bg-slate-800/80 border border-slate-700">
+          <div class="flex items-center gap-3">
+            <span class="text-xl">${badges[idx] || (idx + 1)}</span>
+            <span class="font-bold text-amber-300 text-sm">${window.aceEscapeHtml_(t.teamName)}</span>
+          </div>
+          <span class="font-extrabold text-white text-sm">${window.aceEscapeHtml_(t.totalDiamonds.toLocaleString())} 💎</span>
+        </div>
+      `).join('') || '<p class="text-xs text-slate-500">ไม่มีข้อมูล</p>';
+
+      topVjsContainer.innerHTML = (vjs || []).slice(0, 3).map((v, idx) => `
+        <div class="flex items-center justify-between p-3 rounded-xl bg-slate-800/80 border border-slate-700">
+          <div class="flex items-center gap-3">
+            <span class="text-xl">${badges[idx] || (idx + 1)}</span>
+            <div>
+              <p class="font-bold text-emerald-300 text-sm">${window.aceEscapeHtml_(v.name)}</p>
+              <p class="text-[10px] text-slate-400">${window.aceEscapeHtml_(v.team)}</p>
+            </div>
+          </div>
+          <span class="font-extrabold text-white text-sm">${window.aceEscapeHtml_(v.diamonds.toLocaleString())} 💎</span>
+        </div>
+      `).join('') || '<p class="text-xs text-slate-500">ไม่มีข้อมูล</p>';
+    }
+
+    function renderCharts(teams, vjs) {
+      // Team Chart
+      const teamCtx = document.getElementById('teamChart').getContext('2d');
+      if (teamChartInstance) teamChartInstance.destroy();
+
+      teamChartInstance = new Chart(teamCtx, {
+        type: 'bar',
+        data: {
+          labels: (teams || []).map(t => t.teamName),
+          datasets: [{
+            label: 'Diamonds',
+            data: (teams || []).map(t => t.totalDiamonds),
+            backgroundColor: 'rgba(99, 102, 241, 0.8)',
+            borderRadius: 6
+          }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+      });
+
+      // VJ Chart
+      const vjCtx = document.getElementById('vjChart').getContext('2d');
+      if (vjChartInstance) vjChartInstance.destroy();
+
+      const top10 = (vjs || []).slice(0, 10);
+      vjChartInstance = new Chart(vjCtx, {
+        type: 'bar',
+        data: {
+          labels: top10.map(v => v.name),
+          datasets: [{
+            label: 'Diamonds',
+            data: top10.map(v => v.diamonds),
+            backgroundColor: 'rgba(16, 185, 129, 0.8)',
+            borderRadius: 6
+          }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+      });
+    }
+
+    function renderTables(teams, vjs) {
+      const teamTbody = document.getElementById('team-table-body');
+      teamTbody.innerHTML = (teams || []).map(t => `
+        <tr class="hover:bg-slate-800/50">
+          <td class="p-3 font-bold">${window.aceEscapeHtml_(t.rank)}</td>
+          <td class="p-3 text-amber-300 font-bold">${window.aceEscapeHtml_(t.teamName)}</td>
+          <td class="p-3">${window.aceEscapeHtml_(t.vjCount)} คน</td>
+          <td class="p-3 font-bold text-emerald-400">${window.aceEscapeHtml_(t.totalDiamonds.toLocaleString())}</td>
+          <td class="p-3">${window.aceEscapeHtml_(t.avgPerVJ.toLocaleString())}</td>
+        </tr>
+      `).join('');
+
+      const vjTbody = document.getElementById('vj-table-body');
+      vjTbody.innerHTML = (vjs || []).map(v => {
+        const rate = v.achievedRate || 0;
+        let badgeClass = 'bg-rose-500/20 text-rose-300 border-rose-500/30';
+        if (rate >= 100) badgeClass = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30';
+        else if (rate >= 70) badgeClass = 'bg-amber-500/20 text-amber-300 border-amber-500/30';
+
+        return `
+          <tr class="hover:bg-slate-800/50">
+            <td class="p-3 font-bold">${window.aceEscapeHtml_(v.rank)}</td>
+            <td class="p-3 font-bold text-slate-100">${window.aceEscapeHtml_(v.name)}</td>
+            <td class="p-3 text-slate-400">${window.aceEscapeHtml_(v.team)}</td>
+            <td class="p-3 font-bold text-emerald-400">${window.aceEscapeHtml_(v.diamonds.toLocaleString())}</td>
+            <td class="p-3 text-slate-400">${window.aceEscapeHtml_(Math.round(v.dailyTarget).toLocaleString())}</td>
+            <td class="p-3">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${badgeClass}">
+                ${rate.toFixed(1)}%
+              </span>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function switchLanguage(lang) {
+      currentLang = lang;
+      if (window.setACECurrentLanguage_) window.setACECurrentLanguage_(lang);
+      const dict = i18n[lang] || i18n.TH;
+
+      document.getElementById('txt-title').textContent = dict.title;
+      document.getElementById('txt-subtitle').textContent = dict.subtitle;
+      document.getElementById('txt-home').textContent = dict.home;
+      document.getElementById('kpi-total-title').textContent = dict.kpiTotal;
+      document.getElementById('kpi-vj-title').textContent = dict.kpiVJ;
+      document.getElementById('kpi-topteam-title').textContent = dict.kpiTopTeam;
+      document.getElementById('kpi-topvj-title').textContent = dict.kpiTopVJ;
+      document.getElementById('lbl-top-teams').innerHTML = `<i class="fa-solid fa-trophy"></i> ${dict.topTeams}`;
+      document.getElementById('lbl-top-vjs').innerHTML = `<i class="fa-solid fa-crown"></i> ${dict.topVJs}`;
+      document.getElementById('lbl-chart-team').textContent = dict.chartTeam;
+      document.getElementById('lbl-chart-vj').textContent = dict.chartVJ;
+      document.getElementById('lbl-tbl-team').textContent = dict.tblTeam;
+      document.getElementById('lbl-tbl-vj').textContent = dict.tblVJ;
+      const previewButton = document.getElementById('daily-preview-button');
+      if (previewButton) previewButton.textContent = ({TH:'👁️ พรีวิวและดาวน์โหลดรายงาน', ZH:'👁️ 预览并下载报告', EN:'👁️ Preview & Download Report'}[lang] || '👁️ Preview & Download Report');
+    }
+
+    // 1. เพิ่มฟังก์ชันช่วยจัดการรูปภาพโปรไฟล์ (วางไว้ใน <script>)
+function getAvatarUrl(url, name) {
+  if (url && typeof url === 'string' && url.trim() !== '') {
+    return url;
+  }
+  return 'https://ui-avatars.com/api/?name=' + encodeURIComponent(name || 'VJ') + '&background=random';
+}
+
+// 2. ปรับปรุงฟังก์ชัน renderLeaderboards
+function renderLeaderboards(teams, vjs) {
+  const topTeamsContainer = document.getElementById('top-teams-list');
+  const topVjsContainer = document.getElementById('top-vjs-list');
+  const badges = ['🥇', '🥈', '🥉'];
+
+  topTeamsContainer.innerHTML = (teams || []).slice(0, 3).map((t, idx) => `
+    <div class="flex items-center justify-between p-3 rounded-xl bg-slate-800/80 border border-slate-700">
+      <div class="flex items-center gap-3">
+        <span class="text-xl">${badges[idx] || (idx + 1)}</span>
+        <span class="font-bold text-amber-300 text-sm">${window.aceEscapeHtml_(t.teamName)}</span>
+      </div>
+      <span class="font-extrabold text-white text-sm">${window.aceEscapeHtml_(t.totalDiamonds.toLocaleString())} 💎</span>
+    </div>
+  `).join('') || '<p class="text-xs text-slate-500">ไม่มีข้อมูล</p>';
+
+  topVjsContainer.innerHTML = (vjs || []).slice(0, 3).map((v, idx) => `
+    <div class="flex items-center justify-between p-3 rounded-xl bg-slate-800/80 border border-slate-700">
+      <div class="flex items-center gap-3">
+        <span class="text-xl">${badges[idx] || (idx + 1)}</span>
+        <button type="button" onclick="showDailyVJProfile(${Number(v.rank) - 1})" class="flex items-center gap-3 text-left" aria-label="ดูโปรไฟล์ ${window.aceEscapeHtml_(v.name)}"><img src="${window.aceEscapeHtml_(getAvatarUrl(v.avatarUrl, v.name))}" onerror="this.onerror=null;this.src='https://ui-avatars.com/api/?name=${encodeURIComponent(v.name)}&background=4f46e5&color=fff&bold=true'" loading="lazy" decoding="async"
+             alt="${window.aceEscapeHtml_(v.name)}" 
+             class="w-10 h-10 rounded-full object-cover border-2 border-emerald-400/50 shadow-md"><span><span class="block font-bold text-emerald-300 text-sm">${window.aceEscapeHtml_(v.name)}</span><span class="block text-[10px] text-slate-400">${window.aceEscapeHtml_(v.team)}${v.tiktokId ? ' · @' + window.aceEscapeHtml_(v.tiktokId) : ''}</span></span></button>
+      </div>
+      <span class="font-extrabold text-white text-sm">${window.aceEscapeHtml_(v.diamonds.toLocaleString())} 💎</span>
+    </div>
+  `).join('') || '<p class="text-xs text-slate-500">ไม่มีข้อมูล</p>';
+}
+
+// 3. ปรับปรุงฟังก์ชัน renderTables (ส่วนตาราง VJ)
+function renderTables(teams, vjs) {
+  const teamTbody = document.getElementById('team-table-body');
+  teamTbody.innerHTML = (teams || []).map(t => `
+    <tr class="hover:bg-slate-800/50">
+      <td class="p-3 font-bold">${window.aceEscapeHtml_(t.rank)}</td>
+      <td class="p-3 text-amber-300 font-bold">${window.aceEscapeHtml_(t.teamName)}</td>
+      <td class="p-3">${window.aceEscapeHtml_(t.vjCount)} คน</td>
+      <td class="p-3 font-bold text-emerald-400">${window.aceEscapeHtml_(t.totalDiamonds.toLocaleString())}</td>
+      <td class="p-3">${window.aceEscapeHtml_(t.avgPerVJ.toLocaleString())}</td>
+    </tr>
+  `).join('');
+
+  const vjTbody = document.getElementById('vj-table-body');
+  vjTbody.innerHTML = (vjs || []).map(v => {
+    const rate = v.achievedRate || 0;
+    let badgeClass = 'bg-rose-500/20 text-rose-300 border-rose-500/30';
+    if (rate >= 100) badgeClass = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30';
+    else if (rate >= 70) badgeClass = 'bg-amber-500/20 text-amber-300 border-amber-500/30';
+
+    return `
+      <tr class="hover:bg-slate-800/50">
+        <td class="p-3 font-bold">${window.aceEscapeHtml_(v.rank)}</td>
+        <td class="p-3 font-bold text-slate-100">
+          <button type="button" onclick="showDailyVJProfile(${Number(v.rank) - 1})" class="flex items-center gap-2 text-left hover:text-indigo-300" aria-label="ดูโปรไฟล์ ${window.aceEscapeHtml_(v.name)}">
+            <img src="${window.aceEscapeHtml_(getAvatarUrl(v.avatarUrl, v.name))}" onerror="this.onerror=null;this.src='https://ui-avatars.com/api/?name=${encodeURIComponent(v.name)}&background=4f46e5&color=fff&bold=true'" loading="lazy" decoding="async" alt="${window.aceEscapeHtml_(v.name)}" class="w-7 h-7 rounded-full object-cover border border-slate-600 shrink-0">
+            <span class="truncate">${window.aceEscapeHtml_(v.name)}${v.tiktokId ? '<small class="block text-sky-300">@' + window.aceEscapeHtml_(v.tiktokId) + '</small>' : ''}</span>
+          </button>
+        </td>
+        <td class="p-3 text-slate-400">${window.aceEscapeHtml_(v.team)}</td>
+        <td class="p-3 font-bold text-emerald-400">${window.aceEscapeHtml_(v.diamonds.toLocaleString())}</td>
+        <td class="p-3 text-slate-400">${window.aceEscapeHtml_(Math.round(v.dailyTarget).toLocaleString())}</td>
+        <td class="p-3">
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${badgeClass}">
+            ${rate.toFixed(1)}%
+          </span>
+        </td>
+      </tr>
+    `;
+  }).join('');
+}
+  </script>
+</body>
+</html>

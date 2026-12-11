@@ -52,7 +52,7 @@ test('spreadsheet registry uses defaults and Script Property overrides', () => {
   assert.throws(() => context.aceCentralSheetId_('nope'), /unknown spreadsheet key/);
 });
 
-test('planned modules are visible to Super Admin only', () => {
+test('modules that are not ready are visible to Super Admin only', () => {
   const { context } = loadCentral({
     sessions: {
       super: { userType: 'ADMIN', userName: 'boss' },
@@ -85,18 +85,22 @@ test('ready modules respect custom Admin_Permissions views', () => {
 
 test('router serves placeholder for planned modules and module pages for ready/beta ones', () => {
   const { context, templates } = loadCentral();
-  const planned = context.ACE_CENTRAL_MODULES_.find(m => m.status === 'planned');
-  assert.ok(planned, 'expects at least one planned module');
+  const planned = context.ACE_CENTRAL_MODULES_.find(m => m.id === 'attendance');
+  planned.status = 'planned';
   context.aceCentralRenderModule_({ parameter: { module: planned.id } });
   assert.equal(templates[0].name, 'core/module_placeholder');
   assert.equal(templates[0].moduleId, planned.id);
   context.aceCentralRenderModule_({ parameter: { module: 'tiktok' } });
   assert.equal(templates[1].name, 'modules/tiktok/index');
   context.aceCentralRenderModule_({ parameter: { module: 'live', page: '../x<script>' } });
-  assert.equal(templates[2].name, 'modules/live/xscript');
+  assert.equal(templates[2].name, 'modules/live/index');
   context.aceCentralRenderModule_({ parameter: { module: 'unknown' } });
   assert.equal(templates[3].name, 'core/module_placeholder');
   assert.equal(templates[3].moduleId, '');
+  context.aceCentralRenderModule_({ parameter: { module: 'tracking', page: 'tv' } });
+  assert.equal(templates[4].name, 'modules/tracking/view_data');
+  context.aceCentralRenderModule_({ parameter: { module: 'tracking', page: 'auth_gate' } });
+  assert.equal(templates[5].name, 'modules/tracking/moshi');
 });
 
 test('module view keys are registered in backend permissions and frontend labels', () => {
