@@ -247,6 +247,7 @@ function onEdit(e) {
     var sheet = e && e.range && e.range.getSheet ? e.range.getSheet() : null;
     if (sheet) aceTouchSheet_(sheet, true);
   } catch (ignore) {}
+  try { if (typeof aceAuditSheetEdit_ === 'function') aceAuditSheetEdit_(e); } catch (ignore) {}
 }
 
 /** Installable trigger (onChange): แทรก/ลบแถว คอลัมน์ หรือชีต -> ล้างแคชทุกชีต */

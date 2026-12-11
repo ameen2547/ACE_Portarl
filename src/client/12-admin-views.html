@@ -132,9 +132,15 @@
           <button type="button" data-systool-tab="report" onclick="switchSystemToolsPanel('report')" class="ace-systool-tab">📧 รายงานอีเมล</button>
           <button type="button" data-systool-tab="resources" onclick="switchSystemToolsPanel('resources')" class="ace-systool-tab">🗂️ ไฟล์ข้อมูล</button>
           <button type="button" data-systool-tab="health" onclick="switchSystemToolsPanel('health')" class="ace-systool-tab">🩺 สุขภาพระบบ</button>
+          <button type="button" data-systool-tab="alerts" onclick="switchSystemToolsPanel('alerts')" class="ace-systool-tab">🔔 แจ้งเตือนรายวัน</button>
+          <button type="button" data-systool-tab="audit" onclick="switchSystemToolsPanel('audit')" class="ace-systool-tab">📜 ประวัติการแก้ไข</button>
+          <button type="button" data-systool-tab="twofa" onclick="switchSystemToolsPanel('twofa')" class="ace-systool-tab">🔐 2FA แอดมิน</button>
         </div>
       </header>
 
+      <section id="sysToolPanelAlerts" data-systool-panel="alerts" class="hidden space-y-4 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm"></section>
+      <section id="sysToolPanelAudit" data-systool-panel="audit" class="hidden space-y-4 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm"></section>
+      <section id="sysToolPanelTwofa" data-systool-panel="twofa" class="hidden space-y-4 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm"></section>
       <section id="sysToolPanelHealth" data-systool-panel="health" class="hidden space-y-4 rounded-3xl border border-emerald-100 bg-white p-5 shadow-sm">
         <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
@@ -279,6 +285,7 @@
         <button type="button" onclick="loadAceMySessions('adm')" class="min-h-10 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700">🔄 รีเฟรช</button>
       </header>
       <div id="admMyAccountBody" class="space-y-4"><p class="text-xs text-slate-400">กำลังโหลด...</p></div>
+      <div id="adm2faCard" class="space-y-4"></div>
       <div id="admUserSessionsPanel" class="hidden"></div>
     </section>
 

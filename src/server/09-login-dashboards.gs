@@ -331,7 +331,7 @@ function getAdminEmployeeHistoryData(selectedMonth, sessionToken, ipAddress, vjO
   }
 }
 
-function getAdminDashboardData(adminName, adminPin, selectedMonth, ipAddress, deviceInfo, sessionToken, deviceType, deferDashboardExtras) {
+function getAdminDashboardData(adminName, adminPin, selectedMonth, ipAddress, deviceInfo, sessionToken, deviceType, deferDashboardExtras, otpCode) {
   try {
     var deferExtras = deferDashboardExtras === true;
     var isNewLogin = !sessionToken;
@@ -383,6 +383,17 @@ function getAdminDashboardData(adminName, adminPin, selectedMonth, ipAddress, de
         return { success: false, message: aceLoginFailureMessage_('บัญชี Admin หรือรหัสผ่านไม่ถูกต้อง', 'ADMIN', targetName) };
       }
       adminName = actualAdminName;
+      // 🔐 ยืนยันตัวตน 2 ชั้น (ถ้าแอดมินคนนี้เปิดไว้)
+      var otpCheck = typeof aceCheckAdminLoginOtp_ === 'function' ? aceCheckAdminLoginOtp_(adminName, otpCode) : { ok: true };
+      if (!otpCheck.ok) {
+        if (otpCheck.code === 'OTP_INVALID') {
+          recordLoginFailure_('ADMIN', targetName);
+          writeLog_('ADMIN', adminName, 'LOGIN_FAILED', 'รหัสยืนยัน 2 ชั้นไม่ถูกต้อง', ipAddress, deviceInfo);
+          return { success: false, code: 'OTP_INVALID', message: aceLoginFailureMessage_(otpCheck.message, 'ADMIN', targetName) };
+        }
+        return { success: false, code: otpCheck.code, message: otpCheck.message };
+      }
+      var must2faSetup = !otpCheck.enrolled && typeof aceRead2faPolicy_ === 'function' && aceRead2faPolicy_().requireAll;
       clearLoginFailures_('ADMIN', targetName);
     }
 
@@ -582,6 +593,7 @@ function getAdminDashboardData(adminName, adminPin, selectedMonth, ipAddress, de
 
     var finalResult = {
       success: true,
+      must2faSetup: isNewLogin && typeof must2faSetup !== 'undefined' && must2faSetup === true,
       adminName: adminName,
       adminEmployeeId: adminEmployeeId,
       adminRole: adminRole,

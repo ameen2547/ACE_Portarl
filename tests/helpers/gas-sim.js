@@ -62,7 +62,9 @@ function createSim(options) {
           setValue: v => { bump('sheetWrite'); rows[row - 1] = rows[row - 1] || []; rows[row - 1][col - 1] = v; return range; },
           setValues: values => { bump('sheetWrite'); values.forEach((r, i) => r.forEach((v, j) => { rows[row - 1 + i] = rows[row - 1 + i] || []; rows[row - 1 + i][col - 1 + j] = v; })); return range; },
           clearContent: () => { bump('sheetWrite'); for (let i = 0; i < numRows; i++) for (let j = 0; j < numCols; j++) if (rows[row - 1 + i]) rows[row - 1 + i][col - 1 + j] = ''; return range; },
-          setFontWeight: () => range, setBackground: () => range, setNumberFormat: () => range
+          setFontWeight: () => range, setBackground: () => range, setNumberFormat: () => range,
+          getSheet: () => sheet, getRow: () => row, getColumn: () => col, getNumRows: () => numRows, getNumColumns: () => numCols,
+          getA1Notation: () => String.fromCharCode(64 + col) + row
         };
         return range;
       }
@@ -111,9 +113,11 @@ function createSim(options) {
     Utilities: {
       formatDate,
       getUuid: () => crypto.randomUUID(),
-      DigestAlgorithm: { SHA_256: 'sha256' },
+      DigestAlgorithm: { SHA_256: 'sha256', SHA_1: 'sha1' },
+      MacAlgorithm: { HMAC_SHA_1: 'sha1' },
+      computeHmacSignature: (alg, msg, key) => Array.from(crypto.createHmac(alg, Buffer.from(key.map(b => (b + 256) % 256))).update(Buffer.from(msg.map(b => (b + 256) % 256))).digest()).map(b => (b > 127 ? b - 256 : b)),
       Charset: { UTF_8: 'utf8' },
-      computeDigest: (_alg, text) => Array.from(crypto.createHash('sha256').update(String(text)).digest()),
+      computeDigest: (alg, text) => Array.from(crypto.createHash(alg === 'sha1' ? 'sha1' : 'sha256').update(String(text)).digest()).map(b => (b > 127 ? b - 256 : b)),
       base64EncodeWebSafe: bytes => Buffer.from(bytes.map(b => (b + 256) % 256)).toString('base64url'),
       newBlob: text => ({ getBytes: () => Array.from(Buffer.from(String(text))) }),
       sleep: () => {}

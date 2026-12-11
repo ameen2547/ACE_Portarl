@@ -369,6 +369,9 @@ function aceSetupPermissions() {
   var report = aceReadReportSettings_();
   aceSyncDailyTrigger_(ACE_REPORT_TRIGGER_HANDLER_, report.enabled, report.hour);
   lines.push('รายงานอีเมล: ' + (report.enabled ? 'เปิด ' + report.frequency + ' เวลา ' + report.hour + ':00' : 'ปิด'));
+  var alerts = aceReadAlertSettings_();
+  aceSyncDailyTrigger_(ACE_ALERT_TRIGGER_HANDLER_, alerts.enabled, alerts.hour);
+  lines.push('แจ้งเตือนรายวัน (อีเมล/LINE/เตือน VJ): ' + (alerts.enabled ? 'เปิด เวลา ' + alerts.hour + ':00' : 'ปิด'));
   // อีเมลเตือนก่อนบัญชี VJ ถูกระงับเพราะไม่เข้าใช้งาน (ทุกวัน 09:00 ทำงานเฉพาะเมื่อเปิดระงับอัตโนมัติ)
   aceSyncDailyTrigger_(ACE_LOCK_WARNING_TRIGGER_HANDLER_, true, 9);
   lines.push('อีเมลเตือนก่อนถูกล็อก: ติดตั้งแล้ว ทุกวัน 09:00 (' + (getInactiveBlockPolicy_().enabled ? 'ระงับอัตโนมัติเปิดอยู่' : 'ระงับอัตโนมัติปิดอยู่ จะยังไม่ส่ง') + ')');

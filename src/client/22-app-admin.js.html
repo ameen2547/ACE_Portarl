@@ -72,6 +72,10 @@
           if (res.success) {
             aceSaveDashboardSnapshot_('admin', admName, res.month || month, res);
             applyAdminResult(res, false);
+            if (res.must2faSetup && typeof aceForce2faSetup_ === 'function') aceForce2faSetup_();
+          } else if (!isAuto && res && (res.code === 'OTP_REQUIRED' || res.code === 'OTP_INVALID') && typeof aceAskAdminOtp_ === 'function') {
+            // 🔐 บัญชีนี้เปิดยืนยันตัวตน 2 ชั้น: ถามรหัส 6 หลักแล้วเข้าสู่ระบบอีกครั้ง (คงรหัสผ่านไว้)
+            aceAskAdminOtp_(res.code === 'OTP_INVALID' ? res.message : '');
           } else {
             clearSession();
             if (isAuto) {
@@ -94,7 +98,7 @@
           } else if (isAuto) { clearSession(); currentAdminUser = ''; }
           else showCustomAlert('เข้าสู่ระบบไม่สำเร็จ: ' + (err && err.message ? err.message : err), 'เกิดข้อผิดพลาด');
         })
-        .getAdminDashboardData(admName, isAuto ? '' : pin, month, clientIpAddress, clientDeviceInfo, isAuto ? currentAdminToken : '', isMobilePortalClient() ? 'mobile' : 'desktop', true);
+        .getAdminDashboardData(admName, isAuto ? '' : pin, month, clientIpAddress, clientDeviceInfo, isAuto ? currentAdminToken : '', isMobilePortalClient() ? 'mobile' : 'desktop', true, isAuto || typeof aceTakeAdminOtp_ !== 'function' ? '' : aceTakeAdminOtp_());
     }
 
     function loadAdminDashboardExtras_(month) {

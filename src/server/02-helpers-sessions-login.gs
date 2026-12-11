@@ -1098,6 +1098,8 @@ function writeLog_(userType, userName, action, details, ipAddress, deviceInfo) {
     var nowStr = Utilities.formatDate(now, 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss');
     var monthYearStr = Utilities.formatDate(now, 'Asia/Bangkok', 'MMMM yyyy').toUpperCase();
     logSheet.appendRow([nowStr, userType || 'SYSTEM', userName || '-', action || '-', details || '-', ipAddress || '-', deviceInfo || '-', monthYearStr]);
+    // 📜 การกระทำที่เปลี่ยนข้อมูล: เก็บสำเนาไว้ใน Audit_Log (เก็บนานกว่า Logs)
+    if (typeof aceAuditFromLog_ === 'function') aceAuditFromLog_(nowStr, userType, userName, action, details, ipAddress, deviceInfo);
   } catch (err) {
     aceLog_('Error writing log: ' + err.toString());
   }
