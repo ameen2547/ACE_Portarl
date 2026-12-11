@@ -80,9 +80,11 @@ function verifyAndGetPersonalData(vjStageName, inputPassword, selectedMonth, ipA
       writeLog_('VJ', vjStageName, 'LOGIN_FAILED', matchingIdentityCount > 1 ? 'พบบัญชี Stage Name และ Employee ID ซ้ำ ต้องตรวจสอบข้อมูล' : 'ไม่พบบัญชีที่ตรงกับ Stage Name และ Employee ID', ipAddress, deviceInfo);
       return { success: false, message: isNewLogin ? aceLoginFailureMessage_('ชื่อบัญชีหรือรหัสผ่านไม่ถูกต้อง', 'VJ', targetName) : 'ชื่อบัญชีหรือรหัสผ่านไม่ถูกต้อง' };
     }
-    if (isResignedStatus_(userProfile.employmentStatus)) {
-      writeLog_('VJ', vjStageName, 'LOGIN_DENIED_RESIGNED', 'ปฏิเสธการเข้าใช้งานบัญชีที่สิ้นสุดการทำงาน', ipAddress, deviceInfo);
-      return { success: false, message: 'บัญชีนี้ไม่สามารถเข้าใช้งานระบบได้ กรุณาติดต่อผู้ดูแลระบบ' };
+    if (!isActiveVjStatus_(userProfile.employmentStatus)) {
+      // Runs for new logins and for every return with a saved session, so a VJ
+      // whose status is changed away from Active is signed out on the next load.
+      writeLog_('VJ', vjStageName, 'LOGIN_DENIED_NOT_ACTIVE', 'ปฏิเสธการเข้าใช้งาน: สถานะไม่ใช่ Active (' + (userProfile.employmentStatus || 'ว่าง') + ')', ipAddress, deviceInfo);
+      return { success: false, code: 'NOT_ACTIVE', message: 'บัญชีนี้ไม่ได้อยู่ในสถานะ Active กรุณาติดต่อแอดมิน' };
     }
     if (isNewLogin) {
       clearLoginFailures_('VJ', targetName);

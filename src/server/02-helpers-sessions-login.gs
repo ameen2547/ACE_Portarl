@@ -25,6 +25,11 @@ function isResignedStatus_(value) {
   return /^(resign(?:ed)?|terminated|offboarded|left company|employment ended)(?:\s|$)/.test(status);
 }
 
+/** VJ login rule: only an employment status of exactly "Active" (trimmed, any case) may sign in. */
+function isActiveVjStatus_(value) {
+  return cleanStr_(value).replace(/\s+/g, ' ').trim().toLowerCase() === 'active';
+}
+
 function getEmploymentState_(value) {
   var status = normalizeMappingVjOwner_(value);
   if (!status) return 'unknown';

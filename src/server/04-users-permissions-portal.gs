@@ -46,7 +46,7 @@ function getVJListForLogin_(spreadsheet) {
       var team = cleanStr_(vjValues[i][teamIdx]);
       var role = cleanStr_(vjValues[i][roleIdx]);
       var employeeId = cleanStr_(vjValues[i][employeeIdIdx]);
-      if (isResignedStatus_(vjValues[i][statusIdx])) continue;
+      if (!isActiveVjStatus_(vjValues[i][statusIdx])) continue; // only Active VJs can sign in
       var key = stageName.toLowerCase() + '|' + employeeId.toLowerCase();
       if (stageName && !seen[key]) {
         seen[key] = true;

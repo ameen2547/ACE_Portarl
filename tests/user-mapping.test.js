@@ -390,8 +390,8 @@ test('legacy login still compares the stored password directly and does not forc
 
 test('login accepts the unchanged stored password and rejects a different password', () => {
   const accounts = [
-    ['Full Name', 'Stage Name', 'Team', 'Role', 'Shift', 'TikTok ID', 'Password', 'Employee ID'],
-    ['Kim Full', 'Kim', 'Team A', 'MC', '09:00-18:00', '@kim', '0042', 'E001']
+    ['Full Name', 'Stage Name', 'Team', 'Role', 'Shift', 'TikTok ID', 'Password', 'Employee ID', 'Employment Status'],
+    ['Kim Full', 'Kim', 'Team A', 'MC', '09:00-18:00', '@kim', '0042', 'E001', 'Active']
   ];
   const logs = [];
   const context = appsScriptGlobals({

@@ -149,7 +149,7 @@ function seedPortal(sim, opts) {
   const kpi = [['Stage Name', 'Target', 'Month']];
   for (let i = 1; i <= vjCount; i++) {
     const team = teams[i % teams.length];
-    roster.push(['Full ' + i, 'VJ' + i, team, 'VJ', '', '10:00-18:00', '080000000' + i, '@vj' + i, '', String(1000 + i), '', '', 'ทำงานอยู่', 'E' + String(i).padStart(4, '0')]);
+    roster.push(['Full ' + i, 'VJ' + i, team, 'VJ', '', '10:00-18:00', '080000000' + i, '@vj' + i, '', String(1000 + i), '', '', 'Active', 'E' + String(i).padStart(4, '0')]);
     month.push([team, '10:00-18:00', '20', '1', 'VJ' + i, String(i * 1000)].concat(Array.from({ length: 31 }, (_, d) => String((i + d) * 10))));
     kpi.push(['VJ' + i, 50000, 'DECEMBER 2026']);
   }
