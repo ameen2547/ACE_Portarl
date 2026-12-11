@@ -201,3 +201,44 @@ test('notification bell, PIN form and health panel are in the page', () => {
     assert.ok(frontendSource.includes(marker), marker);
   });
 });
+
+// ---------- Round 3: first load ----------
+test('reference sheets are read once per request whatever columns each caller asks for', () => {
+  const { sim, c } = portal();
+  sim.cache.clear(); nextRequest(sim);
+  const sheet = sim.sheets['vj mc all'];
+  const a = c.getCachedSheetValues_(sheet, 'vj_roster', 14, 120);
+  const b = c.getCachedSheetValues_(sheet, 'vj_roster', 13, 120);
+  const full = c.getCachedSheetValues_(sheet, 'vj_roster_full', 0, 120);
+  assert.equal(sim.counts.sheetRead, 1);
+  assert.equal(sim.counts.sheetMeta, 0, 'size comes with the data range read');
+  assert.equal(a[1].length, 14);
+  assert.equal(b[1].length, 13);
+  assert.equal(full[1].length, 14);
+  assert.equal(b[1][9], '', 'PIN column is never served from the cache');
+  b[1][0] = 'changed by caller';
+  assert.notEqual(c.getCachedSheetValues_(sheet, 'vj_roster', 14, 120)[1][0], 'changed by caller', 'callers get their own copy');
+});
+
+test('an empty reference sheet gives no rows', () => {
+  const { sim, c } = portal();
+  const empty = sim.addSheet('Shift_Calendar', []);
+  nextRequest(sim);
+  assert.deepEqual(Array.from(c.getCachedSheetValues_(empty, 'shift_calendar', 4, 300)), []);
+});
+
+test('login page warm-up fills the cache so the first login skips most sheet reads', () => {
+  const { sim, c } = portal();
+  sim.cache.forEach((v, k) => { if (k.indexOf('ACE_SESSION_') !== 0) sim.cache.delete(k); });
+  nextRequest(sim);
+  assert.equal(c.warmPortalCache('DECEMBER 2026'), undefined, 'returns nothing to the browser');
+  nextRequest(sim);
+  c.warmPortalCache('DECEMBER 2026');
+  assert.equal(sim.counts.sheetRead, 0, 'second warm-up within a minute does nothing');
+  nextRequest(sim);
+  const login = c.verifyAndGetPersonalData('VJ5', '1005', 'DECEMBER 2026', IP, 'test', '', 'desktop', 'E0005');
+  assert.equal(login.success, true, login.message);
+  assert.ok(sim.counts.sheetRead <= 3, 'reads after warm-up: ' + sim.counts.sheetRead);
+  nextRequest(sim);
+  c.warmPortalCache('=IMPORTRANGE("x")');
+});

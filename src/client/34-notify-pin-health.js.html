@@ -273,7 +273,23 @@
       }, 'sysHealthStatus', 'กำลังติดตั้ง…');
     }
 
+    // ---------------- ⚡ อุ่นแคชระหว่างที่ผู้ใช้พิมพ์รหัสผ่าน ----------------
+    var aceWarmAt_ = 0;
+    function aceWarmServerCache_() {
+      if (!hasAppsScriptBridge() || Date.now() - aceWarmAt_ < 60000) return;
+      aceWarmAt_ = Date.now();
+      var month = (document.getElementById('monthSelect') || {}).value || '';
+      try { google.script.run.withSuccessHandler(function() {}).withFailureHandler(function() {}).warmPortalCache(month); } catch (ignore) {}
+    }
+
     (function wireAceNotifyFeatures() {
+      // กลับมาที่หน้าเข้าสู่ระบบหลังเปิดทิ้งไว้: อุ่นแคชอีกครั้งเมื่อเริ่มกรอกรหัส
+      document.addEventListener('focusin', function(event) {
+        var el = event.target;
+        if (!el || el.type !== 'password') return;
+        var login = document.getElementById('loginSection');
+        if (login && !login.classList.contains('hidden')) aceWarmServerCache_();
+      });
       if (typeof ACE_CALL_CACHE_RULES_ !== 'undefined') ACE_CALL_CACHE_RULES_.getMyNotifications = 60000;
       if (typeof ACE_CALL_CACHE_INVALIDATES_ !== 'undefined') {
         ['submitLeaveRequest', 'cancelLeaveRequest', 'reviewLeaveRequest', 'repairSystemTriggersForAdmin', 'clearSystemErrorsForAdmin'].forEach(function(fn) {

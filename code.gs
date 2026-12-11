@@ -8797,7 +8797,8 @@ function getAccountsNearLockForAdmin(sessionToken, ipAddress) {
 //    - จำนวนแถว/คอลัมน์ยังอยู่ในคีย์ จึงเพิ่มแถวใหม่แล้วเห็นทันทีเหมือนเดิม
 // 3) คอลัมน์รหัสผ่าน/PIN ไม่ถูกเก็บในแคชเลย (ทุกกลุ่ม)
 // =====================================================================
-var ACE_READ_CACHE_VERSION_ = 'ACE_READ_V4';
+var ACE_READ_CACHE_VERSION_ = 'ACE_READ_V5';
+var ACE_CACHE_CHUNK_ROWS_ = 60;
 var ACE_GLOBAL_GEN_KEY_ = 'ACE_SGEN_ALL_V1';
 var ACE_GEN_TTL_SECONDS_ = 6 * 60 * 60;
 var ACE_READ_MAX_TTL_SECONDS_ = 300;
@@ -9093,29 +9094,61 @@ function getCachedSheetValues_(sheet, cacheGroup, maxColumns, ttlSeconds, displa
   var parent = sheet.getParent ? sheet.getParent() : SpreadsheetApp.getActiveSpreadsheet();
   var spreadsheetId = aceSpreadsheetIdOf_(parent);
   var sheetName = sheet.getName ? String(sheet.getName()) : String(cacheGroup);
-  // ชีตอ้างอิง (รายชื่อ, KPI, สิทธิ์ ฯลฯ): ใช้ขนาดชีตที่จำไว้คู่กับรุ่นของชีต ไม่ต้องถาม getLastRow/getLastColumn
-  // (แก้เซลล์/แทรกแถว/ระบบเขียน = รุ่นใหม่ จึงถามขนาดใหม่เอง)
-  // ชีตที่มีการเพิ่มแถวบ่อย (Log, เวลาเข้างาน, User Mapping) ยังถามขนาดสดทุกครั้ง
-  var dimsKey = spreadsheetId + '\u0001' + sheetName;
-  var rememberDims = !/^(logs|attendance|user_mapping)/i.test(String(cacheGroup));
+  var ttl = Math.min(Math.max(Number(ttlSeconds) || 20, 5), ACE_READ_MAX_TTL_SECONDS_);
   var gen = aceSheetGen_(spreadsheetId, sheetName);
-  var dims = rememberDims ? (ACE_SHEET_GEN_MEMO_['dims\u0001' + dimsKey] || ACE_SHEET_GEN_MEMO_['sdims\u0001' + dimsKey]) : null;
-  if (!dims) {
-    dims = { rows: sheet.getLastRow(), columns: sheet.getLastColumn() };
-    if (rememberDims) {
-      ACE_SHEET_GEN_MEMO_['dims\u0001' + dimsKey] = dims;
-      try { CacheService.getScriptCache().put(aceSheetDimsKey_(spreadsheetId, sheetName), [gen, dims.rows, dims.columns].join('|'), ACE_READ_MAX_TTL_SECONDS_); } catch (ignore) {}
-    }
+  // ชีตที่มีการเพิ่มแถวบ่อย (Log, เวลาเข้างาน, User Mapping) ยังถามขนาดสดทุกครั้ง
+  if (/^(logs|attendance|user_mapping)/i.test(String(cacheGroup))) {
+    var liveRows = sheet.getLastRow(), liveColumns = sheet.getLastColumn();
+    var width = Math.min(liveColumns, Number(maxColumns) || liveColumns);
+    if (!liveRows || !width) return [];
+    var liveKey = aceCacheSafeKey_([ACE_READ_CACHE_VERSION_, spreadsheetId, sheetName, cacheGroup, displayValues ? 'd' : 'r', liveRows, width, gen].join('_'));
+    var hit = aceReadCachedRows_(liveKey, liveRows);
+    if (hit) return hit;
+    var range = sheet.getRange(1, 1, liveRows, width);
+    var values = displayValues ? range.getDisplayValues() : range.getValues();
+    aceStoreCachedRows_(liveKey, values, ttl);
+    return values;
   }
-  var lastRow = dims.rows;
+  // ชีตอ้างอิง (รายชื่อ, KPI, สิทธิ์, เดือน ฯลฯ): เก็บ "ทั้งชีต" ไว้ชุดเดียวต่อรุ่นของชีต
+  // ทุกฟังก์ชันที่อ่านชีตเดียวกัน (ไม่ว่าจะขอกี่คอลัมน์) ใช้ชุดเดียวกัน
+  // - รู้ขนาดชีตแล้ว (จำไว้คู่กับรุ่น): ไม่ต้องถาม getLastRow/getLastColumn
+  // - ยังไม่รู้: อ่าน getDataRange() ครั้งเดียว ได้ทั้งข้อมูลและขนาด
+  // (แก้เซลล์/แทรกแถว/ระบบเขียน = รุ่นใหม่ จึงอ่านใหม่เอง)
+  var dimsKey = spreadsheetId + '\u0001' + sheetName;
+  var dims = ACE_SHEET_GEN_MEMO_['dims\u0001' + dimsKey] || ACE_SHEET_GEN_MEMO_['sdims\u0001' + dimsKey];
+  var mode = displayValues ? 'd' : 'r';
+  var full = null;
+  if (dims) {
+    if (!dims.rows || !dims.columns) return [];
+    full = aceReadCachedRows_(aceFullSheetKey_(spreadsheetId, sheetName, mode, dims, gen), dims.rows);
+  }
+  if (!full) {
+    var dataRange = typeof sheet.getDataRange === 'function' ? sheet.getDataRange() : null;
+    if (!dataRange) { var r0 = sheet.getLastRow(), c0 = sheet.getLastColumn(); dataRange = r0 && c0 ? sheet.getRange(1, 1, r0, c0) : null; }
+    full = !dataRange ? [] : (displayValues ? dataRange.getDisplayValues() : dataRange.getValues());
+    if (full.length === 1 && full[0].length === 1 && (full[0][0] === '' || full[0][0] === null)) full = [];
+    dims = { rows: full.length, columns: full.length ? full[0].length : 0 };
+    ACE_SHEET_GEN_MEMO_['dims\u0001' + dimsKey] = dims;
+    // ขนาดชีต + ข้อมูล เก็บใน putAll ครั้งเดียว
+    var dimsEntry = {};
+    dimsEntry[aceSheetDimsKey_(spreadsheetId, sheetName)] = [gen, dims.rows, dims.columns].join('|');
+    if (full.length) aceStoreCachedRows_(aceFullSheetKey_(spreadsheetId, sheetName, mode, dims, gen), full, ttl, dimsEntry);
+    else { try { CacheService.getScriptCache().putAll(dimsEntry, ACE_READ_MAX_TTL_SECONDS_); } catch (ignore) {} }
+  }
+  if (!full.length) return [];
   var lastColumn = Math.min(dims.columns, Number(maxColumns) || dims.columns);
-  if (!lastRow || !lastColumn) return [];
-  var key = aceCacheSafeKey_([ACE_READ_CACHE_VERSION_, spreadsheetId, sheetName, cacheGroup, displayValues ? 'd' : 'r', lastRow, lastColumn, gen].join('_'));
+  return full.map(function(row) { return row.slice(0, lastColumn); });
+}
+
+function aceFullSheetKey_(spreadsheetId, sheetName, mode, dims, gen) {
+  return aceCacheSafeKey_([ACE_READ_CACHE_VERSION_, spreadsheetId, sheetName, 'full', mode, dims.rows, dims.columns, gen].join('_'));
+}
+
+/** อ่านแถวจากหน่วยความจำของคำขอ หรือ CacheService (รวมชิ้นของชีตใหญ่) คืน null ถ้าไม่มี */
+function aceReadCachedRows_(key, rowCount) {
   if (Object.prototype.hasOwnProperty.call(ACE_EXEC_MEMO_, key)) return aceParseRows_(ACE_EXEC_MEMO_[key]);
   var cache = CacheService.getScriptCache();
-  var chunkRows = 60;
-  var chunkCount = Math.ceil(lastRow / chunkRows);
-  var ttl = Math.min(Math.max(Number(ttlSeconds) || 20, 5), ACE_READ_MAX_TTL_SECONDS_);
+  var chunkCount = Math.ceil(rowCount / ACE_CACHE_CHUNK_ROWS_);
   try {
     var cached = cache.get(key);
     if (cached) { ACE_EXEC_MEMO_[key] = cached; return aceParseRows_(cached); }
@@ -9132,25 +9165,34 @@ function getCachedSheetValues_(sheet, cacheGroup, maxColumns, ttlSeconds, displa
       }
     }
   } catch (ignore) {}
-  var range = sheet.getRange(1, 1, lastRow, lastColumn);
-  var values = displayValues ? range.getDisplayValues() : range.getValues();
+  return null;
+}
+
+/** เก็บแถว (ตัดคอลัมน์รหัสผ่านออกแล้ว) ในหน่วยความจำของคำขอ และ CacheService */
+function aceStoreCachedRows_(key, values, ttl, extraEntries) {
+  var cache = CacheService.getScriptCache();
+  var extras = extraEntries && Object.keys(extraEntries).length ? extraEntries : null;
   try {
     var serialized = aceSerializeRows_(aceStripSecretColumns_(values));
     ACE_EXEC_MEMO_[key] = serialized;
     if (Utilities.newBlob(serialized, 'application/json').getBytes().length < 90000) {
-      cache.put(key, serialized, ttl);
-    } else {
-      var stripped = aceParseRows_(serialized), chunkEntries = {}, complete = true;
-      for (var rowStart = 0, cacheChunkIndex = 0; rowStart < stripped.length; rowStart += chunkRows, cacheChunkIndex++) {
-        var chunkText = aceSerializeRows_(stripped.slice(rowStart, rowStart + chunkRows));
-        if (Utilities.newBlob(chunkText, 'application/json').getBytes().length < 90000) chunkEntries[key + '_c' + cacheChunkIndex] = chunkText;
-        else complete = false;
-      }
-      // ถ้ามีชิ้นใหญ่เกินเก็บไม่ได้ ไม่ต้องเก็บชิ้นอื่นให้เปลืองแคช
-      if (complete && Object.keys(chunkEntries).length) cache.putAll(chunkEntries, ttl);
+      if (extras) { var both = {}; Object.keys(extras).forEach(function(k) { both[k] = extras[k]; }); both[key] = serialized; cache.putAll(both, ttl); extras = null; }
+      else cache.put(key, serialized, ttl);
+      return;
     }
-  } catch (ignore) {}
-  return values;
+    var stripped = aceParseRows_(serialized), chunkEntries = extras ? Object.assign({}, extras) : {}, complete = true;
+    var extraCount = Object.keys(chunkEntries).length;
+    for (var rowStart = 0, chunkIndex = 0; rowStart < stripped.length; rowStart += ACE_CACHE_CHUNK_ROWS_, chunkIndex++) {
+      var chunkText = aceSerializeRows_(stripped.slice(rowStart, rowStart + ACE_CACHE_CHUNK_ROWS_));
+      if (Utilities.newBlob(chunkText, 'application/json').getBytes().length < 90000) chunkEntries[key + '_c' + chunkIndex] = chunkText;
+      else complete = false;
+    }
+    // ถ้ามีชิ้นใหญ่เกินเก็บไม่ได้ ไม่ต้องเก็บชิ้นอื่นให้เปลืองแคช (แต่ยังเก็บขนาดชีต)
+    if (complete && Object.keys(chunkEntries).length) { cache.putAll(chunkEntries, ttl); extras = null; }
+    else if (extraCount) { cache.putAll(extras, ttl); extras = null; }
+  } catch (ignore) {
+    if (extras) { try { cache.putAll(extras, ttl); } catch (ignore2) {} }
+  }
 }
 
 /** เดิมล้างแคชได้เฉพาะคีย์เดียว (เช่น 14 คอลัมน์แบบ raw) ตอนนี้ล้างทุกแบบของชีตนั้น */
@@ -9198,6 +9240,39 @@ function aceAcquireJob_(name, ttlSeconds, waitMs) {
     lock.releaseLock();
   }
   return { releaseLock: function() { try { if (cache.get(key) === owner) cache.remove(key); } catch (ignore) {} } };
+}
+
+/**
+ * อุ่นแคชตอนเปิดหน้าเข้าสู่ระบบ (เรียกเบื้องหลังจากหน้าเว็บ ไม่คืนข้อมูลใด ๆ)
+ * ระหว่างที่ผู้ใช้กำลังพิมพ์รหัสผ่าน ระบบอ่านชีตหลักเก็บเข้าแคชไว้ก่อน
+ * พอกดเข้าสู่ระบบจึงไม่ต้องรออ่านชีตครั้งแรก
+ * ทำได้สูงสุด 1 ครั้งต่อนาทีทั้งระบบ (กันการเรียกถี่)
+ */
+var ACE_WARM_SHEETS_ = [['Access_Control', false, 300], ['vj mc all', false, 120], ['KPI_Targets', false, 120], ['User_Login_Tracking', false, 300],
+  ['Announcements', false, 300], ['Announcement_Reads', false, 300], ['Admins', true, 300], ['Admin_Permissions', true, 120], ['Team_Status', true, 120],
+  ['Leave_Requests', false, 300], ['Shift_Calendar', false, 300], ['VJ_Profiles', false, 300], ['Shift_Settings', false, 300]];
+
+function warmPortalCache(selectedMonth) {
+  try {
+    var cache = CacheService.getScriptCache();
+    var lock = LockService.getScriptLock();
+    if (!lock.tryLock(100)) return;
+    try {
+      if (cache.get('ACE_WARM_FLAG_V1')) return;
+      cache.put('ACE_WARM_FLAG_V1', '1', 60);
+    } finally { lock.releaseLock(); }
+    var ss = SpreadsheetApp.getActiveSpreadsheet();
+    var list = ACE_WARM_SHEETS_.slice();
+    var month = cleanStr_(selectedMonth).slice(0, 60);
+    if (month && isMonthlyDataSheetName_(month)) list.push([month, false, 90]);
+    list.forEach(function(entry) {
+      var sheet = aceSheetByName_(ss, entry[0]);
+      if (sheet) getCachedSheetValues_(sheet, 'warm', 0, entry[2], entry[1]);
+    });
+    getSystemVersionInfo();
+  } catch (err) {
+    aceRecordError_('SERVER', 'warmPortalCache', err, '');
+  }
 }
 // =====================================================================
 // 🔔 ศูนย์แจ้งเตือน · 🔐 เปลี่ยนรหัสผ่านด้วยตัวเอง · 🩺 ตรวจสุขภาพระบบ

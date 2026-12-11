@@ -901,6 +901,7 @@
           loadAdminLoginDropdown(bootstrap && bootstrap.admins);
           var hasAccounts = !!((bootstrap && bootstrap.vj && bootstrap.vj.success && bootstrap.vj.vjList && bootstrap.vj.vjList.length) || (bootstrap && bootstrap.admins && bootstrap.admins.success && bootstrap.admins.adminList && bootstrap.admins.adminList.length));
           setLoginBootstrapStatus_(hasAccounts ? '' : 'โหลดข้อมูลแล้ว แต่ไม่พบรายชื่อบัญชี กรุณาตรวจชีตต้นทางหรือกดลองอีกครั้ง', hasAccounts ? '' : 'error');
+          if (typeof aceWarmServerCache_ === 'function') aceWarmServerCache_();
         })
         .withFailureHandler(function(error) {
           hideLoading();

@@ -49,8 +49,33 @@ function run() {
   return results;
 }
 
+// เข้าสู่ระบบด้วยรหัสผ่าน: แคชว่าง vs หลังหน้าเข้าสู่ระบบอุ่นแคชไว้ (warmPortalCache)
+function runLogins() {
+  const out = [];
+  [['vj: เข้าสู่ระบบ', c => c.verifyAndGetPersonalData('VJ5', '1005', 'DECEMBER 2026', '1.1.1.1', 'bench', '', 'desktop', 'E0005')],
+   ['admin: เข้าสู่ระบบ', c => c.getAdminDashboardData('Boss', '9999', 'DECEMBER 2026', '1.1.1.1', 'bench', '', 'desktop', true)]].forEach(([name, fn]) => {
+    const row = { name };
+    [false, true].forEach(warm => {
+      const sim = createSim({ source });
+      seedPortal(sim);
+      fn(sim.context);
+      Array.from(sim.cache.keys()).forEach(k => { if (k.indexOf('ACE_SESSION_') !== 0) sim.cache.delete(k); });
+      sim.newExecution(); sim.reset();
+      if (warm && typeof sim.context.warmPortalCache === 'function') { sim.context.warmPortalCache('DECEMBER 2026'); sim.newExecution(); sim.reset(); }
+      if (!fn(sim.context).success) throw new Error(name + ' failed');
+      row[warm ? 'warm' : 'cold'] = sim.snapshot();
+    });
+    out.push(row);
+  });
+  return out;
+}
+
 const results = run();
-if (process.argv.includes('--json')) { console.log(JSON.stringify(results, null, 2)); process.exit(0); }
+const logins = runLogins();
+if (process.argv.includes('--json')) { console.log(JSON.stringify({ results, logins }, null, 2)); process.exit(0); }
 const pad = (s, n) => String(s).padEnd(n);
 console.log(pad('การเรียก', 42) + pad('อ่านชีต(เย็น)', 14) + pad('ms(เย็น)', 10) + pad('อ่านชีต(อุ่น)', 14) + 'ms(อุ่น)');
 results.forEach(r => console.log(pad(r.name, 42) + pad(r.cold.sheetRead + '+' + r.cold.sheetMeta, 14) + pad(r.cold.estimatedMs, 10) + pad(r.warm.sheetRead + '+' + r.warm.sheetMeta, 14) + r.warm.estimatedMs));
+console.log('');
+console.log(pad('เข้าสู่ระบบ', 42) + pad('แคชว่าง ms', 14) + 'หลังอุ่นแคช ms');
+logins.forEach(r => console.log(pad(r.name, 42) + pad(r.cold.estimatedMs, 14) + r.warm.estimatedMs));
