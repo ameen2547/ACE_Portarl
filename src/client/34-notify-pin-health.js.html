@@ -84,6 +84,7 @@
       aceCall_('getMyNotifications', [token, clientIpAddress], function(res, failed) {
         if (failed) return;
         aceNotify_.items = (res && res.items) || [];
+        if (typeof aceScheduleEventReminders_ === 'function') aceScheduleEventReminders_(aceNotify_.items.filter(function(item) { return item.event; }).map(function(item) { return item.event; }));
         renderAceNotifications();
         aceSetText_('aceNotifyStatus', 'อัปเดตเมื่อ ' + new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) + ' น.');
       }, aceNotify_.open ? 'aceNotifyStatus' : null, 'กำลังโหลด…');

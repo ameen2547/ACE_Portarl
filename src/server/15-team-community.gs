@@ -420,6 +420,10 @@ function getShiftCalendar(monthKey, sessionToken, ipAddress) {
     calendar.success = true;
     calendar.viewerType = auth.type;
     calendar.overrideSheet = ACE_SHIFT_SHEET_NAME_;
+    calendar.events = aceCalendarEventsForMonth_(monthKey, auth);
+    calendar.canManageEvents = auth.type === 'ADMIN';
+    calendar.eventTeams = auth.type === 'ADMIN' ? Object.keys(roster.reduce(function(m, p) { m[p.team] = 1; return m; }, {})).sort() : [];
+    calendar.eventTeamRequired = !!(auth.type === 'ADMIN' && auth.policy && auth.policy.custom && auth.policy.allowedTeams && auth.policy.allowedTeams.length);
     return calendar;
   } catch (err) {
     aceCaptureServerError_(err); return { success: false, message: 'โหลดปฏิทินกะไม่สำเร็จ: ' + cleanStr_(err && err.message) };

@@ -24,7 +24,9 @@
       saveMyProfile: ['getMyProfile'],
       submitLeaveRequest: ['getMyLeaveRequests', 'getShiftCalendar', 'getLeaveRequestsForAdmin'],
       cancelLeaveRequest: ['getMyLeaveRequests', 'getShiftCalendar', 'getLeaveRequestsForAdmin'],
-      reviewLeaveRequest: ['getLeaveRequestsForAdmin', 'getShiftCalendar', 'getMyLeaveRequests']
+      reviewLeaveRequest: ['getLeaveRequestsForAdmin', 'getShiftCalendar', 'getMyLeaveRequests'],
+      saveCalendarEvent: ['getShiftCalendar', 'getMyNotifications'],
+      deleteCalendarEvent: ['getShiftCalendar', 'getMyNotifications']
     };
     var ACE_CALL_CACHE_KEEP_MS_ = 10 * 60 * 1000;
 

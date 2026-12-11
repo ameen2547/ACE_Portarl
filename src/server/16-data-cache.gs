@@ -26,7 +26,7 @@ var ACE_MISSING_SHEETS_TTL_SECONDS_ = 600;
 var ACE_DIMS_KEY_PREFIX_ = 'ACE_SDIM_V1_';
 // ชีตที่ถูกอ่านเกือบทุกคำขอ: ดึง "รุ่น" + ขนาดของทุกชีตนี้ด้วย getAll ครั้งเดียว
 var ACE_HOT_SHEETS_ = ['Access_Control', 'User_Login_Tracking', 'vj mc all', 'KPI_Targets', 'Announcements', 'Announcement_Reads',
-  'System_Updates', 'Attendance_Logs', 'Leave_Requests', 'Shift_Calendar', 'VJ_Profiles', 'Admins', 'Admin_Permissions', 'Team_Status', 'Team Data'];
+  'System_Updates', 'Attendance_Logs', 'Leave_Requests', 'Shift_Calendar', 'Calendar_Events', 'VJ_Profiles', 'Admins', 'Admin_Permissions', 'Team_Status', 'Team Data'];
 // ค่าตั้งค่าที่อ่านบ่อยแต่แทบไม่เปลี่ยน: อ่าน PropertiesService ครั้งเดียวต่อคำขอ
 var ACE_MEMO_PROPERTY_KEYS_ = ['ACE_SESSION_POLICY_V1', 'ACE_INACTIVE_BLOCK_POLICY_V1', 'ACE_LOGIN_TRACKING_SETTINGS_V2'];
 
@@ -464,7 +464,7 @@ function aceAcquireJob_(name, ttlSeconds, waitMs) {
  */
 var ACE_WARM_SHEETS_ = [['Access_Control', false, 300], ['vj mc all', false, 120], ['KPI_Targets', false, 120], ['User_Login_Tracking', false, 300],
   ['Announcements', false, 300], ['Announcement_Reads', false, 300], ['Admins', true, 300], ['Admin_Permissions', true, 120], ['Team_Status', true, 120],
-  ['Leave_Requests', false, 300], ['Shift_Calendar', false, 300], ['VJ_Profiles', false, 300], ['Shift_Settings', false, 300]];
+  ['Leave_Requests', false, 300], ['Shift_Calendar', false, 300], ['Calendar_Events', false, 300], ['VJ_Profiles', false, 300], ['Shift_Settings', false, 300]];
 
 function warmPortalCache(selectedMonth) {
   try {

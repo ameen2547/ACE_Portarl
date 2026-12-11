@@ -246,3 +246,57 @@ test('ranking list is split into pages of 20 with first, last and nearby page nu
   assert.deepEqual(Array.from(box.f(5, 10)), [0, -1, 4, 5, 6, -1, 9]);
   assert.match(frontendSource, /ACE_RANK_PAGE_SIZE_ = 20/);
 });
+
+// ---------- Calendar holidays and reminders ----------
+test('admins add holidays and timed reminders; VJs see their team and all-team items in the calendar and bell', () => {
+  const { sim, c, adminToken, vjToken } = portal();
+  const d1 = dayKey(1), month = d1.slice(0, 7);
+  nextRequest(sim);
+  assert.equal(c.saveCalendarEvent({ type: 'HOLIDAY', title: 'x', date: d1 }, '', vjToken, IP, 'test').success, false, 'VJs cannot add');
+  assert.match(c.saveCalendarEvent({ type: 'EVENT', title: '', date: d1 }, adminToken, IP, 'test').message, /ชื่อรายการ/);
+  assert.match(c.saveCalendarEvent({ type: 'HOLIDAY', title: 'x', date: d1, endDate: dayKey(-1) }, adminToken, IP, 'test').message, /วันสิ้นสุด/);
+  const h = c.saveCalendarEvent({ type: 'HOLIDAY', title: 'วันหยุดบริษัท', date: d1, time: '09:00' }, adminToken, IP, 'test');
+  assert.equal(h.success, true, h.message);
+  assert.equal(c.saveCalendarEvent({ type: 'EVENT', title: 'ประชุมทีม', date: d1, time: '14:30', team: 'Foxtrot', detail: 'ห้อง 2' }, adminToken, IP, 'test').success, true);
+  assert.equal(c.saveCalendarEvent({ type: 'EVENT', title: 'ของทีมอื่น', date: d1, time: '10:00', team: 'Alpha' }, adminToken, IP, 'test').success, true);
+  nextRequest(sim);
+  const cal = c.getShiftCalendar(month, vjToken, IP);
+  assert.equal(cal.success, true, cal.message);
+  assert.deepEqual(Array.from(cal.events.map(e => e.title)), ['วันหยุดบริษัท', 'ประชุมทีม']);
+  assert.equal(cal.events[0].time, '', 'holidays are all-day');
+  assert.equal(cal.events[1].time, '14:30');
+  assert.equal(cal.canManageEvents, false);
+  const adminCal = c.getShiftCalendar(month, adminToken, IP);
+  assert.equal(adminCal.events.length, 3);
+  assert.equal(adminCal.canManageEvents, true);
+  const bell = c.getMyNotifications(vjToken, IP);
+  const eventItems = bell.items.filter(i => i.id.indexOf('event:') === 0);
+  assert.equal(eventItems.length, 2);
+  assert.ok(eventItems.some(i => /ประชุมทีม/.test(i.title) && /14:30/.test(i.body) && i.event.time === '14:30'));
+  // edit then delete
+  const edited = c.saveCalendarEvent({ id: h.id, type: 'HOLIDAY', title: 'หยุดยาว', date: d1, endDate: dayKey(3) }, adminToken, IP, 'test');
+  assert.equal(edited.success, true, edited.message);
+  nextRequest(sim);
+  const after = c.getShiftCalendar(month, vjToken, IP).events.filter(e => e.id === h.id)[0];
+  assert.equal(after.title, 'หยุดยาว');
+  assert.equal(after.endDate, dayKey(3));
+  assert.equal(c.deleteCalendarEvent(h.id, adminToken, IP, 'test').success, true);
+  nextRequest(sim);
+  assert.equal(c.getShiftCalendar(month, adminToken, IP).events.filter(e => e.id === h.id).length, 0);
+  assert.equal(c.deleteCalendarEvent(h.id, adminToken, IP, 'test').success, false);
+});
+
+test('calendar page shows holidays in day cells, admin form, and reminder timing', () => {
+  const box = { };
+  vm.runInNewContext(frontendSource.match(/function aceEventsOnDay\([\s\S]*?\n    }\n/)[0] + frontendSource.match(/function aceEventReminderMs_\([\s\S]*?\n    }\n/)[0] + ';this.on=aceEventsOnDay;this.ms=aceEventReminderMs_;', box);
+  const events = [{ date: '2026-12-24', endDate: '2026-12-26', team: '' }, { date: '2026-12-25', endDate: '2026-12-25', team: 'Alpha' }];
+  assert.equal(box.on(events, '2026-12-25', '').length, 2);
+  assert.equal(box.on(events, '2026-12-25', 'Bravo').length, 1);
+  assert.equal(box.on(events, '2026-12-27', '').length, 0);
+  const now = Date.UTC(2026, 11, 25, 2, 0); // 09:00 Bangkok
+  assert.equal(box.ms({ date: '2026-12-25', time: '09:30' }, now), 30 * 60000);
+  assert.equal(box.ms({ date: '2026-12-25', time: '08:00' }, now), -1, 'past reminders do not fire');
+  assert.equal(box.ms({ date: '2026-12-25', time: '' }, now), -1);
+  assert.match(frontendSource, /เพิ่มวันหยุด \/ การแจ้งเตือน/);
+  assert.match(frontendSource, /aceScheduleEventReminders_\(aceNotify_\.items/);
+});

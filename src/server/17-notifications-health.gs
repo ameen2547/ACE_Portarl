@@ -130,6 +130,7 @@ function getMyNotifications(sessionToken, ipAddress) {
     } else {
       items = aceAdminNotifications_(sessionToken, ipAddress, auth, now);
     }
+    try { items = items.concat(aceCalendarEventNotifications_(auth, now)); } catch (eventErr) { aceCaptureServerError_(eventErr); }
     items.sort(function(a, b) { return (b.at || 0) - (a.at || 0); });
     return { success: true, items: items.slice(0, ACE_NOTIFY_MAX_ITEMS_), serverTime: now.getTime(), userType: auth.type };
   });

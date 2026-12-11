@@ -30,6 +30,12 @@
       });
       return out;
     }
+    // วันหยุด/กิจกรรมของวันนั้น (ตามตัวกรองทีม: รายการของทุกทีมแสดงเสมอ)
+    function aceEventsOnDay(events, dateKey, teamFilter) {
+      return (events || []).filter(function(e) {
+        return e.date <= dateKey && (e.endDate || e.date) >= dateKey && (!teamFilter || !e.team || e.team === teamFilter);
+      });
+    }
     function aceMonthKey(date) { var d = date || new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
     function aceIsResetToken(value) { return /^[a-f0-9]{64}$/.test(String(value || '').trim().toLowerCase()); }
     // ACE_TEAM_PURE_END
@@ -218,10 +224,15 @@
           var key = cal.month + '-' + String(day).padStart(2, '0');
           var badge = aceShiftDayBadges(cal, key, team);
           var selected = aceTeam_.shiftDay[scope] === key;
-          var btn = aceEl_('button', 'flex min-h-14 flex-col items-center rounded-xl border p-1 text-[11px] ' + (selected ? 'border-indigo-500 bg-indigo-50' : 'border-slate-100 hover:bg-slate-50') + (key === todayKey ? ' ring-2 ring-amber-300' : ''));
+          var dayEvents = aceEventsOnDay(cal.events, key, team);
+          var holiday = dayEvents.filter(function(e) { return e.type === 'HOLIDAY'; })[0];
+          var btn = aceEl_('button', 'flex min-h-14 min-w-0 flex-col items-center rounded-xl border p-1 text-[11px] ' + (selected ? 'border-indigo-500 bg-indigo-50' : (holiday ? 'border-rose-200 bg-rose-50 hover:bg-rose-100' : 'border-slate-100 hover:bg-slate-50')) + (key === todayKey ? ' ring-2 ring-amber-300' : ''));
           btn.type = 'button';
-          btn.setAttribute('aria-label', 'วันที่ ' + day + (badge.leave ? ' ลา ' + badge.leave : '') + (badge.swap ? ' สลับกะ ' + badge.swap : ''));
-          btn.appendChild(aceEl_('span', 'font-extrabold ' + (badge.mine ? 'text-indigo-700' : 'text-slate-700'), String(day) + (badge.mine ? '•' : '')));
+          btn.setAttribute('aria-label', 'วันที่ ' + day + dayEvents.map(function(e) { return ' ' + e.typeLabel + ' ' + e.title + (e.time ? ' ' + e.time : ''); }).join('') + (badge.leave ? ' ลา ' + badge.leave : '') + (badge.swap ? ' สลับกะ ' + badge.swap : ''));
+          btn.appendChild(aceEl_('span', 'font-extrabold ' + (badge.mine ? 'text-indigo-700' : (holiday ? 'text-rose-700' : 'text-slate-700')), String(day) + (badge.mine ? '•' : '')));
+          if (holiday) btn.appendChild(aceEl_('span', 'mt-0.5 w-full truncate text-center text-[9px] font-bold text-rose-700', '🎌 ' + holiday.title));
+          var others = dayEvents.filter(function(e) { return e.type !== 'HOLIDAY'; });
+          if (others.length) btn.appendChild(aceEl_('span', 'mt-0.5 w-full truncate rounded bg-violet-100 px-1 text-center text-[9px] font-bold text-violet-700', '⏰ ' + (others[0].time || others[0].title) + (others.length > 1 ? ' +' + (others.length - 1) : '')));
           if (badge.leave) btn.appendChild(aceEl_('span', 'mt-0.5 rounded bg-rose-100 px-1 text-[9px] font-bold text-rose-700', 'ลา ' + badge.leave));
           if (badge.swap) btn.appendChild(aceEl_('span', 'mt-0.5 rounded bg-amber-100 px-1 text-[9px] font-bold text-amber-700', 'สลับ ' + badge.swap));
           if (badge.change) btn.appendChild(aceEl_('span', 'mt-0.5 rounded bg-sky-100 px-1 text-[9px] font-bold text-sky-700', 'เปลี่ยน ' + badge.change));
@@ -234,6 +245,12 @@
       var roster = aceShiftDayRoster(cal, dayKey, team);
       var detail = aceEl_('section', 'rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm');
       detail.appendChild(aceEl_('h4', 'text-sm font-extrabold text-slate-800', '🗓️ ' + dayKey + (team ? ' · ทีม ' + team : '')));
+      var selectedEvents = aceEventsOnDay(cal.events, dayKey, team);
+      if (selectedEvents.length) {
+        var evWrap = aceEl_('ul', 'mt-3 space-y-1.5');
+        selectedEvents.forEach(function(e) { evWrap.appendChild(aceEventRow_(scope, e, cal.canManageEvents)); });
+        detail.appendChild(evWrap);
+      }
       roster.shifts.forEach(function(g) {
         var block = aceEl_('div', 'mt-3');
         block.appendChild(aceEl_('p', 'text-xs font-bold text-slate-600', '⏱️ ' + g.shift + ' (' + g.people.length + ' คน)'));
@@ -254,6 +271,127 @@
       }
       if (!roster.shifts.length && !roster.away.length) detail.appendChild(aceEl_('p', 'mt-2 text-xs text-slate-400', 'ไม่มีรายชื่อในตัวกรองนี้'));
       body.appendChild(detail);
+      var monthEvents = (cal.events || []).filter(function(e) { return !team || !e.team || e.team === team; });
+      if (monthEvents.length) {
+        var listBox = aceEl_('section', 'rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm');
+        listBox.appendChild(aceEl_('h4', 'text-sm font-extrabold text-slate-800', '🎌 วันหยุดและการแจ้งเตือนเดือนนี้ (' + monthEvents.length + ')'));
+        var ul = aceEl_('ul', 'mt-3 space-y-1.5');
+        monthEvents.forEach(function(e) { ul.appendChild(aceEventRow_(scope, e, cal.canManageEvents, true)); });
+        listBox.appendChild(ul); body.appendChild(listBox);
+      }
+      if (cal.canManageEvents) body.appendChild(aceEventForm_(scope, cal, dayKey));
+      aceScheduleEventReminders_(cal.events);
+    }
+
+    // ---------------- 🎌 วันหยุด / แจ้งเตือนในปฏิทิน ----------------
+    function aceEventWhen_(e, withDate) {
+      return (withDate ? e.date + (e.endDate && e.endDate !== e.date ? ' ถึง ' + e.endDate : '') + ' · ' : '') + (e.time ? 'เวลา ' + e.time + ' น.' : 'ทั้งวัน') + ' · ' + (e.team ? 'ทีม ' + e.team : 'ทุกทีม');
+    }
+    function aceEventRow_(scope, e, canManage, withDate) {
+      var holiday = e.type === 'HOLIDAY';
+      var li = aceEl_('li', 'flex items-start gap-2 rounded-2xl px-3 py-2 ' + (holiday ? 'bg-rose-50' : 'bg-violet-50'));
+      li.appendChild(aceEl_('span', 'flex-none text-base', holiday ? '🎌' : '⏰'));
+      var text = aceEl_('div', 'min-w-0 flex-1');
+      text.appendChild(aceEl_('p', 'text-xs font-extrabold ' + (holiday ? 'text-rose-800' : 'text-violet-800'), (holiday ? 'วันหยุด: ' : '') + e.title));
+      text.appendChild(aceEl_('p', 'text-[11px] text-slate-600', aceEventWhen_(e, withDate)));
+      if (e.detail) text.appendChild(aceEl_('p', 'mt-0.5 whitespace-pre-line text-[11px] text-slate-700', e.detail));
+      li.appendChild(text);
+      if (canManage) {
+        var edit = aceEl_('button', 'min-h-8 flex-none rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-bold text-slate-700', 'แก้ไข');
+        edit.type = 'button'; edit.onclick = function() { aceFillEventForm_(scope, e); };
+        var del = aceEl_('button', 'min-h-8 flex-none rounded-lg border border-rose-200 bg-white px-2 text-[11px] font-bold text-rose-700', 'ลบ');
+        del.type = 'button';
+        del.onclick = function() {
+          if (!window.confirm('ลบ "' + e.title + '" ออกจากปฏิทินใช่หรือไม่?')) return;
+          aceCall_('deleteCalendarEvent', [e.id, aceTeamToken_(scope), clientIpAddress, clientDeviceInfo], function(res) { aceSetText_(aceTeamId_(scope, 'EventStatus'), res.message || 'ลบแล้ว'); loadAceShiftCalendar(scope); }, aceTeamId_(scope, 'EventStatus'), 'กำลังลบ...');
+        };
+        li.appendChild(edit); li.appendChild(del);
+      }
+      return li;
+    }
+    function aceEventForm_(scope, cal, dayKey) {
+      var id = function(s) { return aceTeamId_(scope, 'Event' + s); };
+      var box = aceEl_('details', 'rounded-3xl border border-violet-200 bg-white p-4 shadow-sm');
+      box.id = id('Form');
+      var sum = aceEl_('summary', 'cursor-pointer text-sm font-extrabold text-violet-800', '➕ เพิ่มวันหยุด / การแจ้งเตือน (ทุกคนในทีมที่เลือกจะเห็น)');
+      box.appendChild(sum);
+      var grid = aceEl_('div', 'mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2');
+      function field(label, el) { var w = aceEl_('label', 'flex flex-col gap-1 text-[11px] font-bold text-slate-600', label); w.appendChild(el); grid.appendChild(w); return el; }
+      function input(type, sid) { var el = aceEl_('input', 'min-h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs'); el.type = type; el.id = id(sid); return el; }
+      var hid = input('hidden', 'Id');
+      var type = aceEl_('select', 'min-h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs'); type.id = id('Type');
+      [['HOLIDAY', '🎌 วันหยุด (ทั้งวัน)'], ['EVENT', '⏰ กิจกรรม / แจ้งเตือน (กำหนดเวลา)']].forEach(function(o) { var op = aceEl_('option', '', o[1]); op.value = o[0]; type.appendChild(op); });
+      field('ประเภท', type);
+      var title = field('ชื่อรายการ', input('text', 'Title')); title.maxLength = 80; title.placeholder = 'เช่น วันหยุดบริษัท / ประชุมทีม';
+      var date = field('วันที่', input('date', 'Date')); date.value = dayKey;
+      var end = field('ถึงวันที่ (ถ้าหลายวัน)', input('date', 'EndDate'));
+      var timeWrap = aceEl_('label', 'flex flex-col gap-1 text-[11px] font-bold text-slate-600', 'เวลาแจ้งเตือน'); timeWrap.id = id('TimeWrap');
+      var time = input('time', 'Time'); timeWrap.appendChild(time); grid.appendChild(timeWrap);
+      var teamSel = aceEl_('select', 'min-h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs'); teamSel.id = id('Team');
+      if (!cal.eventTeamRequired) { var all = aceEl_('option', '', 'ทุกทีม'); all.value = ''; teamSel.appendChild(all); }
+      (cal.eventTeams || []).forEach(function(t) { var op = aceEl_('option', '', t); op.value = t; teamSel.appendChild(op); });
+      field('แสดงให้', teamSel);
+      var detail = aceEl_('textarea', 'min-h-16 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs sm:col-span-2'); detail.id = id('Detail'); detail.maxLength = 300; detail.placeholder = 'รายละเอียด (ไม่บังคับ)';
+      var dWrap = aceEl_('label', 'flex flex-col gap-1 text-[11px] font-bold text-slate-600 sm:col-span-2', 'รายละเอียด'); dWrap.appendChild(detail); grid.appendChild(dWrap);
+      box.appendChild(hid); box.appendChild(grid);
+      var actions = aceEl_('div', 'mt-3 flex flex-wrap items-center gap-2');
+      var save = aceEl_('button', 'min-h-10 rounded-xl bg-violet-600 px-4 text-xs font-bold text-white hover:bg-violet-700', 'บันทึกลงปฏิทิน'); save.type = 'button'; save.id = id('Save');
+      var reset = aceEl_('button', 'min-h-10 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700', 'ล้างฟอร์ม'); reset.type = 'button';
+      var status = aceEl_('span', 'text-xs text-slate-600'); status.id = id('Status'); status.setAttribute('role', 'status');
+      actions.appendChild(save); actions.appendChild(reset); actions.appendChild(status); box.appendChild(actions);
+      function syncType() { timeWrap.classList.toggle('hidden', type.value === 'HOLIDAY'); }
+      type.onchange = syncType; syncType();
+      reset.onclick = function() { aceFillEventForm_(scope, { date: dayKey, type: 'HOLIDAY' }); };
+      save.onclick = function() {
+        var payload = { id: hid.value, type: type.value, title: title.value, date: date.value, endDate: end.value || date.value, time: type.value === 'EVENT' ? time.value : '', team: teamSel.value, detail: detail.value };
+        if (!payload.title.trim()) { status.textContent = 'กรอกชื่อรายการ'; title.focus(); return; }
+        aceCall_('saveCalendarEvent', [payload, aceTeamToken_(scope), clientIpAddress, clientDeviceInfo], function(res) {
+          aceTeam_.eventStatus = res.message || 'บันทึกแล้ว';
+          loadAceShiftCalendar(scope);
+        }, id('Status'), 'กำลังบันทึก...');
+      };
+      if (aceTeam_.eventStatus) { status.textContent = aceTeam_.eventStatus; aceTeam_.eventStatus = ''; }
+      return box;
+    }
+    function aceFillEventForm_(scope, e) {
+      var id = function(s) { return aceTeamId_(scope, 'Event' + s); };
+      var set = function(s, v) { var el = document.getElementById(id(s)); if (el) el.value = v || ''; };
+      set('Id', e.id); set('Type', e.type || 'HOLIDAY'); set('Title', e.title); set('Date', e.date); set('EndDate', e.endDate && e.endDate !== e.date ? e.endDate : ''); set('Time', e.time); set('Team', e.team); set('Detail', e.detail);
+      var type = document.getElementById(id('Type')); if (type && type.onchange) type.onchange();
+      var form = document.getElementById(id('Form'));
+      if (form) { form.open = true; form.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+      aceSetText_(id('Status'), e.id ? 'กำลังแก้ไข: ' + e.title : '');
+    }
+
+    // เด้งเตือนบนหน้าเว็บเมื่อถึงเวลาของกิจกรรมวันนี้ (ต้องเปิดหน้าเว็บค้างไว้)
+    var aceEventTimers_ = {};
+    function aceEventReminderMs_(e, now) {
+      if (!e || !e.time || !/^\d{4}-\d{2}-\d{2}$/.test(e.date || '')) return -1;
+      var p = e.date.split('-'), t = e.time.split(':');
+      var at = Date.UTC(+p[0], +p[1] - 1, +p[2], +t[0] - 7, +t[1]);
+      var wait = at - (now || Date.now());
+      return wait >= 0 && wait < 86400000 ? wait : -1;
+    }
+    function aceScheduleEventReminders_(events) {
+      (events || []).forEach(function(e) {
+        var key = e.id + '|' + e.date + '|' + e.time;
+        if (aceEventTimers_[key]) return;
+        var wait = aceEventReminderMs_(e);
+        if (wait < 0) return;
+        aceEventTimers_[key] = window.setTimeout(function() { aceShowEventToast_(e); }, wait);
+      });
+    }
+    function aceShowEventToast_(e) {
+      var host = document.getElementById('aceEventToasts');
+      if (!host) { host = aceEl_('div', 'fixed bottom-4 right-4 z-[9999] flex w-80 max-w-[calc(100vw-2rem)] flex-col gap-2'); host.id = 'aceEventToasts'; host.setAttribute('aria-live', 'assertive'); document.body.appendChild(host); }
+      var card = aceEl_('div', 'rounded-2xl border border-violet-200 bg-white p-3 shadow-xl');
+      card.setAttribute('role', 'alert');
+      card.appendChild(aceEl_('p', 'text-sm font-extrabold text-violet-800', '⏰ ถึงเวลาแล้ว: ' + e.title));
+      card.appendChild(aceEl_('p', 'mt-0.5 text-[11px] text-slate-600', 'เวลา ' + e.time + ' น.' + (e.team ? ' · ทีม ' + e.team : '') + (e.detail ? ' · ' + e.detail : '')));
+      var close = aceEl_('button', 'mt-2 min-h-8 rounded-lg bg-violet-600 px-3 text-[11px] font-bold text-white', 'รับทราบ'); close.type = 'button';
+      close.onclick = function() { card.remove(); };
+      card.appendChild(close); host.appendChild(card);
+      try { if (window.Notification && Notification.permission === 'granted') new Notification('ACE Portal: ' + e.title, { body: 'เวลา ' + e.time + ' น.' }); } catch (ignore) {}
     }
 
     // ---------------- 👤 โปรไฟล์ของฉัน ----------------
