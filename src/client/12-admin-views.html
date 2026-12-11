@@ -273,6 +273,15 @@
       <div id="admRankingBody" class="space-y-4"><p class="text-xs text-slate-400">กำลังโหลด...</p></div>
     </section>
 
+    <section id="admViewMyAccount" class="hidden space-y-4" aria-labelledby="admMyAccountTitle">
+      <header class="flex flex-col gap-2 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+        <div><h3 id="admMyAccountTitle" class="text-base font-extrabold text-slate-800">🔐 จัดการบัญชี</h3><p class="mt-1 text-xs text-slate-500">อุปกรณ์ที่เข้าสู่ระบบด้วยบัญชีนี้อยู่ตอนนี้ ถ้าเห็นเครื่องที่ไม่รู้จัก ให้กดออกจากระบบเครื่องนั้น แล้วแจ้งแอดมิน</p></div>
+        <button type="button" onclick="loadAceMySessions('adm')" class="min-h-10 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700">🔄 รีเฟรช</button>
+      </header>
+      <div id="admMyAccountBody" class="space-y-4"><p class="text-xs text-slate-400">กำลังโหลด...</p></div>
+      <div id="admUserSessionsPanel" class="hidden"></div>
+    </section>
+
     <section id="admViewMgmtReport" class="hidden space-y-4" aria-labelledby="admMgmtTitle">
       <header class="flex flex-col gap-3 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm">
         <div><h3 id="admMgmtTitle" class="text-base font-extrabold text-slate-800">🗂️ รายงานสรุปผู้บริหาร (Official Management Report)</h3><p class="mt-1 text-xs text-slate-500">ใช้ข้อมูลของเดือนที่เลือกด้านบน · เลือกรายเดือน/รายวัน และทุกทีม/เฉพาะทีม แล้วดาวน์โหลดเป็น PDF หรือ Excel</p></div>

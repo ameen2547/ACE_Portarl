@@ -866,7 +866,7 @@ function sessionTtlSeconds_(deviceType) {
   return (sessionDeviceType_(deviceType) === 'mobile' ? policy.mobileMinutes : policy.desktopMinutes) * 60;
 }
 
-function issueSession_(userType, userName, deviceType, employeeId, team) {
+function issueSession_(userType, userName, deviceType, employeeId, team, meta) {
   var token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
   var now = Date.now();
   var session = {
@@ -876,9 +876,12 @@ function issueSession_(userType, userName, deviceType, employeeId, team) {
     team: cleanStr_(team),
     deviceType: sessionDeviceType_(deviceType),
     issuedAt: now,
-    lastActivityAt: now
+    lastActivityAt: now,
+    device: cleanStr_(meta && meta.device).slice(0, 160),
+    ip: cleanStr_(meta && meta.ip).slice(0, 64)
   };
   CacheService.getScriptCache().put('ACE_SESSION_' + token, JSON.stringify(session), sessionTtlSeconds_(session.deviceType));
+  try { aceRegisterSession_(token, session); } catch (indexErr) { aceCaptureServerError_(indexErr, 'aceRegisterSession_'); }
   return token;
 }
 
@@ -918,6 +921,12 @@ function requireSession_(token, expectedType, ipAddress, deviceTypeHint) {
   if (!session) return { success: false, message: 'เซสชันหมดอายุหรือไม่มีสิทธิ์ กรุณาเข้าสู่ระบบใหม่' };
   var permission = checkAccessPermission_(session.userName, ipAddress);
   if (!permission.allowed) return { success: false, code: 'LOCKED', message: '⛔ ' + permission.reason };
+  // จด IP ล่าสุดของอุปกรณ์นี้ไว้แสดงในหน้าจัดการบัญชี (เขียนเฉพาะตอนเปลี่ยน)
+  var ipNow = cleanStr_(ipAddress).slice(0, 64);
+  if (ipNow && ipNow !== (session.lastIp || session.ip)) {
+    session.lastIp = ipNow;
+    try { CacheService.getScriptCache().put('ACE_SESSION_' + cleanStr_(token), JSON.stringify(session), sessionTtlSeconds_(session.deviceType)); } catch (ignore) {}
+  }
   if (session.userType === 'VJ') {
     var trackingState = loginTrackingEvaluate_({ employeeId: session.employeeId, stageName: session.userName, team: session.team || '-' }, true);
     if (trackingState.status !== 'ACTIVE') {

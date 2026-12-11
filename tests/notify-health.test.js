@@ -343,3 +343,38 @@ test('management report tab only uses page-wide helpers (hideAll is private to t
   const mine = block.slice(0, block.indexOf('</script>'));
   assert.doesNotMatch(mine, /\bhideAll\(/);
 });
+
+// ---------- Account sessions ----------
+test('account page lists signed-in devices and signs out other devices; admins can revoke a VJ', () => {
+  const { sim, c, adminToken, vjToken } = portal();
+  nextRequest(sim);
+  const phone = c.verifyAndGetPersonalData('VJ5', '1005', 'DECEMBER 2026', '2.2.2.2', 'iPhone (iOS - Safari) · Device AAAA', '', 'mobile', 'E0005');
+  assert.equal(phone.success, true, phone.message);
+  nextRequest(sim);
+  const mine = c.getMySessions(vjToken, IP);
+  assert.equal(mine.success, true, mine.message);
+  assert.equal(mine.sessions.length, 2);
+  assert.equal(mine.sessions[0].current, true, 'current device first');
+  const other = mine.sessions.find(s => !s.current);
+  assert.equal(other.device, 'iPhone (iOS - Safari) · Device AAAA');
+  assert.equal(other.ip, '2.2.2.2');
+  assert.equal(other.deviceType, 'mobile');
+  assert.ok(!JSON.stringify(mine).includes(phone.sessionToken), 'raw tokens never leave the server');
+  assert.equal(c.signOutMySession(mine.sessions[0].id, vjToken, IP, 'test').success, false, 'cannot kill the current session here');
+  const out = c.signOutMySession('OTHERS', vjToken, IP, 'test');
+  assert.equal(out.success, true, out.message);
+  assert.equal(out.sessions.length, 1);
+  assert.equal(c.touchSession(phone.sessionToken, '2.2.2.2', 'mobile').success, false, 'phone was signed out');
+  // admin revoke
+  nextRequest(sim);
+  assert.equal(c.getUserSessionsForAdmin('VJ', 'VJ5', vjToken, IP).success, false, 'VJs cannot use the admin endpoint');
+  const list = c.getUserSessionsForAdmin('VJ', 'VJ5', adminToken, IP);
+  assert.equal(list.success, true, list.message);
+  assert.equal(list.sessions.length, 1);
+  const revoked = c.revokeUserSessionsForAdmin('VJ', 'VJ5', 'ALL', adminToken, IP, 'test');
+  assert.equal(revoked.success, true, revoked.message);
+  assert.equal(revoked.sessions.length, 0);
+  assert.equal(c.touchSession(vjToken, IP, 'desktop').success, false);
+  assert.match(frontendSource, /id="vjViewMyAccount"/);
+  assert.match(frontendSource, /id="admViewMyAccount"/);
+});

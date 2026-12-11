@@ -169,7 +169,7 @@ function verifyAndGetPersonalData(vjStageName, inputPassword, selectedMonth, ipA
 
     if (isNewLogin) {
       recordSuccessfulVjLogin_(userProfile, ipAddress, deviceInfo);
-      sessionToken = issueSession_('VJ', userProfile.stageName, deviceType, userProfile.employeeId, userProfile.team);
+      sessionToken = issueSession_('VJ', userProfile.stageName, deviceType, userProfile.employeeId, userProfile.team, { device: deviceInfo, ip: ipAddress });
       writeLog_('VJ', userProfile.stageName, 'LOGIN_SUCCESS', 'เข้าสู่ระบบเดือน: ' + (selectedMonth || '-'), ipAddress, deviceInfo);
     }
 
@@ -558,7 +558,7 @@ function getAdminDashboardData(adminName, adminPin, selectedMonth, ipAddress, de
     }
 
     if (isNewLogin) {
-      sessionToken = issueSession_('ADMIN', adminName, deviceType);
+      sessionToken = issueSession_('ADMIN', adminName, deviceType, '', '', { device: deviceInfo, ip: ipAddress });
       writeLog_('ADMIN', adminName, 'LOGIN_SUCCESS', 'เข้าสู่ระบบ Admin Dashboard เดือน: ' + (selectedMonth || '-'), ipAddress, deviceInfo);
     }
 

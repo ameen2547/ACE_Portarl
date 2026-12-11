@@ -1884,15 +1884,15 @@ function deleteUserMapRow(rowIndex) {
         { title:'ระบบแข่งขัน', items:[['🏆','ACE STAR LEGACY · Season 5','legacyCompetition']] },
         { title:'จัดการข้อมูล', items:(currentAdminRole === 'SUPER_ADMIN' ? [['🔑','รหัสผ่านและประวัติ','password']] : []).concat([['🗂️','ประวัติพนักงาน','employeeHistory'],['🎵','Account Sound','accountSound'],['📱','User Mapping','userMap'],['⏱️','บันทึกเวลา','attendance'],['📝','คำขอลางาน','leaveRequests'],['📈','สรุปเข้างาน','summary']]) },
         { title:'ประกาศข่าวสาร', items:[['📢','สร้างประกาศ','annCreate'],['📊','สถิติประกาศ','annStats']] },
-        { title:'ระบบและความปลอดภัย', items:[['🔒','ล็อก ID / IP','accessControl']].concat(currentAdminRole === 'SUPER_ADMIN' ? [['🛡️','ติดตาม Login & คุมสิทธิ์','loginTracker']] : []).concat([['⚙️','ตั้งค่าเวอร์ชัน','version']]).concat(currentAdminRole === 'SUPER_ADMIN' ? [['🎨','ข้อความและแอนิเมชัน','portalContent']] : []).concat([['📜','ประวัติ Log','logs']]).concat(currentAdminRole === 'SUPER_ADMIN' ? [['🧰','เครื่องมือระบบ','systemTools']] : []) }
+        { title:'ระบบและความปลอดภัย', items:[['🔐','จัดการบัญชี','myAccount'],['🔒','ล็อก ID / IP','accessControl']].concat(currentAdminRole === 'SUPER_ADMIN' ? [['🛡️','ติดตาม Login & คุมสิทธิ์','loginTracker']] : []).concat([['⚙️','ตั้งค่าเวอร์ชัน','version']]).concat(currentAdminRole === 'SUPER_ADMIN' ? [['🎨','ข้อความและแอนิเมชัน','portalContent']] : []).concat([['📜','ประวัติ Log','logs']]).concat(currentAdminRole === 'SUPER_ADMIN' ? [['🧰','เครื่องมือระบบ','systemTools']] : []) }
       ] : (vj ? [
         { title:'ภาพรวม', items:[['📊','ยอด Target KPI','perf'],['🏅','อันดับ VJ ประจำเดือน','ranking'],['📅','ปฏิทินกะงาน','shifts']] },
-        { title:'ข้อมูลของฉัน', items:[['👤','โปรไฟล์ของฉัน','profile'],['📱','User Mapping','userMap'],['⏱️','เวลาเข้าออก','att'],['📝','ลางาน','leave'],['📢','ประกาศข่าวสาร','ann'],['🤖','สรุปข้อมูลผู้ช่วย','assistantSummary']] }
+        { title:'ข้อมูลของฉัน', items:[['👤','โปรไฟล์ของฉัน','profile'],['🔐','จัดการบัญชี','myAccount'],['📱','User Mapping','userMap'],['⏱️','เวลาเข้าออก','att'],['📝','ลางาน','leave'],['📢','ประกาศข่าวสาร','ann'],['🤖','สรุปข้อมูลผู้ช่วย','assistantSummary']] }
       ] : []);
       if (admin) {
         var allowedAdminViews = new Set(currentAdminAllowedViews || []);
         if (currentAdminRole === 'SUPER_ADMIN') Object.keys(adminPermissionViewLabels).forEach(function(key){allowedAdminViews.add(key);});
-        groups.forEach(function(group){group.items=group.items.filter(function(item){return (item[2]==='shiftCalendar'||(item[2]==='mgmtReport'&&typeof aceMgmtAllowed_==='function'&&aceMgmtAllowed_())||allowedAdminViews.has(item[2])) && !((item[2]==='password'||item[2]==='portalContent'||item[2]==='loginTracker')&&currentAdminRole!=='SUPER_ADMIN');});});
+        groups.forEach(function(group){group.items=group.items.filter(function(item){return (item[2]==='shiftCalendar'||item[2]==='myAccount'||(item[2]==='mgmtReport'&&typeof aceMgmtAllowed_==='function'&&aceMgmtAllowed_())||allowedAdminViews.has(item[2])) && !((item[2]==='password'||item[2]==='portalContent'||item[2]==='loginTracker')&&currentAdminRole!=='SUPER_ADMIN');});});
       }
       var logoutButton=document.getElementById('aceSidebarLogout'); if(logoutButton) logoutButton.classList.toggle('hidden', !(admin || vj));
       nav.innerHTML = '';

@@ -326,6 +326,14 @@
       </div>
     </section>
 
+    <section id="vjViewMyAccount" class="hidden space-y-4" aria-labelledby="vjMyAccountTitle">
+      <header class="flex flex-col gap-2 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+        <div><h3 id="vjMyAccountTitle" class="text-base font-extrabold text-slate-800">🔐 จัดการบัญชี</h3><p class="mt-1 text-xs text-slate-500">อุปกรณ์ที่เข้าสู่ระบบด้วยบัญชีนี้อยู่ตอนนี้ ถ้าเห็นเครื่องที่ไม่รู้จัก ให้กดออกจากระบบเครื่องนั้น แล้วแจ้งแอดมิน</p></div>
+        <button type="button" onclick="loadAceMySessions('vj')" class="min-h-10 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700">🔄 รีเฟรช</button>
+      </header>
+      <div id="vjMyAccountBody" class="space-y-4"><p class="text-xs text-slate-400">กำลังโหลด...</p></div>
+    </section>
+
     <section id="vjViewAssistantSummary" class="hidden space-y-4" aria-labelledby="vjAssistantSummaryTitle">
       <header class="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between"><div><h2 id="vjAssistantSummaryTitle" class="text-lg font-extrabold text-slate-800">🤖 สรุปข้อมูลผู้ช่วย</h2><p class="mt-1 text-xs text-slate-500">ประวัติผลงานรายเดือนของบัญชีคุณเท่านั้น ที่ผู้ช่วยใช้ตอบคำถาม</p></div><button type="button" onclick="refreshAceAssistantDataPage()" class="rounded-xl bg-violet-600 px-4 py-2.5 text-xs font-bold text-white">คำนวณข้อมูลใหม่</button></header>
       <div id="vjAssistantSummaryContent" class="space-y-3"><div class="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-400 ace-loading-placeholder">กำลังโหลดข้อมูลสรุป...</div></div>
