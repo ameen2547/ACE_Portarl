@@ -3,7 +3,7 @@
 const { app, BrowserWindow, shell, Menu } = require('electron');
 
 const PORTAL_URL = process.env.ACE_PORTAL_URL ||
-  'https://script.google.com/a/macros/g.isma.ac.th/s/AKfycbz8BNf-EWpr2dBgCsh-vYt6wIROhBFEubhwUBTWJkU/exec';
+  'https://script.google.com/macros/s/AKfycbykXi_svLi7BmHsHn4p8gUjuMp6qF5ZPfv0kdpTzV_YpHpg9IxuwPrzEAf-B3fNqY1C/exec';
 
 // Google sign-in refuses unknown embedded browsers, so look like normal Chrome.
 const CHROME_UA = 'Mozilla/5.0 (' + (process.platform === 'darwin' ? 'Macintosh; Intel Mac OS X 10_15_7' : 'Windows NT 10.0; Win64; x64') +
