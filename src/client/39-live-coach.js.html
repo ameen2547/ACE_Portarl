@@ -1,0 +1,337 @@
+  <script>
+    // =====================================================================
+    // 💬 โค้ชไลฟ์ (VJ + แอดมิน)
+    // แท็บ 1 "รายชื่อ user": จดแฟน/ผู้ชมที่ต้องดูแล + คนที่ระบบแนะนำจาก User Mapping
+    // แท็บ 2 "สคริปต์ & เทคนิค": คลังคำพูดหน้าไลฟ์ ค้นหาและกดคัดลอกได้ แอดมินแก้ไขได้
+    // =====================================================================
+    var aceLc_ = { pre: '', tab: 'fans', data: null, q: '', level: '', cat: '', vj: '' };
+    var ACE_LC_STALE_DAYS_ = 7;
+
+    function aceLcToken_() { return aceLc_.pre === 'adm' ? currentAdminToken : currentSessionToken; }
+    function aceLcDaysSince_(d) {
+      if (!d) return null;
+      var t = new Date(d + 'T00:00:00+07:00').getTime();
+      return isNaN(t) ? null : Math.floor((Date.now() - t) / 86400000);
+    }
+    function aceLcBtn_(text, cls, onClick) {
+      var b = aceEl_('button', 'min-h-9 rounded-xl px-3 text-xs font-bold ' + (cls || 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'), text);
+      b.type = 'button'; b.onclick = onClick; return b;
+    }
+    function aceLcInput_(tag, value, placeholder, label) {
+      var el = aceEl_(tag, 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm');
+      if (tag === 'textarea') el.rows = 3;
+      el.value = value || ''; if (placeholder) el.placeholder = placeholder;
+      el.setAttribute('aria-label', label || placeholder || '');
+      return el;
+    }
+    function aceLcCopy_(text, btn) {
+      var done = function() { if (btn) { var old = btn.textContent; btn.textContent = 'คัดลอกแล้ว ✓'; setTimeout(function() { btn.textContent = old; }, 1500); } };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, function() { window.prompt('คัดลอกข้อความนี้', text); });
+      else window.prompt('คัดลอกข้อความนี้', text);
+    }
+
+    function aceLcView_() {
+      var id = aceLc_.pre === 'adm' ? 'admViewLiveCoach' : 'vjViewLiveCoach';
+      var view = document.getElementById(id);
+      if (view) return view;
+      var anchor = document.getElementById(aceLc_.pre === 'adm' ? 'admViewMyAccount' : 'vjViewMyAccount');
+      if (!anchor || !anchor.parentNode) return null;
+      view = aceEl_('section', 'hidden space-y-4'); view.id = id;
+      view.setAttribute('aria-label', 'โค้ชไลฟ์');
+      anchor.parentNode.insertBefore(view, anchor.nextSibling);
+      return view;
+    }
+
+    function loadAceLiveCoach(pre) {
+      aceLc_.pre = pre;
+      var view = aceLcView_();
+      if (!view) return;
+      if (!aceLc_.data) view.replaceChildren(aceEl_('p', 'text-xs text-slate-400', 'กำลังโหลด...'));
+      aceCall_('getLiveCoachData', [pre === 'adm' ? aceLc_.vj : '', aceLcToken_(), clientIpAddress], function(res, failed) {
+        if (failed) { view.replaceChildren(aceEl_('p', 'rounded-2xl bg-rose-50 p-4 text-xs text-rose-700', (res && res.message) || 'โหลดไม่สำเร็จ')); return; }
+        aceLc_.data = res;
+        renderAceLiveCoach();
+      }, null, '');
+    }
+
+    function renderAceLiveCoach() {
+      var view = aceLcView_(), res = aceLc_.data;
+      if (!view || !res) return;
+      view.replaceChildren();
+      var head = aceEl_('div', 'rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm');
+      head.appendChild(aceEl_('h3', 'text-base font-extrabold text-slate-800', '💬 โค้ชไลฟ์'));
+      head.appendChild(aceEl_('p', 'mt-1 text-xs text-slate-500', 'จดรายชื่อ user ที่ต้องดูแล ดูว่าใครยังไม่ได้ทัก และหยิบสคริปต์/เทคนิคพูดหน้าไลฟ์ไปใช้ได้ทันที'));
+      var tabs = aceEl_('div', 'mt-3 flex gap-2');
+      [['fans', '👥 รายชื่อ user'], ['scripts', '🎤 สคริปต์ & เทคนิค']].forEach(function(t) {
+        var on = aceLc_.tab === t[0];
+        var b = aceLcBtn_(t[1], on ? 'flex-1 bg-indigo-600 text-white' : 'flex-1 border border-slate-200 bg-white text-slate-700 hover:bg-slate-50', function() { aceLc_.tab = t[0]; renderAceLiveCoach(); });
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        tabs.appendChild(b);
+      });
+      head.appendChild(tabs);
+      if (res.isAdmin) {
+        var pick = aceLcInput_('input', aceLc_.vj, 'ดูรายชื่อของ VJ (ว่าง = ทุกคนในทีมที่ดูแล)', 'เลือก VJ');
+        pick.className += ' mt-3'; pick.setAttribute('list', 'aceLcVjList');
+        var dl = aceEl_('datalist'); dl.id = 'aceLcVjList';
+        ((typeof cachedAdminData !== 'undefined' && cachedAdminData && cachedAdminData.vjList) || []).forEach(function(v) { var o = aceEl_('option'); o.value = v.vjName; dl.appendChild(o); });
+        pick.onchange = function() { aceLc_.vj = pick.value.trim(); loadAceLiveCoach('adm'); };
+        head.appendChild(pick); head.appendChild(dl);
+      }
+      var status = aceEl_('p', 'mt-2 text-xs text-slate-600'); status.id = 'aceLcStatus'; status.setAttribute('role', 'status');
+      head.appendChild(status);
+      view.appendChild(head);
+      view.appendChild(aceLc_.tab === 'fans' ? aceLcFansPanel_(res) : aceLcScriptsPanel_(res));
+    }
+
+    // ---------------- รายชื่อ user ----------------
+    function aceLcSaveFan_(action, payload) {
+      aceCall_('saveLiveFan', [action, payload, aceLcToken_(), clientIpAddress, clientDeviceInfo], function() { loadAceLiveCoach(aceLc_.pre); }, 'aceLcStatus', 'กำลังบันทึก...');
+    }
+    function aceLcFanForm_(fan, res, onClose) {
+      fan = fan || {};
+      var box = aceEl_('div', 'space-y-2 rounded-2xl border border-indigo-200 bg-indigo-50/50 p-3');
+      var pid = aceLcInput_('input', fan.platformId, 'TikTok ID (ไม่ต้องใส่ @)'), name = aceLcInput_('input', fan.name, 'ชื่อเล่น / ชื่อที่แสดง');
+      var level = aceEl_('select', 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm'); level.setAttribute('aria-label', 'ระดับ');
+      (res.levels || []).forEach(function(l) { var o = aceEl_('option', '', l); o.value = l; level.appendChild(o); });
+      level.value = fan.level || 'ใหม่';
+      var last = aceLcInput_('input', fan.lastContact, '', 'ติดต่อล่าสุด'); last.type = 'date';
+      var tags = aceLcInput_('input', fan.tags, 'แท็ก เช่น ชอบเพลงลูกทุ่ง, ทำงานกะดึก');
+      var notes = aceLcInput_('textarea', fan.notes, 'โน้ต: เรื่องที่เคยคุย วันเกิด ของขวัญที่ชอบ');
+      var grid = aceEl_('div', 'grid grid-cols-1 gap-2 sm:grid-cols-2');
+      [pid, name, level, last].forEach(function(el) { grid.appendChild(el); });
+      box.appendChild(grid); box.appendChild(tags); box.appendChild(notes);
+      var owner = null;
+      if (res.isAdmin && !fan.id) { owner = aceLcInput_('input', aceLc_.vj, 'VJ เจ้าของรายชื่อ'); owner.setAttribute('list', 'aceLcVjList'); box.insertBefore(owner, grid); }
+      var act = aceEl_('div', 'flex flex-wrap gap-2');
+      act.appendChild(aceLcBtn_('บันทึก', 'bg-indigo-600 text-white hover:bg-indigo-700', function() {
+        var team = '';
+        if (owner) { var v = ((cachedAdminData && cachedAdminData.vjList) || []).filter(function(x) { return x.vjName === owner.value.trim(); })[0]; team = v ? v.team : ''; }
+        aceLcSaveFan_('SAVE', { id: fan.id || '', platformId: pid.value.trim(), name: name.value.trim(), level: level.value, lastContact: last.value, tags: tags.value.trim(), notes: notes.value.trim(), owner: owner ? owner.value.trim() : '', team: team });
+      }));
+      act.appendChild(aceLcBtn_('ยกเลิก', '', onClose));
+      box.appendChild(act);
+      return box;
+    }
+
+    function aceLcFansPanel_(res) {
+      var wrap = aceEl_('div', 'space-y-4');
+      var fans = (res.fans || []).slice();
+      var stale = fans.filter(function(f) { var d = aceLcDaysSince_(f.lastContact); return d === null || d >= ACE_LC_STALE_DAYS_; });
+      var stats = aceEl_('div', 'grid grid-cols-3 gap-2');
+      [['ทั้งหมด', fans.length], ['ไม่ได้คุยเกิน ' + ACE_LC_STALE_DAYS_ + ' วัน', stale.length], ['คุยวันนี้', fans.filter(function(f) { return aceLcDaysSince_(f.lastContact) === 0; }).length]].forEach(function(s) {
+        var c = aceEl_('div', 'rounded-2xl border border-slate-200 bg-white p-3 text-center');
+        c.appendChild(aceEl_('p', 'text-lg font-extrabold text-slate-800', String(s[1])));
+        c.appendChild(aceEl_('p', 'text-[11px] text-slate-500', s[0]));
+        stats.appendChild(c);
+      });
+      wrap.appendChild(stats);
+
+      var card = aceEl_('section', 'rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm space-y-3');
+      var bar = aceEl_('div', 'grid grid-cols-1 gap-2 sm:grid-cols-[1fr,auto,auto]');
+      var q = aceLcInput_('input', aceLc_.q, '🔍 ค้นหา ID ชื่อ แท็ก โน้ต');
+      q.oninput = function() { aceLc_.q = q.value; drawList(); };
+      var lv = aceEl_('select', 'min-h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold'); lv.setAttribute('aria-label', 'กรองระดับ');
+      [['', 'ทุกระดับ'], ['__stale', 'ยังไม่ได้ทัก ' + ACE_LC_STALE_DAYS_ + ' วัน+']].concat((res.levels || []).map(function(l) { return [l, l]; })).forEach(function(o) { var op = aceEl_('option', '', o[1]); op.value = o[0]; lv.appendChild(op); });
+      lv.value = aceLc_.level; lv.onchange = function() { aceLc_.level = lv.value; drawList(); };
+      var formSlot = aceEl_('div');
+      var add = aceLcBtn_('➕ เพิ่ม user', 'bg-indigo-600 text-white hover:bg-indigo-700', function() { formSlot.replaceChildren(aceLcFanForm_(null, res, function() { formSlot.replaceChildren(); })); });
+      bar.appendChild(q); bar.appendChild(lv); bar.appendChild(add);
+      card.appendChild(bar); card.appendChild(formSlot);
+      var list = aceEl_('div', 'space-y-2'); list.setAttribute('role', 'list');
+      card.appendChild(list);
+
+      function drawList() {
+        list.replaceChildren();
+        var needle = aceLc_.q.trim().toLowerCase();
+        var rows = fans.filter(function(f) {
+          if (aceLc_.level === '__stale') { if (stale.indexOf(f) < 0) return false; }
+          else if (aceLc_.level && f.level !== aceLc_.level) return false;
+          return !needle || [f.platformId, f.name, f.tags, f.notes, f.owner].join(' ').toLowerCase().indexOf(needle) >= 0;
+        }).sort(function(a, b) { return (aceLcDaysSince_(b.lastContact) === null ? 1e9 : aceLcDaysSince_(b.lastContact)) - (aceLcDaysSince_(a.lastContact) === null ? 1e9 : aceLcDaysSince_(a.lastContact)); });
+        rows.forEach(function(f) {
+          var row = aceEl_('div', 'rounded-2xl border border-slate-200 bg-white p-3'); row.setAttribute('role', 'listitem');
+          var top = aceEl_('div', 'flex flex-wrap items-center gap-2');
+          top.appendChild(aceEl_('p', 'text-sm font-extrabold text-slate-800', f.name || ('@' + f.platformId)));
+          if (f.platformId) top.appendChild(aceEl_('span', 'text-xs text-slate-500', '@' + f.platformId));
+          top.appendChild(aceEl_('span', 'rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-700', f.level));
+          if (res.isAdmin) top.appendChild(aceEl_('span', 'rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-600', 'VJ ' + f.owner));
+          var d = aceLcDaysSince_(f.lastContact);
+          top.appendChild(aceEl_('span', 'ml-auto text-[11px] ' + (d === null || d >= ACE_LC_STALE_DAYS_ ? 'font-bold text-amber-600' : 'text-slate-500'), d === null ? 'ยังไม่เคยบันทึกการคุย' : d === 0 ? 'คุยวันนี้' : 'คุยล่าสุด ' + d + ' วันก่อน'));
+          row.appendChild(top);
+          if (f.tags) row.appendChild(aceEl_('p', 'mt-1 text-[11px] text-slate-500', '🏷️ ' + f.tags));
+          if (f.notes) row.appendChild(aceEl_('p', 'mt-1 whitespace-pre-wrap text-xs text-slate-700', f.notes));
+          var act = aceEl_('div', 'mt-2 flex flex-wrap gap-2');
+          act.appendChild(aceLcBtn_('✅ คุยวันนี้', 'border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100', function() { aceLcSaveFan_('CONTACT', { id: f.id }); }));
+          act.appendChild(aceLcBtn_('💡 ประโยคทัก', '', function() { aceLcShowGreeting_(f, row); }));
+          act.appendChild(aceLcBtn_('✏️ แก้ไข', '', function() { row.replaceChildren(aceLcFanForm_(f, res, drawList)); }));
+          act.appendChild(aceLcBtn_('ลบ', 'border border-rose-200 bg-white text-rose-700 hover:bg-rose-50', function() { if (window.confirm('ลบ ' + (f.name || f.platformId) + ' ออกจากรายชื่อใช่หรือไม่?')) aceLcSaveFan_('DELETE', { id: f.id }); }));
+          row.appendChild(act);
+          list.appendChild(row);
+        });
+        if (!rows.length) list.appendChild(aceEl_('p', 'rounded-2xl bg-slate-50 px-3 py-4 text-center text-xs text-slate-400', fans.length ? 'ไม่พบรายชื่อที่ตรงกับตัวกรอง' : 'ยังไม่มีรายชื่อ กด "เพิ่ม user" หรือเลือกจากรายชื่อแนะนำด้านล่าง'));
+      }
+      drawList();
+      wrap.appendChild(card);
+
+      var sug = res.suggestions || [];
+      if (sug.length) {
+        var sc = aceEl_('section', 'rounded-3xl border border-amber-200 bg-white p-4 shadow-sm');
+        sc.appendChild(aceEl_('h4', 'text-sm font-extrabold text-slate-800', '🔎 หา user: คนที่ส่งเหรียญให้คุณแต่ยังไม่อยู่ในรายชื่อ'));
+        sc.appendChild(aceEl_('p', 'mt-0.5 text-[11px] text-slate-500', 'จากข้อมูล User Mapping เรียงตามเหรียญเดือนนี้ กดเพิ่มเพื่อเริ่มติดตามและจดโน้ต'));
+        var sl = aceEl_('div', 'mt-3 space-y-2');
+        sug.forEach(function(s) {
+          var r = aceEl_('div', 'flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 p-2');
+          r.appendChild(aceEl_('p', 'min-w-0 flex-1 text-xs font-bold text-slate-800', (s.name || '') + ' @' + s.platformId));
+          r.appendChild(aceEl_('span', 'text-[11px] text-slate-500', '🪙 เดือนนี้ ' + s.coinsMonth.toLocaleString() + ' · วันนี้ ' + s.coinsToday.toLocaleString()));
+          r.appendChild(aceLcBtn_('➕ เพิ่ม', 'bg-amber-500 text-white hover:bg-amber-600', function() {
+            aceLcSaveFan_('SAVE', { platformId: s.platformId, name: s.name, level: s.coinsMonth > 0 ? 'ส่งของขวัญแล้ว' : 'ใหม่', owner: res.vjName, team: '' });
+          }));
+          sl.appendChild(r);
+        });
+        sc.appendChild(sl);
+        wrap.appendChild(sc);
+      }
+      return wrap;
+    }
+
+    /** ประโยคทักตามระดับของ user (แทนชื่อให้แล้ว) */
+    function aceLcShowGreeting_(f, row) {
+      var n = f.name || ('@' + f.platformId), d = aceLcDaysSince_(f.lastContact);
+      var lines = {
+        'ใหม่': ['ยินดีต้อนรับพี่ ' + n + ' นะคะ เข้ามาจากไหนเอ่ย?', 'พี่ ' + n + ' มาครั้งแรกใช่ไหมคะ พิมพ์ 1 ให้หนูรู้หน่อยว่าอยู่ด้วยกัน'],
+        'แฟนประจำ': ['พี่ ' + n + ' มาแล้ว! วันนี้เหนื่อยไหมคะ', 'ทุกคนคะ นี่พี่ ' + n + ' แฟนประจำบ้านเรา มาทุกวันเลย'],
+        'ส่งของขวัญแล้ว': ['ขอบคุณพี่ ' + n + ' ที่ซัพพอร์ตหนูมาตลอดนะคะ หนูจำได้เสมอ', 'พี่ ' + n + ' วันนี้อยากฟังเพลงอะไร หนูจัดให้ค่ะ'],
+        'ท็อปกิฟเตอร์': ['ทุกคนคะ พี่ใหญ่บ้านเรา พี่ ' + n + ' มาแล้ว! ปรบมือต้อนรับหน่อย', 'พี่ ' + n + ' ช่วยหนูเลือกหน่อยค่ะ รอบนี้เล่นเกมไหนดี?'],
+        'ห่างหาย': ['พี่ ' + n + ' หายไป' + (d ? ' ' + d + ' วัน' : '') + ' เลย หนูคิดถึงนะคะ งานยุ่งไหม?', 'ดีใจจังที่พี่ ' + n + ' กลับมา วันนี้อยู่ด้วยกันนาน ๆ นะคะ']
+      }[f.level] || ['สวัสดีค่ะพี่ ' + n];
+      var box = aceEl_('div', 'mt-2 space-y-1 rounded-xl bg-amber-50 p-2');
+      lines.forEach(function(t) {
+        var r = aceEl_('div', 'flex items-center gap-2');
+        r.appendChild(aceEl_('p', 'flex-1 text-xs text-slate-800', t));
+        var b = aceLcBtn_('คัดลอก', '', function() { aceLcCopy_(t, b); }); r.appendChild(b);
+        box.appendChild(r);
+      });
+      if (f.notes) box.appendChild(aceEl_('p', 'text-[11px] text-amber-800', '💡 ลองหยิบเรื่องในโน้ตมาคุยต่อ เขาจะรู้สึกว่าเราจำได้'));
+      row.appendChild(box);
+    }
+
+    // ---------------- สคริปต์ & เทคนิค ----------------
+    function aceLcScriptForm_(s, onClose) {
+      s = s || {};
+      var box = aceEl_('div', 'space-y-2 rounded-2xl border border-indigo-200 bg-indigo-50/50 p-3');
+      var cat = aceLcInput_('input', s.category, 'หมวด'); cat.setAttribute('list', 'aceLcCatList');
+      var title = aceLcInput_('input', s.title, 'หัวข้อ'), tags = aceLcInput_('input', s.tags, 'แท็ก'), body = aceLcInput_('textarea', s.body, 'เนื้อหา (ใช้ XX แทนชื่อ/ตัวเลขที่ต้องเปลี่ยน)');
+      body.rows = 6;
+      [cat, title, body, tags].forEach(function(el) { box.appendChild(el); });
+      var act = aceEl_('div', 'flex flex-wrap gap-2');
+      act.appendChild(aceLcBtn_('บันทึก', 'bg-indigo-600 text-white hover:bg-indigo-700', function() {
+        aceCall_('saveLiveScript', ['SAVE', { id: s.id || '', category: cat.value.trim(), title: title.value.trim(), body: body.value, tags: tags.value.trim() }, aceLcToken_(), clientIpAddress, clientDeviceInfo], function() { loadAceLiveCoach(aceLc_.pre); }, 'aceLcStatus', 'กำลังบันทึก...');
+      }));
+      act.appendChild(aceLcBtn_('ยกเลิก', '', onClose));
+      box.appendChild(act);
+      return box;
+    }
+
+    function aceLcScriptsPanel_(res) {
+      var wrap = aceEl_('section', 'rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm space-y-3');
+      var scripts = res.scripts || [];
+      var cats = [];
+      scripts.forEach(function(s) { if (cats.indexOf(s.category) < 0) cats.push(s.category); });
+      var dl = aceEl_('datalist'); dl.id = 'aceLcCatList';
+      cats.forEach(function(c) { var o = aceEl_('option'); o.value = c; dl.appendChild(o); });
+      wrap.appendChild(dl);
+      wrap.appendChild(aceEl_('p', 'rounded-xl bg-slate-50 p-2 text-[11px] text-slate-500', 'XX = เปลี่ยนเป็นชื่อเรา ชื่อพี่ ๆ หรือคะแนนที่ขาด · กด "คัดลอก" แล้ววางในโน้ตมือถือไว้ดูตอนไลฟ์'));
+      var q = aceLcInput_('input', aceLc_.q, '🔍 ค้นหาสคริปต์');
+      wrap.appendChild(q);
+      var chips = aceEl_('div', 'flex flex-wrap gap-2');
+      wrap.appendChild(chips);
+      var formSlot = aceEl_('div');
+      if (res.isAdmin) {
+        var add = aceLcBtn_('➕ เพิ่มสคริปต์', 'bg-indigo-600 text-white hover:bg-indigo-700', function() { formSlot.replaceChildren(aceLcScriptForm_(null, function() { formSlot.replaceChildren(); })); });
+        wrap.appendChild(add);
+      }
+      wrap.appendChild(formSlot);
+      var list = aceEl_('div', 'space-y-2');
+      wrap.appendChild(list);
+      function drawChips() {
+        chips.replaceChildren();
+        [''].concat(cats).forEach(function(c) {
+          var on = aceLc_.cat === c;
+          var b = aceLcBtn_(c || 'ทั้งหมด', on ? 'bg-slate-800 text-white' : 'border border-slate-200 bg-white text-slate-700', function() { aceLc_.cat = c; drawChips(); draw(); });
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+          chips.appendChild(b);
+        });
+      }
+      function draw() {
+        list.replaceChildren();
+        var needle = q.value.trim().toLowerCase();
+        var rows = scripts.filter(function(s) { return (!aceLc_.cat || s.category === aceLc_.cat) && (!needle || [s.title, s.body, s.tags, s.category].join(' ').toLowerCase().indexOf(needle) >= 0); });
+        rows.forEach(function(s) {
+          var d = aceEl_('details', 'rounded-2xl border border-slate-200 bg-white p-3');
+          var sum = aceEl_('summary', 'cursor-pointer text-sm font-bold text-slate-800');
+          sum.appendChild(document.createTextNode(s.title + ' '));
+          sum.appendChild(aceEl_('span', 'rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-500', s.category));
+          d.appendChild(sum);
+          d.appendChild(aceEl_('p', 'mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-700', s.body));
+          var act = aceEl_('div', 'mt-2 flex flex-wrap gap-2');
+          var cp = aceLcBtn_('📋 คัดลอก', '', function() { aceLcCopy_(s.body, cp); }); act.appendChild(cp);
+          if (res.isAdmin) {
+            act.appendChild(aceLcBtn_('✏️ แก้ไข', '', function() { d.replaceChildren(aceLcScriptForm_(s, draw)); }));
+            act.appendChild(aceLcBtn_('ลบ', 'border border-rose-200 bg-white text-rose-700 hover:bg-rose-50', function() {
+              if (window.confirm('ลบสคริปต์ "' + s.title + '" ใช่หรือไม่?')) aceCall_('saveLiveScript', ['DELETE', { id: s.id, title: s.title }, aceLcToken_(), clientIpAddress, clientDeviceInfo], function() { loadAceLiveCoach(aceLc_.pre); }, 'aceLcStatus', 'กำลังลบ...');
+            }));
+          }
+          d.appendChild(act);
+          list.appendChild(d);
+        });
+        if (!rows.length) list.appendChild(aceEl_('p', 'rounded-2xl bg-slate-50 px-3 py-4 text-center text-xs text-slate-400', 'ไม่พบสคริปต์'));
+      }
+      q.oninput = function() { aceLc_.q = q.value; draw(); };
+      drawChips(); draw();
+      return wrap;
+    }
+
+    // ---------------- เชื่อมกับเมนู ----------------
+    (function() {
+      if (typeof switchVJTab === 'function') {
+        var previousVJ = switchVJTab;
+        switchVJTab = function(tab) {
+          aceLc_.pre = 'vj';
+          var view = aceLcView_();
+          if (tab !== 'liveCoach') { if (view) view.classList.add('hidden'); return previousVJ.apply(this, arguments); }
+          document.querySelectorAll('#personalDashboardSection [id^="vjView"]').forEach(function(el) { el.classList.add('hidden'); });
+          document.querySelectorAll('#vjNavigationTabs button').forEach(function(b) { b.className = 'flex-1 min-w-[120px] py-2.5 rounded-xl font-bold text-xs text-slate-600 hover:bg-slate-100'; });
+          if (view) view.classList.remove('hidden');
+          if (typeof updateAceVjNavigation === 'function') updateAceVjNavigation(tab);
+          recordPortalModuleView(tab);
+          loadAceLiveCoach('vj');
+          aceRoutePush_('vj', tab);
+          saveAceUserPreferences_();
+        };
+      }
+      if (typeof switchAdminTab === 'function') {
+        var previousAdmin = switchAdminTab;
+        switchAdminTab = function(tab) {
+          aceLc_.pre = 'adm';
+          var view = aceLcView_();
+          if (tab !== 'liveCoach') { if (view) view.classList.add('hidden'); return previousAdmin.apply(this, arguments); }
+          document.querySelectorAll('[id^="admView"]').forEach(function(el) { el.classList.add('hidden'); });
+          if (view) view.classList.remove('hidden');
+          document.body.classList.add('ace-adm-subview');
+          if (typeof updateAceAdminNavigation === 'function') updateAceAdminNavigation(tab);
+          recordPortalModuleView(tab);
+          loadAceLiveCoach('adm');
+          aceRoutePush_('admin', tab);
+          saveAceUserPreferences_();
+        };
+      }
+      if (typeof getAceMoreMenuItems === 'function') {
+        var previousMore = getAceMoreMenuItems;
+        getAceMoreMenuItems = function() {
+          var items = previousMore.apply(this, arguments);
+          if (currentSessionVJ || currentAdminUser) items.splice(Math.min(items.length, 1), 0, { icon: '💬', label: 'โค้ชไลฟ์', view: 'liveCoach' });
+          return items;
+        };
+      }
+    })();
+  </script>
