@@ -1,0 +1,27 @@
+{
+  "name": "ace-content-portal-desktop",
+  "productName": "ACE Content Portal",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Desktop window for the ACE Content Portal",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win nsis --x64 --publish never",
+    "dist:mac": "electron-builder --mac dmg --universal --publish never"
+  },
+  "build": {
+    "appId": "th.ac.isma.ace.portal",
+    "productName": "ACE Content Portal",
+    "artifactName": "ACE-Portal-Setup.${ext}",
+    "files": ["main.js", "package.json"],
+    "win": { "target": "nsis" },
+    "nsis": { "oneClick": true, "perMachine": false, "createDesktopShortcut": true, "shortcutName": "ACE Content Portal" },
+    "mac": { "target": "dmg", "category": "public.app-category.productivity", "identity": null },
+    "dmg": { "artifactName": "ACE-Portal.${ext}" }
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0"
+  }
+}

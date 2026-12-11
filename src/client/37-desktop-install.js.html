@@ -37,6 +37,14 @@
         ['🌐 Google Chrome', ['เปิดพอร์ทัลใน Chrome', 'กด ⋮ › "แคสต์ บันทึก และแชร์" › "ติดตั้งหน้าเป็นแอป…"', 'กด "ติดตั้ง" แอปจะอยู่ใน Launchpad / Applications › Chrome Apps']]
       ]
     };
+    var ACE_DESKTOP_APP_DOWNLOADS_ = {
+      win: 'https://github.com/ameen2547/ACE_Portarl/releases/latest/download/ACE-Portal-Setup.exe',
+      mac: 'https://github.com/ameen2547/ACE_Portarl/releases/latest/download/ACE-Portal.dmg'
+    };
+    var ACE_DESKTOP_UNSIGNED_STEPS_ = {
+      win: ['ถ้าขึ้น "Windows protected your PC" ให้กด "More info" (ข้อมูลเพิ่มเติม)', 'กด "Run anyway" (เรียกใช้ต่อไป)', 'ถ้าเบราว์เซอร์บล็อกไฟล์ ให้กด ⋯ › "Keep" (เก็บไว้)'],
+      mac: ['ครั้งแรกให้คลิกขวาที่แอปใน Applications › "Open" (เปิด) แล้วกด "Open" อีกครั้ง', 'ถ้ายังเปิดไม่ได้: System Settings › Privacy & Security › เลื่อนลงกด "Open Anyway" (เปิดต่อไป)', 'ทำแค่ครั้งแรกครั้งเดียว']
+    };
     function openAceDesktopInstall(os) {
       os = os || aceDesktopOs_();
       var modal = document.getElementById('aceDesktopInstallModal');
@@ -65,6 +73,17 @@
         tabs.appendChild(b);
       });
       card.appendChild(tabs);
+      var app = aceEl_('section', 'mt-4 rounded-2xl border border-emerald-200 bg-emerald-50/70 p-3');
+      app.appendChild(aceEl_('p', 'text-xs font-extrabold text-emerald-800', '📦 ดาวน์โหลดแอป ' + (os === 'mac' ? '.dmg สำหรับ Mac' : '.exe สำหรับ Windows')));
+      app.appendChild(aceEl_('p', 'mt-0.5 text-[11px] text-slate-600', os === 'mac' ? 'เปิดไฟล์ .dmg แล้วลากไอคอนไปที่ Applications' : 'ดับเบิลคลิกไฟล์ .exe ติดตั้งเสร็จจะมีไอคอนบนเดสก์ท็อป'));
+      var appDl = aceEl_('a', 'mt-2 flex min-h-10 w-full items-center justify-center rounded-xl bg-emerald-600 px-4 text-xs font-bold text-white hover:bg-emerald-700', '⬇️ ดาวน์โหลด ' + (os === 'mac' ? 'ACE-Portal.dmg' : 'ACE-Portal-Setup.exe'));
+      appDl.href = ACE_DESKTOP_APP_DOWNLOADS_[os]; appDl.target = '_blank'; appDl.rel = 'noopener noreferrer';
+      app.appendChild(appDl);
+      var warn = aceEl_('details', 'mt-2 text-[11px] text-slate-600');
+      warn.appendChild(aceEl_('summary', 'cursor-pointer font-bold text-amber-700', '⚠️ ถ้าเครื่องเตือนว่าไม่ปลอดภัย ทำอย่างไร'));
+      var wol = aceEl_('ol', 'mt-1 list-decimal space-y-0.5 pl-5');
+      ACE_DESKTOP_UNSIGNED_STEPS_[os].forEach(function(s) { wol.appendChild(aceEl_('li', '', s)); });
+      warn.appendChild(wol); app.appendChild(warn); card.appendChild(app);
       var quick = aceEl_('section', 'mt-4 rounded-2xl border border-indigo-100 bg-indigo-50/60 p-3');
       quick.appendChild(aceEl_('p', 'text-xs font-extrabold text-indigo-800', '⚡ วิธีเร็วที่สุด: ดาวน์โหลดไฟล์ทางลัด'));
       quick.appendChild(aceEl_('p', 'mt-0.5 text-[11px] text-slate-600', os === 'mac' ? 'ได้ไฟล์ .webloc ลากไปวางที่เดสก์ท็อปหรือ Dock ดับเบิลคลิกแล้วเปิดพอร์ทัลทันที' : 'ได้ไฟล์ .url วางบนเดสก์ท็อป ดับเบิลคลิกแล้วเปิดพอร์ทัลทันที (คลิกขวา › ปักหมุดที่ Start ได้)'));
