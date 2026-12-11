@@ -4,7 +4,7 @@
     // แท็บ 1 "รายชื่อ user": จดแฟน/ผู้ชมที่ต้องดูแล + คนที่ระบบแนะนำจาก User Mapping
     // แท็บ 2 "สคริปต์ & เทคนิค": คลังคำพูดหน้าไลฟ์ ค้นหาและกดคัดลอกได้ แอดมินแก้ไขได้
     // =====================================================================
-    var aceLc_ = { pre: '', tab: 'fans', data: null, q: '', level: '', cat: '', vj: '' };
+    var aceLc_ = { pre: '', tab: 'daily', data: null, q: '', level: '', cat: '', vj: '' };
     var ACE_LC_STALE_DAYS_ = 7;
 
     function aceLcToken_() { return aceLc_.pre === 'adm' ? currentAdminToken : currentSessionToken; }
@@ -61,8 +61,8 @@
       var head = aceEl_('div', 'rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm');
       head.appendChild(aceEl_('h3', 'text-base font-extrabold text-slate-800', '💬 โค้ชไลฟ์'));
       head.appendChild(aceEl_('p', 'mt-1 text-xs text-slate-500', 'จดรายชื่อ user ที่ต้องดูแล ดูว่าใครยังไม่ได้ทัก และหยิบสคริปต์/เทคนิคพูดหน้าไลฟ์ไปใช้ได้ทันที'));
-      var tabs = aceEl_('div', 'mt-3 flex gap-2');
-      [['fans', '👥 รายชื่อ user'], ['scripts', '🎤 สคริปต์ & เทคนิค']].forEach(function(t) {
+      var tabs = aceEl_('div', 'mt-3 flex flex-wrap gap-2');
+      [['daily', '🎲 user ประจำวัน'], ['fans', '👥 รายชื่อ user'], ['scripts', '🎤 สคริปต์ & เทคนิค']].forEach(function(t) {
         var on = aceLc_.tab === t[0];
         var b = aceLcBtn_(t[1], on ? 'flex-1 bg-indigo-600 text-white' : 'flex-1 border border-slate-200 bg-white text-slate-700 hover:bg-slate-50', function() { aceLc_.tab = t[0]; renderAceLiveCoach(); });
         b.setAttribute('aria-pressed', on ? 'true' : 'false');
@@ -80,8 +80,88 @@
       var status = aceEl_('p', 'mt-2 text-xs text-slate-600'); status.id = 'aceLcStatus'; status.setAttribute('role', 'status');
       head.appendChild(status);
       view.appendChild(head);
-      view.appendChild(aceLc_.tab === 'fans' ? aceLcFansPanel_(res) : aceLcScriptsPanel_(res));
+      view.appendChild(aceLc_.tab === 'daily' ? aceLcDailyPanel_(res) : aceLc_.tab === 'fans' ? aceLcFansPanel_(res) : aceLcScriptsPanel_(res));
     }
+
+
+    // ---------------- user ประจำวัน (สุ่มแจก) ----------------
+    function aceLcPool_(action, payload, done) {
+      aceCall_('saveUserPool', [action, payload, aceLcToken_(), clientIpAddress, clientDeviceInfo], function(res) { aceSetText_('aceLcStatus', res.message || ''); if (done) done(); else aceLcLoadDaily_(); }, 'aceLcStatus', 'กำลังบันทึก...');
+    }
+    function aceLcLoadDaily_() {
+      var slot = document.getElementById('aceLcDaily');
+      if (!slot) return;
+      aceCall_('getDailyUserAssignments', [aceLcToken_(), clientIpAddress], function(r, failed) {
+        if (failed) { slot.replaceChildren(aceEl_('p', 'rounded-2xl bg-rose-50 p-4 text-xs text-rose-700', (r && r.message) || 'โหลดไม่สำเร็จ')); return; }
+        aceLcDrawDaily_(slot, r);
+      }, null, '');
+    }
+    function aceLcDailyPanel_(res) {
+      var slot = aceEl_('div', 'space-y-4'); slot.id = 'aceLcDaily';
+      slot.appendChild(aceEl_('p', 'text-xs text-slate-400', 'กำลังโหลด...'));
+      setTimeout(aceLcLoadDaily_, 0);
+      return slot;
+    }
+    function aceLcDrawDaily_(slot, r) {
+      slot.replaceChildren();
+      var card = aceEl_('section', 'rounded-3xl border border-amber-200 bg-white p-4 shadow-sm space-y-2');
+      card.appendChild(aceEl_('h4', 'text-sm font-extrabold text-slate-800', '🎲 user ที่ได้รับวันนี้ (' + r.date + ')'));
+      card.appendChild(aceEl_('p', 'text-[11px] text-slate-500', 'ระบบสุ่มให้วันละ 1 คนต่อ VJ ตามเพศ: ทีมที่มีตัวเลข = user ผู้หญิง, ทีมตัวอักษร = user ผู้ชาย · ลองเข้าไปทักในไลฟ์ แล้วกดเพิ่มเข้ารายชื่อเพื่อติดตามต่อ'));
+      (r.assignments || []).forEach(function(a) {
+        var row = aceEl_('div', 'flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 p-3');
+        var info = aceEl_('div', 'min-w-0 flex-1');
+        info.appendChild(aceEl_('p', 'text-sm font-bold text-slate-800', (r.isAdmin ? a.vj + ' (' + a.team + ') → ' : '') + (a.name || '') + ' @' + a.platformId + ' · ' + a.gender));
+        if (a.details) info.appendChild(aceEl_('p', 'text-xs text-slate-500', a.details));
+        row.appendChild(info);
+        var link = aceEl_('a', 'min-h-9 rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold text-slate-700', 'เปิดโปรไฟล์');
+        link.href = 'https://www.tiktok.com/@' + encodeURIComponent(a.platformId); link.target = '_blank'; link.rel = 'noopener';
+        row.appendChild(link);
+        if (!r.isAdmin) row.appendChild(aceLcBtn_('➕ เพิ่มเข้ารายชื่อ', 'bg-indigo-600 text-white hover:bg-indigo-700', function() { aceLcSaveFan_('SAVE', { platformId: a.platformId, name: a.name, level: 'ใหม่', notes: a.details }); }));
+        card.appendChild(row);
+      });
+      if (!(r.assignments || []).length) card.appendChild(aceEl_('p', 'rounded-2xl bg-slate-50 px-3 py-4 text-center text-xs text-slate-400', r.isAdmin ? 'ยังไม่มีผลสุ่ม: เพิ่ม user ในคลังและใส่เพศก่อน' : 'วันนี้ยังไม่มี user ที่ได้รับ'));
+      slot.appendChild(card);
+      if (!r.isAdmin) return;
+
+      var pool = aceEl_('section', 'rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm space-y-3');
+      var c = r.poolCounts || {};
+      pool.appendChild(aceEl_('h4', 'text-sm font-extrabold text-slate-800', '📦 คลัง user · หญิง ' + (c['หญิง'] || 0) + ' · ชาย ' + (c['ชาย'] || 0) + ' · ยังไม่ใส่เพศ ' + (c.none || 0)));
+      var tools = aceEl_('div', 'flex flex-wrap gap-2');
+      tools.appendChild(aceLcBtn_('📥 นำเข้าจาก User Mapping', '', function() { aceLcPool_('IMPORT_MAPPING', {}); }));
+      tools.appendChild(aceLcBtn_('🎲 สุ่มแจกวันนี้ใหม่', 'bg-amber-500 text-white hover:bg-amber-600', function() { if (window.confirm('ล้างผลสุ่มของวันนี้แล้วสุ่มใหม่ใช่หรือไม่?')) aceLcPool_('REASSIGN', {}); }));
+      pool.appendChild(tools);
+      var form = aceEl_('div', 'grid grid-cols-1 gap-2 sm:grid-cols-4');
+      var pid = aceLcInput_('input', '', 'TikTok ID'), nm = aceLcInput_('input', '', 'ชื่อ'), det = aceLcInput_('input', '', 'รายละเอียด');
+      var g = aceEl_('select', 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm'); g.setAttribute('aria-label', 'เพศ');
+      [['', 'เพศ'], ['หญิง', 'หญิง'], ['ชาย', 'ชาย']].forEach(function(o) { var op = aceEl_('option', '', o[1]); op.value = o[0]; g.appendChild(op); });
+      [pid, nm, g, det].forEach(function(el) { form.appendChild(el); });
+      pool.appendChild(form);
+      pool.appendChild(aceLcBtn_('➕ เพิ่ม / แก้ user', 'bg-indigo-600 text-white hover:bg-indigo-700', function() { aceLcPool_('SAVE', { platformId: pid.value.trim(), name: nm.value.trim(), gender: g.value, details: det.value.trim() }); }));
+      var q = aceLcInput_('input', '', '🔍 ค้นหาในคลัง (แสดงคนที่ยังไม่ใส่เพศก่อน)');
+      pool.appendChild(q);
+      var list = aceEl_('div', 'space-y-1');
+      pool.appendChild(list);
+      function draw() {
+        list.replaceChildren();
+        var needle = q.value.trim().toLowerCase();
+        var rows = (r.pool || []).filter(function(u) { return !needle || [u.platformId, u.name, u.details].join(' ').toLowerCase().indexOf(needle) >= 0; })
+          .sort(function(a, b) { return (a.gender ? 1 : 0) - (b.gender ? 1 : 0); }).slice(0, 50);
+        rows.forEach(function(u) {
+          var row = aceEl_('div', 'flex flex-wrap items-center gap-2 rounded-xl border border-slate-100 p-2');
+          row.appendChild(aceEl_('p', 'min-w-0 flex-1 text-xs text-slate-700', (u.name || '') + ' @' + u.platformId + (u.details ? ' · ' + u.details : '')));
+          ACE_LC_GENDERS_.forEach(function(gen) {
+            var on = u.gender === gen;
+            row.appendChild(aceLcBtn_(gen, on ? 'bg-slate-800 text-white' : '', function() { aceLcPool_('SAVE', { platformId: u.platformId, name: u.name, gender: gen, details: u.details }); }));
+          });
+          row.appendChild(aceLcBtn_('ลบ', 'border border-rose-200 bg-white text-rose-700', function() { if (window.confirm('ลบ @' + u.platformId + ' ออกจากคลัง?')) aceLcPool_('DELETE', { platformId: u.platformId }); }));
+          list.appendChild(row);
+        });
+        if ((r.pool || []).length > rows.length) list.appendChild(aceEl_('p', 'text-[11px] text-slate-400', 'แสดง ' + rows.length + ' จาก ' + r.pool.length + ' คน · ใช้ช่องค้นหาเพื่อหาคนอื่น'));
+      }
+      q.oninput = draw; draw();
+      slot.appendChild(pool);
+    }
+    var ACE_LC_GENDERS_ = ['หญิง', 'ชาย'];
 
     // ---------------- รายชื่อ user ----------------
     function aceLcSaveFan_(action, payload) {

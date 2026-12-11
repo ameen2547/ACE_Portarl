@@ -52,3 +52,27 @@ test('a VJ only sees their own fans', () => {
   assert.deepEqual(Array.from(mine, f => f.id), ['1']);
   assert.equal(c.saveLiveScript('SAVE', {}, 'bad-token', IP, 'test').success, false);
 });
+
+test('daily assignment: numbered team gets a female user, letter team a male, no repeats', () => {
+  const { c } = portal();
+  const vjs = [{ stageName: 'A', team: 'ทีม 1' }, { stageName: 'B', team: 'TEAM X' }, { stageName: 'C', team: 'ทีม 2' }];
+  const pool = [{ platformId: 'f1', gender: 'หญิง' }, { platformId: 'm1', gender: 'ชาย' }, { platformId: 'u', gender: '' }];
+  const plan = c.acePlanAssignments_(vjs, pool, {}, {}, () => 0.3);
+  const by = Object.fromEntries(plan.map(p => [p.vj, p.user.platformId]));
+  assert.equal(by.B, 'm1');
+  assert.equal(Object.keys(by).length, 2);
+  assert.ok(by.A === 'f1' || by.C === 'f1');
+  assert.equal(c.aceTeamUserGender_('ทีม 12'), 'หญิง');
+  assert.equal(c.aceTeamUserGender_('ALPHA'), 'ชาย');
+});
+
+test('user pool: admin adds with gender, daily endpoint assigns', () => {
+  const { c, token } = portal();
+  assert.equal(c.saveUserPool('SAVE', { platformId: '@x1', gender: 'อื่น' }, token, IP, 't').success, false);
+  assert.equal(c.saveUserPool('SAVE', { platformId: '@x1', name: 'X', gender: 'หญิง' }, token, IP, 't').success, true);
+  assert.equal(c.saveUserPool('SAVE', { platformId: 'y1', gender: 'ชาย' }, token, IP, 't').success, true);
+  const r = c.getDailyUserAssignments(token, IP);
+  assert.equal(r.success, true, r.message);
+  assert.equal(r.pool.length, 2);
+  assert.ok(Array.isArray(r.assignments));
+});
