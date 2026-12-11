@@ -1,0 +1,583 @@
+    // --- ANNOUNCEMENT POPUP LOGIC ---
+
+    function checkAndShowAnnouncementsPopup(annList, userName, userType) {
+      if (!annList || annList.length === 0) return;
+
+      var targetAnn = annList.find(function(a) {
+        var hide3DaysKey = 'ann_hide3days_' + a.id;
+        var neverKey = 'ann_never_' + a.id;
+
+        var hideUntil = localStorage.getItem(hide3DaysKey);
+        if (hideUntil && Date.now() < parseInt(hideUntil, 10)) return false;
+
+        var neverShow = localStorage.getItem(neverKey);
+        if (neverShow === 'true') return false;
+
+        if (a.isRead && (!a.requireAck || a.isAcknowledged)) return false;
+
+        return true;
+      });
+
+      if (targetAnn) {
+        showAnnouncementPopupModal(targetAnn, userName, userType);
+      }
+    }
+
+    function showAnnouncementPopupModal(ann, userName, userType) {
+      activePopupAnnouncement = ann;
+      document.getElementById('annPopupTitle').textContent = ann.title;
+      document.getElementById('annPopupContent').textContent = ann.content;
+      document.getElementById('annAckBtnArea').classList.toggle('hidden', !ann.requireAck || ann.isAcknowledged);
+
+      var img = document.getElementById('annPopupImg');
+      var safeImageUrl = safeAnnouncementImageUrl(ann.imageUrl);
+      if (safeImageUrl) {
+        img.src = safeImageUrl;
+        img.onerror = function() { img.classList.add('hidden'); };
+        img.classList.remove('hidden');
+      } else {
+        img.classList.add('hidden');
+      }
+
+      document.getElementById('annHide3DaysCheck').checked = false;
+      document.getElementById('annNeverShowCheck').checked = false;
+
+      document.getElementById('annPopupModal').classList.remove('hidden');
+
+      google.script.run.recordAnnouncementRead(ann.id, userName, userType, false, currentAdminToken || currentSessionToken, clientIpAddress);
+    }
+
+    function closeAnnouncementPopup() {
+      if (activePopupAnnouncement) {
+        var annId = activePopupAnnouncement.id;
+        if (document.getElementById('annHide3DaysCheck').checked) {
+          localStorage.setItem('ann_hide3days_' + annId, Date.now() + (3 * 24 * 60 * 60 * 1000));
+        }
+        if (document.getElementById('annNeverShowCheck').checked) {
+          localStorage.setItem('ann_never_' + annId, 'true');
+        }
+      }
+      document.getElementById('annPopupModal').classList.add('hidden');
+      activePopupAnnouncement = null;
+    }
+
+    function submitAcknowledgeCurrentAnn() {
+      if (!activePopupAnnouncement) return;
+      var user = currentSessionVJ || currentAdminUser || 'User';
+      var type = currentSessionVJ ? 'VJ' : 'ADMIN';
+
+      showLoading('กำลังบันทึกการรับทราบ...');
+      google.script.run
+        .withSuccessHandler(function(res) {
+          hideLoading();
+          closeAnnouncementPopup();
+          showCustomAlert('✅ ยืนยันการรับทราบประกาศเรียบร้อยแล้ว', 'สำเร็จ');
+          refreshCurrentView();
+        })
+        .recordAnnouncementRead(activePopupAnnouncement.id, user, type, true, currentAdminToken || currentSessionToken, clientIpAddress);
+    }
+
+    function ackAnnFromTab(annId) {
+      var user = currentSessionVJ || 'VJ';
+      showLoading('กำลังบันทึกการรับทราบ...');
+      google.script.run
+        .withSuccessHandler(function(res) {
+          hideLoading();
+          showCustomAlert('✅ บันทึกการรับทราบเรียบร้อยแล้ว', 'สำเร็จ');
+          refreshCurrentView();
+        })
+        .recordAnnouncementRead(annId, user, 'VJ', true, currentSessionToken, clientIpAddress);
+    }
+
+    function buildAnnouncementImageData(title, content) {
+      var canvas = document.createElement('canvas');
+      canvas.width = 1200; canvas.height = 560;
+      var ctx = canvas.getContext('2d');
+      var gradient = ctx.createLinearGradient(0, 0, 1200, 560);
+      gradient.addColorStop(0, '#111827'); gradient.addColorStop(.52, '#4338ca'); gradient.addColorStop(1, '#7e22ce');
+      ctx.fillStyle = gradient; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = 'rgba(255,255,255,.08)'; ctx.beginPath(); ctx.arc(1080, 30, 260, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.07)'; ctx.beginPath(); ctx.arc(1030, 560, 220, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#c4b5fd'; ctx.font = '700 25px Kanit, sans-serif'; ctx.fillText('ACE CONTENT  •  ANNOUNCEMENT', 76, 100);
+      ctx.fillStyle = '#ffffff'; ctx.font = '800 55px Kanit, sans-serif';
+      var titleLines = wrapAnnouncementCanvasText(ctx, title || 'ประกาศข่าวสาร', 1035, 2);
+      titleLines.forEach(function(line, index) { ctx.fillText(line, 76, 190 + index * 68); });
+      ctx.fillStyle = '#e0e7ff'; ctx.font = '400 31px Kanit, sans-serif';
+      var contentLines = wrapAnnouncementCanvasText(ctx, content || 'ติดตามข่าวสารและรายละเอียดเพิ่มเติมได้ที่ ACE Content Portal', 1035, 4);
+      contentLines.forEach(function(line, index) { ctx.fillText(line, 76, 360 + index * 48); });
+      ctx.fillStyle = 'rgba(255,255,255,.75)'; ctx.font = '500 19px Kanit, sans-serif'; ctx.fillText('ACE CONTENT PORTAL', 76, 510);
+      return canvas.toDataURL('image/jpeg', .84);
+    }
+
+    function wrapAnnouncementCanvasText(ctx, text, maxWidth, maxLines) {
+      var characters = Array.from(String(text || ''));
+      var lines = []; var line = '';
+      characters.forEach(function(character) {
+        if (character === '\n') { lines.push(line); line = ''; return; }
+        var testLine = line + character;
+        if (line && ctx.measureText(testLine).width > maxWidth) { lines.push(line.trim()); line = character.trim() ? character : ''; }
+        else line = testLine;
+      });
+      if (line) lines.push(line);
+      if (lines.length > maxLines) { lines = lines.slice(0, maxLines); lines[maxLines - 1] = lines[maxLines - 1].replace(/[.…]*$/, '') + '…'; }
+      return lines;
+    }
+
+    function previewAnnouncementImage() {
+      var file = document.getElementById('annImgFileInput').files[0];
+      var url = document.getElementById('annImgUrlInput').value.trim();
+      var preview = document.getElementById('annImagePreview');
+      var label = document.getElementById('annImagePreviewLabel');
+      var showPreview = function(src, message) { preview.src = src; label.textContent = message; document.getElementById('annImagePreviewWrap').classList.remove('hidden'); };
+      if (file) { showPreview(URL.createObjectURL(file), 'ภาพที่เลือก: ' + file.name); return; }
+      if (url) { showPreview(safeAnnouncementImageUrl(url), 'ภาพจาก URL'); return; }
+      if (document.getElementById('annAutoImageCheck').checked) { showPreview(buildAnnouncementImageData(document.getElementById('annTitleInput').value, document.getElementById('annContentInput').value), 'ภาพแบนเนอร์สร้างอัตโนมัติ'); return; }
+      showCustomAlert('กรุณาเลือกไฟล์ ใส่ URL หรือเปิดใช้การสร้างภาพอัตโนมัติ', 'ยังไม่มีภาพตัวอย่าง');
+    }
+
+    function submitCreateAnnouncement() {
+      var title = document.getElementById('annTitleInput').value;
+      var content = document.getElementById('annContentInput').value;
+      var fileInput = document.getElementById('annImgFileInput');
+      var urlInput = document.getElementById('annImgUrlInput').value;
+      var isImportant = document.getElementById('annImportantCheck').checked;
+      var requireAck = document.getElementById('annRequireAckCheck').checked;
+      var startsAt = document.getElementById('annStartsAtInput').value;
+      var endsAt = document.getElementById('annEndsAtInput').value;
+
+      if (!title || !content) { showCustomAlert('กรุณากรอกหัวข้อและเนื้อหาประกาศ', 'ข้อมูลไม่ครบถ้วน'); return; }
+      if (urlInput && !safeAnnouncementImageUrl(urlInput)) { showCustomAlert('กรุณาใส่ลิงก์รูปภาพ https:// ที่ถูกต้อง', 'ลิงก์รูปภาพไม่ถูกต้อง'); return; }
+      if (startsAt && endsAt && new Date(endsAt) <= new Date(startsAt)) { showCustomAlert('เวลาปิดประกาศต้องอยู่หลังเวลาเริ่มประกาศ', 'ตรวจสอบวันเวลา'); return; }
+      if (fileInput.files && fileInput.files[0] && fileInput.files[0].size > 4 * 1024 * 1024) { showCustomAlert('ไฟล์ภาพต้องมีขนาดไม่เกิน 4 MB', 'ไฟล์ใหญ่เกินไป'); return; }
+
+      var processSave = function(imgBase64) {
+        showLoading('กำลังโพสต์ประกาศข่าวสาร...');
+        // Keep all announcement fields inside one payload object. Orphaned
+        // properties here can break the entire page during Apps Script parsing.
+        var announcementData = {
+          title: title,
+          content: content,
+          imageUrl: urlInput,
+          imageBase64: imgBase64,
+          isImportant: isImportant,
+          requireAck: requireAck,
+          startsAt: startsAt,
+          endsAt: endsAt
+        };
+
+        google.script.run
+          .withSuccessHandler(function(res) {
+            hideLoading();
+            if (res.success) {
+              showCustomAlert(res.message, 'สำเร็จ');
+              document.getElementById('annTitleInput').value = '';
+              document.getElementById('annContentInput').value = '';
+              document.getElementById('annImgFileInput').value = '';
+              document.getElementById('annImgUrlInput').value = '';
+              document.getElementById('annStartsAtInput').value = '';
+              document.getElementById('annEndsAtInput').value = '';
+              document.getElementById('annImagePreviewWrap').classList.add('hidden');
+              switchAdminTab('annStats');
+              refreshCurrentView();
+            } else {
+              showCustomAlert(res.message, 'เกิดข้อผิดพลาด');
+            }
+          })
+          .createAnnouncement(announcementData, currentAdminUser, clientIpAddress, clientDeviceInfo, currentAdminToken);
+      };
+
+      if (fileInput.files && fileInput.files[0]) {
+        var reader = new FileReader();
+        reader.onload = function(e) { processSave(e.target.result); };
+        reader.onerror = function() { showCustomAlert('อ่านไฟล์ภาพไม่สำเร็จ กรุณาเลือกไฟล์ใหม่', 'อัปโหลดไม่สำเร็จ'); };
+        reader.readAsDataURL(fileInput.files[0]);
+      } else if (urlInput) {
+        processSave('');
+      } else if (document.getElementById('annAutoImageCheck').checked) {
+        processSave(buildAnnouncementImageData(title, content));
+      } else {
+        processSave('');
+      }
+    }
+
+    // --- ATTENDANCE MODAL & UPLOAD LOGIC ---
+
+    function openAttendanceModal() {
+      document.getElementById('attModalTitle').textContent = '➕ กรอก/แก้ไข เวลาเข้า-ออกงาน';
+      document.getElementById('attInputDate').value = new Date().toISOString().split('T')[0];
+      document.getElementById('attInputCheckIn').value = '';
+      document.getElementById('attInputCheckOut').value = '';
+      document.getElementById('attInputNote').value = '';
+      document.getElementById('attModal').classList.remove('hidden');
+    }
+
+    function closeAttendanceModal() {
+      document.getElementById('attModal').classList.add('hidden');
+    }
+
+    function editAttendanceRow(record) {
+      document.getElementById('attModalTitle').textContent = '✏️ แก้ไข เวลาเข้า-ออกงาน (' + record.vjName + ')';
+      document.getElementById('attInputDate').value = record.date;
+      document.getElementById('attInputVJ').value = record.vjName;
+      document.getElementById('attInputCheckIn').value = record.clockIn;
+      document.getElementById('attInputCheckOut').value = record.clockOut;
+      document.getElementById('attInputNote').value = record.source;
+      document.getElementById('attModal').classList.remove('hidden');
+    }
+
+    function submitSingleAttendance() {
+      var dateVal = document.getElementById('attInputDate').value;
+      var vjVal = document.getElementById('attInputVJ').value;
+      var cIn = document.getElementById('attInputCheckIn').value;
+      var cOut = document.getElementById('attInputCheckOut').value;
+      var note = document.getElementById('attInputNote').value;
+      var month = document.getElementById('monthSelect').value;
+
+      if (!dateVal || !vjVal) { showCustomAlert('โปรดกรอกระบุวันที่และชื่อ VJ', 'ข้อมูลไม่ครบถ้วน'); return; }
+
+      showLoading('กำลังบันทึกเวลาเข้างาน...');
+      google.script.run
+        .withSuccessHandler(function(res) {
+          hideLoading();
+          if (res.success) {
+            showCustomAlert('✅ บันทึกเวลาสำเร็จ', 'สำเร็จ');
+            closeAttendanceModal();
+            refreshCurrentView();
+          } else {
+            showCustomAlert(res.message, 'เกิดข้อผิดพลาด');
+          }
+        })
+        .saveSingleAttendanceRecord({
+          date: dateVal,
+          vjName: vjVal,
+          clockIn: cIn,
+          clockOut: cOut,
+          source: note
+        }, currentAdminUser, month, clientIpAddress, clientDeviceInfo, currentAdminToken);
+    }
+
+    function handleExcelFileUpload(e) {
+      var file = e.target.files[0];
+      if (!file) return;
+      processExcelFile(file);
+    }
+
+    function handleDragOver(e) { e.preventDefault(); e.stopPropagation(); document.getElementById('dropZone').classList.add('border-purple-500', 'bg-purple-50'); }
+    function handleDragLeave(e) { e.preventDefault(); e.stopPropagation(); document.getElementById('dropZone').classList.remove('border-purple-500', 'bg-purple-50'); }
+    function handleFileDrop(e) {
+      e.preventDefault(); e.stopPropagation();
+      document.getElementById('dropZone').classList.remove('border-purple-500', 'bg-purple-50');
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) processExcelFile(e.dataTransfer.files[0]);
+    }
+
+    function processExcelFile(file) {
+      showLoading('กำลังอ่านไฟล์สแกนนิ้ว Excel...');
+      var reader = new FileReader();
+      reader.onload = function(evt) {
+        try {
+          var data = new Uint8Array(evt.target.result);
+          var workbook = XLSX.read(data, { type: 'array' });
+          var sheetName = workbook.SheetNames[0];
+          var rows = XLSX.utils.sheet_to_json(workbook.Sheets[sheetName], { defval: '' });
+
+          var records = [];
+          rows.forEach(function(row) {
+            var dateVal = row['Date'] || row['วันที่'] || row['date'] || '';
+            var vjVal = row['Stage_Name'] || row['Stage Name'] || row['ชื่อ VJ'] || row['vj'] || '';
+            var cIn = row['Clock_In'] || row['Clock Out'] || row['CheckIn'] || row['เข้า'] || '';
+            var cOut = row['Clock_Out'] || row['Clock Out'] || row['CheckOut'] || row['ออก'] || '';
+
+            if (dateVal && vjVal) {
+              records.push({ date: dateVal, vjName: vjVal, clockIn: cIn, clockOut: cOut, source: 'Excel_Import' });
+            }
+          });
+
+          if (records.length === 0) {
+            hideLoading();
+            showCustomAlert('ไม่พบข้อมูลคอลัมน์ที่รองรับในไฟล์ Excel', 'ไฟล์ไม่ถูกต้อง');
+            return;
+          }
+
+          var month = document.getElementById('monthSelect').value;
+          google.script.run
+            .withSuccessHandler(function(res) {
+              hideLoading();
+              if (res.success) {
+                showCustomAlert('🎉 ' + res.message, 'นำเข้าสำเร็จ');
+                refreshCurrentView();
+              } else {
+                showCustomAlert(res.message, 'เกิดข้อผิดพลาด');
+              }
+            })
+            .uploadBulkAttendance(records, currentAdminUser, month, clientIpAddress, clientDeviceInfo, currentAdminToken);
+
+        } catch (err) {
+          hideLoading();
+          showCustomAlert('เกิดข้อผิดพลาดในการประมวลผลไฟล์: ' + err.toString(), 'ข้อผิดพลาด');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    // --- EXPORTS & PDF PREVIEW MODULE ---
+
+    function openExportModal(mode) {
+      currentExportMode = mode;
+      document.getElementById('exportModal').classList.remove('hidden');
+      renderExportPreview();
+    }
+
+    function closeExportModal() {
+      document.getElementById('exportModal').classList.add('hidden');
+    }
+
+    function renderExportPreview() {
+      if (!cachedAdminData) return;
+      var scope = document.getElementById('exportScope').value;
+      var targetDate = document.getElementById('exportTargetDate').value;
+      var teamFilter = document.getElementById('exportTeamFilter').value;
+      var month = cachedAdminData.month;
+
+      var container = document.getElementById('exportPdfFrame');
+      if (!container) return;
+
+      var titleText = (currentExportMode === 'overall' ? 'รายงานผลงานเพชร & KPI' : 'รายงานการเข้างาน (Attendance)') + ' - ประจำเดือน ' + month;
+
+      var html = '<div class="space-y-4">' +
+        '<div class="text-center border-b pb-3">' +
+          '<h2 class="font-bold text-lg text-slate-800">' + escapeHtmlForUI(titleText) + '</h2>' +
+          '<p class="text-xs text-slate-500">พิมพ์เมื่อ: ' + escapeHtmlForUI(new Date().toLocaleString('th-TH')) + ' | กรอง: ' + escapeHtmlForUI(scope) + (teamFilter ? ' | ทีม: ' + escapeHtmlForUI(teamFilter) : '') + '</p>' +
+        '</div>';
+
+      if (currentExportMode === 'overall') {
+        var list = cachedAdminData.vjList.filter(function(v) { return !teamFilter || v.team === teamFilter; });
+        html += '<table class="w-full text-left text-xs border-collapse border border-slate-300">' +
+          '<thead><tr class="bg-slate-100 border-b border-slate-300">' +
+            '<th class="p-2 border">อันดับ</th><th class="p-2 border">ชื่อ VJ</th><th class="p-2 border">ทีม</th>' +
+            '<th class="p-2 border text-right">Target</th><th class="p-2 border text-right">สะสม</th>' +
+            '<th class="p-2 border text-center">% Ach</th>' +
+          '</tr></thead><tbody>';
+        list.forEach(function(v) {
+          html += '<tr>' +
+            '<td class="p-2 border text-center">#' + Number(v.rank || 0) + '</td>' +
+            '<td class="p-2 border font-bold">' + escapeHtmlForUI(v.vjName) + '</td>' +
+            '<td class="p-2 border">' + escapeHtmlForUI(v.team) + '</td>' +
+            '<td class="p-2 border text-right">' + Number(v.targetDiamond || 0).toLocaleString() + '</td>' +
+            '<td class="p-2 border text-right font-bold">' + Number(v.currentDiamond || 0).toLocaleString() + '</td>' +
+            '<td class="p-2 border text-center">' + Number(v.progressPercent || 0) + '%</td>' +
+          '</tr>';
+        });
+        html += '</tbody></table>';
+
+      } else {
+        var attList = cachedAdminData.attendanceList.filter(function(r) {
+          var mTeam = !teamFilter || r.team === teamFilter;
+          var mDate = true;
+          if (scope === 'daily' && targetDate) mDate = r.date === targetDate;
+          return mTeam && mDate;
+        });
+
+        html += '<table class="w-full text-left text-xs border-collapse border border-slate-300">' +
+          '<thead><tr class="bg-slate-100 border-b border-slate-300">' +
+            '<th class="p-2 border">วันที่</th><th class="p-2 border">ชื่อ VJ</th><th class="p-2 border">ทีม</th>' +
+            '<th class="p-2 border">Shift</th><th class="p-2 border text-center">เข้า</th><th class="p-2 border text-center">ออก</th>' +
+            '<th class="p-2 border text-center">สาย (นาที)</th><th class="p-2 border text-center">สถานะ</th>' +
+          '</tr></thead><tbody>';
+        attList.forEach(function(r) {
+          html += '<tr>' +
+            '<td class="p-2 border">' + escapeHtmlForUI(r.date) + '</td>' +
+            '<td class="p-2 border font-bold">' + escapeHtmlForUI(r.vjName) + '</td>' +
+            '<td class="p-2 border">' + escapeHtmlForUI(r.team) + '</td>' +
+            '<td class="p-2 border">' + escapeHtmlForUI(r.scheduledShift) + '</td>' +
+            '<td class="p-2 border text-center font-bold">' + escapeHtmlForUI(r.clockIn || '-') + '</td>' +
+            '<td class="p-2 border text-center font-bold">' + escapeHtmlForUI(r.clockOut || '-') + '</td>' +
+            '<td class="p-2 border text-center font-bold text-amber-600">' + Number(r.lateMinutes || 0) + '</td>' +
+            '<td class="p-2 border text-center font-bold">' + escapeHtmlForUI(r.status) + '</td>' +
+          '</tr>';
+        });
+        html += '</tbody></table>';
+      }
+
+      html += '</div>';
+      var printableDocument = '<!doctype html><html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + escapeHtmlForUI(titleText) + '</title><style>' +
+        '*{box-sizing:border-box}html{background:#eef1f7}body{margin:22px auto;padding:24px;max-width:1120px;background:#fff;color:#172033;font:14px/1.55 Arial,"Noto Sans Thai",sans-serif}.preview-top{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:14px 18px;margin-bottom:18px;border-radius:12px;background:linear-gradient(115deg,#171936,#30205b 72%,#6228a8);border-bottom:4px solid #8b3fe5;color:white}.preview-top strong{font-size:16px}.preview-top span{font-size:12px;color:#e7e3f4}.preview-paper{padding:18px 8px}.preview-paper h2{margin:0 0 5px;font-size:21px;color:#171936}.preview-paper p{margin:0 0 16px;color:#64748b;font-size:12px}.preview-paper table{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed}.preview-paper th{background:#242340;color:white;text-align:left}.preview-paper th,.preview-paper td{padding:8px;border:1px solid #d9dfeb;overflow-wrap:anywhere;vertical-align:top}.preview-paper tbody tr:nth-child(even){background:#f6f3fb}.preview-paper .text-right{text-align:right}.preview-paper .text-center{text-align:center}.preview-paper .font-bold{font-weight:700}.preview-footer{margin-top:20px;border-top:1px solid #dce3ef;padding-top:10px;color:#64748b;font-size:11px}@media(max-width:640px){body{margin:0;padding:12px}.preview-top{align-items:flex-start;padding:12px}.preview-paper{padding:8px 0}.preview-paper table{font-size:10px}.preview-paper th,.preview-paper td{padding:5px}}@page{size:A4 landscape;margin:10mm}@media print{html,body{width:auto;max-width:none;margin:0;padding:0;background:white;box-shadow:none}.preview-top{border-radius:0;box-shadow:none;break-inside:avoid}.preview-paper table{font-size:9pt}.preview-paper tr{break-inside:avoid;page-break-inside:avoid}.preview-footer{break-inside:avoid}}' +
+        '</style></head><body><header class="preview-top"><strong>ACE CONTENT PORTAL · PDF Preview</strong><span>' + escapeHtmlForUI(month) + '</span></header><main class="preview-paper">' + html + '</main><footer class="preview-footer">สร้างจาก ACE Content Portal · เลือก “บันทึกเป็น PDF” ในหน้าต่างพิมพ์เพื่อดาวน์โหลด</footer></body></html>';
+      container.srcdoc = printableDocument;
+      var status = document.getElementById('exportPdfStatus');
+      if (status) status.textContent = titleText + ' · พร้อมพรีวิว';
+    }
+
+    var ACE_MOBILE_APP_URL = 'https://script.google.com/macros/s/AKfycbykXi_svLi7BmHsHn4p8gUjuMp6qF5ZPfv0kdpTzV_YpHpg9IxuwPrzEAf-B3fNqY1C/exec';
+    var ACE_INSTALL_NOTICE_KEY = 'ace_mobile_install_notice_dismissed_v1';
+    var pendingMobileDownload = null;
+    function maybeShowMobileInstallNotice() {
+      var dismissed = false;
+      try { dismissed = localStorage.getItem(ACE_INSTALL_NOTICE_KEY) === '1'; } catch (ignore) {}
+      var notice = document.getElementById('mobileInstallNotice');
+      if (notice && !dismissed) window.setTimeout(function() { notice.classList.remove('hidden'); }, 800);
+    }
+    function dismissMobileInstallNotice() {
+      try { localStorage.setItem(ACE_INSTALL_NOTICE_KEY, '1'); } catch (ignore) {}
+      var notice = document.getElementById('mobileInstallNotice');
+      if (notice) notice.classList.add('hidden');
+    }
+    function openMobileInstallGuide() {
+      var modal = document.getElementById('mobileInstallGuideModal');
+      var status = document.getElementById('mobileInstallGuideStatus');
+      if (status) status.textContent = '';
+      if (modal) { modal.classList.remove('hidden'); document.body.classList.add('ace-install-modal-open'); }
+      if (window.innerWidth < 768) toggleAceSidebar(false);
+    }
+    function closeMobileInstallGuide() {
+      var modal = document.getElementById('mobileInstallGuideModal');
+      if (modal) modal.classList.add('hidden');
+      document.body.classList.remove('ace-install-modal-open');
+    }
+    function copyMobileInstallLink() {
+      var link = ACE_MOBILE_APP_URL;
+      var status = document.getElementById('mobileInstallGuideStatus');
+      function copied() { if (status) status.textContent = 'คัดลอกลิงก์แล้ว ส่งลิงก์นี้ไปเปิดบนมือถือได้'; }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(link).then(copied).catch(function() { window.prompt('คัดลอกลิงก์นี้เพื่อเปิดบนมือถือ', link); });
+      } else {
+        window.prompt('คัดลอกลิงก์นี้เพื่อเปิดบนมือถือ', link);
+      }
+    }
+    function isMobileDownloadDevice() {
+      return (window.matchMedia && window.matchMedia('(max-width: 767px)').matches) || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+    }
+    function triggerBlobDownload(blob, filename) {
+      var url = URL.createObjectURL(blob);
+      var link = document.createElement('a');
+      link.href = url; link.download = filename; link.rel = 'noopener';
+      document.body.appendChild(link); link.click(); link.remove();
+      window.setTimeout(function() { URL.revokeObjectURL(url); }, 60000);
+    }
+    function saveExportFile(blob, filename) {
+      if (!blob || !filename) return;
+      if (!isMobileDownloadDevice()) { triggerBlobDownload(blob, filename); return; }
+      pendingMobileDownload = { blob:blob, filename:filename };
+      var modal = document.getElementById('mobileDownloadModal');
+      var name = document.getElementById('mobileDownloadFileName');
+      var size = document.getElementById('mobileDownloadFileSize');
+      var status = document.getElementById('mobileDownloadStatus');
+      if (name) name.textContent = filename;
+      if (size) size.textContent = 'ขนาดไฟล์ประมาณ ' + (blob.size < 1024 * 1024 ? (blob.size / 1024).toFixed(1) + ' KB' : (blob.size / (1024 * 1024)).toFixed(2) + ' MB');
+      if (status) status.textContent = '';
+      if (modal) { modal.classList.remove('hidden'); modal.classList.add('flex'); document.body.classList.add('ace-password-modal-open'); }
+      var action = document.getElementById('mobileDownloadAction');
+      if (action) window.requestAnimationFrame(function() { action.focus(); });
+    }
+    function closeMobileDownloadModal() {
+      var modal = document.getElementById('mobileDownloadModal');
+      if (modal) { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+      pendingMobileDownload = null;
+      document.body.classList.remove('ace-password-modal-open');
+    }
+    function performMobileFileSave() {
+      if (!pendingMobileDownload) return;
+      var pending = pendingMobileDownload;
+      var status = document.getElementById('mobileDownloadStatus');
+      var file = null;
+      try { if (typeof File === 'function') file = new File([pending.blob], pending.filename, { type:pending.blob.type || 'application/octet-stream', lastModified:Date.now() }); } catch (ignore) {}
+      if (file && navigator.share && navigator.canShare) {
+        var canShareFiles = false;
+        try { canShareFiles = navigator.canShare({ files:[file] }); } catch (ignoreShareCheck) {}
+        if (canShareFiles) {
+          navigator.share({ files:[file], title:pending.filename }).then(function() {
+            pendingMobileDownload = null; closeMobileDownloadModal();
+          }).catch(function(error) {
+            if (error && error.name === 'AbortError') return;
+            if (status) status.textContent = 'ไม่สามารถเปิดเมนูแชร์ได้ กำลังใช้วิธีดาวน์โหลดของเบราว์เซอร์';
+            triggerBlobDownload(pending.blob, pending.filename);
+            pendingMobileDownload = null; window.setTimeout(closeMobileDownloadModal, 700);
+          });
+          return;
+        }
+      }
+      triggerBlobDownload(pending.blob, pending.filename);
+      if (status) status.textContent = 'ส่งไฟล์ให้เบราว์เซอร์แล้ว หากไม่บันทึกอัตโนมัติให้เปิดเมนูดาวน์โหลดของเบราว์เซอร์';
+      pendingMobileDownload = null;
+    }
+
+    function writeWorkbookForDevice(workbook, filename) {
+      try {
+        var bytes = XLSX.write(workbook, { bookType:'xlsx', type:'array', compression:true });
+        saveExportFile(new Blob([bytes], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), filename);
+      } catch (error) {
+        showCustomAlert('สร้างไฟล์ Excel ไม่สำเร็จ กรุณาลองอีกครั้ง', 'เกิดข้อผิดพลาด');
+      }
+    }
+
+    function downloadExcelData() {
+      if (!cachedAdminData) return;
+      var teamFilter = document.getElementById('exportTeamFilter').value;
+      var scope = document.getElementById('exportScope').value;
+      var targetDate = document.getElementById('exportTargetDate').value;
+
+      var wb = XLSX.utils.book_new();
+
+      if (currentExportMode === 'overall') {
+        var list = cachedAdminData.vjList.filter(function(v) { return !teamFilter || v.team === teamFilter; });
+        var exportData = list.map(function(v) {
+          return {
+            'อันดับ': v.rank,
+            'ชื่อการแสดง VJ': v.vjName,
+            'ชื่อจริง': v.fullName,
+            'ทีม': v.team,
+            'Target Diamond': v.targetDiamond,
+            'ยอดสะสมเพชร': v.currentDiamond,
+            '% Achievement': v.progressPercent + '%'
+          };
+        });
+        var ws = XLSX.utils.json_to_sheet(exportData);
+        XLSX.utils.book_append_sheet(wb, ws, "KPI_Overall");
+        writeWorkbookForDevice(wb, "ACE_KPI_Report_" + cachedAdminData.month + ".xlsx");
+
+      } else {
+        var attList = cachedAdminData.attendanceList.filter(function(r) {
+          var mTeam = !teamFilter || r.team === teamFilter;
+          var mDate = true;
+          if (scope === 'daily' && targetDate) mDate = r.date === targetDate;
+          return mTeam && mDate;
+        });
+
+        var exportAtt = attList.map(function(r) {
+          return {
+            'วันที่': r.date,
+            'ชื่อ VJ': r.vjName,
+            'ทีม': r.team,
+            'เวลา Shift': r.scheduledShift,
+            'เวลาเข้า (Clock In)': r.clockIn,
+            'เวลาออก (Clock Out)': r.clockOut,
+            'ชั่วโมงทำงาน': r.workHours,
+            'สาย (นาที)': r.lateMinutes,
+            'สถานะ': r.status,
+            'ที่มา/หมายเหตุ': r.source
+          };
+        });
+        var wsAtt = XLSX.utils.json_to_sheet(exportAtt);
+        XLSX.utils.book_append_sheet(wb, wsAtt, "Attendance_Report");
+        writeWorkbookForDevice(wb, "ACE_Attendance_" + cachedAdminData.month + ".xlsx");
+      }
+    }
+
+    function openExportPdfDocument() {
+      var frame = document.getElementById('exportPdfFrame');
+      if (!frame || !frame.srcdoc) { showCustomAlert('กรุณารอให้พรีวิวรายงานโหลดเสร็จก่อน', 'พรีวิว PDF'); return; }
+      var blob = new Blob([frame.srcdoc], {type:'text/html;charset=utf-8'});
+      var url = URL.createObjectURL(blob);
+      var popup = window.open(url, '_blank');
+      if (!popup) { URL.revokeObjectURL(url); showCustomAlert('เบราว์เซอร์บล็อกหน้าต่างใหม่ กรุณาอนุญาตป๊อปอัปแล้วลองอีกครั้ง', 'เปิดเอกสาร'); return; }
+      try { popup.opener = null; } catch (ignore) {}
+      window.setTimeout(function(){ URL.revokeObjectURL(url); }, 60000);
+    }
+
+    function printPDFPreview() {
+      var frame = document.getElementById('exportPdfFrame');
+      if (!frame || !frame.contentWindow) { showCustomAlert('พรีวิวรายงานยังไม่พร้อม กรุณาลองอีกครั้ง', 'พิมพ์ PDF'); return; }
+      try { frame.contentWindow.focus(); frame.contentWindow.print(); }
+      catch (error) { showCustomAlert('เปิดหน้าพิมพ์ไม่สำเร็จ กรุณากด “เปิดเอกสารสำหรับพิมพ์” แล้วสั่งพิมพ์จากหน้านั้น', 'พิมพ์ PDF'); }
+    }
+
+

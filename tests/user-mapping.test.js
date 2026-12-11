@@ -6,7 +6,7 @@ const vm = require('node:vm');
 
 const projectRoot = path.resolve(__dirname, '..');
 const backendSource = fs.readFileSync(path.join(projectRoot, 'code.gs'), 'utf8');
-const frontendSource = fs.readFileSync(path.join(projectRoot, 'index.html'), 'utf8');
+const frontendSource = require('./helpers/frontend-source.js');
 const TODAY = '2026-10-30';
 
 // Dates created inside the vm context fail `instanceof Date` here, so detect
@@ -348,6 +348,9 @@ test('Super Admin password lookup is role-gated, disambiguates accounts, audits 
   assert.equal(context.isStoredPasswordHash_('pbkdf2_sha256$600000$salt$digest', false), true);
 
   adminRows.push(['Admin', '008888', 'ADMIN']);
+  // a later request after someone edited the sheet (the onEdit simple trigger bumps its cache generation)
+  context.onEdit({ range: { getSheet: () => Object.assign({ getName: () => 'admins', getParent: () => ({ getId: () => 'test-spreadsheet' }) }, sheets.Admins) } });
+  context.aceResetExecutionMemo_();
   assert.equal(context.getAdminSecurityContext_('Admin').role, 'ADMIN', 'duplicate Admin names must fail closed');
   assert.equal(context.getPasswordAccountPage('', 'ALL', 1, 50, 'admin-token', '127.0.0.1').success, false);
   assert.equal(context.getVjPasswordForAdmin(duplicateKim, '001234', 'admin-token', '127.0.0.1', 'test').success, false);
@@ -387,8 +390,8 @@ test('legacy login still compares the stored password directly and does not forc
 
 test('login accepts the unchanged stored password and rejects a different password', () => {
   const accounts = [
-    ['Full Name', 'Stage Name', 'Team', 'Role', 'Shift', 'TikTok ID', 'Password', 'Employee ID'],
-    ['Kim Full', 'Kim', 'Team A', 'MC', '09:00-18:00', '@kim', '0042', 'E001']
+    ['Full Name', 'Stage Name', 'Team', 'Role', 'Shift', 'TikTok ID', 'Password', 'Employee ID', 'Employment Status'],
+    ['Kim Full', 'Kim', 'Team A', 'MC', '09:00-18:00', '@kim', '0042', 'E001', 'Active']
   ];
   const logs = [];
   const context = appsScriptGlobals({

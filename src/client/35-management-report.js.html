@@ -1,0 +1,395 @@
+  <script>
+    // =====================================================================
+    // 🗂️ รายงานสรุปผู้บริหาร (Official Management Report)
+    // - ใช้ข้อมูลเดือนที่เลือกอยู่ (cachedAdminData) ไม่ต้องเรียกเซิร์ฟเวอร์เพิ่ม
+    //   ข้อมูลจึงถูกจำกัดตามสิทธิ์ทีมของแอดมินแต่ละคนเหมือนหน้าอื่น
+    // - เลือก รายเดือน / รายวัน และ ทุกทีม / เฉพาะทีม
+    // - ดาวน์โหลด PDF (หน้าตาเดียวกับตัวอย่างที่ใช้จริง) และ Excel
+    // =====================================================================
+    var ACE_MGMT_ = { period: 'monthly', day: 0, team: '' };
+    // โลโก้ ACE ฝังในไฟล์เลย (160px) เพราะโฮสต์รูปส่ง CORS header ซ้ำ ('*, *') ทำให้เบราว์เซอร์บล็อกการดึงรูป
+    var ACE_MGMT_LOGO_URL_ = 'data:image/png;base64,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';
+    function aceMgmtLogoDataUrl_() { return Promise.resolve(ACE_MGMT_LOGO_URL_); }
+
+    // ---------- คำนวณ (pure: ทดสอบได้โดยไม่ต้องมีหน้าเว็บ) ----------
+    function aceMgmtNum_(value) {
+      if (typeof value === 'number') return isFinite(value) ? value : 0;
+      var n = Number(String(value == null ? '' : value).replace(/[^0-9.\-]/g, ''));
+      return isFinite(n) ? n : 0;
+    }
+    /** วันสุดท้ายที่มียอด (1-31); 0 ถ้ายังไม่มี */
+    function aceMgmtLastDataDay(list) {
+      var last = 0;
+      (list || []).forEach(function(vj) {
+        (vj.dailyEarnings || []).forEach(function(v, i) { if (aceMgmtNum_(v) > 0 && i + 1 > last) last = i + 1; });
+      });
+      return last;
+    }
+    /**
+     * สร้างข้อมูลรายงาน
+     * opts: { period: 'monthly'|'daily', day: 1-31, team: '' | ชื่อทีม, month, by, printedAt }
+     */
+    function aceMgmtBuildReport(list, opts) {
+      opts = opts || {};
+      var daily = opts.period === 'daily';
+      var lastDay = aceMgmtLastDataDay(list);
+      var day = daily ? Math.max(1, Math.min(31, Number(opts.day) || lastDay || 1)) : lastDay;
+      var rows = (list || []).map(function(vj) {
+        var days = vj.dailyEarnings || [];
+        var cutoff = daily ? day : 31;
+        var live = 0, cum = 0;
+        for (var i = 0; i < cutoff && i < days.length; i++) { var v = aceMgmtNum_(days[i]); if (v > 0) live++; cum += v; }
+        var monthTotal = aceMgmtNum_(vj.currentDiamond);
+        if (!daily && monthTotal === 0) monthTotal = cum;
+        var amount = daily ? aceMgmtNum_(days[day - 1]) : monthTotal;
+        var progressBase = daily ? cum : monthTotal;
+        var target = aceMgmtNum_(vj.targetDiamond);
+        return {
+          name: String(vj.vjName || vj.stageName || '-'), tiktok: String(vj.tiktokId || '-').replace(/^@/, '') || '-', team: String(vj.team || 'ไม่ระบุทีม'),
+          liveDays: live, target: target, amount: amount, cumulative: progressBase,
+          percent: target > 0 ? Math.round(progressBase / target * 100) : 0
+        };
+      });
+      var companyTotal = rows.reduce(function(s, r) { return s + r.amount; }, 0);
+      var teamMap = {};
+      rows.forEach(function(r) {
+        var t = teamMap[r.team] || (teamMap[r.team] = { team: r.team, count: 0, total: 0, live: 0 });
+        t.count++; t.total += r.amount; if (daily ? r.amount > 0 : r.liveDays > 0) t.live++;
+      });
+      var teams = Object.keys(teamMap).map(function(k) { return teamMap[k]; }).sort(function(a, b) { return b.total - a.total || a.team.localeCompare(b.team); });
+      teams.forEach(function(t, i) { t.rank = i + 1; t.avg = t.count ? Math.round(t.total / t.count) : 0; t.share = companyTotal > 0 ? t.total / companyTotal * 100 : 0; });
+      var team = opts.team || '';
+      var scoped = rows.filter(function(r) { return !team || r.team === team; });
+      scoped.sort(function(a, b) { return b.amount - a.amount || b.cumulative - a.cumulative || a.name.localeCompare(b.name); });
+      scoped.forEach(function(r, i) { r.rank = i + 1; });
+      var scopedTeams = team ? teams.filter(function(t) { return t.team === team; }) : teams;
+      var total = scoped.reduce(function(s, r) { return s + r.amount; }, 0);
+      var mvp = scoped[0] && scoped[0].amount > 0 ? scoped[0] : null;
+      var liveCount = scoped.filter(function(r) { return r.amount > 0; }).length;
+      var cards;
+      if (daily) {
+        cards = [
+          { icon: '💎', label: 'ยอด DIAMOND วันนี้', value: total, unit: '💎' },
+          team ? { icon: '🏆', label: 'อันดับทีมของวันนี้', text: scopedTeams[0] ? '#' + scopedTeams[0].rank + ' จาก ' + teams.length + ' ทีม' : '-' } : { icon: '🏆', label: 'ทีมอันดับ 1 ของวัน', text: teams[0] && teams[0].total > 0 ? teams[0].team : '-' },
+          { icon: '👑', label: 'VJ MVP ประจำวัน', text: mvp ? mvp.name : '-' },
+          { icon: '🎥', label: 'เฉลี่ยต่อ VJ ที่ LIVE', value: liveCount ? Math.round(total / liveCount) : 0, unit: '💎', note: liveCount + ' คน LIVE' }
+        ];
+      } else {
+        cards = [
+          { icon: '💎', label: 'ยอด DIAMOND รวมทั้งหมด', value: total, unit: '💎' },
+          team ? { icon: '🏆', label: 'อันดับทีมประจำเดือน', text: scopedTeams[0] ? '#' + scopedTeams[0].rank + ' จาก ' + teams.length + ' ทีม' : '-' } : { icon: '🏆', label: 'ทีมอันดับ 1', text: teams[0] && teams[0].total > 0 ? teams[0].team : '-' },
+          { icon: '👑', label: 'VJ MVP ประจำเดือน', text: mvp ? mvp.name : '-' },
+          { icon: '📅', label: 'ยอดเฉลี่ย / วัน', value: day ? Math.round(total / day) : 0, unit: '💎', note: day ? 'คิดจาก ' + day + ' วันที่มียอด' : '' }
+        ];
+      }
+      var monthLabel = String(opts.month || '');
+      return {
+        period: daily ? 'daily' : 'monthly', day: day, lastDataDay: lastDay, team: team, month: monthLabel,
+        periodLabel: daily ? 'ประจำวันที่ ' + day + ' ' + monthLabel : 'ประจำเดือน ' + monthLabel,
+        scopeLabel: team ? 'ทีม ' + team : 'ทุกทีม', by: opts.by || '-', printedAt: opts.printedAt || '',
+        cards: cards, teams: scopedTeams, teamCount: teams.length, companyTotal: companyTotal, total: total,
+        top10: scoped.slice(0, 10).filter(function(r) { return r.amount > 0; }), rows: scoped
+      };
+    }
+    function aceMgmtFileName(model, ext) {
+      var safe = function(s) { return String(s || '').replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, '_'); };
+      return 'ACE_Report_' + safe(model.month) + (model.period === 'daily' ? '_D' + String(model.day).padStart(2, '0') : '_Monthly') + '_' + (model.team ? safe(model.team) : 'ALL') + '.' + ext;
+    }
+
+    // ---------- HTML ของรายงาน (ใช้ทั้งหน้าพรีวิวและ PDF; สไตล์ inline ไม่ขึ้นกับธีมมืด/สว่าง) ----------
+    function aceMgmtEsc_(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    function aceMgmtFmt_(n) { return Math.round(Number(n) || 0).toLocaleString('en-US'); }
+    function aceMgmtReportHtml(model) {
+      var e = aceMgmtEsc_, f = aceMgmtFmt_;
+      var daily = model.period === 'daily';
+      var th = 'background:#0f172a;color:#fff;font-weight:700;font-size:10px;padding:7px 8px;text-align:left;';
+      var td = 'padding:6px 8px;font-size:10px;border-bottom:1px solid #e2e8f0;color:#1e293b;';
+      var num = 'text-align:right;white-space:nowrap;';
+      var accents = ['#10b981', '#8b5cf6', '#f59e0b', '#3b82f6'];
+      var h = [];
+      h.push('<div class="ace-mgmt-doc" data-no-mobile-table style="font-family:Kanit,Sarabun,system-ui,sans-serif;background:#fff;color:#0f172a;width:760px;min-width:760px;margin:0 auto;padding:4px;">');
+      h.push('<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;background:#0f172a;color:#fff;border-radius:14px;padding:14px 18px;margin-bottom:12px;">');
+      h.push('<div style="display:flex;align-items:center;gap:12px;"><img src="' + e(model.logo || ACE_MGMT_LOGO_URL_) + '" alt="ACE" style="width:46px;height:46px;border-radius:10px;object-fit:contain;background:#fff;">');
+      h.push('<div><div style="font-size:18px;font-weight:900;letter-spacing:.5px;">ACE LIVE TRACKING</div><div style="font-size:10px;color:#cbd5e1;">รายงานสรุปผลการปฏิบัติงาน และยอด Diamond ' + e(model.periodLabel) + ' · ' + e(model.scopeLabel) + '</div></div></div>');
+      h.push('<div style="text-align:right;font-size:9px;line-height:1.6;color:#cbd5e1;">ชีตข้อมูล: <b style="color:#fff;">' + e(model.month) + '</b><br>วันที่พิมพ์: <b style="color:#fff;">' + e(model.printedAt) + '</b><br>ผู้ออกรายงาน: <b style="color:#fff;">' + e(model.by) + '</b></div></div>');
+      h.push('<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px;">');
+      model.cards.forEach(function(c, i) {
+        h.push('<div class="ace-mgmt-card" style="border:1px solid #e2e8f0;border-top:3px solid ' + accents[i] + ';border-radius:10px;padding:8px 10px;text-align:center;">');
+        h.push('<div style="font-size:9px;color:#64748b;">' + c.icon + ' ' + e(c.label) + '</div>');
+        h.push('<div style="font-size:15px;font-weight:900;color:' + accents[i] + ';margin-top:2px;">' + (c.text !== undefined ? e(c.text) : f(c.value) + ' ' + c.unit) + '</div>');
+        if (c.note) h.push('<div style="font-size:8px;color:#94a3b8;">' + e(c.note) + '</div>');
+        h.push('</div>');
+      });
+      h.push('</div>');
+      // 1. ทีม
+      h.push('<div style="font-size:12px;font-weight:800;margin:6px 0;">1. สรุปผลการดำเนินงานแยกตามทีม (TEAM PERFORMANCE SUMMARY)</div>');
+      h.push('<table style="width:100%;border-collapse:collapse;margin-bottom:14px;"><thead><tr><th style="' + th + 'width:36px;">#</th><th style="' + th + '">ทีม / ห้อง LIVE</th><th style="' + th + num + '">จำนวน VJ</th><th style="' + th + num + '">' + (daily ? 'ยอดวันนี้' : 'ยอดรวม Diamond') + ' (💎)</th><th style="' + th + num + '">เฉลี่ยต่อคน (💎)</th><th style="' + th + num + '">สัดส่วน (%)</th></tr></thead><tbody>');
+      model.teams.forEach(function(t) {
+        h.push('<tr><td style="' + td + 'font-weight:800;color:#6366f1;">#' + t.rank + '</td><td style="' + td + 'font-weight:700;">' + e(t.team) + '</td><td style="' + td + num + '">' + t.count + ' คน</td><td style="' + td + num + 'font-weight:800;color:#059669;">' + f(t.total) + ' 💎</td><td style="' + td + num + '">' + f(t.avg) + '</td><td style="' + td + num + 'font-weight:700;color:#7c3aed;">' + t.share.toFixed(1) + '%</td></tr>');
+      });
+      if (!model.teams.length) h.push('<tr><td colspan="6" style="' + td + 'text-align:center;color:#94a3b8;">ไม่มีข้อมูล</td></tr>');
+      h.push('</tbody></table>');
+      // 2. Top 10
+      h.push('<div style="font-size:12px;font-weight:800;margin:6px 0;">2. อันดับ TOP 10 VJ ' + (daily ? 'ประจำวัน' : 'ประจำเดือน') + ' (TOP 10 VJ LEADERBOARD)</div>');
+      h.push('<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:14px;">');
+      model.top10.forEach(function(r) {
+        h.push('<div class="ace-mgmt-card" style="display:flex;align-items:center;gap:8px;border:1px solid #e2e8f0;border-radius:10px;padding:6px 10px;">');
+        h.push('<span style="background:' + (r.rank <= 3 ? '#7c3aed' : '#6366f1') + ';color:#fff;border-radius:6px;display:flex;align-items:center;justify-content:center;flex:none;min-width:26px;height:18px;line-height:1;padding:0 5px 3px;box-sizing:border-box;font-size:9px;font-weight:800;">#' + r.rank + '</span>');
+        h.push('<div style="flex:1;min-width:0;"><div style="font-size:11px;font-weight:800;">' + e(r.name) + '</div><div style="font-size:8px;color:#64748b;">ทีม: ' + e(r.team) + ' | TikTok: ' + e(r.tiktok) + '</div></div>');
+        h.push('<div style="font-size:11px;font-weight:900;color:#d97706;white-space:nowrap;">' + f(r.amount) + ' 💎</div></div>');
+      });
+      if (!model.top10.length) h.push('<div style="font-size:10px;color:#94a3b8;">ยังไม่มียอดในช่วงนี้</div>');
+      h.push('</div>');
+      // 3. รายบุคคล
+      h.push('<div style="font-size:12px;font-weight:800;margin:6px 0;">3. รายละเอียดผลงาน VJ รายบุคคล (DETAILED VJ PERFORMANCE)</div>');
+      h.push('<table style="width:100%;border-collapse:collapse;margin-bottom:16px;"><thead><tr><th style="' + th + 'width:36px;">#</th><th style="' + th + '">ชื่อ VJ</th><th style="' + th + '">TikTok ID</th><th style="' + th + '">สังกัดทีม</th><th style="' + th + num + '">' + (daily ? 'LIVE ถึงวันนี้' : 'วัน LIVE') + '</th><th style="' + th + num + '">เป้า KPI</th><th style="' + th + num + '">' + (daily ? 'ยอดวันนี้' : 'ยอด Diamond') + '</th>' + (daily ? '<th style="' + th + num + '">ยอดสะสม</th>' : '') + '<th style="' + th + num + '">% สำเร็จ</th></tr></thead><tbody>');
+      model.rows.forEach(function(r) {
+        var pc = r.percent >= 100 ? '#059669' : (r.percent >= 50 ? '#d97706' : '#e11d48');
+        h.push('<tr><td style="' + td + 'font-weight:800;color:#6366f1;">#' + r.rank + '</td><td style="' + td + 'font-weight:700;">' + e(r.name) + '</td><td style="' + td + 'color:#475569;">' + e(r.tiktok) + '</td><td style="' + td + '">' + e(r.team) + '</td><td style="' + td + num + '">' + r.liveDays + ' วัน</td><td style="' + td + num + '">' + f(r.target) + ' 💎</td><td style="' + td + num + 'font-weight:800;color:#059669;">' + f(r.amount) + ' 💎</td>' + (daily ? '<td style="' + td + num + '">' + f(r.cumulative) + ' 💎</td>' : '') + '<td style="' + td + num + 'font-weight:800;color:' + pc + ';">' + r.percent + '%</td></tr>');
+      });
+      if (!model.rows.length) h.push('<tr><td colspan="9" style="' + td + 'text-align:center;color:#94a3b8;">ไม่มีข้อมูล</td></tr>');
+      h.push('</tbody></table>');
+      // ลงนาม
+      h.push('<div class="ace-mgmt-sign" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px;">');
+      [['ผู้รายงานข้อมูล (Prepared By)', '#cbd5e1', '#0f172a'], ['ผู้ตรวจสอบ (Verified By)', '#cbd5e1', '#0f172a'], ['ผู้รับทราบ (Acknowledged By)', '#a855f7', '#7c3aed'], ['ผู้อนุมัติ (Approved By)', '#cbd5e1', '#0f172a']].forEach(function(s) {
+        h.push('<div style="border:1px solid ' + s[1] + ';border-radius:10px;padding:10px 8px;text-align:center;' + (s[1] === '#a855f7' ? 'background:#faf5ff;' : '') + '"><div style="font-size:9px;font-weight:800;color:' + s[2] + ';">' + s[0] + '</div><div style="margin-top:22px;font-size:9px;color:#94a3b8;">(...........................................)</div><div style="font-size:8px;color:#94a3b8;margin-top:4px;">วันที่ ......./......./.......</div></div>');
+      });
+      h.push('</div>');
+      h.push('<div style="display:flex;justify-content:space-between;font-size:8px;color:#94a3b8;margin-top:10px;border-top:1px solid #e2e8f0;padding-top:6px;"><span>ACE LIVE Tracking System © Official Management Report</span><span>เอกสารสำคัญใช้ภายในองค์กรเท่านั้น</span></div>');
+      h.push('</div>');
+      return h.join('');
+    }
+
+    // ---------- หน้าเว็บ ----------
+    function aceMgmtCurrentModel_() {
+      var data = typeof cachedAdminData !== 'undefined' && cachedAdminData ? cachedAdminData : null;
+      var list = data && Array.isArray(data.vjList) ? data.vjList : [];
+      var now = new Date();
+      var printedAt = String(now.getDate()).padStart(2, '0') + '/' + String(now.getMonth() + 1).padStart(2, '0') + '/' + now.getFullYear() + ' ' + String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0') + ' น.';
+      return aceMgmtBuildReport(list, { period: ACE_MGMT_.period, day: ACE_MGMT_.day, team: ACE_MGMT_.team, month: (data && data.month) || ((document.getElementById('monthSelect') || {}).value || ''), by: typeof currentAdminUser !== 'undefined' && currentAdminUser ? currentAdminUser : '-', printedAt: printedAt });
+    }
+    function renderAceMgmtReport() {
+      var host = document.getElementById('admMgmtPreview');
+      if (!host) return;
+      var data = typeof cachedAdminData !== 'undefined' && cachedAdminData ? cachedAdminData : null;
+      var list = data && Array.isArray(data.vjList) ? data.vjList : [];
+      var teamSel = document.getElementById('admMgmtTeam'), daySel = document.getElementById('admMgmtDay');
+      var teams = [];
+      list.forEach(function(v) { var t = String(v.team || 'ไม่ระบุทีม'); if (teams.indexOf(t) < 0) teams.push(t); });
+      teams.sort();
+      if (teamSel) {
+        var keep = ACE_MGMT_.team;
+        teamSel.replaceChildren();
+        var all = aceEl_('option', '', 'ทุกทีม'); all.value = ''; teamSel.appendChild(all);
+        teams.forEach(function(t) { var o = aceEl_('option', '', t); o.value = t; teamSel.appendChild(o); });
+        ACE_MGMT_.team = teams.indexOf(keep) >= 0 ? keep : '';
+        teamSel.value = ACE_MGMT_.team;
+      }
+      var lastDay = aceMgmtLastDataDay(list);
+      if (daySel) {
+        daySel.replaceChildren();
+        for (var d = 1; d <= 31; d++) { var o = aceEl_('option', '', 'วันที่ ' + d + (d === lastDay ? ' (ล่าสุด)' : '')); o.value = String(d); daySel.appendChild(o); }
+        if (!ACE_MGMT_.day) ACE_MGMT_.day = lastDay || 1;
+        daySel.value = String(ACE_MGMT_.day);
+        daySel.disabled = ACE_MGMT_.period !== 'daily';
+        daySel.parentNode.classList.toggle('opacity-50', ACE_MGMT_.period !== 'daily');
+      }
+      document.querySelectorAll('[data-mgmt-period]').forEach(function(b) {
+        var on = b.dataset.mgmtPeriod === ACE_MGMT_.period;
+        b.classList.toggle('bg-indigo-600', on); b.classList.toggle('text-white', on); b.classList.toggle('bg-white', !on); b.classList.toggle('text-slate-700', !on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      if (!list.length) { host.innerHTML = '<p class="p-6 text-center text-xs text-slate-400">ยังไม่มีข้อมูลเดือนนี้ หรือบัญชีนี้ไม่มีสิทธิ์ดูยอด VJ</p>'; return; }
+      host.innerHTML = aceMgmtReportHtml(aceMgmtCurrentModel_());
+    }
+    function setAceMgmtPeriod(period) { ACE_MGMT_.period = period === 'daily' ? 'daily' : 'monthly'; renderAceMgmtReport(); }
+    function setAceMgmtDay(day) { ACE_MGMT_.day = Number(day) || 1; renderAceMgmtReport(); }
+    function setAceMgmtTeam(team) { ACE_MGMT_.team = team || ''; renderAceMgmtReport(); }
+
+    function downloadAceMgmtPdf() {
+      var model = aceMgmtCurrentModel_();
+      if (!model.rows.length) { showCustomAlert('ยังไม่มีข้อมูลสำหรับออกรายงาน', 'ไม่มีข้อมูล'); return; }
+      aceSetText_('admMgmtStatus', 'กำลังสร้างไฟล์ PDF…');
+      var holder = document.createElement('div');
+      holder.style.cssText = 'position:fixed;left:-10000px;top:0;width:780px;background:#fff;';
+      document.body.appendChild(holder);
+      var fail = function(err) {
+        holder.remove();
+        aceSetText_('admMgmtStatus', 'สร้าง PDF ไม่สำเร็จ ลองกด "พิมพ์ / บันทึกเป็น PDF" แทน');
+        if (typeof aceReportError_ === 'function') aceReportError_('client', 'downloadAceMgmtPdf', err && err.message, '');
+      };
+      Promise.all([window.aceLoadLib('pdf'), aceMgmtLogoDataUrl_()]).then(function(loaded) {
+        var lib = loaded[0];
+        model.logo = loaded[1] || '';
+        holder.innerHTML = aceMgmtReportHtml(model);
+        return lib().set({
+          margin: [8, 8, 10, 8], filename: aceMgmtFileName(model, 'pdf'), image: { type: 'jpeg', quality: 0.95 },
+          html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
+          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+          pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', '.ace-mgmt-card', '.ace-mgmt-sign'] }
+        }).from(holder.firstChild).outputPdf('blob').then(function(blob) {
+          holder.remove();
+          saveExportFile(blob, aceMgmtFileName(model, 'pdf'));
+          aceSetText_('admMgmtStatus', 'ดาวน์โหลด PDF แล้ว');
+        });
+      }).catch(fail);
+    }
+
+    function printAceMgmtReport() {
+      var model = aceMgmtCurrentModel_();
+      var frame = document.createElement('iframe');
+      frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+      document.body.appendChild(frame);
+      var doc = frame.contentWindow.document;
+      doc.open();
+      doc.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + aceMgmtEsc_(aceMgmtFileName(model, 'pdf')) + '</title><link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;700;900&display=swap" rel="stylesheet"><style>@page{size:A4;margin:8mm}body{margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr,.ace-mgmt-card,.ace-mgmt-sign{break-inside:avoid}thead{display:table-header-group}</style></head><body>' + aceMgmtReportHtml(model) + '</body></html>');
+      doc.close();
+      setTimeout(function() { try { frame.contentWindow.focus(); frame.contentWindow.print(); } catch (err) { showCustomAlert('เบราว์เซอร์ไม่อนุญาตให้พิมพ์จากหน้านี้ กรุณาใช้ปุ่มดาวน์โหลด PDF', 'พิมพ์ไม่สำเร็จ'); } setTimeout(function() { frame.remove(); }, 60000); }, 700);
+    }
+
+    function aceMgmtSheetRows_(model) {
+      var daily = model.period === 'daily';
+      var head = ['#', 'ชื่อ VJ', 'TikTok ID', 'สังกัดทีม', daily ? 'LIVE ถึงวันนี้ (วัน)' : 'วัน LIVE', 'เป้า KPI (💎)', daily ? 'ยอดวันนี้ (💎)' : 'ยอด Diamond (💎)'].concat(daily ? ['ยอดสะสม (💎)'] : []).concat(['% สำเร็จ']);
+      return [head].concat(model.rows.map(function(r) {
+        return [r.rank, r.name, r.tiktok, r.team, r.liveDays, r.target, r.amount].concat(daily ? [r.cumulative] : []).concat([r.percent / 100]);
+      }));
+    }
+    function downloadAceMgmtExcel() {
+      var model = aceMgmtCurrentModel_();
+      if (!model.rows.length) { showCustomAlert('ยังไม่มีข้อมูลสำหรับออกรายงาน', 'ไม่มีข้อมูล'); return; }
+      aceSetText_('admMgmtStatus', 'กำลังสร้างไฟล์ Excel…');
+      Promise.all([window.aceLoadLib('excel'), aceMgmtLogoDataUrl_()]).then(function(loaded) {
+        return aceMgmtBuildWorkbook_(loaded[0], model, loaded[1]).xlsx.writeBuffer();
+      }).then(function(buffer) {
+        saveExportFile(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), aceMgmtFileName(model, 'xlsx'));
+        aceSetText_('admMgmtStatus', 'ดาวน์โหลด Excel แล้ว');
+      }).catch(function(err) {
+        aceSetText_('admMgmtStatus', 'สร้าง Excel ไม่สำเร็จ กรุณาลองอีกครั้ง');
+        if (typeof aceReportError_ === 'function') aceReportError_('client', 'downloadAceMgmtExcel', err && err.message, '');
+      });
+    }
+    /** สร้างสมุดงาน Excel แบบมีสีและโลโก้ ตามรูปแบบเดียวกับ PDF (ExcelJS) */
+    function aceMgmtBuildWorkbook_(lib, model, logo) {
+      var wb = new lib.Workbook();
+      wb.creator = 'ACE LIVE Tracking'; wb.created = new Date();
+      var daily = model.period === 'daily';
+      var dark = 'FF0F172A', font = 'Kanit';
+      var logoId = logo ? wb.addImage({ base64: logo, extension: 'png' }) : null;
+      function fill(cell, argb) { cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: argb } }; }
+      function border(cell) { cell.border = { bottom: { style: 'thin', color: { argb: 'FFE2E8F0' } } }; }
+      function header(ws, width, subtitle) {
+        ws.properties.defaultRowHeight = 18;
+        for (var r = 1; r <= 3; r++) { ws.getRow(r).height = r === 1 ? 28 : 18; for (var c = 1; c <= width; c++) fill(ws.getCell(r, c), dark); }
+        if (logoId !== null) ws.addImage(logoId, { tl: { col: 0.15, row: 0.15 }, ext: { width: 62, height: 62 } });
+        var t = ws.getCell(1, 2); t.value = 'ACE LIVE TRACKING'; t.font = { name: font, size: 16, bold: true, color: { argb: 'FFFFFFFF' } };
+        var st = ws.getCell(2, 2); st.value = subtitle; st.font = { name: font, size: 10, color: { argb: 'FFCBD5E1' } };
+        var meta = ws.getCell(3, 2); meta.value = 'ชีตข้อมูล: ' + model.month + '   ·   วันที่พิมพ์: ' + model.printedAt + '   ·   ผู้ออกรายงาน: ' + model.by; meta.font = { name: font, size: 9, color: { argb: 'FFCBD5E1' } };
+        ws.getColumn(1).width = Math.max(ws.getColumn(1).width || 0, 10);
+        return 5;
+      }
+      function section(ws, row, text) { var c = ws.getCell(row, 1); c.value = text; c.font = { name: font, size: 12, bold: true, color: { argb: dark } }; return row + 1; }
+      function table(ws, row, head, rows, formats, colors) {
+        head.forEach(function(h, i) { var c = ws.getCell(row, i + 1); c.value = h; fill(c, dark); c.font = { name: font, size: 10, bold: true, color: { argb: 'FFFFFFFF' } }; c.alignment = { horizontal: i >= 4 || (formats && formats[i]) ? 'right' : 'left', vertical: 'middle' }; });
+        ws.getRow(row).height = 22;
+        rows.forEach(function(values, ri) {
+          values.forEach(function(v, i) {
+            var c = ws.getCell(row + 1 + ri, i + 1); c.value = v; c.font = { name: font, size: 10, bold: i === 1 || (colors && colors[i]) ? true : false, color: { argb: (colors && colors[i]) || 'FF1E293B' } };
+            if (formats && formats[i]) { c.numFmt = formats[i]; c.alignment = { horizontal: 'right' }; }
+            if (i === 0) c.font = { name: font, size: 10, bold: true, color: { argb: 'FF6366F1' } };
+            border(c);
+          });
+        });
+        return row + rows.length + 2;
+      }
+      // ชีตสรุป
+      var ws = wb.addWorksheet('สรุป', { views: [{ showGridLines: false }] });
+      ws.columns = [{ width: 12 }, { width: 26 }, { width: 22 }, { width: 22 }, { width: 22 }, { width: 16 }];
+      var row = header(ws, 6, 'รายงานสรุปผลการปฏิบัติงาน และยอด Diamond ' + model.periodLabel + ' · ' + model.scopeLabel);
+      var accents = ['FF10B981', 'FF8B5CF6', 'FFF59E0B', 'FF3B82F6'];
+      model.cards.forEach(function(card, i) {
+        var label = ws.getCell(row, i + 2), value = ws.getCell(row + 1, i + 2);
+        label.value = card.icon + ' ' + card.label; label.font = { name: font, size: 9, color: { argb: 'FF64748B' } };
+        value.value = card.text !== undefined ? card.text : card.value; value.font = { name: font, size: 14, bold: true, color: { argb: accents[i] } };
+        if (card.text === undefined) value.numFmt = '#,##0" 💎"';
+        label.alignment = value.alignment = { horizontal: 'center' };
+        label.border = { top: { style: 'thick', color: { argb: accents[i] } } };
+      });
+      ws.getRow(row + 1).height = 26;
+      row += 3;
+      row = section(ws, row, '1. สรุปผลการดำเนินงานแยกตามทีม (TEAM PERFORMANCE SUMMARY)');
+      row = table(ws, row, ['#', 'ทีม / ห้อง LIVE', 'จำนวน VJ', daily ? 'ยอดวันนี้ (💎)' : 'ยอดรวม Diamond (💎)', 'เฉลี่ยต่อคน (💎)', 'สัดส่วน (%)'],
+        model.teams.map(function(t) { return ['#' + t.rank, t.team, t.count, t.total, t.avg, t.share / 100]; }), [null, null, '0" คน"', '#,##0', '#,##0', '0.0%'], [null, null, null, 'FF059669', null, 'FF7C3AED']);
+      row = section(ws, row, '2. อันดับ TOP 10 VJ (TOP 10 VJ LEADERBOARD)');
+      row = table(ws, row, ['#', 'ชื่อ VJ', 'ทีม', 'TikTok ID', 'ยอด (💎)'],
+        model.top10.map(function(r) { return ['#' + r.rank, r.name, r.team, r.tiktok, r.amount]; }), [null, null, null, null, '#,##0'], [null, null, null, null, 'FFD97706']);
+      ['ผู้รายงานข้อมูล (Prepared By)', 'ผู้ตรวจสอบ (Verified By)', 'ผู้รับทราบ (Acknowledged By)', 'ผู้อนุมัติ (Approved By)'].forEach(function(label, i) {
+        var a = ws.getCell(row, i + 2), b = ws.getCell(row + 2, i + 2), c = ws.getCell(row + 3, i + 2);
+        a.value = label; a.font = { name: font, size: 9, bold: true, color: { argb: i === 2 ? 'FF7C3AED' : dark } };
+        b.value = '(...............................)'; c.value = 'วันที่ ......./......./.......';
+        b.font = c.font = { name: font, size: 9, color: { argb: 'FF94A3B8' } };
+        a.alignment = b.alignment = c.alignment = { horizontal: 'center' };
+      });
+      var foot = ws.getCell(row + 5, 1); foot.value = 'ACE LIVE Tracking System © Official Management Report · เอกสารสำคัญใช้ภายในองค์กรเท่านั้น'; foot.font = { name: font, size: 8, color: { argb: 'FF94A3B8' } };
+      // ชีตรายละเอียด
+      function detailSheet(name, sub, title) {
+        var rows = aceMgmtSheetRows_(sub);
+        var sheet = wb.addWorksheet(name, { views: [{ showGridLines: false, state: 'frozen', ySplit: 7 }] });
+        sheet.columns = [{ width: 10 }, { width: 20 }, { width: 22 }, { width: 14 }, { width: 14 }, { width: 16 }, { width: 18 }].concat(daily ? [{ width: 16 }] : []).concat([{ width: 12 }]);
+        var r0 = header(sheet, rows[0].length, title);
+        r0 = section(sheet, r0, '3. รายละเอียดผลงาน VJ รายบุคคล (DETAILED VJ PERFORMANCE)');
+        var fmts = [null, null, null, null, '0" วัน"', '#,##0', '#,##0'].concat(daily ? ['#,##0'] : []).concat(['0%']);
+        var cols = [null, null, null, null, null, null, 'FF059669'].concat(daily ? [null] : []).concat(['FF7C3AED']);
+        table(sheet, r0, rows[0], rows.slice(1).map(function(v) { v = v.slice(); v[0] = '#' + v[0]; return v; }), fmts, cols);
+        sheet.pageSetup = { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
+      }
+      detailSheet('รายละเอียด VJ', model, 'รายงานสรุปผลการปฏิบัติงาน ' + model.periodLabel + ' · ' + model.scopeLabel);
+      if (!model.team) {
+        // ทุกทีม: แยกแต่ละทีมเป็นชีตของตัวเองด้วย
+        model.teams.forEach(function(t) {
+          var sub = Object.assign({}, model, { team: t.team, rows: model.rows.filter(function(r) { return r.team === t.team; }).map(function(r, i) { return Object.assign({}, r, { rank: i + 1 }); }) });
+          detailSheet(String(t.team).replace(/[\\\/?*\[\]:]/g, ' ').slice(0, 31) || 'ทีม', sub, 'ทีม ' + t.team + ' · ' + model.periodLabel + ' · อันดับทีม #' + t.rank + ' · ' + t.count + ' คน · ยอดรวม ' + aceMgmtFmt_(t.total) + ' 💎 · สัดส่วน ' + t.share.toFixed(1) + '%');
+        });
+      }
+      ws.pageSetup = { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
+      return wb;
+    }
+
+    (function() {
+      if (typeof switchAdminTab !== 'function') return;
+      var previous = switchAdminTab;
+      switchAdminTab = function(tab) {
+        var view = document.getElementById('admViewMgmtReport');
+        if (tab !== 'mgmtReport') { if (view) view.classList.add('hidden'); return previous.apply(this, arguments); }
+        document.querySelectorAll('[id^="admView"]').forEach(function(el) { el.classList.add('hidden'); });
+        if (view) view.classList.remove('hidden');
+        if (typeof updateAceAdminNavigation === 'function') updateAceAdminNavigation(tab);
+        recordPortalModuleView(tab);
+        renderAceMgmtReport();
+        aceRoutePush_('admin', tab);
+        saveAceUserPreferences_();
+      };
+      if (typeof getAceMoreMenuItems === 'function') {
+        var previousMore = getAceMoreMenuItems;
+        getAceMoreMenuItems = function() {
+          var items = previousMore.apply(this, arguments);
+          if (currentAdminUser && !currentSessionVJ && aceMgmtAllowed_()) items.splice(Math.max(0, items.length - 3), 0, { icon: '🗂️', label: 'รายงานสรุปผู้บริหาร', view: 'mgmtReport' });
+          return items;
+        };
+      }
+      // เปลี่ยนเดือนแล้วข้อมูลใหม่มาถึง: วาดรายงานใหม่ถ้าเปิดหน้านี้อยู่
+      if (typeof renderAdminDashboard === 'function') {
+        var previousRender = renderAdminDashboard;
+        renderAdminDashboard = function() {
+          var out = previousRender.apply(this, arguments);
+          var view = document.getElementById('admViewMgmtReport');
+          if (view && !view.classList.contains('hidden')) { ACE_MGMT_.day = 0; renderAceMgmtReport(); }
+          return out;
+        };
+      }
+    })();
+    function aceMgmtAllowed_() {
+      if (typeof currentAdminRole !== 'undefined' && currentAdminRole === 'SUPER_ADMIN') return true;
+      var views = (typeof currentAdminAllowedViews !== 'undefined' && currentAdminAllowedViews) || [];
+      return ['overall', 'team', 'individual', 'staffReport', 'kpiReport'].some(function(v) { return views.indexOf(v) >= 0; });
+    }
+  </script>

@@ -1,0 +1,1150 @@
+    // --- VJ LOGIN & RENDERING ---
+
+    function submitVJLogin(isAuto) {
+      var vjName = document.getElementById('vjLoginSelect').value;
+      var selectedVJOption = document.getElementById('vjLoginSelect').selectedOptions[0];
+      var rememberedSession = isAuto ? readStoredPortalSession_() : null;
+      var employeeId = isAuto ? String(rememberedSession && rememberedSession.employeeId || '') : String(selectedVJOption && selectedVJOption.dataset.employeeId || '');
+      var pass = document.getElementById('vjPasswordInput').value;
+      if(vjName&&!isAuto&&acePreferenceRestoreIdentity_!==acePreferenceIdentity_('vj',vjName))aceApplyLoginPreferences_('vj',vjName);
+      var month = document.getElementById('monthSelect').value;
+      var previousMonth = cachedVJData && cachedVJData.month || '';
+
+      if (!vjName) { if (isAuto) clearSession(); else showCustomAlert('โปรดเลือกชื่อ VJ', 'ข้อมูลไม่สมบูรณ์'); return; }
+      if (!isAuto && !pass) { showCustomAlert('โปรดกรอกรหัสผ่าน', 'ข้อมูลไม่สมบูรณ์'); return; }
+      if (isAuto && !currentSessionToken) { clearSession(); return; }
+
+      // แสดงข้อมูลล่าสุดที่เคยโหลดไว้ทันทีตอนกลับเข้าเว็บ แล้วอัปเดตเมื่อเซิร์ฟเวอร์ตอบ
+      var renderedFromSnapshot = false;
+      var applyVjResult = function(res, fromCache) {
+            currentSessionVJ = vjName;
+            currentSessionToken = res.sessionToken || currentSessionToken;
+            // Prevent a stale Admin identity from leaking Admin navigation into a VJ session.
+            currentAdminUser = '';
+            currentAdminToken = '';
+            currentAdminRole = 'ADMIN';
+            cachedAdminData = null;
+            var oldAdminView = document.getElementById('adminDashboardSection');
+            if (oldAdminView) { oldAdminView.classList.add('hidden'); oldAdminView.hidden = true; }
+            document.getElementById('vjPasswordInput').value = '';
+            cachedVJData = res;
+            currentAnnouncements = res.announcements || [];
+            if (res.systemVersionInfo) {
+              cachedVersionInfo = res.systemVersionInfo;
+              document.getElementById('headerVersionBadge').textContent = res.systemVersionInfo.version || 'v2.6.0';
+              updateMobileVersionNotice(res.systemVersionInfo);
+            }
+
+            if (!fromCache) saveSession('vj', vjName, currentSessionToken, res.sessionExpiresInSeconds, res.personalData && res.personalData.employeeId);
+
+            document.getElementById('loginSection').classList.add('hidden');
+            document.getElementById('personalDashboardSection').classList.remove('hidden');
+            document.getElementById('personalDashboardSection').hidden = false;
+
+            hideKPITopHeaderBar();
+            renderVJDashboard(res);
+            renderLoginTrackingUserNotice_(res.loginTrackingNotice || null);
+            if (!fromCache) refreshLoginTrackingNotice_();
+            renderAceSidebar();
+            if (fromCache) { aceShowSnapshotNotice_(res); return; }
+            aceHideSnapshotNotice_();
+            if (!renderedFromSnapshot) aceApplyAuthenticatedPreferences_('vj',vjName);
+            recordPortalModuleView(aceGetActivePortalView_('vj'));
+            if (!isAuto) showPortalToast('ACE Content Portal', 'เข้าสู่ระบบแล้ว · ยินดีต้อนรับ ' + vjName, 'success');
+            else if (previousMonth && previousMonth !== res.month) showPortalToast('ACE Content Portal', 'กำลังแสดงข้อมูลเดือน ' + (res.month || month), 'success');
+            if (res.attendanceOnly && !renderedFromSnapshot) switchVJTab('att');
+            checkAndShowAnnouncementsPopup(currentAnnouncements, vjName, 'VJ');
+            maybeShowMobileInstallNotice();
+      };
+      var snapshot = isAuto ? aceReadDashboardSnapshot_('vj', vjName, month) : null;
+      if (snapshot) { applyVjResult(snapshot, true); renderedFromSnapshot = true; }
+      else showLoading(isAuto ? 'กำลังโหลดข้อมูลเดือนที่เลือก...' : 'กำลังตรวจสอบข้อมูล VJ...');
+
+      google.script.run
+        .withSuccessHandler(function(res) {
+          hideLoading();
+          if (res.success) {
+            aceSaveDashboardSnapshot_('vj', vjName, res.month || month, res);
+            applyVjResult(res, false);
+          } else {
+            if (res && ['AUTO_BLOCKED','MANUAL_BLOCKED','TEAM_DISABLED','SCHEDULED_OFF','LOCKED'].indexOf(res.code) >= 0) {
+              clearSession();
+              currentSessionVJ = '';
+              var blockedDashboard = document.getElementById('personalDashboardSection');
+              var blockedLogin = document.getElementById('loginSection');
+              if (blockedDashboard) { blockedDashboard.classList.add('hidden'); blockedDashboard.hidden = true; }
+              if (blockedLogin) { blockedLogin.classList.remove('hidden'); blockedLogin.hidden = false; }
+              var blockedInfo = Object.assign({}, res.blockedInfo || {}, { code: res.code });
+              if (!blockedInfo.reason) blockedInfo.reason = res.message || '';
+              showAccountBlockedModal_(blockedInfo);
+              return;
+            }
+            if (isAuto && res && res.code === 'MONTH_DATA_UNAVAILABLE' && currentSessionToken) {
+              var monthSelect = document.getElementById('monthSelect');
+              if (monthSelect && previousMonth) monthSelect.value = previousMonth;
+              showPortalToast('ACE Content Portal', 'ไม่พบข้อมูลเดือนที่เลือก · คงข้อมูลเดือนเดิมไว้', 'error');
+              return;
+            }
+            clearSession();
+            if (isAuto) {
+              currentSessionVJ = '';
+              document.getElementById('loginSection').classList.remove('hidden');
+              replayPortalLoginAnimation();
+              document.getElementById('personalDashboardSection').classList.add('hidden');
+              document.getElementById('personalDashboardSection').hidden = true;
+            }
+            if (!isAuto) showCustomAlert(res.message, 'การเข้าสู่ระบบไม่สำเร็จ');
+          }
+        })
+        .withFailureHandler(function(err) {
+          hideLoading();
+          if (isAuto && cachedVJData && currentSessionToken) {
+            aceSnapshotNoticeFailed_();
+            var monthSelect = document.getElementById('monthSelect');
+            if (monthSelect && previousMonth) monthSelect.value = previousMonth;
+            showPortalToast('ACE Content Portal', 'โหลดข้อมูลเดือนไม่สำเร็จ · คงข้อมูลเดิมไว้ กรุณาลองอีกครั้ง', 'error');
+          } else if (isAuto) { clearSession(); currentSessionVJ = ''; }
+          else showCustomAlert('เข้าสู่ระบบไม่สำเร็จ: ' + (err && err.message ? err.message : err), 'เกิดข้อผิดพลาด');
+        })
+        .verifyAndGetPersonalData(vjName, isAuto ? '' : pass, month, clientIpAddress, clientDeviceInfo, isAuto ? currentSessionToken : '', isMobilePortalClient() ? 'mobile' : 'desktop', employeeId);
+    }
+
+    function renderVJDashboard(res) {
+      var p = res.personalData;
+      document.getElementById('myAvatar').src = mappingImageSource(p.profilePic) || mappingFallbackAvatar(p.stageName);
+      document.getElementById('myStageName').textContent = p.stageName;
+      document.getElementById('myTeamBadge').textContent = p.team;
+      document.getElementById('myFullName').textContent = p.fullName;
+      var employeeIdNode = document.getElementById('myEmployeeId');
+      if (employeeIdNode) employeeIdNode.textContent = p.employeeId ? 'รหัสพนักงาน: ' + p.employeeId : 'ไม่พบรหัสพนักงานในข้อมูลบัญชี';
+      document.getElementById('myShift').querySelector('span').textContent = p.shift || '-';
+
+      document.getElementById('myRankBadge').textContent = '#' + p.rank;
+      document.getElementById('myRankTotalTag').textContent = 'จาก VJ ทั้งหมด ' + p.totalVJs + ' คน';
+
+      var noticeBox = document.getElementById('rankUpNotice');
+      if (p.nextRankInfo && p.nextRankInfo.diamondsNeededToPass) {
+        noticeBox.replaceChildren();
+        var rankMessage = document.createElement('p'); rankMessage.className = 'text-xs font-semibold';
+        rankMessage.textContent = '⚡ อีกเพียง ' + Number(p.nextRankInfo.diamondsNeededToPass || 0).toLocaleString() + ' เพชร';
+        var aheadMessage = document.createElement('p'); aheadMessage.className = 'text-[11px] text-indigo-200';
+        aheadMessage.textContent = 'เพื่อแซงอันดับที่ ' + Number(p.nextRankInfo.aheadRank || 0) + ' (' + mappingText(p.nextRankInfo.aheadVJName) + ')';
+        noticeBox.appendChild(rankMessage); noticeBox.appendChild(aheadMessage);
+      } else if (p.rank === 1) {
+        noticeBox.replaceChildren();
+        var firstMessage = document.createElement('p'); firstMessage.className = 'text-xs font-semibold'; firstMessage.textContent = '👑 คุณคือนำอันดับ 1 ของบริษัท!';
+        var leadMessage = document.createElement('p'); leadMessage.className = 'text-[11px] text-indigo-200';
+        leadMessage.textContent = 'นำอันดับสองอยู่ ' + Number(p.nextRankInfo ? p.nextRankInfo.leadMargin : 0).toLocaleString() + ' เพชร';
+        noticeBox.appendChild(firstMessage); noticeBox.appendChild(leadMessage);
+      } else {
+        noticeBox.innerHTML = '';
+      }
+
+      var banner = document.getElementById('myStatusBanner');
+      if (p.progressPercent >= 100) {
+        banner.className = "rounded-3xl p-5 border bg-emerald-50 border-emerald-200 text-emerald-800 shadow-sm";
+        banner.textContent = '🎉 ยินดีด้วย! คุณบรรลุ KPI Target ประจำเดือนแล้ว ( Achievement: ' + Number(p.progressPercent || 0) + '% )';
+      } else {
+        banner.className = "rounded-3xl p-5 border bg-amber-50 border-amber-200 text-amber-800 shadow-sm";
+        banner.textContent = '🎯 คุณกำลังอยู่ในเส้นทางสู่ KPI Target ( Achievement: ' + Number(p.progressPercent || 0) + '% )';
+      }
+
+      document.getElementById('myTargetVal').textContent = p.targetDiamond.toLocaleString();
+      document.getElementById('myCurrentVal').textContent = p.currentDiamond.toLocaleString();
+      document.getElementById('myRemainingVal').textContent = p.remainingDiamond.toLocaleString();
+      document.getElementById('myProgressVal').textContent = p.progressPercent + '%';
+      document.getElementById('myProgressBar').style.width = Math.min(100, p.progressPercent) + '%';
+
+      document.getElementById('monthLabel').textContent = res.month;
+
+      var dailyGrid = document.getElementById('myDailyGrid');
+      dailyGrid.innerHTML = '';
+      for (var d = 1; d <= 31; d++) {
+        var earn = p.dailyEarnings[d - 1] || '-';
+
+        var box = document.createElement('div');
+        box.className = "p-2.5 rounded-2xl border text-xs flex flex-col justify-between bg-slate-50 border-slate-200 text-slate-700";
+        var dayLabel = document.createElement('span'); dayLabel.className = 'text-[10px] text-slate-400 font-bold block'; dayLabel.textContent = 'วันที่ ' + d;
+        var earnValue = document.createElement('span'); earnValue.className = 'font-bold text-sm block mt-0.5'; earnValue.textContent = typeof earn === 'number' ? earn.toLocaleString() : mappingText(earn);
+        var content = document.createElement('div'); content.appendChild(dayLabel); content.appendChild(earnValue); box.appendChild(content);
+        dailyGrid.appendChild(box);
+      }
+
+      renderVJAttendance(res.attendanceList, p.shift);
+      renderVJAnnouncementsTab(currentAnnouncements);
+    }
+
+    function renderVJAttendance(records, shiftText) {
+      document.getElementById('vjAttShiftText').textContent = shiftText || '-';
+      var workDays = records.length;
+      var onTime = records.filter(function(r) { return r.status === 'ตรงเวลา'; }).length;
+      var late = records.filter(function(r) { return r.status === 'สาย'; }).length;
+      var lateMinsSum = records.reduce(function(acc, curr) { return acc + (curr.lateMinutes || 0); }, 0);
+
+      document.getElementById('vjAttWorkDays').textContent = workDays + ' วัน';
+      document.getElementById('vjAttOnTimeDays').textContent = onTime + ' วัน';
+      document.getElementById('vjAttLateDays').textContent = late + ' วัน';
+      document.getElementById('vjAttLateMinsTotal').textContent = lateMinsSum > 0 ? 'รวมสาย ' + lateMinsSum + ' นาที' : '';
+
+      var tbody = document.getElementById('vjAttTbody');
+      tbody.innerHTML = '';
+      if (records.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="p-4 text-center text-slate-400">ยังไม่มีข้อมูลเวลาสแกนนิ้วประจำเดือนนี้</td></tr>';
+        return;
+      }
+
+      records.forEach(function(r) {
+        var tr = document.createElement('tr');
+        var stClass = r.status === 'ตรงเวลา' ? 'bg-emerald-100 text-emerald-800' : (r.status === 'สาย' ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800');
+        var dateCell = createMappingCell(tr, 'p-3 font-semibold text-slate-700', r.date);
+        if (r.source === 'Attendance_Logs') {
+          var sourceNote = document.createElement('div');
+          sourceNote.className = 'mt-1 text-[10px] font-medium text-sky-600';
+          sourceNote.textContent = 'ข้อมูลจาก Attendance_Logs';
+          if (r.createdAt && r.createdAt !== '-') sourceNote.title = 'นำเข้าโดย ' + (r.createdBy || '-') + ' · ' + r.createdAt;
+          dateCell.appendChild(sourceNote);
+        }
+        createMappingCell(tr, 'p-3 text-slate-500', r.scheduledShift);
+        createMappingCell(tr, 'p-3 text-center font-bold text-slate-800', r.clockIn);
+        createMappingCell(tr, 'p-3 text-center font-bold text-slate-800', r.clockOut);
+        createMappingCell(tr, 'p-3 text-center text-slate-600', Number(r.workHours || 0) + ' ชม.');
+        createMappingCell(tr, 'p-3 text-center font-bold text-amber-600', Number(r.lateMinutes || 0) > 0 ? Number(r.lateMinutes) + ' นาที' : '-');
+        var statusCell = document.createElement('td'); statusCell.className = 'p-3 text-center';
+        var statusBadge = document.createElement('span'); statusBadge.className = 'px-2.5 py-1 rounded-full text-[10px] font-bold ' + stClass; statusBadge.textContent = mappingText(r.status) || '-';
+        statusCell.appendChild(statusBadge); tr.appendChild(statusCell);
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderVJAnnouncementsTab(annList) {
+      var container = document.getElementById('vjAnnouncementsContainer');
+      container.replaceChildren();
+      renderAnnouncementBanner(annList || []);
+
+      if (!annList || annList.length === 0) {
+        container.innerHTML = '<p class="text-center text-slate-400 text-xs py-8">ไม่มีประกาศข่าวสารในขณะนี้</p>';
+        return;
+      }
+
+      annList.forEach(function(a) {
+        var card = document.createElement('article');
+        card.className = 'rounded-2xl border p-4 transition-all space-y-2 ' + (a.isImportant ? 'bg-rose-50/50 border-rose-200' : 'bg-slate-50 border-slate-200');
+        var head = document.createElement('div'); head.className = 'flex flex-wrap justify-between items-center gap-2';
+        var title = document.createElement('h4'); title.className = 'font-bold text-slate-800 text-sm'; title.textContent = (a.isImportant ? '📌 ' : '📢 ') + a.title;
+        var time = document.createElement('span'); time.className = 'text-[10px] text-slate-400'; time.textContent = a.timestamp || '';
+        head.append(title, time); card.appendChild(head);
+        if (a.imageUrl) { var image = document.createElement('img'); image.src = safeAnnouncementImageUrl(a.imageUrl); image.alt = a.title || 'ภาพประกาศ'; image.className = 'my-2 max-h-48 rounded-xl object-cover'; image.onerror = function() { this.remove(); }; card.appendChild(image); }
+        var content = document.createElement('p'); content.className = 'whitespace-pre-line text-xs text-slate-600'; content.textContent = a.content || ''; card.appendChild(content);
+        if (a.endsAt) { var endNote = document.createElement('p'); endNote.className = 'text-[10px] text-slate-400'; endNote.textContent = 'ปิดประกาศ: ' + a.endsAt.replace('T', ' '); card.appendChild(endNote); }
+        if (a.requireAck) {
+          var action = document.createElement('div'); action.className = 'pt-2 flex justify-end';
+          if (a.isAcknowledged) { var acknowledged = document.createElement('span'); acknowledged.className = 'text-emerald-600 font-bold text-xs'; acknowledged.textContent = '✅ รับทราบแล้ว'; action.appendChild(acknowledged); }
+          else { var ackButton = document.createElement('button'); ackButton.className = 'rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700'; ackButton.textContent = '✅ กดรับทราบ'; ackButton.onclick = function() { ackAnnFromTab(a.id); }; action.appendChild(ackButton); }
+          card.appendChild(action);
+        }
+        container.appendChild(card);
+      });
+    }
+
+    function safeAnnouncementImageUrl(url) {
+      var value = String(url || '').trim();
+      return /^https?:\/\//i.test(value) ? value : '';
+    }
+
+    function renderAnnouncementBanner(list) {
+      var carousel = document.getElementById('annBannerCarousel');
+      var slide = document.getElementById('annBannerSlide');
+      var ticker = document.getElementById('annBannerTicker');
+      if (announcementCarouselTimer) clearInterval(announcementCarouselTimer);
+      announcementCarouselTimer = null;
+      if (!carousel || !slide || !list.length) { if (carousel) carousel.classList.add('hidden'); return; }
+      carousel.classList.remove('hidden');
+      announcementCarouselIndex = 0;
+      function drawSlide() {
+        var item = list[announcementCarouselIndex];
+        slide.replaceChildren();
+        slide.className = 'relative min-h-64 md:min-h-80 overflow-hidden bg-gradient-to-br from-indigo-950 via-purple-900 to-slate-900';
+        var imageUrl = safeAnnouncementImageUrl(item.imageUrl);
+        if (imageUrl) {
+          var image = document.createElement('img'); image.src = imageUrl; image.alt = ''; image.className = 'absolute inset-0 h-full w-full object-cover opacity-45'; image.onerror = function() { this.remove(); }; slide.appendChild(image);
+        }
+        var shade = document.createElement('div'); shade.className = 'absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-950/60 to-transparent'; slide.appendChild(shade);
+        var copy = document.createElement('div'); copy.className = 'relative z-10 flex min-h-64 max-w-3xl flex-col justify-center p-6 md:min-h-80 md:p-10';
+        var badge = document.createElement('span'); badge.className = 'mb-3 w-fit rounded-full px-3 py-1 text-[11px] font-bold ' + (item.isImportant ? 'bg-rose-500 text-white' : 'bg-white/15 text-indigo-100'); badge.textContent = item.isImportant ? '📌 ประกาศสำคัญ' : '📢 ข่าวสาร';
+        var title = document.createElement('h2'); title.className = 'text-xl font-extrabold leading-snug md:text-3xl'; title.textContent = item.title || 'ประกาศข่าวสาร';
+        var body = document.createElement('p'); body.className = 'mt-3 max-w-2xl whitespace-pre-line text-sm leading-relaxed text-slate-200 md:text-base'; body.textContent = item.content || '';
+        copy.append(badge, title, body);
+        if (item.endsAt) { var deadline = document.createElement('span'); deadline.className = 'mt-4 text-[11px] text-indigo-100/80'; deadline.textContent = 'ประกาศถึง ' + item.endsAt.replace('T', ' '); copy.appendChild(deadline); }
+        slide.appendChild(copy);
+        document.getElementById('annBannerCounter').textContent = (announcementCarouselIndex + 1) + ' / ' + list.length;
+        ticker.replaceChildren();
+        var marquee = document.createElement('div'); marquee.className = 'ace-announcement-marquee gap-12';
+        [0, 1].forEach(function() { var text = document.createElement('span'); text.textContent = (item.isImportant ? '📌 ' : '📢 ') + item.title + (item.content ? '  •  ' + item.content : ''); marquee.appendChild(text); });
+        ticker.appendChild(marquee);
+      }
+      window.moveAnnouncementSlide = function(delta) { announcementCarouselIndex = (announcementCarouselIndex + delta + list.length) % list.length; drawSlide(); };
+      drawSlide();
+      var startRotation = function() {
+        if (list.length > 1 && !announcementCarouselTimer) announcementCarouselTimer = setInterval(function() { window.moveAnnouncementSlide(1); }, 6000);
+      };
+      carousel.onmouseenter = function() { if (announcementCarouselTimer) clearInterval(announcementCarouselTimer); announcementCarouselTimer = null; };
+      carousel.onmouseleave = startRotation;
+      startRotation();
+    }
+
+    function switchVJTab(tab) {
+      var views = { perf: 'vjViewPerf', att: 'vjViewAtt', ann: 'vjViewAnn', userMap: 'vjViewUserMap', assistantSummary: 'vjViewAssistantSummary' };
+      Object.keys(views).forEach(function(key) {
+        var view = document.getElementById(views[key]);
+        if (view) view.classList.toggle('hidden', key !== tab);
+        var button = document.getElementById('vjTab' + (key === 'userMap' ? 'UserMap' : key.charAt(0).toUpperCase() + key.slice(1)));
+        if (button) {
+          button.className = key === tab
+            ? 'flex-1 min-w-[120px] py-2.5 rounded-xl font-bold text-xs bg-indigo-600 text-white shadow-md'
+            : 'flex-1 min-w-[120px] py-2.5 rounded-xl font-bold text-xs text-slate-600 hover:bg-slate-100';
+        }
+      });
+      updateAceVjNavigation(tab);
+      recordPortalModuleView(tab);
+      if (tab === 'userMap') loadUserMappingForVJ();
+      if (tab === 'assistantSummary') loadAceAssistantHistoricalData(false);
+      saveAceUserPreferences_();
+    }
+
+    function updateAceVjNavigation(activeView) {
+      ['aceSidebarNav','aceMobileUserNav'].forEach(function(navId) {
+        var nav = document.getElementById(navId);
+        if (!nav) return;
+        Array.prototype.forEach.call(nav.querySelectorAll('[data-view]'), function(button) {
+          var active = button.getAttribute('data-view') === activeView;
+          button.classList.toggle('active', active);
+          button.setAttribute('aria-current', active ? 'page' : 'false');
+        });
+      });
+    }
+
+    function updateAceAdminNavigation(activeView) {
+      var nav = document.getElementById('aceMobileAdminNav');
+      if (!nav) return;
+      var primary = ['overall','team','userMap','logs'];
+      var selected = primary.indexOf(activeView) !== -1 ? activeView : 'more';
+      Array.prototype.forEach.call(nav.querySelectorAll('[data-admin-view]'), function(button) {
+        var active = button.getAttribute('data-admin-view') === selected;
+        button.classList.toggle('active', active);
+        button.setAttribute('aria-current', active ? 'page' : 'false');
+      });
+    }
+
+    var aceMoreMenuReturnFocus = null;
+    function openAceStarLegacy() {
+      // The destination is a separately hosted app; keep it out of an iframe because its CSP may forbid framing.
+      var legacyUrl = 'https://ace-star-legacy-ss5m-readiness.tiledtide1.chatgpt.site/';
+      if (!currentAdminUser || currentSessionVJ || (currentAdminRole !== 'SUPER_ADMIN' && (currentAdminAllowedViews || []).indexOf('legacyCompetition') < 0)) {
+        showCustomAlert('บัญชีนี้ยังไม่มีสิทธิ์เปิดระบบแข่งขัน');
+        return;
+      }
+      window.open(legacyUrl, '_blank', 'noopener,noreferrer');
+    }
+
+    function getAceMoreMenuItems() {
+      var admin = !!currentAdminUser && !currentSessionVJ;
+      if (admin) {
+        var items = [
+          {icon:'🎯',label:'สรุปและรายงาน KPI',view:'kpiReport'},
+          {icon:'👤',label:'สรุปงาน OP รายทีม',view:'opSummary'},
+          {icon:'⟲',label:'Log ระบบ',view:'logs'},
+          {icon:'📋',label:'ตรวจยอดรายวัน',view:'dailyReview'},
+          {icon:'🔔',label:'ศูนย์แจ้งเตือน',view:'annStats'},
+          {icon:'📣',label:'ตั้งค่าประกาศ',view:'annCreate'},
+          {icon:'🪄',label:'จัดการ Animation / ธีม',view:'portalContent'},
+          {icon:'👥',label:'ข้อมูลและสรุปทีม',view:'team'},
+          {icon:'🤖',label:'สรุปข้อมูลผู้ช่วย',view:'assistantSummary'},
+          {icon:'📱',label:'User Mapping',view:'userMap'},
+          {icon:'🔒',label:'ล็อก ID / IP',view:'accessControl'},
+          {icon:'⚙️',label:'ตั้งค่าเวอร์ชัน',view:'version'}
+        ];
+        if (currentAdminRole === 'SUPER_ADMIN') { items.splice(8,0,{icon:'🔑',label:'รหัสผ่านและประวัติ',view:'password'}); var accessIndex=items.findIndex(function(item){return item.view==='accessControl';}); items.splice(accessIndex+1,0,{icon:'🛡️',label:'ติดตาม Login & คุมสิทธิ์',view:'loginTracker'}); }
+        else items.splice(6,1);
+        if (currentAdminRole === 'SUPER_ADMIN' || (currentAdminAllowedViews || []).indexOf('legacyCompetition') >= 0) items.push({icon:'🏆',label:'ACE STAR LEGACY · Season 5',action:'legacyCompetition'});
+        items.push({icon:'📲',label:'วิธีติดตั้งบนมือถือ',action:'install'});
+        items.push({icon:'↪',label:'ออกจากระบบ',action:'logout'});
+        return items;
+      }
+      return [
+        {icon:'📊',label:'Dashboard / KPI',view:'perf'},
+        {icon:'👥',label:'User Mapping',view:'userMap'},
+        {icon:'⏱️',label:'เวลาเข้าออก',view:'att'},
+        {icon:'📢',label:'ประกาศข่าวสาร',view:'ann'},
+        {icon:'🤖',label:'สรุปข้อมูลผู้ช่วย',view:'assistantSummary'},
+        {icon:'📲',label:'วิธีติดตั้งบนมือถือ',action:'install'},
+        {icon:'↪',label:'ออกจากระบบ',action:'logout'}
+      ];
+    }
+
+    function openAceMoreMenu() {
+      var overlay = document.getElementById('aceMoreMenuOverlay');
+      var sheet = document.getElementById('aceMoreMenuSheet');
+      var grid = document.getElementById('aceMoreMenuGrid');
+      if (!overlay || !sheet || !grid) return;
+      aceMoreMenuReturnFocus = document.activeElement;
+      grid.replaceChildren();
+      getAceMoreMenuItems().forEach(function(item) {
+        var button = document.createElement('button'); button.type='button'; button.className='ace-more-menu-item';
+        if(item.view)button.dataset.view=item.view;
+        var icon = document.createElement('span'); icon.className='ace-more-menu-icon'; icon.setAttribute('aria-hidden','true'); icon.textContent=item.icon;
+        var label = document.createElement('span'); label.className='min-w-0'; label.textContent=item.label;
+        button.appendChild(icon); button.appendChild(label);
+        if(item.view==='loginTracker'&&loginTrackingAlertCount_){var menuBadge=document.createElement('span');menuBadge.dataset.loginTrackerBadge='1';menuBadge.className='ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-extrabold text-white';menuBadge.textContent=loginTrackingAlertCount_>99?'99+':String(loginTrackingAlertCount_);button.appendChild(menuBadge);}
+        button.addEventListener('click', function() {
+          closeAceMoreMenu();
+          if (item.action === 'install') openMobileInstallGuide();
+          else if (item.action === 'logout') confirmLogout(currentAdminUser && !currentSessionVJ ? 'admin' : 'vj');
+          else if (item.action === 'legacyCompetition') openAceStarLegacy();
+          else if (currentAdminUser && !currentSessionVJ) switchAdminTab(item.view);
+          else switchVJTab(item.view);
+        });
+        grid.appendChild(button);
+      });
+      overlay.classList.add('ace-more-menu-open'); overlay.setAttribute('aria-hidden','false');
+      sheet.classList.remove('hidden'); document.body.classList.add('ace-more-menu-open');
+      var userMore = document.getElementById('aceUserMoreButton'); if (userMore) userMore.setAttribute('aria-expanded','true');
+      var adminMore = document.getElementById('aceAdminMoreButton'); if (adminMore) adminMore.setAttribute('aria-expanded','true');
+      var first = grid.querySelector('button'); if (first) first.focus();
+      updateLoginTrackingNavBadges_();
+    }
+
+    function closeAceMoreMenu() {
+      var overlay = document.getElementById('aceMoreMenuOverlay');
+      var sheet = document.getElementById('aceMoreMenuSheet');
+      if (!overlay || !sheet || !overlay.classList.contains('ace-more-menu-open')) return;
+      overlay.classList.remove('ace-more-menu-open'); overlay.setAttribute('aria-hidden','true');
+      sheet.classList.add('hidden'); document.body.classList.remove('ace-more-menu-open');
+      var userMore = document.getElementById('aceUserMoreButton'); if (userMore) userMore.setAttribute('aria-expanded','false');
+      var adminMore = document.getElementById('aceAdminMoreButton'); if (adminMore) adminMore.setAttribute('aria-expanded','false');
+      if (aceMoreMenuReturnFocus && aceMoreMenuReturnFocus.focus) aceMoreMenuReturnFocus.focus();
+      aceMoreMenuReturnFocus = null;
+    }
+
+    var aceAssistantReturnFocus = null;
+    var aceAssistantLastInsightKey = '';
+    var aceAssistantHistory = [];
+    var aceAssistantHistoryOwner = '';
+    var aceAssistantHistorySnapshot = '';
+    var aceAssistantHistoricalState = { owner: '', data: null, loading: false, loaded: false };
+    var aceAssistantChatLogRows = [];
+    var ACE_ASSISTANT_HISTORY_LIMIT = 50;
+    function toggleAceAssistant(forceOpen) {
+      var overlay = document.getElementById('aceAssistantOverlay');
+      var panel = document.getElementById('aceAssistantPanel');
+      var trigger = document.getElementById('acePortalMascot');
+      if (!overlay || !panel || !trigger) return;
+      var isOpen = panel.classList.contains('ace-assistant-open');
+      if (typeof forceOpen !== 'boolean' && isOpen && panel.classList.contains('ace-assistant-minimized')) {
+        setAceAssistantMinimized(false);
+        return;
+      }
+      var shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : !isOpen;
+      if (shouldOpen) {
+        aceAssistantReturnFocus = document.activeElement;
+        panel.classList.remove('ace-assistant-minimized');
+        renderAceAssistantShortcuts();
+        loadAceAssistantHistory();
+        renderAceAssistantSummary();
+        refreshAceAssistantFindings();
+        loadAceAssistantHistoricalData(false);
+        overlay.classList.add('ace-assistant-open');
+        panel.classList.add('ace-assistant-open');
+        overlay.setAttribute('aria-hidden','false');
+        panel.setAttribute('aria-hidden','false');
+        panel.setAttribute('aria-modal','true');
+        trigger.setAttribute('aria-expanded','true');
+        document.body.classList.add('ace-assistant-visible');
+        var close = document.getElementById('aceAssistantClose'); if (close) close.focus();
+      } else {
+        overlay.classList.remove('ace-assistant-open');
+        panel.classList.remove('ace-assistant-open');
+        panel.classList.remove('ace-assistant-minimized');
+        overlay.setAttribute('aria-hidden','true');
+        panel.setAttribute('aria-hidden','true');
+        trigger.setAttribute('aria-expanded','false');
+        document.body.classList.remove('ace-assistant-visible');
+        if (aceAssistantReturnFocus && aceAssistantReturnFocus.focus) aceAssistantReturnFocus.focus({preventScroll:true});
+      }
+    }
+
+    function setAceAssistantMinimized(minimized) {
+      var overlay = document.getElementById('aceAssistantOverlay');
+      var panel = document.getElementById('aceAssistantPanel');
+      var trigger = document.getElementById('acePortalMascot');
+      var button = document.getElementById('aceAssistantMinimize');
+      if (!overlay || !panel || !panel.classList.contains('ace-assistant-open')) return;
+      panel.classList.toggle('ace-assistant-minimized', !!minimized);
+      overlay.classList.toggle('ace-assistant-open', !minimized);
+      panel.setAttribute('aria-modal', minimized ? 'false' : 'true');
+      if (trigger) trigger.setAttribute('aria-label', minimized ? 'ขยายหน้าแชทผู้ช่วย AI' : 'ย่อหน้าแชทผู้ช่วย AI');
+      if (button) {
+        button.textContent = minimized ? '□' : '−';
+        button.setAttribute('aria-label', minimized ? 'ขยายหน้าต่างแชท' : 'ย่อหน้าต่างแชท');
+        button.title = minimized ? 'ขยายหน้าต่างแชท' : 'ย่อหน้าต่างแชท';
+      }
+      if (minimized && trigger) trigger.focus({preventScroll:true});
+      else { var input = document.getElementById('aceAssistantQuestion'); if (input) input.focus({preventScroll:true}); }
+    }
+
+    function renderAceAssistantShortcuts() {
+      var grid = document.getElementById('aceAssistantShortcuts');
+      if (!grid) return;
+      grid.replaceChildren();
+      getAceMoreMenuItems().filter(function(item){ return item.action !== 'logout'; }).forEach(function(item) {
+        var button = document.createElement('button'); button.type='button'; button.className='ace-assistant-shortcut';
+        var icon=document.createElement('span'); icon.setAttribute('aria-hidden','true'); icon.textContent=item.icon;
+        var label=document.createElement('span'); label.className='min-w-0'; label.textContent=item.label;
+        button.appendChild(icon); button.appendChild(label);
+        button.addEventListener('click',function(){activateAceAssistantShortcut(item);});
+        grid.appendChild(button);
+      });
+    }
+
+  function activateAceAssistantShortcut(item) {
+    toggleAceAssistant(false);
+    if (item.action === 'install') { openMobileInstallGuide(); return; }
+    if (item.action === 'logout') { confirmLogout(currentAdminUser && !currentSessionVJ ? 'admin' : 'vj'); return; }
+    var isAdmin=!!currentAdminUser&&!currentSessionVJ;
+    var viewId=isAdmin?'admView'+item.view.charAt(0).toUpperCase()+item.view.slice(1):({perf:'vjViewPerf',userMap:'vjViewUserMap',att:'vjViewAtt',ann:'vjViewAnn',assistantSummary:'vjViewAssistantSummary'}[item.view]||'');
+    if (!viewId || !document.getElementById(viewId)) {
+      showCustomAlert('เมนูนี้ยังไม่มีหน้าให้เปิดในสิทธิ์ปัจจุบัน กรุณารีเฟรชข้อมูลหรือเข้าสู่ระบบใหม่','เปิดเมนูไม่ได้');
+      return;
+    }
+    if (isAdmin) switchAdminTab(item.view); else switchVJTab(item.view);
+  }
+
+  function setAceAssistantHistoricalBusy(busy) {
+    var input=document.getElementById('aceAssistantQuestion'),form=input&&input.form,button=form&&form.querySelector('button[type="submit"]');
+    if(input){input.disabled=!!busy;input.placeholder=busy?'กำลังคำนวณข้อมูลย้อนหลังทั้งหมด...':'พิมพ์คำถาม เช่น ทีมไหนมียอดสูงสุด...';}
+    if(button){button.disabled=!!busy;button.textContent=busy?'รอ':'ส่ง';button.classList.toggle('opacity-60',!!busy);}
+  }
+
+  function setAceAssistantChatBusy(busy) {
+    var input=document.getElementById('aceAssistantQuestion'),form=input&&input.form,button=form&&form.querySelector('button[type="submit"]');
+    if(input){input.disabled=!!busy;input.placeholder=busy?'กำลังค้นข้อมูลและรอคำตอบจาก AI...':'พิมพ์คำถามเกี่ยวกับข้อมูลที่คุณมีสิทธิ์ดู...';}
+    if(button){button.disabled=!!busy;button.textContent=busy?'รอ':'ส่ง';button.classList.toggle('opacity-60',!!busy);}
+  }
+
+  function setAceAssistantDataPageStatus(message) {
+    var admin=!!currentAdminUser&&!currentSessionVJ;
+    var root=document.getElementById(admin?'admAssistantSummaryContent':'vjAssistantSummaryContent');
+    if(root)root.innerHTML='<div class="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">'+escapeHtmlForUI(message)+'</div>';
+  }
+
+  function loadAceAssistantHistoricalData(force) {
+    var owner=getAceAssistantHistoryKey();
+    if(!owner)return;
+    if(aceAssistantHistoryOwner!==owner)loadAceAssistantHistory();
+    if(aceAssistantHistoricalState.owner!==owner)aceAssistantHistoricalState={owner:owner,data:null,loading:false,loaded:false};
+    if(aceAssistantHistoricalState.loading)return;
+    if(!force&&aceAssistantHistoricalState.loaded){renderAceAssistantDataPage(aceAssistantHistoricalState.data);return;}
+    var token=currentAdminUser&&!currentSessionVJ?currentAdminToken:currentSessionToken;
+    if(!token||!hasAppsScriptBridge()){
+      aceAssistantHistoricalState.loading=false;aceAssistantHistoricalState.loaded=false;
+      setAceAssistantDataPageStatus('ยังเชื่อมต่อเพื่อคำนวณข้อมูลไม่ได้ กรุณาเข้าสู่ระบบผ่าน Apps Script แล้วลองใหม่');
+      addAceAssistantMessage('ยังเชื่อมต่อเพื่อคำนวณข้อมูลย้อนหลังไม่ได้ คำตอบชั่วคราวจะอ้างอิงข้อมูลที่เปิดอยู่ในหน้านี้','assistant');return;
+    }
+    aceAssistantHistoricalState.loading=true;setAceAssistantHistoricalBusy(true);
+    addAceAssistantMessage(force?'กำลังคำนวณข้อมูลย้อนหลังใหม่จากทุกเดือน...':'กำลังรวบรวมและคำนวณข้อมูลใหม่กับข้อมูลย้อนหลังจากทุกเดือน...','assistant');
+    google.script.run.withSuccessHandler(function(res){
+      if(owner!==getAceAssistantHistoryKey())return;
+      aceAssistantHistoricalState.loading=false;setAceAssistantHistoricalBusy(false);
+      if(!res||!res.success){aceAssistantHistoricalState.loaded=false;setAceAssistantDataPageStatus((res&&res.message)||'คำนวณข้อมูลย้อนหลังไม่สำเร็จ กรุณาลองใหม่');addAceAssistantMessage((res&&res.message)||'คำนวณข้อมูลย้อนหลังไม่สำเร็จ ระบบจะตอบจากข้อมูลเดือนที่เปิดอยู่','assistant');return;}
+      aceAssistantHistoricalState.data=res;aceAssistantHistoricalState.loaded=true;renderAceAssistantHistoricalFindings(res);
+    }).withFailureHandler(function(){
+      if(owner!==getAceAssistantHistoryKey())return;
+      aceAssistantHistoricalState.loading=false;aceAssistantHistoricalState.loaded=false;setAceAssistantHistoricalBusy(false);
+      setAceAssistantDataPageStatus('เชื่อมต่อคำนวณข้อมูลไม่สำเร็จ กรุณาลองใหม่');
+      addAceAssistantMessage('เชื่อมต่อเพื่อคำนวณข้อมูลย้อนหลังไม่สำเร็จ ระบบจะตอบจากข้อมูลเดือนที่เปิดอยู่','assistant');
+    }).getAssistantHistoricalData(token,clientIpAddress);
+  }
+
+  function renderAceAssistantHistoricalFindings(data) {
+    if(!data)return;
+    var lifetime=data.lifetime||{};
+    if(data.scope==='ADMIN'){
+      addAceAssistantMessage('คำนวณข้อมูลครบ '+(Number(data.monthCount)||0).toLocaleString()+' เดือน: รวม '+(Number(lifetime.totalDiamonds)||0).toLocaleString()+' เพชร จาก '+(Number(lifetime.vjCount)||0).toLocaleString()+' VJ และ '+(Number(lifetime.teamCount)||0).toLocaleString()+' ทีม','assistant');
+      if(lifetime.bestMonth)addAceAssistantMessage('📆 เดือนที่ยอดบริษัทสูงสุดคือ '+mappingText(lifetime.bestMonth)+' ('+(Number(lifetime.bestMonthDiamonds)||0).toLocaleString()+' เพชร)','assistant');
+      var topVJ=(data.vjHistory||[])[0],topTeam=(data.teamHistory||[])[0];
+      if(topVJ)addAceAssistantMessage('🏅 ยอดสะสมสูงสุดข้ามทุกเดือน: '+mappingText(topVJ.vjName)+' · '+(Number(topVJ.totalDiamonds)||0).toLocaleString()+' เพชร','assistant');
+      if(topTeam)addAceAssistantMessage('👥 ทีมยอดรวมสูงสุดข้ามทุกเดือน: '+mappingText(topTeam.teamName)+' · '+(Number(topTeam.totalDiamonds)||0).toLocaleString()+' เพชร','assistant');
+    }else{
+      addAceAssistantMessage('คำนวณประวัติของคุณครบ '+(Number(data.monthCount)||0).toLocaleString()+' เดือน · ยอดรวม '+(Number(lifetime.totalDiamonds)||0).toLocaleString()+' เพชร · เฉลี่ย '+(Number(lifetime.averageMonthlyDiamonds)||0).toLocaleString()+' เพชร/เดือน','assistant');
+      if(lifetime.bestMonth)addAceAssistantMessage('🌟 เดือนที่คุณทำยอดได้สูงสุดคือ '+mappingText(lifetime.bestMonth)+' ('+(Number(lifetime.bestMonthDiamonds)||0).toLocaleString()+' เพชร)','assistant');
+      var userMapSummary=data.userMapping&&data.userMapping.summary,giftSummary=data.gifts&&data.gifts.summary;
+      if(userMapSummary)addAceAssistantMessage('👥 USER ที่ผูกกับคุณ '+(Number(userMapSummary.uniqueUserCount)||0).toLocaleString()+' บัญชี · วันนี้ '+(Number(userMapSummary.todayCoins)||0).toLocaleString()+' เหรียญ · เดือนนี้ '+(Number(userMapSummary.monthCoins)||0).toLocaleString()+' เหรียญ','assistant');
+      if(giftSummary)addAceAssistantMessage('🎁 ของขวัญในขอบเขตบัญชีคุณ '+(Number(giftSummary.eventCount)||0).toLocaleString()+' รายการ · '+(Number(giftSummary.totalCoins)||0).toLocaleString()+' เหรียญ','assistant');
+    }
+    if(Number(data.skippedMonths)>0)addAceAssistantMessage('หมายเหตุ: ข้าม '+Number(data.skippedMonths).toLocaleString()+' ชีตที่ไม่พบข้อมูลรายเดือนที่อ่านได้','assistant');
+    renderAceAssistantDataPage(data);
+  }
+
+  function refreshAceAssistantDataPage() {
+    var admin=!!currentAdminUser&&!currentSessionVJ;
+    var state=aceAssistantHistoricalState&&aceAssistantHistoricalState.data;
+    if(state&&state.success&&state.scope===(admin?'ADMIN':'VJ'))renderAceAssistantDataPage(state);
+    loadAceAssistantHistoricalData(true);
+  }
+
+  function renderAceAssistantDataPage(data) {
+    if(!data)return;
+    var admin=!!currentAdminUser&&!currentSessionVJ;
+    var targetId=admin?'admAssistantSummaryContent':'vjAssistantSummaryContent';
+    var root=document.getElementById(targetId);if(!root)return;
+    var lifetime=data.lifetime||{},number=function(n){return (Number(n)||0).toLocaleString();};
+    var cards=[];
+    cards.push(['เดือนที่คำนวณ',number(data.monthCount)+' เดือน']);
+    cards.push(['ยอดสะสม',number(lifetime.totalDiamonds)+' เพชร']);
+    if(admin){cards.push(['VJ ที่พบ',number(lifetime.vjCount)+' คน'],['ทีมที่พบ',number(lifetime.teamCount)+' ทีม'],['เป้าหมายรวม',number(lifetime.totalTarget)+' เพชร']);}
+    else {
+      cards.push(['เฉลี่ยต่อเดือน',number(lifetime.averageMonthlyDiamonds)+' เพชร'],['เป้าหมายรวม',number(lifetime.totalTarget)+' เพชร']);
+      var userMapSummary=data.userMapping&&data.userMapping.summary||{},giftSummary=data.gifts&&data.gifts.summary||{};
+      cards.push(['USER ที่ผูกกับคุณ',number(userMapSummary.uniqueUserCount)+' บัญชี'],['เหรียญ USER วันนี้ / เดือนนี้',number(userMapSummary.todayCoins)+' / '+number(userMapSummary.monthCoins)],['ของขวัญ USER',number(giftSummary.totalCoins)+' เหรียญ']);
+    }
+    var monthlyRows=(data.monthly||[]).slice();
+    var cumulative=0;
+    monthlyRows.forEach(function(row){cumulative+=Number(admin?row.totalDiamonds:row.diamonds)||0;row.cumulativeDiamonds=cumulative;});
+    var html='<div class="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">'+cards.map(function(card){return '<article class="rounded-xl border border-slate-200 bg-white p-3"><p class="text-[10px] text-slate-500">'+escapeHtmlForUI(card[0])+'</p><strong class="mt-1 block text-sm font-extrabold text-violet-700">'+escapeHtmlForUI(card[1])+'</strong></article>';}).join('')+'</div>';
+    html+='<article class="rounded-xl border border-slate-200 bg-white p-3 sm:p-4"><div class="mb-3"><h3 class="text-xs font-extrabold text-slate-800">📈 กราฟยอดเพชรสะสมรายเดือน</h3><p class="mt-1 text-[10px] text-slate-500">ยอดสะสมต่อเนื่องจากเดือนเก่าไปเดือนใหม่ · ใช้ข้อมูลรายเดือนที่ผ่านการกรองแล้ว</p></div><div class="relative h-56 sm:h-72"><canvas id="aceAssistantCumulativeChart" aria-label="กราฟเส้นยอดเพชรสะสมรายเดือน"></canvas></div></article>';
+    html+='<div class="grid grid-cols-1 gap-3 xl:grid-cols-2">';
+    if(admin){
+      var topVJ=(data.vjHistory||[]).slice(0,10),topTeams=(data.teamHistory||[]).slice(0,10);
+      html+='<article class="overflow-hidden rounded-xl border border-slate-200 bg-white"><h4 class="border-b bg-slate-50 p-3 text-xs font-extrabold">🏅 VJ ยอดสะสมสูงสุด</h4><div class="divide-y">'+(topVJ.length?topVJ.map(function(v,i){return '<div class="flex items-center justify-between gap-3 p-2.5 text-xs"><span class="min-w-0 truncate">'+(i+1)+'. '+escapeHtmlForUI(v.vjName)+' <small class="text-slate-400">'+escapeHtmlForUI(v.team||'')+'</small></span><b class="shrink-0 text-violet-700">'+number(v.totalDiamonds)+'</b></div>';}).join(''):'<p class="p-3 text-xs text-slate-400">ไม่มีข้อมูล</p>')+'</div></article>';
+      html+='<article class="overflow-hidden rounded-xl border border-slate-200 bg-white"><h4 class="border-b bg-slate-50 p-3 text-xs font-extrabold">👥 ทีมยอดสะสมสูงสุด</h4><div class="divide-y">'+(topTeams.length?topTeams.map(function(t,i){return '<div class="flex items-center justify-between gap-3 p-2.5 text-xs"><span>'+(i+1)+'. '+escapeHtmlForUI(t.teamName)+'</span><b class="text-violet-700">'+number(t.totalDiamonds)+'</b></div>';}).join(''):'<p class="p-3 text-xs text-slate-400">ไม่มีข้อมูล</p>')+'</div></article>';
+    }else if(data.scope==='VJ'){
+      html+='<article class="overflow-hidden rounded-xl border border-slate-200 bg-white xl:col-span-2"><h4 class="border-b bg-slate-50 p-3 text-xs font-extrabold">📆 ประวัติผลงานรายเดือนของ '+escapeHtmlForUI(data.userName||'คุณ')+'</h4><p class="px-3 pt-2 text-[10px] text-slate-500">เลือกเดือนเพื่อดูยอดรายวัน เป้าหมาย และความคืบหน้าของคุณ</p><div class="overflow-x-auto"><table class="w-full min-w-[620px] text-left text-xs"><thead class="bg-slate-50 text-slate-500"><tr><th class="p-2.5">เดือน</th><th class="p-2.5">ทีม</th><th class="p-2.5 text-right">ยอด</th><th class="p-2.5 text-right">เป้าหมาย</th><th class="p-2.5 text-right">ความคืบหน้า</th><th class="p-2.5 text-right">อันดับ</th></tr></thead><tbody class="divide-y">'+(data.monthly||[]).map(function(m,i){return '<tr class="hover:bg-violet-50"><td class="p-2.5"><button type="button" data-vj-month-index="'+i+'" class="font-semibold text-violet-700 underline-offset-2 hover:underline">'+escapeHtmlForUI(m.month)+'</button></td><td class="p-2.5">'+escapeHtmlForUI(m.team||'-')+'</td><td class="p-2.5 text-right font-bold text-violet-700">'+number(m.diamonds)+'</td><td class="p-2.5 text-right">'+number(m.target)+'</td><td class="p-2.5 text-right">'+number(m.progress)+'%</td><td class="p-2.5 text-right">'+(Number(m.rank)||'-')+'/'+number(m.totalVJs)+'</td></tr>';}).join('')+'</tbody></table></div></article>';
+    }
+    if(!admin&&data.scope==='VJ'){
+      var mappedUsers=data.userMapping&&Array.isArray(data.userMapping.users)?data.userMapping.users:[];
+      html+='<article class="overflow-hidden rounded-xl border border-slate-200 bg-white xl:col-span-2"><h4 class="border-b bg-slate-50 p-3 text-xs font-extrabold">👥 USER ที่ผูกกับบัญชีคุณ ('+number(mappedUsers.length)+' บัญชี)</h4><div class="overflow-x-auto"><table class="w-full min-w-[600px] text-left text-xs"><thead class="bg-slate-50 text-slate-500"><tr><th class="p-2.5">Username</th><th class="p-2.5">TikTok ID</th><th class="p-2.5 text-right">เหรียญวันนี้</th><th class="p-2.5 text-right">เหรียญเดือนนี้</th><th class="p-2.5 text-right">วันที่ส่ง</th></tr></thead><tbody class="divide-y">'+mappedUsers.slice(0,50).map(function(u,i){return '<tr><td class="p-2.5"><button type="button" data-mapped-user-index="'+i+'" class="font-semibold text-violet-700 hover:underline">'+escapeHtmlForUI(u.userName||'-')+'</button></td><td class="p-2.5">'+escapeHtmlForUI(u.tiktokId||'-')+'</td><td class="p-2.5 text-right">'+number(u.coinsToday)+'</td><td class="p-2.5 text-right font-bold text-violet-700">'+number(u.coinsMonth)+'</td><td class="p-2.5 text-right">'+number(u.totalDays)+'</td></tr>';}).join('')+(mappedUsers.length?'':'<tr><td colspan="5" class="p-4 text-center text-slate-400">ยังไม่มี USER ที่ผูกกับบัญชี</td></tr>')+'</tbody></table></div>'+(mappedUsers.length>50?'<p class="p-2 text-[10px] text-slate-400">แสดง 50 บัญชีแรก · ผู้ช่วยค้นข้อมูลบัญชีที่เหลือได้จากคำถาม</p>':'')+'</article>';
+      if(data.gifts&&data.gifts.summary){var gs=data.gifts.summary;html+='<article class="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs xl:col-span-2">🎁 ของขวัญในข้อมูลของคุณ: '+number(gs.eventCount)+' รายการ · '+number(gs.totalCoins)+' เหรียญ · ผู้ส่ง '+number(gs.uniqueGifters)+' ราย</article>';}
+    }
+    html+='</div>';
+    if(admin)html+='<article class="overflow-hidden rounded-xl border border-slate-200 bg-white"><h4 class="border-b bg-slate-50 p-3 text-xs font-extrabold">📊 สรุปแยกรายเดือน</h4><div class="overflow-x-auto"><table class="w-full min-w-[560px] text-left text-xs"><thead class="bg-slate-50 text-slate-500"><tr><th class="p-2.5">เดือน</th><th class="p-2.5 text-right">ยอดรวม</th><th class="p-2.5 text-right">เป้าหมาย</th><th class="p-2.5">VJ ยอดสูงสุด</th><th class="p-2.5">ทีมยอดสูงสุด</th></tr></thead><tbody class="divide-y">'+(data.monthly||[]).map(function(m){var vj=m.topVJ||{};return '<tr><td class="p-2.5">'+escapeHtmlForUI(m.month)+'</td><td class="p-2.5 text-right font-bold text-violet-700">'+number(m.totalDiamonds)+'</td><td class="p-2.5 text-right">'+number(m.totalTarget)+'</td><td class="p-2.5">'+escapeHtmlForUI(vj.name||'-')+'</td><td class="p-2.5">'+escapeHtmlForUI(m.topTeam?m.topTeam.name:'-')+'</td></tr>';}).join('')+'</tbody></table></div></article>';
+    html+='<p class="text-[10px] text-slate-400">คำนวณล่าสุด '+escapeHtmlForUI(new Date().toLocaleString('th-TH'))+' · อ่านจากชีตรายเดือนที่ระบบตรวจพบ'+(Number(data.skippedMonths)?' · ข้าม '+number(data.skippedMonths)+' ชีตที่อ่านไม่ได้':'')+'</p>';
+    root.innerHTML=html;
+    if(!admin&&data.scope==='VJ')root.querySelectorAll('[data-mapped-user-index]').forEach(function(button){button.addEventListener('click',function(){var user=mappedUsers[Number(button.getAttribute('data-mapped-user-index'))];if(user)openMappedUserGiftProfile(user);});});
+    if(!admin&&data.scope==='VJ')root.querySelectorAll('[data-vj-month-index]').forEach(function(button){button.addEventListener('click',function(){var month=monthlyRows[Number(button.getAttribute('data-vj-month-index'))];if(month)openVjMonthlyHistory(month);});});
+    var chartCanvas=document.getElementById('aceAssistantCumulativeChart');
+    if(aceAssistantCumulativeChartInstance){aceAssistantCumulativeChartInstance.destroy();aceAssistantCumulativeChartInstance=null;}
+    if(chartCanvas&&typeof Chart!=='undefined'&&monthlyRows.length){
+      aceAssistantCumulativeChartInstance=new Chart(chartCanvas,{type:'line',data:{labels:monthlyRows.map(function(row){return row.month;}),datasets:[{label:'ยอดสะสม (เพชร)',data:monthlyRows.map(function(row){return row.cumulativeDiamonds;}),borderColor:'#7c3aed',backgroundColor:'rgba(124,58,237,.12)',fill:true,tension:.28,pointRadius:3,pointHoverRadius:5}]},options:{responsive:true,maintainAspectRatio:false,interaction:{intersect:false,mode:'index'},plugins:{legend:{display:false},tooltip:{callbacks:{label:function(context){return 'ยอดสะสม '+(Number(context.raw)||0).toLocaleString()+' เพชร';}}}},scales:{y:{beginAtZero:true,ticks:{callback:function(value){return Number(value).toLocaleString();}}},x:{ticks:{maxRotation:0,autoSkip:true,maxTicksLimit:12}}}}});
+    }
+  }
+
+  function getAceAssistantHistoryKey() {
+    var isAdmin=!!currentAdminUser&&!currentSessionVJ;
+    var identity=isAdmin?mappingText(currentAdminUser).trim().toLowerCase():mappingText(currentSessionVJ||(cachedVJData&&cachedVJData.personalData&&cachedVJData.personalData.stageName)).trim().toLowerCase();
+    if(!identity)return '';
+    return 'ace_portal_ai_history_v1_'+encodeURIComponent((isAdmin?'admin':'user')+'|'+identity);
+  }
+
+  function renderAceAssistantHistory() {
+    var log=document.getElementById('aceAssistantChatLog');if(!log)return;
+    log.replaceChildren();
+    aceAssistantHistory.forEach(function(entry){
+      var bubble=document.createElement('div');bubble.className='ace-assistant-bubble '+(entry.sender==='user'?'user':'assistant');bubble.textContent=mappingText(entry.text);bubble.setAttribute('data-sender',entry.sender==='user'?'คุณ':'ผู้ช่วย');
+      if(entry.at){var stamp=document.createElement('span');stamp.className='mt-1 block text-[9px] opacity-60';stamp.textContent=new Date(entry.at).toLocaleString('th-TH',{dateStyle:'short',timeStyle:'short'});bubble.appendChild(stamp);}
+      log.appendChild(bubble);
+    });
+    log.scrollTop=log.scrollHeight;
+  }
+
+  function loadAceAssistantHistory() {
+    var key=getAceAssistantHistoryKey();
+    if(key===aceAssistantHistoryOwner)return;
+    aceAssistantHistoryOwner=key;aceAssistantHistory=[];aceAssistantHistorySnapshot='';aceAssistantLastInsightKey='';
+    if(key){
+      try{
+        var saved=JSON.parse(localStorage.getItem(key)||'null');
+        if(saved&&Array.isArray(saved.messages))aceAssistantHistory=saved.messages.filter(function(item){return item&&['user','assistant'].indexOf(item.sender)!==-1&&typeof item.text==='string';}).slice(-ACE_ASSISTANT_HISTORY_LIMIT);
+        if(saved&&typeof saved.snapshot==='string')aceAssistantHistorySnapshot=saved.snapshot;
+        aceAssistantLastInsightKey=aceAssistantHistorySnapshot;
+      }catch(ignore){aceAssistantHistory=[];aceAssistantHistorySnapshot='';}
+    }
+    renderAceAssistantHistory();
+  }
+
+  function saveAceAssistantHistory() {
+    if(!aceAssistantHistoryOwner)return;
+    try{localStorage.setItem(aceAssistantHistoryOwner,JSON.stringify({messages:aceAssistantHistory.slice(-ACE_ASSISTANT_HISTORY_LIMIT),snapshot:aceAssistantLastInsightKey}));}catch(ignore){}
+  }
+
+  function clearAceAssistantHistory() {
+    var key=getAceAssistantHistoryKey();
+    if(!key)return;
+    try{localStorage.removeItem(key);}catch(ignore){}
+    aceAssistantHistoryOwner=key;aceAssistantHistory=[];aceAssistantHistorySnapshot='';aceAssistantLastInsightKey='';renderAceAssistantHistory();
+    addAceAssistantMessage('ล้างประวัติแชทในเบราว์เซอร์นี้แล้ว','assistant');
+  }
+
+  function addAceAssistantMessage(text, sender) {
+    var log=document.getElementById('aceAssistantChatLog');if(!log)return;
+    var safeSender=sender==='user'?'user':'assistant';
+    aceAssistantHistory.push({sender:safeSender,text:mappingText(text).slice(0,2000),at:Date.now()});
+    if(aceAssistantHistory.length>ACE_ASSISTANT_HISTORY_LIMIT)aceAssistantHistory=aceAssistantHistory.slice(-ACE_ASSISTANT_HISTORY_LIMIT);
+    saveAceAssistantHistory();
+    var bubble=document.createElement('div');bubble.className='ace-assistant-bubble '+safeSender;bubble.textContent=mappingText(text); bubble.setAttribute('data-sender',safeSender==='user'?'คุณ':'ผู้ช่วย');
+    var stamp=document.createElement('span');stamp.className='mt-1 block text-[9px] opacity-60';stamp.textContent=new Date().toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'});bubble.appendChild(stamp);
+    log.appendChild(bubble);while(log.children.length>ACE_ASSISTANT_HISTORY_LIMIT)log.removeChild(log.firstChild);log.scrollTop=log.scrollHeight;
+  }
+
+  function refreshAceAssistantFindings() {
+    var log=document.getElementById('aceAssistantChatLog');if(!log)return;
+    var admin=!!currentAdminUser&&!currentSessionVJ;
+    var data=admin?cachedAdminData:(cachedVJData&&cachedVJData.personalData?cachedVJData:null);
+    var signature=admin&&data?'admin|'+mappingText(currentAdminUser)+'|'+mappingText(data.month)+'|'+(Number(data.totalCompanyDiamonds)||0)+'|'+(data.vjList||[]).length+'|'+(data.teamSummaryList||[]).length:(!admin&&data?'user|'+mappingText(currentSessionVJ)+'|'+mappingText(data.personalData.stageName)+'|'+(Number(data.personalData.currentDiamond)||0)+'|'+(Number(data.personalData.progressPercent)||0):'no-data');
+    if(signature===aceAssistantLastInsightKey)return;
+    var hadContext=!!aceAssistantLastInsightKey; aceAssistantLastInsightKey=signature;saveAceAssistantHistory();
+    if(!hadContext)addAceAssistantMessage('สวัสดี '+(admin?mappingText(currentAdminUser):mappingText(data&&data.personalData&&data.personalData.stageName)||'ครับ')+' 👋 ฉันสรุปสิ่งที่พบจากข้อมูลที่คุณเปิดดูได้ และตอบคำถามตามสิทธิ์ของคุณ','assistant');
+    else addAceAssistantMessage('ข้อมูลสรุปมีการเปลี่ยนแปลงแล้ว นี่คือสิ่งที่พบล่าสุด','assistant');
+    if(admin&&data){
+      var vjs=Array.isArray(data.vjList)?data.vjList:[],teams=Array.isArray(data.teamSummaryList)?data.teamSummaryList:[];
+      if(!vjs.length&&!teams.length){addAceAssistantMessage('ตอนนี้ยังไม่มีข้อมูลผลงานทีม/VJ ในเดือนที่เลือก ลองเลือกเดือนหรืออัปเดตข้อมูลอีกครั้ง','assistant');return;}
+      var topVj=vjs.slice().sort(function(a,b){return (Number(b.currentDiamond)||0)-(Number(a.currentDiamond)||0);})[0];
+      var topTeam=teams.slice().sort(function(a,b){return (Number(b.totalDiamonds)||0)-(Number(a.totalDiamonds)||0);})[0];
+      addAceAssistantMessage('สรุปเดือน '+mappingText(data.month||'ปัจจุบัน')+': บริษัทมียอด '+(Number(data.totalCompanyDiamonds)||0).toLocaleString()+' เพชร จาก '+vjs.length.toLocaleString()+' VJ และ '+teams.length.toLocaleString()+' ทีม','assistant');
+      if(topTeam)addAceAssistantMessage('🏆 ทีมยอดสูงสุดคือ '+mappingText(topTeam.teamName)+' · '+(Number(topTeam.totalDiamonds)||0).toLocaleString()+' เพชร · '+(Number(topTeam.memberCount)||0).toLocaleString()+' สมาชิก','assistant');
+      if(topVj)addAceAssistantMessage('🌟 VJ ยอดสูงสุดคือ '+mappingText(topVj.vjName)+' ('+mappingText(topVj.team||'ไม่ระบุทีม')+') · '+(Number(topVj.currentDiamond)||0).toLocaleString()+' เพชร · เป้าหมายสำเร็จ '+(Number(topVj.progressPercent)||0)+'%','assistant');
+      var belowTarget=vjs.filter(function(v){return Number(v.targetDiamond)>0&&(Number(v.currentDiamond)||0)<Number(v.targetDiamond);}).length;
+      if(belowTarget)addAceAssistantMessage('📌 ขณะนี้มี '+belowTarget.toLocaleString()+' VJ ที่ยอดยังต่ำกว่าเป้าหมายเดือนนี้','assistant');
+    }else if(data){
+      var p=data.personalData;
+      addAceAssistantMessage('สรุปข้อมูลของคุณ: '+mappingText(p.stageName)+' · ทีม '+mappingText(p.team||'ไม่ระบุทีม')+' · ยอดสะสม '+(Number(p.currentDiamond)||0).toLocaleString()+' จากเป้าหมาย '+(Number(p.targetDiamond)||0).toLocaleString()+' เพชร · ทำได้ '+(Number(p.progressPercent)||0)+'%','assistant');
+      addAceAssistantMessage('ถามฉันได้เกี่ยวกับยอดสะสม เป้าหมาย ความคืบหน้า อันดับ หรือทีมของคุณ','assistant');
+    }else addAceAssistantMessage('ยังไม่มีข้อมูลสรุปให้แสดง กรุณาเข้าสู่ระบบหรือโหลดข้อมูลก่อน แล้วลองอัปเดตอีกครั้ง','assistant');
+  }
+
+  function answerAceAssistantQuestion(rawQuestion) {
+    var q=mappingText(rawQuestion).trim().toLowerCase();
+    if(!q)return 'พิมพ์คำถามเกี่ยวกับยอด เพชร เป้าหมาย อันดับ หรือทีมได้เลย';
+    var admin=!!currentAdminUser&&!currentSessionVJ;
+    // VJ/MC assistant responses are restricted to the signed-in person's own records.
+    // Do not answer company-wide or other-person ranking questions with personal totals.
+    if(!admin&&currentSessionVJ){
+      var asksCompanyWide=/ภาพรวมบริษัท|ภาพรวมทั้งบริษัท|ภาพรวมระบบ|ภาพรวมทั้งหมด|ยอดบริษัท|บริษัท|ทุกทีม|ทุกคน|ทั้งระบบ|รายชื่อ vj|vj ทั้งหมด|mc ทั้งหมด/.test(q);
+      var asksOtherRanking=/(ใคร|คนไหน|ทีมไหน|vj ไหน|mc ไหน).{0,18}(สูงสุด|มากที่สุด|ยอดดี|นำ|อันดับ)|(?:top|อันดับ).{0,12}(vj|mc|ทีม|ทุกคน|ทั้งหมด)/.test(q);
+      if(asksCompanyWide||asksOtherRanking)return 'ฉันตอบได้เฉพาะข้อมูลของบัญชีคุณเท่านั้น เช่น ยอดสะสม เป้าหมาย ความคืบหน้า อันดับส่วนตัว และทีมที่สังกัด โดยไม่มีข้อมูลภาพรวมบริษัทหรือข้อมูลของผู้ใช้อื่น';
+    }
+    var followUp=/แล้ว|ต่อจาก|ของเขา|ของเธอ|อันนั้น|เดือนก่อน|เดือนนี้ล่ะ|ยอดล่ะ|เป้าล่ะ/.test(q);
+    var broadQuestion=/อันดับ|top|สูงสุด|ใครนำ|มากที่สุด|รายชื่อ|ทุกทีม|ทั้งหมด|บริษัท/.test(q);
+    var rememberedEntity=followUp?getAceAssistantRecentEntityContext():null;
+    var asksTeam=/ทีม|team/.test(q),asksPerson=/\bvj\b|\bmc\b|วีเจ|บุคคล/.test(q);
+    var containsEntity=admin&&cachedAdminData?((cachedAdminData.vjList||[]).some(function(v){var n=mappingText(v.vjName).toLowerCase();return n.length>1&&q.indexOf(n)!==-1;})||(cachedAdminData.teamSummaryList||[]).some(function(t){var n=mappingText(t.teamName).toLowerCase();return n&&q.indexOf(n)!==-1;})):false;
+    var contextTypeMismatch=rememberedEntity&&((rememberedEntity.type==='team'&&asksPerson)||(rememberedEntity.type==='vj'&&asksTeam));
+    if(admin&&followUp&&!broadQuestion&&!contextTypeMismatch&&rememberedEntity&&!containsEntity)q+=' '+mappingText(rememberedEntity.name).toLowerCase();
+    var historicalAnswer=answerAceAssistantHistoricalQuestion(q,admin);
+    if(historicalAnswer)return historicalAnswer;
+    if(admin){
+      if(!cachedAdminData)return 'ยังไม่มีข้อมูลแอดมินที่โหลดอยู่ กรุณาเลือกเดือนหรือกดรีเฟรชข้อมูลก่อน';
+      var data=cachedAdminData,vjs=Array.isArray(data.vjList)?data.vjList:[],teams=Array.isArray(data.teamSummaryList)?data.teamSummaryList:[];
+      var comparisonIntent=/เดือนก่อน|เทียบ|เติบโต|growth|mom/.test(q);
+      if(comparisonIntent){
+        if(!cachedMoMData||!cachedMoMData.companySummary)return 'ยังไม่มีข้อมูลเปรียบเทียบเดือนที่โหลดไว้ กรุณาเปิดหน้าสรุปทั้งเดือนและโหลดข้อมูลเปรียบเทียบก่อน';
+        var compareVJ=Array.isArray(cachedMoMData.vjComparisonList)?cachedMoMData.vjComparisonList.find(function(v){var n=mappingText(v.vjName).toLowerCase();return n.length>1&&q.indexOf(n)!==-1;}):null;
+        if(compareVJ)return mappingText(compareVJ.vjName)+' เปรียบเทียบ '+mappingText(cachedMoMData.currentMonth||'เดือนนี้')+' กับ '+mappingText(cachedMoMData.prevMonth||'เดือนก่อน')+': '+(Number(compareVJ.currEarned)||0).toLocaleString()+' เทียบกับ '+(Number(compareVJ.prevEarned)||0).toLocaleString()+' เพชร · ผลต่าง '+(Number(compareVJ.diamDiff)>=0?'+':'')+(Number(compareVJ.diamDiff)||0).toLocaleString()+' ('+(Number(compareVJ.diamGrowthPercent)>=0?'+':'')+(Number(compareVJ.diamGrowthPercent)||0)+'%)';
+        var compareTeam=Array.isArray(cachedMoMData.teamComparisonList)?cachedMoMData.teamComparisonList.find(function(t){var n=mappingText(t.teamName).toLowerCase();return n&&q.indexOf(n)!==-1;}):null;
+        if(compareTeam)return 'ทีม '+mappingText(compareTeam.teamName)+' เปรียบเทียบ '+mappingText(cachedMoMData.currentMonth||'เดือนนี้')+' กับ '+mappingText(cachedMoMData.prevMonth||'เดือนก่อน')+': '+(Number(compareTeam.currTotal)||0).toLocaleString()+' เทียบกับ '+(Number(compareTeam.prevTotal)||0).toLocaleString()+' เพชร · ผลต่าง '+(Number(compareTeam.diff)>=0?'+':'')+(Number(compareTeam.diff)||0).toLocaleString()+' ('+(Number(compareTeam.growthPct)>=0?'+':'')+(Number(compareTeam.growthPct)||0)+'%)';
+        var comparison=cachedMoMData.companySummary;
+        return 'เปรียบเทียบ '+mappingText(cachedMoMData.currentMonth||data.month)+' กับ '+mappingText(cachedMoMData.prevMonth||'เดือนก่อน')+': ผลต่าง '+(Number(comparison.diamDiff)>=0?'+':'')+(Number(comparison.diamDiff)||0).toLocaleString()+' เพชร ('+(Number(comparison.growthPercent)>=0?'+':'')+(Number(comparison.growthPercent)||0)+'%)';
+      }
+      var person=vjs.find(function(v){var name=mappingText(v.vjName).toLowerCase();return name.length>1&&q.indexOf(name)!==-1;});
+      if(person){return mappingText(person.vjName)+' · ทีม '+mappingText(person.team||'-')+' · ยอด '+(Number(person.currentDiamond)||0).toLocaleString()+' / เป้า '+(Number(person.targetDiamond)||0).toLocaleString()+' เพชร · ทำได้ '+(Number(person.progressPercent)||0)+'% · อันดับ '+(Number(person.rank)||'-');}
+      var team=teams.find(function(t){var name=mappingText(t.teamName).toLowerCase();return name.length>1&&q.indexOf(name)!==-1;});
+      if(team){return 'ทีม '+mappingText(team.teamName)+' มี '+(Number(team.memberCount)||0).toLocaleString()+' คน · ยอดรวม '+(Number(team.totalDiamonds)||0).toLocaleString()+' เพชร · เฉลี่ย '+(Number(team.avgDiamonds)||0).toLocaleString()+' เพชร/คน';}
+      if(/เป้า|target|achievement|ความสำเร็จ/.test(q)){
+        var totalTarget=vjs.reduce(function(sum,v){return sum+(Number(v.targetDiamond)||0);},0),achievement=totalTarget?Math.round((Number(data.totalCompanyDiamonds)||0)/totalTarget*100):0;
+        return 'เดือน '+mappingText(data.month||'ปัจจุบัน')+' มียอดเป้าหมายรวม '+totalTarget.toLocaleString()+' เพชร · ทำได้ '+achievement+'% จากยอดจริง '+(Number(data.totalCompanyDiamonds)||0).toLocaleString()+' เพชร';
+      }
+      if(/ทีม/.test(q)&&/อันดับ|top|สูงสุด|ใครนำ|มากที่สุด/.test(q)){
+        var topTeam=teams.slice().sort(function(a,b){return (Number(b.totalDiamonds)||0)-(Number(a.totalDiamonds)||0);})[0];
+        return topTeam?'ทีมยอดสูงสุดคือ '+mappingText(topTeam.teamName)+' ('+(Number(topTeam.totalDiamonds)||0).toLocaleString()+' เพชร)':'ยังไม่มีข้อมูลทีม';
+      }
+      if(/อันดับ|top|สูงสุด|ใครนำ|มากที่สุด/.test(q)){
+        var top=vjs.slice().sort(function(a,b){return (Number(b.currentDiamond)||0)-(Number(a.currentDiamond)||0);}).slice(0,5);
+        return top.length?'Top VJ เดือน '+mappingText(data.month||'ปัจจุบัน')+': '+top.map(function(v,i){return (i+1)+'. '+mappingText(v.vjName)+' ('+(Number(v.currentDiamond)||0).toLocaleString()+' เพชร)';}).join(' · '):'ยังไม่มีข้อมูลอันดับ VJ';
+      }
+      if(/ทีม|team/.test(q)&&teams.length){return 'มี '+teams.length+' ทีมในข้อมูลเดือนนี้: '+teams.map(function(t){return mappingText(t.teamName)+' ('+(Number(t.totalDiamonds)||0).toLocaleString()+' เพชร)';}).join(', ');}
+      if(/รวม|บริษัท|ทั้งหมด|เพชร|ยอด/.test(q)){return 'เดือน '+mappingText(data.month||'ปัจจุบัน')+' มียอดรวมบริษัท '+(Number(data.totalCompanyDiamonds)||0).toLocaleString()+' เพชร จาก VJ '+vjs.length.toLocaleString()+' คน';}
+      return 'ค้นข้อมูลที่โหลดอยู่ได้ เช่น “ยอดรวมบริษัทเท่าไร”, “ทีม T-ACE มียอดเท่าไร”, “ใครอยู่อันดับสูงสุด” หรือถามชื่อ Stage Name';
+    }
+    if(currentSessionVJ&&cachedVJData&&cachedVJData.personalData){
+      var p=cachedVJData.personalData;
+      if(/ทีม|team/.test(q))return 'ทีมของคุณคือ '+mappingText(p.team||'ไม่ระบุทีม')+'. ขณะนี้ฉันแสดงได้เฉพาะข้อมูลบัญชีของคุณ';
+      if(/เป้า|target|achievement|เปอร์เซ็นต์|ความคืบ/.test(q))return 'เป้าหมายเดือนนี้ '+(Number(p.targetDiamond)||0).toLocaleString()+' เพชร · ทำได้ '+(Number(p.progressPercent)||0)+'%';
+      if(/อันดับ|rank|top/.test(q))return 'อันดับของคุณคือ '+(Number(p.rank)||'-')+' จาก '+(Number(p.totalVJs)||0)+' VJ';
+      if(/วันนี้|รายวัน|ประจำวัน/.test(q)){
+        var values=Array.isArray(p.dailyEarnings)?p.dailyEarnings:[],today=new Date().getDate(),amount=values[today-1];
+        return 'ยอดวันที่ '+today+' คือ '+(amount===undefined||amount===''?'-':(Number(amount)||0).toLocaleString())+' เพชร';
+      }
+      if(/ยอด|เพชร|สะสม|เท่าไร/.test(q))return 'ยอดสะสมของคุณ '+(Number(p.currentDiamond)||0).toLocaleString()+' เพชร จากเป้าหมาย '+(Number(p.targetDiamond)||0).toLocaleString()+' เพชร';
+      return 'ถามได้เกี่ยวกับยอดสะสม เป้าหมาย ความคืบหน้า อันดับ หรือทีมของคุณ';
+    }
+    return 'ยังไม่พบข้อมูลสำหรับบัญชีนี้ กรุณาเข้าสู่ระบบและเปิดหน้าข้อมูลที่ต้องการก่อน';
+  }
+
+  function getAceAssistantRecentEntityContext() {
+    if(currentAdminUser&&!currentSessionVJ&&cachedAdminData){
+      var vjs=Array.isArray(cachedAdminData.vjList)?cachedAdminData.vjList:[],teams=Array.isArray(cachedAdminData.teamSummaryList)?cachedAdminData.teamSummaryList:[];
+      for(var i=aceAssistantHistory.length-1;i>=0;i--){
+        var entry=aceAssistantHistory[i];if(!entry||entry.sender!=='user')continue;
+        var previous=mappingText(entry.text).toLowerCase();
+        var person=vjs.find(function(v){var name=mappingText(v.vjName).trim().toLowerCase();return name.length>1&&previous.indexOf(name)!==-1;});
+        if(person)return {type:'vj',name:mappingText(person.vjName)};
+        var team=teams.find(function(t){var name=mappingText(t.teamName).trim().toLowerCase();return name&&previous.indexOf(name)!==-1;});
+        if(team)return {type:'team',name:mappingText(team.teamName)};
+      }
+      return null;
+    }
+    if(currentSessionVJ&&cachedVJData&&cachedVJData.personalData)return {type:'self',name:mappingText(cachedVJData.personalData.stageName)};
+    return null;
+  }
+
+  function answerAceAssistantHistoricalQuestion(question,admin) {
+    var history=aceAssistantHistoricalState&&aceAssistantHistoricalState.data;
+    if(!history||!history.success||aceAssistantHistoricalState.owner!==getAceAssistantHistoryKey())return null;
+    var q=mappingText(question).toLowerCase(),allMonths=Array.isArray(history.monthly)?history.monthly:[];
+    var monthMatches=allMonths.filter(function(row){var month=mappingText(row.month).toLowerCase();return month&&q.indexOf(month)!==-1;});
+    var comparison=/เดือนก่อน|เทียบ|เปรียบเทียบ|growth|mom/.test(q),longRange=/ย้อนหลัง|ตลอด|ทุกเดือน|สะสม|รวมทั้งหมด|รวมทุกเดือน|ทั้งปี|ประวัติ/.test(q);
+    if(admin&&history.scope==='ADMIN'){
+      var vjHistory=Array.isArray(history.vjHistory)?history.vjHistory:[],teamHistory=Array.isArray(history.teamHistory)?history.teamHistory:[];
+      var vj=vjHistory.find(function(item){var name=mappingText(item.vjName).toLowerCase();return name.length>1&&q.indexOf(name)!==-1;});
+      var team=teamHistory.find(function(item){var name=mappingText(item.teamName).toLowerCase();return name&&q.indexOf(name)!==-1;});
+      if(comparison){
+        var compareMonths=monthMatches;
+        if(compareMonths.length<2&&cachedMoMData&&cachedMoMData.currentMonth&&cachedMoMData.prevMonth){
+          compareMonths=[allMonths.find(function(m){return m.month===cachedMoMData.currentMonth;}),allMonths.find(function(m){return m.month===cachedMoMData.prevMonth;})].filter(Boolean);
+        }
+        if(compareMonths.length>=2){
+          var firstMonth=compareMonths[0],secondMonth=compareMonths[1];
+          if(vj){var v1=(vj.monthly||[]).find(function(m){return m.month===firstMonth.month;}),v2=(vj.monthly||[]).find(function(m){return m.month===secondMonth.month;});return mappingText(vj.vjName)+' เปรียบเทียบ '+firstMonth.month+' กับ '+secondMonth.month+': '+(Number(v1&&v1.diamonds)||0).toLocaleString()+' กับ '+(Number(v2&&v2.diamonds)||0).toLocaleString()+' เพชร';}
+          if(team){var t1=(team.monthly||[]).find(function(m){return m.month===firstMonth.month;}),t2=(team.monthly||[]).find(function(m){return m.month===secondMonth.month;});return 'ทีม '+mappingText(team.teamName)+' เปรียบเทียบ '+firstMonth.month+' กับ '+secondMonth.month+': '+(Number(t1&&t1.diamonds)||0).toLocaleString()+' กับ '+(Number(t2&&t2.diamonds)||0).toLocaleString()+' เพชร';}
+          return 'ยอดบริษัท '+firstMonth.month+' '+(Number(firstMonth.totalDiamonds)||0).toLocaleString()+' เพชร · '+secondMonth.month+' '+(Number(secondMonth.totalDiamonds)||0).toLocaleString()+' เพชร';
+        }
+      }
+      if(monthMatches.length&&monthMatches[0]){
+        var month=monthMatches[0];
+        if(vj){var vjMonth=(vj.monthly||[]).find(function(m){return m.month===month.month;});return mappingText(vj.vjName)+' เดือน '+month.month+': '+(Number(vjMonth&&vjMonth.diamonds)||0).toLocaleString()+' เพชร'+(vjMonth?' · อันดับ '+(Number(vjMonth.rank)||'-')+' จาก '+(Number(month.vjCount)||0)+' คน':' · ไม่มีรายการในเดือนนี้');}
+        if(team){var teamMonth=(team.monthly||[]).find(function(m){return m.month===month.month;});return 'ทีม '+mappingText(team.teamName)+' เดือน '+month.month+': '+(Number(teamMonth&&teamMonth.diamonds)||0).toLocaleString()+' เพชร'+(teamMonth?'':' · ไม่มีรายการในเดือนนี้');}
+        return 'เดือน '+month.month+' มียอดบริษัท '+(Number(month.totalDiamonds)||0).toLocaleString()+' เพชร จาก '+(Number(month.vjCount)||0)+' VJ และ '+(Number(month.teamCount)||0)+' ทีม';
+      }
+      if(vj&&longRange)return mappingText(vj.vjName)+' · ยอดรวม '+(Number(vj.totalDiamonds)||0).toLocaleString()+' เพชร จาก '+(Number(vj.activeMonths)||0)+' เดือน · เฉลี่ย '+(Number(vj.activeMonths)?Math.round((Number(vj.totalDiamonds)||0)/Number(vj.activeMonths)):0).toLocaleString()+' เพชร/เดือน';
+      if(team&&longRange)return 'ทีม '+mappingText(team.teamName)+' · ยอดรวม '+(Number(team.totalDiamonds)||0).toLocaleString()+' เพชร จาก '+(Number(team.activeMonths)||0)+' เดือน · เฉลี่ย '+(Number(team.activeMonths)?Math.round((Number(team.totalDiamonds)||0)/Number(team.activeMonths)):0).toLocaleString()+' เพชร/เดือน';
+      if(vj&&cachedAdminData){var currentVJ=(cachedAdminData.vjList||[]).find(function(item){return mappingText(item.vjName).toLowerCase()===mappingText(vj.vjName).toLowerCase();});return mappingText(vj.vjName)+' · เดือน '+mappingText(cachedAdminData.month||'ปัจจุบัน')+' '+(Number(currentVJ&&currentVJ.currentDiamond)||0).toLocaleString()+' เพชร · รวมย้อนหลัง '+(Number(vj.totalDiamonds)||0).toLocaleString()+' เพชร ('+(Number(vj.activeMonths)||0)+' เดือน)';}
+      if(team&&cachedAdminData){var currentTeam=(cachedAdminData.teamSummaryList||[]).find(function(item){return mappingText(item.teamName).toLowerCase()===mappingText(team.teamName).toLowerCase();});return 'ทีม '+mappingText(team.teamName)+' · เดือน '+mappingText(cachedAdminData.month||'ปัจจุบัน')+' '+(Number(currentTeam&&currentTeam.totalDiamonds)||0).toLocaleString()+' เพชร · รวมย้อนหลัง '+(Number(team.totalDiamonds)||0).toLocaleString()+' เพชร ('+(Number(team.activeMonths)||0)+' เดือน)';}
+      if(/รายเดือน|แต่ละเดือน|เดือนละ|แนวโน้ม/.test(q))return 'ยอดบริษัทแยกเดือน: '+allMonths.map(function(m){return mappingText(m.month)+' '+(Number(m.totalDiamonds)||0).toLocaleString();}).join(' · ');
+      if(/อันดับ|top|สูงสุด|ใครนำ|มากที่สุด/.test(q)){
+        if(/ทีม/.test(q)){var topTeam=teamHistory[0];if(topTeam)return 'ทีมยอดรวมสูงสุดย้อนหลังคือ '+mappingText(topTeam.teamName)+' · '+(Number(topTeam.totalDiamonds)||0).toLocaleString()+' เพชร';}
+        else {var topVJ=vjHistory[0];if(topVJ)return 'VJ ยอดรวมสูงสุดย้อนหลังคือ '+mappingText(topVJ.vjName)+' · '+(Number(topVJ.totalDiamonds)||0).toLocaleString()+' เพชร';}
+      }
+      if(longRange||/ยอดรวม|รวมบริษัท|ทั้งหมด/.test(q))return 'ยอดบริษัทเดือน '+mappingText(cachedAdminData&&cachedAdminData.month||'ปัจจุบัน')+' '+(Number(cachedAdminData&&cachedAdminData.totalCompanyDiamonds)||0).toLocaleString()+' เพชร · รวมย้อนหลัง '+(Number(history.monthCount)||0)+' เดือน '+(Number(history.lifetime&&history.lifetime.totalDiamonds)||0).toLocaleString()+' เพชร · เป้ารวม '+(Number(history.lifetime&&history.lifetime.totalTarget)||0).toLocaleString()+' เพชร';
+    }
+    if(!admin&&history.scope==='VJ'){
+      var userQuery=/user|ผู้ใช้|ยูส|ผู้ส่ง/.test(q),giftQuery=/ของขวัญ|gift|เหรียญจาก user/.test(q);
+      var userMap=history.userMapping,users=userMap&&Array.isArray(userMap.users)?userMap.users:[],userMapSummary=userMap&&userMap.summary||{};
+      var matchedUser=users.find(function(item){var name=mappingText(item.userName).toLowerCase(),id=mappingText(item.tiktokId).toLowerCase();return (name.length>1&&q.indexOf(name)!==-1)||(id.length>2&&q.indexOf(id)!==-1);});
+      var giftUsers=history.gifts&&Array.isArray(history.gifts.topUsers)?history.gifts.topUsers:[];
+      var matchedGiftUser=giftUsers.find(function(item){var name=mappingText(item.userName).toLowerCase(),id=mappingText(item.tiktokId).toLowerCase();return (name.length>1&&q.indexOf(name)!==-1)||(id.length>2&&q.indexOf(id)!==-1);});
+      if(giftQuery&&matchedGiftUser)return 'USER '+mappingText(matchedGiftUser.userName||matchedGiftUser.tiktokId)+' ส่งของขวัญให้คุณ '+(Number(matchedGiftUser.eventCount)||0).toLocaleString()+' รายการ รวม '+(Number(matchedGiftUser.totalCoins)||0).toLocaleString()+' เหรียญ';
+      if(userQuery&&matchedUser)return 'USER '+mappingText(matchedUser.userName||matchedUser.tiktokId)+' (@'+mappingText(matchedUser.tiktokId)+') ที่ผูกกับคุณ: วันนี้ '+(Number(matchedUser.coinsToday)||0).toLocaleString()+' เหรียญ · เดือนนี้ '+(Number(matchedUser.coinsMonth)||0).toLocaleString()+' เหรียญ · ส่งข้อมูล '+(Number(matchedUser.totalDays)||0).toLocaleString()+' วัน';
+      if(userQuery&&/สูงสุด|top|มากที่สุด|มากสุด|อันดับ/.test(q)){
+        var rankingByDays=/วันที่|วัน|ส่งข้อมูล/.test(q);
+        var highestUser=users.slice().sort(function(a,b){return rankingByDays?(Number(b.totalDays)||0)-(Number(a.totalDays)||0):(Number(b.coinsMonth)||0)-(Number(a.coinsMonth)||0);})[0];
+        if(highestUser)return rankingByDays?'USER ที่ผูกกับคุณส่งข้อมูลมากวันที่สุดคือ '+mappingText(highestUser.userName||highestUser.tiktokId)+' ('+(Number(highestUser.totalDays)||0).toLocaleString()+' วัน)':'ใน USER ที่ผูกกับคุณ บัญชี '+mappingText(highestUser.userName||highestUser.tiktokId)+' มียอดเดือนนี้สูงสุด '+(Number(highestUser.coinsMonth)||0).toLocaleString()+' เหรียญ';
+      }
+      if(giftQuery&&history.gifts&&history.gifts.summary){var giftSummary=history.gifts.summary;var topGifter=(history.gifts.topGifters||[])[0];return 'ข้อมูลของขวัญในขอบเขตของคุณมี '+(Number(giftSummary.eventCount)||0).toLocaleString()+' รายการ · '+(Number(giftSummary.totalCoins)||0).toLocaleString()+' เหรียญ · ผู้ส่ง '+(Number(giftSummary.uniqueGifters)||0).toLocaleString()+' ราย'+(topGifter?' · ผู้ส่งสูงสุด '+mappingText(topGifter.gifterName||topGifter.tiktokId)+' ('+(Number(topGifter.totalCoins)||0).toLocaleString()+' เหรียญ)':'');}
+      if(userQuery&&/รายชื่อ|มีใครบ้าง|ชื่ออะไร/.test(q))return users.length?'USER ที่ผูกกับคุณ '+users.length.toLocaleString()+' บัญชี: '+users.slice(0,30).map(function(u){return mappingText(u.userName||u.tiktokId);}).join(', ')+(users.length>30?' และอีก '+(users.length-30).toLocaleString()+' บัญชี':''):'ยังไม่มี USER ที่ผูกกับบัญชีคุณ';
+      if(userQuery&&userMapSummary.uniqueUserCount!==undefined)return 'ภาพรวม USER ที่ผูกกับคุณ: '+(Number(userMapSummary.uniqueUserCount)||0).toLocaleString()+' บัญชี · วันนี้ '+(Number(userMapSummary.todayCoins)||0).toLocaleString()+' เหรียญ · เดือนนี้ '+(Number(userMapSummary.monthCoins)||0).toLocaleString()+' เหรียญ';
+      if(/ภาพรวมส่วนตัว|สรุปข้อมูลส่วนตัว|ภาพรวมของฉัน|สรุปของฉัน|ภาพรวม.*(ฉัน|ตัวเอง|ของคุณ)|สรุป.*(ฉัน|ตัวเอง|ของคุณ)/.test(q)){
+        return 'สรุปข้อมูลของคุณ: ยอดผลงานสะสม '+(Number(history.lifetime&&history.lifetime.totalDiamonds)||0).toLocaleString()+' เพชร จาก '+(Number(history.monthCount)||0)+' เดือน · USER ที่ผูก '+(Number(userMapSummary.uniqueUserCount)||0)+' บัญชี · USER ส่งวันนี้ '+(Number(userMapSummary.todayCoins)||0).toLocaleString()+' เหรียญ / เดือนนี้ '+(Number(userMapSummary.monthCoins)||0).toLocaleString()+' เหรียญ'+(history.gifts&&history.gifts.summary?' · ของขวัญ '+(Number(history.gifts.summary.totalCoins)||0).toLocaleString()+' เหรียญ':'');
+      }
+      if(comparison&&monthMatches.length>=2){var a=monthMatches[0],b=monthMatches[1];return 'ยอดของคุณ '+a.month+' '+(Number(a.diamonds)||0).toLocaleString()+' เพชร · '+b.month+' '+(Number(b.diamonds)||0).toLocaleString()+' เพชร';}
+      if(monthMatches.length){var personalMonth=monthMatches[0];return 'เดือน '+personalMonth.month+' คุณทำได้ '+(Number(personalMonth.diamonds)||0).toLocaleString()+' จากเป้าหมาย '+(Number(personalMonth.target)||0).toLocaleString()+' เพชร · '+(Number(personalMonth.progress)||0)+'% · อันดับ '+(Number(personalMonth.rank)||'-')+' จาก '+(Number(personalMonth.totalVJs)||0)+' คน';}
+      if(/อันดับ|rank/.test(q)&&longRange){return 'ประวัติอันดับรายเดือนของคุณ: '+allMonths.map(function(m){return mappingText(m.month)+' #'+(Number(m.rank)||'-')+'/'+(Number(m.totalVJs)||0);}).join(' · ');}
+      if(/ยอดรายเดือน|แต่ละเดือน|เดือนละ|แนวโน้ม/.test(q))return 'ยอดของคุณรายเดือน: '+allMonths.map(function(m){return mappingText(m.month)+' '+(Number(m.diamonds)||0).toLocaleString();}).join(' · ');
+      if(longRange||/ยอด|เพชร|สะสม|ทั้งหมด|เท่าไร/.test(q))return 'ยอดเดือนปัจจุบัน '+mappingText(cachedVJData&&cachedVJData.month||'ปัจจุบัน')+' '+(Number(cachedVJData&&cachedVJData.personalData&&cachedVJData.personalData.currentDiamond)||0).toLocaleString()+' เพชร · รวม '+(Number(history.monthCount)||0)+' เดือน '+(Number(history.lifetime&&history.lifetime.totalDiamonds)||0).toLocaleString()+' เพชร · เฉลี่ย '+(Number(history.lifetime&&history.lifetime.averageMonthlyDiamonds)||0).toLocaleString()+' เพชร/เดือน';
+    }
+    return null;
+  }
+
+  function assistantUsageCategory(question) {
+    var q=mappingText(question).toLowerCase();
+    if(/user|ผู้ใช้|ยูส|ผู้ส่ง/.test(q))return 'user_mapping';
+    if(/ของขวัญ|gift/.test(q))return 'gift';
+    if(/บริษัท|ภาพรวมบริษัท|ทุกทีม|ทุกคน/.test(q))return 'company_summary';
+    if(/เดือนก่อน|เปรียบเทียบ|ย้อนหลัง|ประวัติ|รายเดือน|แนวโน้ม/.test(q))return 'history';
+    if(/ยอด|เพชร|เป้า|อันดับ|kpi|ทีม/.test(q))return 'personal_kpi';
+    return 'other';
+  }
+
+  function recordAceAssistantUsage(question, answer) {
+    var token=currentAdminUser&&!currentSessionVJ?currentAdminToken:currentSessionToken;
+    if(!token||!hasAppsScriptBridge())return;
+    var needsData=/ยังไม่พบข้อมูล|ยังไม่มีข้อมูล|กรุณา.*(?:โหลด|เปิด|เลือก)|ค้นข้อมูลที่โหลดอยู่ได้|ถามได้เกี่ยวกับ|ฉันตอบได้เฉพาะข้อมูล/.test(mappingText(answer));
+    google.script.run.withFailureHandler(function(){
+      console.warn('บันทึกสถิติการใช้ผู้ช่วยไม่สำเร็จ');
+    }).recordAssistantUsage(token,clientIpAddress,assistantUsageCategory(question),needsData?'needs_data':'answered');
+  }
+
+  function submitAceAssistantFeedback(button, category, rating) {
+    if(!button)return;
+    var token=currentAdminUser&&!currentSessionVJ?currentAdminToken:currentSessionToken;
+    if(!token||!hasAppsScriptBridge()){button.textContent='ยังเชื่อมต่อไม่ได้';button.disabled=true;return;}
+    var group=button.parentNode;
+    Array.prototype.forEach.call(group.querySelectorAll('button'),function(item){item.disabled=true;});
+    button.textContent='กำลังบันทึก...';
+    google.script.run.withSuccessHandler(function(res){
+      if(res&&res.success){group.textContent='ขอบคุณสำหรับการประเมิน';group.setAttribute('aria-live','polite');}
+      else{group.textContent='บันทึกการประเมินไม่สำเร็จ';}
+    }).withFailureHandler(function(){group.textContent='บันทึกการประเมินไม่สำเร็จ';}).recordAssistantFeedback(token,clientIpAddress,category,rating);
+  }
+
+  function addAceAssistantAnswer(question, answer) {
+    addAceAssistantMessage(answer,'assistant');
+    var log=document.getElementById('aceAssistantChatLog');
+    var bubble=log&&log.lastElementChild;
+    if(!bubble)return;
+    var category=assistantUsageCategory(question);
+    var feedback=document.createElement('div');
+    feedback.className='mt-2 flex items-center gap-1 border-t border-slate-200/70 pt-1.5 text-[9px] text-slate-500';
+    var label=document.createElement('span');label.textContent='คำตอบนี้ช่วยได้ไหม';feedback.appendChild(label);
+    [['👍','helpful'],['👎','unhelpful']].forEach(function(option){
+      var button=document.createElement('button');button.type='button';button.className='rounded-md px-1.5 py-1 hover:bg-violet-100 focus:outline-none focus:ring-2 focus:ring-violet-400';button.textContent=option[0];button.setAttribute('aria-label',option[1]==='helpful'?'คำตอบช่วยได้':'คำตอบไม่ตรงคำถาม');
+      button.addEventListener('click',function(){submitAceAssistantFeedback(button,category,option[1]);});feedback.appendChild(button);
+    });
+    bubble.appendChild(feedback);
+  }
+
+  function loadAceAssistantUsageStats() {
+    var root=document.getElementById('admAssistantUsageStats');
+    if(!root)return;
+    if(!currentAdminUser||currentSessionVJ||!currentAdminToken){root.textContent='สถิตินี้เปิดดูได้เฉพาะแอดมิน';return;}
+    root.innerHTML='<p class="rounded-xl bg-slate-50 p-4 text-center text-xs text-slate-400 ace-loading-placeholder">กำลังโหลดสถิติการใช้งาน...</p>';
+    google.script.run.withSuccessHandler(function(res){
+      if(!res||!res.success){root.textContent=(res&&res.message)||'โหลดสถิติไม่สำเร็จ';return;}
+      renderAceAssistantUsageStats(res);
+    }).withFailureHandler(function(){root.textContent='เชื่อมต่อเพื่อโหลดสถิติไม่สำเร็จ';}).getAssistantUsageStats(currentAdminToken,clientIpAddress);
+  }
+
+  function loadAceAssistantAIStatus() {
+    var status=document.getElementById('admAssistantAIStatus');
+    if(!status)return;
+    if(!currentAdminUser||currentSessionVJ||!currentAdminToken){status.textContent='การตั้งค่า AI เปิดให้ Super Admin เท่านั้น';return;}
+    google.script.run.withSuccessHandler(function(res){
+      if(!res||!res.success){status.textContent=(res&&res.message)||'ตรวจสอบสิทธิ์การตั้งค่า AI ไม่สำเร็จ';return;}
+      status.textContent=res.configured?'เชื่อมต่อแล้ว · '+(res.model||'Gemini')+' · API key จัดเก็บใน Script Properties':'ยังไม่ได้ตั้งค่า API key';
+    }).withFailureHandler(function(){status.textContent='เชื่อมต่อเพื่อตรวจสอบสถานะ AI ไม่สำเร็จ';}).getAssistantAIStatus(currentAdminToken,clientIpAddress);
+  }
+
+  function saveAceAssistantGeminiKey() {
+    var input=document.getElementById('admAssistantGeminiKey'),status=document.getElementById('admAssistantAIStatus');
+    if(!input||!input.value.trim())return showCustomAlert('กรุณาวาง Gemini API key ก่อน','ยังไม่มี API key');
+    if(!currentAdminToken||!hasAppsScriptBridge())return showCustomAlert('เซสชันแอดมินหมดอายุ กรุณาเข้าสู่ระบบใหม่','ตั้งค่า AI ไม่ได้');
+    if(status)status.textContent='กำลังบันทึก API key อย่างปลอดภัย...';
+    google.script.run.withSuccessHandler(function(res){
+      input.value='';
+      if(res&&res.success){if(status)status.textContent='เชื่อมต่อแล้ว · Gemini · API key จัดเก็บใน Script Properties';showCustomAlert(res.message,'ตั้งค่า AI แล้ว');}
+      else{if(status)status.textContent=(res&&res.message)||'บันทึก API key ไม่สำเร็จ';showCustomAlert((res&&res.message)||'บันทึก API key ไม่สำเร็จ','ตั้งค่า AI ไม่ได้');}
+    }).withFailureHandler(function(){input.value='';if(status)status.textContent='เชื่อมต่อเพื่อตั้งค่า AI ไม่สำเร็จ';showCustomAlert('บันทึก API key ไม่สำเร็จ','ตั้งค่า AI ไม่ได้');}).setAssistantGeminiApiKey(input.value.trim(),currentAdminToken,clientIpAddress);
+  }
+
+  function removeAceAssistantGeminiKey() {
+    if(!currentAdminToken||!hasAppsScriptBridge())return showCustomAlert('เซสชันแอดมินหมดอายุ กรุณาเข้าสู่ระบบใหม่','ปิด AI ไม่ได้');
+    google.script.run.withSuccessHandler(function(res){if(res&&res.success){loadAceAssistantAIStatus();showCustomAlert(res.message,'ปิด AI แล้ว');}else showCustomAlert((res&&res.message)||'ปิด AI ไม่สำเร็จ','ดำเนินการไม่ได้');}).withFailureHandler(function(){showCustomAlert('เชื่อมต่อเพื่อปิด AI ไม่สำเร็จ','ดำเนินการไม่ได้');}).removeAssistantGeminiApiKey(currentAdminToken,clientIpAddress);
+  }
+
+  function loadAceAssistantChatLogs() {
+    var root=document.getElementById('admAssistantChatLogs');
+    if(!root)return;
+    if(!currentAdminToken||!hasAppsScriptBridge()){root.textContent='กรุณาเข้าสู่ระบบแอดมินก่อน';return;}
+    root.innerHTML='<p class="rounded-xl bg-slate-50 p-4 text-center text-xs text-slate-400 ace-loading-placeholder">กำลังโหลดประวัติแชท...</p>';
+    google.script.run.withSuccessHandler(function(res){
+      if(!res||!res.success){root.textContent=(res&&res.message)||'โหลดประวัติแชทไม่สำเร็จ';aceAssistantChatLogRows=[];return;}
+      aceAssistantChatLogRows=res.rows||[];renderAceAssistantChatLogs();
+    }).withFailureHandler(function(){root.textContent='เชื่อมต่อเพื่อโหลดประวัติแชทไม่สำเร็จ';}).getAssistantChatLogs(currentAdminToken,clientIpAddress,150);
+  }
+
+  function renderAceAssistantChatLogs() {
+    var root=document.getElementById('admAssistantChatLogs');
+    if(!root)return;
+    var search=mappingText((document.getElementById('admAssistantChatSearch')||{}).value||'').trim().toLowerCase();
+    var rows=(aceAssistantChatLogRows||[]).filter(function(row){return !search||[row.userName,row.userType,row.message,row.category].some(function(value){return mappingText(value).toLowerCase().indexOf(search)!==-1;});});
+    if(!rows.length){root.innerHTML='<p class="rounded-xl bg-slate-50 p-4 text-center text-xs text-slate-400">ไม่พบประวัติแชท</p>';return;}
+    root.innerHTML=rows.map(function(row){var isUser=row.speaker==='USER';return '<article class="rounded-xl border border-slate-200 p-3"><div class="flex flex-wrap items-center justify-between gap-2 text-[10px] text-slate-500"><span class="font-bold">'+escapeHtmlForUI(row.userName)+' · '+escapeHtmlForUI(row.userType)+' · '+escapeHtmlForUI(row.speaker)+'</span><span>'+escapeHtmlForUI(row.timestamp)+' · '+escapeHtmlForUI(row.source)+'</span></div><p class="mt-2 whitespace-pre-wrap break-words text-xs '+(isUser?'text-slate-800':'text-violet-800')+'">'+escapeHtmlForUI(row.message)+'</p></article>';}).join('');
+  }
+
+  function renderAceAssistantUsageStats(data) {
+    var root=document.getElementById('admAssistantUsageStats');if(!root)return;
+    var number=function(n){return (Number(n)||0).toLocaleString();};
+    var labelMap={personal_kpi:'ผลงาน / KPI',user_mapping:'User Mapping',gift:'ของขวัญ',history:'ประวัติ / เปรียบเทียบ',company_summary:'ภาพรวม',other:'คำถามทั่วไป'};
+    var top=data.topUsers||[],daily=data.daily||[],categories=data.categories||[],max=Math.max.apply(null,daily.map(function(d){return Number(d.count)||0;}).concat([1]));
+    var outcomes=data.outcomes||{},feedback=data.feedback||{};
+    var cards=[['คำถามทั้งหมด',number(data.totalEvents)],['บัญชีที่ใช้งาน',number(data.uniqueUsers)],['ใช้บ่อยสุด',top.length?mappingText(top[0].userName)+' · '+number(top[0].count)+' ครั้ง':'ยังไม่มีข้อมูล'],['ตอบจากข้อมูลได้',number(outcomes.answered)],['ต้องเพิ่มข้อมูล/ปรับคำตอบ',number(outcomes.needs_data)],['คะแนนช่วยได้',number(feedback.helpful)+' 👍 · '+number(feedback.unhelpful)+' 👎']];
+    var html='<div class="grid grid-cols-1 gap-2 sm:grid-cols-3">'+cards.map(function(c){return '<article class="rounded-xl border border-violet-100 bg-violet-50/60 p-3"><p class="text-[10px] text-slate-500">'+escapeHtmlForUI(c[0])+'</p><strong class="mt-1 block break-words text-sm font-extrabold text-violet-700">'+escapeHtmlForUI(c[1])+'</strong></article>';}).join('')+'</div>';
+    html+='<div class="grid grid-cols-1 gap-3 xl:grid-cols-2"><article class="overflow-hidden rounded-xl border border-slate-200"><h4 class="border-b bg-slate-50 p-3 text-xs font-extrabold">🏆 ผู้ใช้บ่อยที่สุด</h4><div class="divide-y">'+(top.length?top.map(function(u,i){return '<div class="flex items-center justify-between gap-3 p-2.5 text-xs"><span class="min-w-0 truncate">'+(i+1)+'. '+escapeHtmlForUI(u.userName)+' <small class="text-slate-400">'+escapeHtmlForUI(u.userType)+'</small></span><b class="shrink-0 text-violet-700">'+number(u.count)+' ครั้ง</b></div>';}).join(''):'<p class="p-3 text-xs text-slate-400">ยังไม่มีประวัติการใช้</p>')+'</div></article>';
+    html+='<article class="rounded-xl border border-slate-200 p-3"><h4 class="mb-2 text-xs font-extrabold">หมวดคำถาม</h4><div class="space-y-2">'+(categories.length?categories.map(function(c){return '<div class="flex items-center justify-between gap-2 text-xs"><span>'+escapeHtmlForUI(labelMap[c.category]||c.category)+'</span><b>'+number(c.count)+'</b></div>';}).join(''):'<p class="text-xs text-slate-400">ยังไม่มีข้อมูล</p>')+'</div></article></div>';
+    html+='<article class="rounded-xl border border-slate-200 p-3"><h4 class="mb-3 text-xs font-extrabold">การใช้งานรายวัน (30 วันล่าสุด)</h4><div class="space-y-2">'+(daily.length?daily.map(function(d){var width=Math.max(2,Math.round((Number(d.count)||0)/max*100));return '<div class="grid grid-cols-[6.5rem_minmax(0,1fr)_2rem] items-center gap-2 text-[10px]"><span class="text-slate-500">'+escapeHtmlForUI(d.date)+'</span><div class="h-2 overflow-hidden rounded-full bg-slate-100"><div class="h-full rounded-full bg-violet-500" style="width:'+width+'%"></div></div><b class="text-right">'+number(d.count)+'</b></div>';}).join(''):'<p class="text-xs text-slate-400">ยังไม่มีข้อมูลรายวัน</p>')+'</div></article>';
+    html+='<p class="text-[10px] text-slate-400">สถิตินี้สรุปจำนวนคำถาม บัญชีผู้ใช้ หมวดคำถาม ผลการตอบ และคะแนนประเมิน เนื้อหาบทสนทนาจัดเก็บแยกในส่วนประวัติแชท</p>';
+    root.innerHTML=html;
+  }
+
+  function submitAceAssistantQuestion(event) {
+    if(event)event.preventDefault();
+    var input=document.getElementById('aceAssistantQuestion');if(!input)return;
+    var question=input.value.trim();if(!question)return;
+    if(containsAceAssistantSensitiveInput(question)){
+      input.value='';addAceAssistantMessage('เพื่อความปลอดภัย ฉันไม่ส่งหรือบันทึกข้อความที่มีค่ารหัสผ่าน, PIN, token หรือ API key','assistant');return;
+    }
+    var previousHistory=aceAssistantHistory.slice(-6).map(function(item){return {sender:item.sender,text:item.text};});
+    addAceAssistantMessage(question,'user');input.value='';setAceAssistantChatBusy(true);
+    var chatLog=document.getElementById('aceAssistantChatLog');
+    var pendingBubble=document.createElement('div');pendingBubble.className='ace-assistant-bubble assistant';pendingBubble.textContent='กำลังค้นข้อมูลที่คุณมีสิทธิ์และจัดทำคำตอบ...';chatLog.appendChild(pendingBubble);chatLog.scrollTop=chatLog.scrollHeight;
+    var token=currentAdminUser&&!currentSessionVJ?currentAdminToken:currentSessionToken;
+    var finish=function(response,source){
+      if(pendingBubble&&pendingBubble.parentNode)pendingBubble.remove();
+      var answer=response;
+      if(source==='rules')answer+='\n\n(คำตอบสำรองจากกฎเดิม · Gemini ยังไม่พร้อมใช้งาน)';
+      if(source==='database')answer+='\n\n(คำตอบสำรองจากข้อมูลฐานข้อมูลล่าสุด)';
+      addAceAssistantAnswer(question,answer);recordAceAssistantUsage(question,answer);setAceAssistantChatBusy(false);input.focus();
+      var needsData=/ยังไม่พบข้อมูล|ยังไม่มีข้อมูล|ไม่พบข้อมูลในชุด|กรุณา.*(?:โหลด|เปิด|เลือก)|ถามได้เกี่ยวกับ|ไม่พร้อมใช้งาน/.test(answer);
+      if(token&&hasAppsScriptBridge())google.script.run.withFailureHandler(function(){console.warn('บันทึกประวัติแชทไม่สำเร็จ');}).saveAssistantChatExchange(token,clientIpAddress,question,answer,assistantUsageCategory(question),needsData?'needs_data':'answered',source);
+    };
+    var selectedMonth=currentAdminUser&&!currentSessionVJ?(cachedAdminData&&cachedAdminData.month||''):(cachedVJData&&cachedVJData.month||'');
+    var fallbackStarted=false;
+    var useDatabaseFallback=function(reason){
+      if(fallbackStarted)return;fallbackStarted=true;
+      if(!token||!hasAppsScriptBridge()){
+        finish(answerAceAssistantQuestion(question)+'\n\nไม่สามารถเชื่อมต่อฐานข้อมูลเพื่อโหลดคำตอบล่าสุดได้', 'rules');return;
+      }
+      if(pendingBubble)pendingBubble.textContent='Gemini ไม่พร้อมใช้งาน · กำลังอ่านข้อมูลล่าสุดจากฐานข้อมูล...';
+      google.script.run.withSuccessHandler(function(data){
+        if(data&&data.success&&data.historical){
+          var owner=getAceAssistantHistoryKey();
+          aceAssistantHistoricalState={owner:owner,data:data.historical,loading:false,loaded:true};
+          if(data.scope==='ADMIN'&&data.current){cachedAdminData=Object.assign({},cachedAdminData||{},data.current);}
+          else if(data.scope==='VJ'&&data.current){cachedVJData=Object.assign({},cachedVJData||{},{month:data.current.month,personalData:data.current.personalData});}
+          var dbAnswer=answerAceAssistantQuestion(question);
+          if(!dbAnswer||/ยังไม่มีข้อมูลแอดมินที่โหลดอยู่|ยังไม่พบข้อมูลสำหรับบัญชีนี้/.test(dbAnswer))dbAnswer='อ่านข้อมูลฐานข้อมูลได้แล้ว แต่ไม่พบข้อมูลที่ตรงกับคำถามในขอบเขตบัญชีของคุณ.';
+          finish(dbAnswer,'database');
+        }else{
+          finish(answerAceAssistantQuestion(question)+'\n\nอ่านฐานข้อมูลเพื่อหาคำตอบล่าสุดไม่สำเร็จ จึงใช้ข้อมูลที่เปิดอยู่ในหน้านี้'+(reason?' · '+reason:''),'rules');
+        }
+      }).withFailureHandler(function(){
+        finish(answerAceAssistantQuestion(question)+'\n\nเชื่อมต่อฐานข้อมูลเพื่อหาคำตอบล่าสุดไม่สำเร็จ จึงใช้ข้อมูลที่เปิดอยู่ในหน้านี้','rules');
+      }).getAssistantFallbackData(token,clientIpAddress,selectedMonth);
+    };
+    if(!token||!hasAppsScriptBridge()){
+      finish(answerAceAssistantQuestion(question),'rules');return;
+    }
+    google.script.run.withSuccessHandler(function(res){
+      if(res&&res.success&&res.answer){finish(res.answer,'gemini');return;}
+      if(res&&res.code==='SENSITIVE_INPUT'){
+        if(pendingBubble&&pendingBubble.parentNode)pendingBubble.remove();
+        var last=aceAssistantHistory[aceAssistantHistory.length-1];
+        if(last&&last.sender==='user'&&last.text===question){aceAssistantHistory.pop();saveAceAssistantHistory();}
+        var log=document.getElementById('aceAssistantChatLog');
+        if(log){var bubbles=log.querySelectorAll('[data-sender="คุณ"]');if(bubbles.length)bubbles[bubbles.length-1].remove();}
+        setAceAssistantChatBusy(false);input.focus();
+        addAceAssistantMessage('เพื่อความปลอดภัย ระบบไม่ส่งหรือบันทึกข้อความที่อาจมีรหัสผ่าน, PIN, token หรือ API key','assistant');
+        return;
+      }
+      useDatabaseFallback(res&&res.code==='AI_NOT_CONFIGURED'?'ยังไม่ได้ตั้งค่า Gemini':'เชื่อมต่อ Gemini ไม่สำเร็จ');
+    }).withFailureHandler(function(){useDatabaseFallback('เชื่อมต่อ Gemini ไม่สำเร็จ');}).askAssistantWithGemini(question,previousHistory,token,clientIpAddress,selectedMonth);
+  }
+
+  function containsAceAssistantSensitiveInput(text) {
+    text=mappingText(text);
+    return /(?:password|passcode|api[ _-]?key|secret|token|pin|รหัสผ่าน|รหัสพิน)\s*(?:(?:คือ|is)\s+|[:=]\s*|\s+)[^\s,;]{3,}/i.test(text) ||
+      /(?:รหัสผ่าน|รหัสพิน|pin)\s+(?:คือ\s*)?[^\s,;]{4,}/i.test(text) ||
+      /\bBearer\s+\S+/i.test(text) || /\bAIza[0-9A-Za-z_-]{20,}\b/.test(text);
+  }
+
+    function renderAceAssistantSummary() {
+      var summary = document.getElementById('aceAssistantSummary');
+      if (!summary) return;
+      summary.replaceChildren();
+      var heading=document.createElement('p'); heading.className='text-sm font-extrabold text-slate-800'; heading.textContent='สรุปข้อมูลล่าสุด'; summary.appendChild(heading);
+      var description=document.createElement('p'); description.className='mt-1 text-[11px] leading-relaxed text-slate-500';
+      var lines=[];
+      if (currentAdminUser && !currentSessionVJ && cachedAdminData) {
+        var data=cachedAdminData, vjs=Array.isArray(data.vjList)?data.vjList:[], teams=Array.isArray(data.teamSummaryList)?data.teamSummaryList:[];
+        var topVj=vjs.slice().sort(function(a,b){return (Number(b.currentDiamond)||0)-(Number(a.currentDiamond)||0);})[0];
+        var topTeam=teams.slice().sort(function(a,b){return (Number(b.totalDiamonds)||0)-(Number(a.totalDiamonds)||0);})[0];
+        lines.push('เดือน '+mappingText(data.month||'ปัจจุบัน')+' · '+vjs.length.toLocaleString()+' VJ');
+        lines.push('ยอดรวมบริษัท '+(Number(data.totalCompanyDiamonds)||0).toLocaleString()+' เพชร');
+        if(topVj) lines.push('VJ ยอดสูงสุด: '+mappingText(topVj.vjName)+' ('+(Number(topVj.currentDiamond)||0).toLocaleString()+' เพชร)');
+        if(topTeam) lines.push('ทีมยอดสูงสุด: '+mappingText(topTeam.teamName)+' ('+(Number(topTeam.totalDiamonds)||0).toLocaleString()+' เพชร)');
+      } else if (cachedVJData && cachedVJData.personalData) {
+        var p=cachedVJData.personalData, daily=Array.isArray(p.dailyEarnings)?p.dailyEarnings:[];
+        var earned=daily.reduce(function(sum,n){return sum+(Number(n)||0);},0);
+        lines.push(mappingText(p.stageName)+' · ทีม '+mappingText(p.team||'-')+' · อันดับ '+(Number(p.rank)||'-'));
+        lines.push('ยอดสะสม '+(Number(p.currentDiamond)||0).toLocaleString()+' / เป้าหมาย '+(Number(p.targetDiamond)||0).toLocaleString()+' เพชร');
+        lines.push('ทำได้ '+(Number(p.progressPercent)||0)+'% · ยอดรายวันรวม '+earned.toLocaleString()+' เพชร');
+      } else {
+        description.textContent='ยังไม่มีข้อมูลสรุปในหน้านี้ กรุณาเข้าสู่ระบบหรือโหลดข้อมูลก่อน';
+        summary.appendChild(description);
+        var note=document.createElement('p'); note.className='mt-2 text-[10px] text-slate-400'; note.textContent='สรุปจากข้อมูลที่ระบบโหลดไว้ในหน้านี้ ไม่ได้ส่งข้อมูลออกไปยังบริการ AI ภายนอก'; summary.appendChild(note);
+        return;
+      }
+      description.textContent=lines.join('  •  '); summary.appendChild(description);
+      var note=document.createElement('p'); note.className='mt-2 text-[10px] text-slate-400'; note.textContent='สรุปอัตโนมัติจากข้อมูลที่ระบบโหลดไว้ในหน้านี้ ไม่ได้ส่งข้อมูลออกไปยังบริการ AI ภายนอก'; summary.appendChild(note);
+    }
+
+    document.addEventListener('keydown',function(event){
+      var panel=document.getElementById('aceAssistantPanel');
+      if(!panel || !panel.classList.contains('ace-assistant-open') || panel.classList.contains('ace-assistant-minimized')) return;
+      if(event.key==='Escape'){event.preventDefault();toggleAceAssistant(false);return;}
+      if(event.key!=='Tab') return;
+      var items=Array.prototype.slice.call(panel.querySelectorAll('button:not([disabled]),input:not([disabled])'));
+      if(!items.length)return;
+      if(event.shiftKey && document.activeElement===items[0]){event.preventDefault();items[items.length-1].focus();}
+      else if(!event.shiftKey && document.activeElement===items[items.length-1]){event.preventDefault();items[0].focus();}
+    });
+
+    document.addEventListener('keydown', function(event) {
+      var overlay = document.getElementById('aceMoreMenuOverlay');
+      if (!overlay || !overlay.classList.contains('ace-more-menu-open')) return;
+      if (event.key === 'Escape') { event.preventDefault(); closeAceMoreMenu(); return; }
+      if (event.key !== 'Tab') return;
+      var sheet = document.getElementById('aceMoreMenuSheet');
+      var focusable = sheet ? Array.prototype.slice.call(sheet.querySelectorAll('button:not([disabled])')) : [];
+      if (!focusable.length) return;
+      var first = focusable[0], last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    });
+
+    function finishPortalLogoutView_() {
+      var login = document.getElementById('loginSection');
+      var admin = document.getElementById('adminDashboardSection');
+      var personal = document.getElementById('personalDashboardSection');
+      if (admin) { admin.classList.add('hidden'); admin.hidden = true; }
+      if (personal) { personal.classList.add('hidden'); personal.hidden = true; }
+      if (login) { login.classList.remove('hidden'); login.hidden = false; }
+      document.body.classList.remove('ace-session', 'ace-admin-session', 'ace-vj-session', 'ace-drawer-open');
+      toggleAceSidebar(false);
+      renderAceSidebar();
+      try {
+        var route = new URL(window.location.href);
+        route.searchParams.delete('view');
+        route.hash = '';
+        window.history.replaceState(null, document.title, route.pathname + route.search);
+      } catch (ignoreRoute) {}
+      window.scrollTo(0, 0);
+    }
+
+    function logoutVJ() {
+      currentSessionVJ = "";
+      cachedVJData = null;
+      hideKPITopHeaderBar();
+      clearSession();
+      finishPortalLogoutView_();
+      switchLoginTab('vj');
+      replayPortalLoginAnimation();
+    }
+

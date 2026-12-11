@@ -1,0 +1,455 @@
+  <script>
+    // =====================================================================
+    // 🔔 แจ้งเตือนรายวัน · 🎯 เป้าหมายรายทีม/รายคน · 📜 ประวัติการแก้ไข · 🔐 2FA แอดมิน
+    // =====================================================================
+    // ACE_GOALS_PURE_START
+    /** รวมเป้าที่ตั้งเอง + เป้า KPI จากชีต เป็นแถบความคืบหน้า (ทีมก่อน แล้วรายคน) */
+    function aceBuildGoalRows(teams, goals) {
+      var norm = function(s) { return String(s || '').trim().toLowerCase().replace(/\s+/g, ' '); };
+      var custom = {};
+      (goals || []).forEach(function(g) { custom[g.type + '|' + norm(g.name)] = g; });
+      var teamRows = [], vjRows = [];
+      (teams || []).forEach(function(t) {
+        var name = t.teamName || t.team || '';
+        var actual = Number(t.activeDiamonds !== undefined ? t.activeDiamonds : t.totalDiamonds) || 0;
+        var g = custom['TEAM|' + norm(name)];
+        var target = g ? g.target : (Number(t.totalTarget) || 0) - (Number(t.resignedTarget) || 0);
+        teamRows.push({ type: 'TEAM', name: name, team: name, actual: actual, target: target, custom: !!g });
+        (t.members || []).forEach(function(m) {
+          var vjName = m.vjName || m.stageName || '';
+          var vg = custom['VJ|' + norm(vjName)];
+          var vt = vg ? vg.target : Number(m.targetDiamond) || 0;
+          vjRows.push({ type: 'VJ', name: vjName, team: name, actual: Number(m.currentDiamond) || 0, target: vt, custom: !!vg });
+        });
+      });
+      var pct = function(r) { r.percent = r.target > 0 ? Math.round(r.actual / r.target * 1000) / 10 : 0; return r; };
+      teamRows = teamRows.map(pct).sort(function(a, b) { return b.percent - a.percent; });
+      vjRows = vjRows.map(pct).sort(function(a, b) { return b.percent - a.percent; });
+      return { teams: teamRows, vjs: vjRows };
+    }
+    // ACE_GOALS_PURE_END
+
+    function aceAgaEsc_(v) { return String(v === undefined || v === null ? '' : v); }
+
+    // ---------------- 🔐 รหัส 2 ชั้นตอนเข้าสู่ระบบ ----------------
+    var aceAdminOtp_ = '';
+    function aceTakeAdminOtp_() { var c = aceAdminOtp_; aceAdminOtp_ = ''; return c; }
+    function aceAskAdminOtp_(errorMessage) {
+      var old = document.getElementById('aceOtpModal');
+      if (old) old.remove();
+      var overlay = aceEl_('div', '');
+      overlay.id = 'aceOtpModal';
+      overlay.setAttribute('role', 'dialog'); overlay.setAttribute('aria-modal', 'true'); overlay.setAttribute('aria-labelledby', 'aceOtpTitle');
+      overlay.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:16px';
+      var box = aceEl_('form', 'w-full max-w-sm space-y-3 rounded-3xl bg-white p-5 shadow-xl');
+      box.appendChild(aceEl_('h3', 'text-base font-extrabold text-slate-800', '🔐 ยืนยันตัวตน 2 ชั้น')).id = 'aceOtpTitle';
+      box.appendChild(aceEl_('p', 'text-xs text-slate-500', 'เปิดแอป Authenticator แล้วกรอกรหัส 6 หลักของ ACE Portal (หรือรหัสสำรอง 8 หลัก)'));
+      var input = aceEl_('input', 'min-h-12 w-full rounded-xl border border-slate-200 px-3 text-center text-lg font-bold tracking-widest');
+      input.type = 'text'; input.inputMode = 'numeric'; input.autocomplete = 'one-time-code'; input.maxLength = 9; input.placeholder = '123456';
+      input.setAttribute('aria-label', 'รหัสยืนยัน');
+      box.appendChild(input);
+      var err = aceEl_('p', 'text-xs text-rose-600', errorMessage || ''); err.setAttribute('role', 'alert');
+      box.appendChild(err);
+      var row = aceEl_('div', 'flex gap-2');
+      var cancel = aceEl_('button', 'min-h-11 flex-1 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-700', 'ยกเลิก'); cancel.type = 'button';
+      var ok = aceEl_('button', 'min-h-11 flex-1 rounded-xl bg-indigo-600 text-xs font-bold text-white', 'ยืนยัน'); ok.type = 'submit';
+      row.appendChild(cancel); row.appendChild(ok); box.appendChild(row);
+      overlay.appendChild(box);
+      document.body.appendChild(overlay);
+      var close = function() { overlay.remove(); };
+      cancel.onclick = function() { close(); var p = document.getElementById('adminPasswordInput'); if (p) p.value = ''; };
+      overlay.addEventListener('keydown', function(e) { if (e.key === 'Escape') cancel.onclick(); });
+      box.onsubmit = function(e) {
+        e.preventDefault();
+        var code = String(input.value || '').replace(/\s/g, '');
+        if (!/^(\d{6}|\d{4}-?\d{4})$/.test(code)) { err.textContent = 'กรอกรหัส 6 หลัก หรือรหัสสำรอง 8 หลัก'; return; }
+        aceAdminOtp_ = code; close();
+        submitAdminLogin(false);
+      };
+      window.setTimeout(function() { input.focus(); }, 50);
+    }
+    function aceForce2faSetup_() {
+      window.setTimeout(function() {
+        try { switchAdminTab('myAccount'); } catch (ignore) {}
+        if (typeof showCustomAlert === 'function') showCustomAlert('ระบบกำหนดให้แอดมินทุกคนต้องเปิดยืนยันตัวตน 2 ชั้น กรุณาตั้งค่าในหัวข้อ "ยืนยันตัวตน 2 ชั้น" ด้านล่าง', '🔐 ต้องเปิด 2FA');
+      }, 600);
+    }
+
+    // ---------------- 🔐 การ์ด 2FA ในหน้าจัดการบัญชี (แอดมิน) ----------------
+    function loadAce2faCard() {
+      var host = document.getElementById('adm2faCard');
+      if (!host || !currentAdminToken) return;
+      aceCall_('getMy2faStatus', [currentAdminToken, clientIpAddress], function(res, failed) {
+        if (failed) { host.replaceChildren(aceEl_('p', 'rounded-2xl bg-rose-50 p-4 text-xs text-rose-700', (res && res.message) || 'โหลดสถานะ 2FA ไม่สำเร็จ')); return; }
+        renderAce2faCard_(res);
+      }, null, '');
+    }
+    function aceOtpPrompt_(label) {
+      var code = window.prompt(label || 'กรอกรหัส 6 หลักจากแอป Authenticator');
+      return code === null ? null : String(code).replace(/\s/g, '');
+    }
+    function renderAce2faCard_(res, extra) {
+      var host = document.getElementById('adm2faCard');
+      if (!host) return;
+      var card = aceEl_('section', 'space-y-3 rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm');
+      card.appendChild(aceEl_('h4', 'text-sm font-extrabold text-slate-800', '🛡️ ยืนยันตัวตน 2 ชั้น (2FA)'));
+      card.appendChild(aceEl_('p', 'text-xs text-slate-500', res.enabled
+        ? 'เปิดอยู่ตั้งแต่ ' + (res.enabledAt || '-') + ' · รหัสสำรองเหลือ ' + res.backupLeft + ' ชุด'
+        : 'ยังไม่เปิด · เมื่อเปิดแล้ว ทุกครั้งที่เข้าสู่ระบบต้องกรอกรหัส 6 หลักจากแอป Authenticator ในมือถือเพิ่มจากรหัสผ่าน'));
+      if (res.requireAll && !res.enabled) card.appendChild(aceEl_('p', 'rounded-xl bg-amber-50 px-3 py-2 text-xs font-bold text-amber-800', '⚠️ ระบบบังคับให้แอดมินทุกคนเปิด 2FA'));
+      var status = aceEl_('p', 'text-xs text-slate-600'); status.id = 'adm2faStatus'; status.setAttribute('role', 'status'); status.textContent = res.message || '';
+      var actions = aceEl_('div', 'flex flex-wrap gap-2');
+      var btn = function(text, cls, fn) { var b = aceEl_('button', 'min-h-10 rounded-xl px-4 text-xs font-bold ' + cls, text); b.type = 'button'; b.onclick = fn; actions.appendChild(b); return b; };
+      if (!res.enabled) {
+        btn('เริ่มตั้งค่า 2FA', 'bg-indigo-600 text-white hover:bg-indigo-700', function() {
+          aceCall_('start2faSetup', [currentAdminToken, clientIpAddress], function(setup) { renderAce2faSetup_(setup); }, 'adm2faStatus', 'กำลังสร้างรหัส…');
+        });
+      } else {
+        btn('สร้างรหัสสำรองใหม่', 'border border-slate-200 bg-white text-slate-700', function() {
+          var code = aceOtpPrompt_(); if (!code) return;
+          aceCall_('regenerate2faBackupCodes', [code, currentAdminToken, clientIpAddress, clientDeviceInfo], function(r) { renderAce2faCard_(r, r.backupCodes); }, 'adm2faStatus', 'กำลังสร้าง…');
+        });
+        if (!res.requireAll) btn('ปิด 2FA', 'border border-rose-200 bg-white text-rose-700', function() {
+          var code = aceOtpPrompt_('กรอกรหัส 6 หลักเพื่อยืนยันการปิด 2FA'); if (!code) return;
+          aceCall_('disable2fa', [code, currentAdminToken, clientIpAddress, clientDeviceInfo], function(r) { renderAce2faCard_(r); }, 'adm2faStatus', 'กำลังปิด…');
+        });
+      }
+      card.appendChild(actions);
+      if (extra && extra.length) card.appendChild(aceBackupCodesBox_(extra));
+      card.appendChild(status);
+      host.replaceChildren(card);
+    }
+    function aceBackupCodesBox_(codes) {
+      var box = aceEl_('div', 'rounded-2xl border border-amber-200 bg-amber-50 p-3');
+      box.appendChild(aceEl_('p', 'text-xs font-bold text-amber-800', '🔑 รหัสสำรอง (แสดงครั้งเดียว ใช้ได้รหัสละครั้ง เมื่อทำมือถือหาย)'));
+      var grid = aceEl_('div', 'mt-2 grid grid-cols-2 gap-1 font-mono text-sm text-slate-800');
+      codes.forEach(function(c) { grid.appendChild(aceEl_('span', '', c)); });
+      box.appendChild(grid);
+      var copy = aceEl_('button', 'mt-2 min-h-9 rounded-xl border border-amber-300 bg-white px-3 text-xs font-bold text-amber-800', '📋 คัดลอก'); copy.type = 'button';
+      copy.onclick = function() { try { navigator.clipboard.writeText(codes.join('\n')); copy.textContent = 'คัดลอกแล้ว'; } catch (ignore) {} };
+      box.appendChild(copy);
+      return box;
+    }
+    function renderAce2faSetup_(setup) {
+      var host = document.getElementById('adm2faCard');
+      if (!host) return;
+      var card = aceEl_('section', 'space-y-3 rounded-3xl border border-indigo-200 bg-white p-4 shadow-sm');
+      card.appendChild(aceEl_('h4', 'text-sm font-extrabold text-slate-800', '🛡️ ตั้งค่ายืนยันตัวตน 2 ชั้น'));
+      card.appendChild(aceEl_('p', 'text-xs text-slate-600', '1) ติดตั้งแอป Google Authenticator หรือ Microsoft Authenticator  2) สแกน QR นี้ (หรือพิมพ์รหัสด้านล่าง)  3) กรอกรหัส 6 หลักที่แอปแสดง ภายใน ' + setup.expiresInMinutes + ' นาที'));
+      var qr = aceEl_('div', 'flex justify-center rounded-2xl bg-white p-2');
+      qr.setAttribute('aria-label', 'QR สำหรับแอป Authenticator');
+      card.appendChild(qr);
+      window.aceLoadLib('qr').then(function() {
+        var q = qrcode(0, 'M'); q.addData(setup.uri); q.make();
+        qr.innerHTML = q.createSvgTag({ cellSize: 5, margin: 2, scalable: false });
+      }).catch(function() { qr.textContent = 'โหลด QR ไม่ได้ ให้พิมพ์รหัสด้านล่างในแอปแทน'; });
+      card.appendChild(aceEl_('p', 'break-all text-center font-mono text-sm font-bold text-slate-800', setup.secret));
+      var form = aceEl_('form', 'flex gap-2');
+      var input = aceEl_('input', 'min-h-11 flex-1 rounded-xl border border-slate-200 px-3 text-center font-bold tracking-widest');
+      input.inputMode = 'numeric'; input.maxLength = 6; input.placeholder = '123456'; input.autocomplete = 'one-time-code'; input.setAttribute('aria-label', 'รหัส 6 หลัก');
+      var ok = aceEl_('button', 'min-h-11 rounded-xl bg-indigo-600 px-4 text-xs font-bold text-white', 'ยืนยันและเปิดใช้'); ok.type = 'submit';
+      form.appendChild(input); form.appendChild(ok); card.appendChild(form);
+      var status = aceEl_('p', 'text-xs text-slate-600'); status.id = 'adm2faStatus'; status.setAttribute('role', 'status');
+      card.appendChild(status);
+      form.onsubmit = function(e) {
+        e.preventDefault();
+        aceCall_('confirm2faSetup', [input.value, currentAdminToken, clientIpAddress, clientDeviceInfo], function(r) { renderAce2faCard_(r, r.backupCodes); }, 'adm2faStatus', 'กำลังตรวจรหัส…');
+      };
+      host.replaceChildren(card);
+      input.focus();
+    }
+
+    // ---------------- 🧰 System tools: 🔐 2FA ของแอดมินทุกคน ----------------
+    function loadTwofaOverview() {
+      var host = document.getElementById('sysToolPanelTwofa');
+      if (!host) return;
+      aceCall_('get2faOverviewForAdmin', [currentAdminToken, clientIpAddress], renderTwofaOverview_, null, '');
+    }
+    function renderTwofaOverview_(res) {
+      var host = document.getElementById('sysToolPanelTwofa');
+      if (!host) return;
+      host.replaceChildren();
+      host.appendChild(aceEl_('h4', 'text-sm font-extrabold text-slate-800', '🔐 ยืนยันตัวตน 2 ชั้นของแอดมิน'));
+      host.appendChild(aceEl_('p', 'text-xs text-slate-500', 'แอดมินแต่ละคนเปิด 2FA เองได้ที่ 🔐 จัดการบัญชี · ถ้าใครทำมือถือหายและไม่มีรหัสสำรอง ให้กดรีเซ็ตที่นี่'));
+      var label = aceEl_('label', 'flex items-center gap-2 text-xs font-bold text-slate-700');
+      var cb = aceEl_('input', 'h-4 w-4'); cb.type = 'checkbox'; cb.checked = !!res.requireAll;
+      label.appendChild(cb); label.appendChild(document.createTextNode('บังคับให้แอดมินทุกคนต้องเปิด 2FA'));
+      host.appendChild(label);
+      var status = aceEl_('p', 'text-xs text-slate-600', res.message || ''); status.id = 'sysTwofaStatus'; status.setAttribute('role', 'status');
+      cb.onchange = function() { aceCall_('set2faPolicyForAdmin', [cb.checked, currentAdminToken, clientIpAddress, clientDeviceInfo], renderTwofaOverview_, 'sysTwofaStatus', 'กำลังบันทึก…'); };
+      var list = aceEl_('div', 'space-y-2');
+      (res.admins || []).forEach(function(a) {
+        var row = aceEl_('div', 'flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 px-3 py-2');
+        row.appendChild(aceEl_('span', 'mr-auto text-xs font-bold text-slate-800', a.name));
+        row.appendChild(aceEl_('span', 'rounded-full px-2 py-0.5 text-[10px] font-bold ' + (a.enabled ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'), a.enabled ? 'เปิดแล้ว · สำรอง ' + a.backupLeft : 'ยังไม่เปิด'));
+        if (a.enabled) {
+          var b = aceEl_('button', 'min-h-9 rounded-xl border border-rose-200 bg-white px-3 text-[11px] font-bold text-rose-700', 'รีเซ็ต'); b.type = 'button';
+          b.onclick = function() { if (window.confirm('รีเซ็ต 2FA ของ ' + a.name + '? เจ้าของบัญชีต้องตั้งค่าใหม่')) aceCall_('reset2faForAdmin', [a.name, currentAdminToken, clientIpAddress, clientDeviceInfo], renderTwofaOverview_, 'sysTwofaStatus', 'กำลังรีเซ็ต…'); };
+          row.appendChild(b);
+        }
+        list.appendChild(row);
+      });
+      host.appendChild(list);
+      host.appendChild(status);
+    }
+
+    // ---------------- 🧰 System tools: 🔔 แจ้งเตือนรายวัน ----------------
+    function aceField_(labelText, control, hint) {
+      var wrap = aceEl_('label', 'block text-xs font-bold text-slate-700', labelText);
+      control.classList.add('mt-1.5');
+      wrap.appendChild(control);
+      if (hint) wrap.appendChild(aceEl_('span', 'mt-1 block text-[11px] font-normal text-slate-500', hint));
+      return wrap;
+    }
+    function aceCheck_(id, text) {
+      var l = aceEl_('label', 'flex items-center gap-2 text-xs font-bold text-slate-700');
+      var c = aceEl_('input', 'h-4 w-4'); c.type = 'checkbox'; c.id = id;
+      l.appendChild(c); l.appendChild(document.createTextNode(text));
+      return l;
+    }
+    function loadDailyAlertSettings() {
+      aceCall_('getDailyAlertSettingsForAdmin', [currentAdminToken, clientIpAddress], renderDailyAlertSettings_, null, '');
+    }
+    function renderDailyAlertSettings_(res) {
+      var host = document.getElementById('sysToolPanelAlerts');
+      if (!host) return;
+      var s = res.settings || {};
+      host.replaceChildren();
+      host.appendChild(aceEl_('h4', 'text-sm font-extrabold text-slate-800', '🔔 แจ้งเตือนอัตโนมัติทุกเช้า'));
+      host.appendChild(aceEl_('p', 'text-xs text-slate-500', 'ส่งสรุปยอดของเมื่อวานให้ผู้บริหาร และเตือน VJ ที่ยังไม่ส่งงาน (เมื่อวานไม่มียอด และไม่ได้ลาที่อนุมัติแล้ว) ทางอีเมลที่ VJ กรอกในโปรไฟล์'));
+      host.appendChild(aceCheck_('sysAlertEnabled', 'เปิดส่งอัตโนมัติทุกวัน'));
+      var hour = aceEl_('select', 'min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs'); hour.id = 'sysAlertHour';
+      for (var h = 0; h < 24; h++) { var o = aceEl_('option', '', (h < 10 ? '0' : '') + h + ':00 น.'); o.value = String(h); hour.appendChild(o); }
+      host.appendChild(aceField_('เวลาส่ง', hour, 'ส่งภายในชั่วโมงที่เลือก (Google จะสุ่มนาทีให้)'));
+      host.appendChild(aceCheck_('sysAlertEmailEnabled', '📧 ส่งอีเมลถึงผู้บริหาร'));
+      var emails = aceEl_('textarea', 'w-full rounded-xl border border-slate-200 p-3 text-xs'); emails.id = 'sysAlertEmails'; emails.rows = 2; emails.placeholder = 'boss@example.com, manager@example.com';
+      host.appendChild(aceField_('อีเมลผู้บริหาร', emails));
+      host.appendChild(aceCheck_('sysAlertLineEnabled', '💬 ส่ง LINE (LINE Official Account)'));
+      var token = aceEl_('input', 'min-h-11 w-full rounded-xl border border-slate-200 px-3 text-xs'); token.id = 'sysAlertLineToken'; token.type = 'password'; token.autocomplete = 'off';
+      token.placeholder = res.lineTokenSet ? 'บันทึกไว้แล้ว (' + res.lineTokenHint + ') · เว้นว่างถ้าไม่เปลี่ยน' : 'วาง Channel access token (long-lived)';
+      host.appendChild(aceField_('LINE Channel access token', token, 'จาก LINE Developers > Messaging API ของ Official Account · เก็บไว้ที่เซิร์ฟเวอร์ ไม่แสดงกลับ'));
+      if (res.lineTokenSet) {
+        var clear = aceCheck_('sysAlertLineClear', 'ลบ token ที่บันทึกไว้');
+        host.appendChild(clear);
+      }
+      var targets = aceEl_('textarea', 'w-full rounded-xl border border-slate-200 p-3 font-mono text-xs'); targets.id = 'sysAlertLineTargets'; targets.rows = 2; targets.placeholder = 'Uxxxxxxxx… (ผู้ใช้) หรือ Cxxxxxxxx… (กลุ่ม)';
+      host.appendChild(aceField_('LINE ID ผู้รับ (ไม่เกิน 10)', targets, 'User ID ขึ้นต้น U หรือ Group ID ขึ้นต้น C · ผู้รับต้องเพิ่ม OA เป็นเพื่อน / เชิญ OA เข้ากลุ่มก่อน'));
+      host.appendChild(aceCheck_('sysAlertRemindVjs', '⏰ ส่งอีเมลเตือน VJ ที่ยังไม่ส่งงาน'));
+      host.appendChild(aceCheck_('sysAlertMissingList', '📋 ใส่รายชื่อ VJ ที่ยังไม่ส่งงานในสรุปของผู้บริหาร'));
+      var actions = aceEl_('div', 'flex flex-wrap gap-2');
+      var mk = function(text, cls, fn) { var b = aceEl_('button', 'min-h-10 rounded-xl px-4 text-xs font-bold ' + cls, text); b.type = 'button'; b.onclick = fn; actions.appendChild(b); };
+      mk('💾 บันทึก', 'bg-indigo-600 text-white hover:bg-indigo-700', saveDailyAlertSettings);
+      mk('👁️ ดูตัวอย่าง', 'border border-slate-200 bg-white text-slate-700', previewDailyAlert);
+      mk('📨 ส่งทดสอบถึงผู้บริหาร', 'border border-slate-200 bg-white text-slate-700', function() { aceCall_('sendDailyAlertNowForAdmin', [currentAdminToken, clientIpAddress, clientDeviceInfo], function(r) { aceSetText_('sysAlertStatus', r.message); }, 'sysAlertStatus', 'กำลังส่ง…'); });
+      host.appendChild(actions);
+      var status = aceEl_('p', 'text-xs text-slate-600'); status.id = 'sysAlertStatus'; status.setAttribute('role', 'status');
+      status.textContent = res.message || (s.lastRunAt ? 'ส่งล่าสุด ' + s.lastRunAt + ' · ' + (s.lastStatus === 'OK' ? '✅ ' : '⚠️ ') + (s.lastMessage || '') : '');
+      host.appendChild(status);
+      var pre = aceEl_('pre', 'hidden max-h-96 overflow-auto whitespace-pre-wrap rounded-2xl bg-slate-50 p-3 text-xs text-slate-700'); pre.id = 'sysAlertPreview';
+      host.appendChild(pre);
+      document.getElementById('sysAlertEnabled').checked = !!s.enabled;
+      hour.value = String(s.hour === undefined ? 8 : s.hour);
+      document.getElementById('sysAlertEmailEnabled').checked = s.emailEnabled !== false;
+      emails.value = (s.emailRecipients || []).join(', ');
+      document.getElementById('sysAlertLineEnabled').checked = !!s.lineEnabled;
+      targets.value = (s.lineTargets || []).join('\n');
+      document.getElementById('sysAlertRemindVjs').checked = s.remindVjs !== false;
+      document.getElementById('sysAlertMissingList').checked = s.includeMissingList !== false;
+    }
+    function saveDailyAlertSettings() {
+      var v = function(id) { var el = document.getElementById(id); return el ? el.value : ''; };
+      var c = function(id) { var el = document.getElementById(id); return !!(el && el.checked); };
+      var payload = { enabled: c('sysAlertEnabled'), hour: Number(v('sysAlertHour')), emailEnabled: c('sysAlertEmailEnabled'), emailRecipients: v('sysAlertEmails'), lineEnabled: c('sysAlertLineEnabled'), lineToken: v('sysAlertLineToken'), clearLineToken: c('sysAlertLineClear'), lineTargets: v('sysAlertLineTargets'), remindVjs: c('sysAlertRemindVjs'), remindVjsEmail: true, includeMissingList: c('sysAlertMissingList') };
+      aceCall_('saveDailyAlertSettingsForAdmin', [payload, currentAdminToken, clientIpAddress, clientDeviceInfo], renderDailyAlertSettings_, 'sysAlertStatus', 'กำลังบันทึก…');
+    }
+    function previewDailyAlert() {
+      aceCall_('previewDailyAlertForAdmin', [currentAdminToken, clientIpAddress], function(r) {
+        var pre = document.getElementById('sysAlertPreview');
+        if (pre) { pre.textContent = r.text || ''; pre.classList.remove('hidden'); }
+        aceSetText_('sysAlertStatus', 'ตัวอย่างของ ' + ((r.period || {}).label || '') + ' · ยังไม่ส่งงาน ' + (r.missing || []).length + ' คน');
+      }, 'sysAlertStatus', 'กำลังสร้างตัวอย่าง…');
+    }
+
+    // ---------------- 🧰 System tools: 📜 ประวัติการแก้ไข ----------------
+    var aceAudit_ = { page: 1, categories: null };
+    function loadAuditLog(page) {
+      var host = document.getElementById('sysToolPanelAudit');
+      if (!host) return;
+      if (!document.getElementById('sysAuditRows')) buildAuditShell_(host);
+      aceAudit_.page = page || 1;
+      var v = function(id) { return (document.getElementById(id) || {}).value || ''; };
+      var filters = { from: v('sysAuditFrom'), to: v('sysAuditTo'), user: v('sysAuditUser'), category: v('sysAuditCategory'), source: v('sysAuditSource'), query: v('sysAuditQuery') };
+      aceCall_('getAuditLogForAdmin', [filters, aceAudit_.page, currentAdminToken, clientIpAddress], renderAuditLog_, 'sysAuditStatus', 'กำลังโหลด…');
+    }
+    function buildAuditShell_(host) {
+      host.replaceChildren();
+      host.appendChild(aceEl_('h4', 'text-sm font-extrabold text-slate-800', '📜 ประวัติการแก้ไข (Audit log)'));
+      host.appendChild(aceEl_('p', 'text-xs text-slate-500', 'ใครแก้ข้อมูลอะไร เมื่อไร ทั้งจากหน้าเว็บและการแก้ในชีตโดยตรง · เก็บในชีต Audit_Log (ประมาณ 50,000 รายการล่าสุด)'));
+      var grid = aceEl_('div', 'grid grid-cols-2 gap-2 md:grid-cols-6');
+      var input = function(id, type, ph, label) { var el = aceEl_('input', 'min-h-10 w-full rounded-xl border border-slate-200 px-3 text-xs'); el.id = id; el.type = type; if (ph) el.placeholder = ph; el.setAttribute('aria-label', label); grid.appendChild(el); return el; };
+      input('sysAuditFrom', 'date', '', 'ตั้งแต่วันที่');
+      input('sysAuditTo', 'date', '', 'ถึงวันที่');
+      input('sysAuditUser', 'search', 'ผู้แก้ไข', 'ผู้แก้ไข');
+      var cat = aceEl_('select', 'min-h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs'); cat.id = 'sysAuditCategory'; cat.setAttribute('aria-label', 'หมวด');
+      cat.appendChild(aceEl_('option', '', 'ทุกหมวด')).value = '';
+      grid.appendChild(cat);
+      var src = aceEl_('select', 'min-h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs'); src.id = 'sysAuditSource'; src.setAttribute('aria-label', 'แหล่ง');
+      [['', 'ทุกแหล่ง'], ['WEB', 'หน้าเว็บ'], ['SHEET', 'แก้ในชีต']].forEach(function(o) { var op = aceEl_('option', '', o[1]); op.value = o[0]; src.appendChild(op); });
+      grid.appendChild(src);
+      input('sysAuditQuery', 'search', 'ค้นหาคำ…', 'ค้นหา');
+      host.appendChild(grid);
+      var go = aceEl_('button', 'min-h-10 rounded-xl bg-indigo-600 px-4 text-xs font-bold text-white', '🔍 ค้นหา'); go.type = 'button'; go.onclick = function() { loadAuditLog(1); };
+      host.appendChild(go);
+      var st = aceEl_('p', 'text-xs text-slate-600'); st.id = 'sysAuditStatus'; st.setAttribute('role', 'status'); host.appendChild(st);
+      var rows = aceEl_('div', 'space-y-2'); rows.id = 'sysAuditRows'; host.appendChild(rows);
+      var pager = aceEl_('div', 'flex items-center justify-center gap-2'); pager.id = 'sysAuditPager'; host.appendChild(pager);
+    }
+    function renderAuditLog_(res) {
+      var cat = document.getElementById('sysAuditCategory');
+      if (cat && cat.options.length <= 1) (res.categories || []).forEach(function(c) { var o = aceEl_('option', '', c); o.value = c; cat.appendChild(o); });
+      aceSetText_('sysAuditStatus', 'พบ ' + (res.total || 0).toLocaleString() + ' รายการ' + (res.scanned ? ' (ค้นจาก ' + res.scanned.toLocaleString() + ' รายการล่าสุด)' : ''));
+      var host = document.getElementById('sysAuditRows');
+      host.replaceChildren();
+      (res.rows || []).forEach(function(r) {
+        var card = aceEl_('div', 'rounded-2xl border border-slate-200 px-3 py-2');
+        var top = aceEl_('div', 'flex flex-wrap items-center gap-2 text-[11px]');
+        top.appendChild(aceEl_('span', 'font-bold text-slate-800', r.time));
+        top.appendChild(aceEl_('span', 'rounded-full bg-indigo-50 px-2 py-0.5 font-bold text-indigo-700', r.category || '-'));
+        top.appendChild(aceEl_('span', 'rounded-full px-2 py-0.5 font-bold ' + (r.source === 'SHEET' ? 'bg-amber-50 text-amber-700' : 'bg-slate-100 text-slate-600'), r.source === 'SHEET' ? 'แก้ในชีต' : 'หน้าเว็บ'));
+        top.appendChild(aceEl_('span', 'font-bold text-slate-700', '👤 ' + r.user));
+        card.appendChild(top);
+        card.appendChild(aceEl_('p', 'mt-1 break-words text-xs text-slate-700', r.action + ' · ' + (r.target || '')));
+        if (r.before || r.after) {
+          var diff = aceEl_('p', 'mt-1 break-words text-xs');
+          diff.appendChild(aceEl_('span', 'rounded bg-rose-50 px-1 text-rose-700 line-through', r.before || '(ว่าง)'));
+          diff.appendChild(document.createTextNode(' → '));
+          diff.appendChild(aceEl_('span', 'rounded bg-emerald-50 px-1 text-emerald-700', r.after || '(ว่าง)'));
+          card.appendChild(diff);
+        }
+        if (r.ip && r.ip !== '-') card.appendChild(aceEl_('p', 'mt-1 text-[10px] text-slate-400', 'IP ' + r.ip + ' · ' + (r.device || '')));
+        host.appendChild(card);
+      });
+      if (!(res.rows || []).length) host.appendChild(aceEl_('p', 'rounded-2xl bg-slate-50 px-3 py-4 text-center text-xs text-slate-400', 'ยังไม่มีประวัติตามเงื่อนไขนี้'));
+      var pager = document.getElementById('sysAuditPager');
+      pager.replaceChildren();
+      if (res.pages > 1) {
+        var prev = aceEl_('button', 'min-h-9 rounded-xl border border-slate-200 px-3 text-xs font-bold', '‹ ก่อนหน้า'); prev.type = 'button'; prev.disabled = res.page <= 1; prev.onclick = function() { loadAuditLog(res.page - 1); };
+        var next = aceEl_('button', 'min-h-9 rounded-xl border border-slate-200 px-3 text-xs font-bold', 'ถัดไป ›'); next.type = 'button'; next.disabled = res.page >= res.pages; next.onclick = function() { loadAuditLog(res.page + 1); };
+        pager.appendChild(prev); pager.appendChild(aceEl_('span', 'text-xs text-slate-500', res.page + ' / ' + res.pages)); pager.appendChild(next);
+      }
+    }
+
+    // ---------------- 🎯 เป้าหมายในหน้าภาพรวม ----------------
+    var aceGoals_ = { month: '', goals: [], canEdit: false, showAll: false };
+    function aceGoalsHost_() {
+      var host = document.getElementById('aceGoalsCard');
+      if (host) return host;
+      var anchor = document.getElementById('admOverallInsights');
+      if (!anchor) return null;
+      host = aceEl_('section', 'space-y-3 rounded-2xl border border-slate-200 bg-white p-4');
+      host.id = 'aceGoalsCard';
+      host.setAttribute('aria-labelledby', 'aceGoalsTitle');
+      anchor.insertAdjacentElement('afterend', host);
+      return host;
+    }
+    function loadAceGoals(force) {
+      if (!cachedAdminData || !currentAdminToken) return;
+      var month = cachedAdminData.month || '';
+      if (!force && aceGoals_.month === month && aceGoals_.loaded) { renderAceGoals_(); return; }
+      if (aceGoals_.month !== month) { aceGoals_.goals = []; aceGoals_.loaded = false; aceGoals_.showAll = false; }
+      aceGoals_.month = month;
+      renderAceGoals_();
+      aceCall_('getGoals', [month, currentAdminToken, clientIpAddress], function(res, failed) {
+        if (failed) return;
+        aceGoals_.goals = res.goals || []; aceGoals_.canEdit = !!res.canEdit; aceGoals_.loaded = true;
+        renderAceGoals_();
+      }, null, '');
+    }
+    function aceGoalBar_(r) {
+      var row = aceEl_('div', 'space-y-1');
+      var head = aceEl_('div', 'flex items-baseline gap-2 text-xs');
+      head.appendChild(aceEl_('span', 'min-w-0 flex-1 truncate font-bold text-slate-800', (r.type === 'TEAM' ? '👥 ' : '') + r.name + (r.type === 'VJ' ? ' · ' + r.team : '')));
+      head.appendChild(aceEl_('span', 'whitespace-nowrap text-[11px] text-slate-500', aceFmt_(r.actual) + ' / ' + (r.target ? aceFmt_(r.target) : 'ไม่มีเป้า') + (r.custom ? '' : r.target ? ' (KPI)' : '')));
+      head.appendChild(aceEl_('span', 'w-14 text-right font-extrabold ' + (r.percent >= 100 ? 'text-emerald-600' : r.percent >= 70 ? 'text-indigo-600' : 'text-amber-600'), r.target ? r.percent + '%' : '-'));
+      row.appendChild(head);
+      var track = aceEl_('div', 'h-2.5 w-full overflow-hidden rounded-full bg-slate-100');
+      track.setAttribute('role', 'progressbar'); track.setAttribute('aria-valuemin', '0'); track.setAttribute('aria-valuemax', '100'); track.setAttribute('aria-valuenow', String(Math.min(100, Math.round(r.percent))));
+      track.setAttribute('aria-label', 'ความคืบหน้า ' + r.name);
+      var fill = aceEl_('div', 'h-full rounded-full ' + (r.percent >= 100 ? 'bg-emerald-500' : r.percent >= 70 ? 'bg-indigo-500' : 'bg-amber-500'));
+      fill.style.width = Math.min(100, Math.max(0, r.percent)) + '%';
+      track.appendChild(fill); row.appendChild(track);
+      if (aceGoals_.canEdit) {
+        row.style.cursor = 'pointer';
+        row.title = 'คลิกเพื่อตั้งเป้า';
+        row.onclick = function() { aceEditGoal_(r); };
+      }
+      return row;
+    }
+    function aceEditGoal_(r) {
+      var value = window.prompt('ตั้งเป้ายอดเพชรเดือน ' + aceGoals_.month + '\n' + (r.type === 'TEAM' ? 'ทีม ' : 'VJ ') + r.name + '\n(ใส่ 0 เพื่อลบเป้าที่ตั้งเอง และกลับไปใช้เป้า KPI)', r.custom ? String(r.target) : '');
+      if (value === null) return;
+      var target = Number(String(value).replace(/[,\s]/g, ''));
+      if (!(target >= 0) || Math.floor(target) !== target) { showCustomAlert('กรอกตัวเลขจำนวนเต็ม', 'เป้าหมายไม่ถูกต้อง'); return; }
+      aceCall_('saveGoal', [{ month: aceGoals_.month, type: r.type, name: r.name, team: r.team, target: target }, currentAdminToken, clientIpAddress, clientDeviceInfo], function(res, failed) {
+        if (failed) { showCustomAlert((res && res.message) || 'บันทึกไม่สำเร็จ', 'ตั้งเป้าหมาย'); return; }
+        loadAceGoals(true);
+      }, 'aceGoalsStatus', 'กำลังบันทึก…');
+    }
+    function renderAceGoals_() {
+      var host = aceGoalsHost_();
+      if (!host || !cachedAdminData) return;
+      var data = aceBuildGoalRows(cachedAdminData.teamSummaryList || [], aceGoals_.goals);
+      host.replaceChildren();
+      var head = aceEl_('div', 'flex flex-wrap items-center gap-2');
+      var title = aceEl_('h4', 'mr-auto text-sm font-extrabold text-slate-800', '🎯 เป้าหมายและความคืบหน้า'); title.id = 'aceGoalsTitle';
+      head.appendChild(title);
+      if (aceGoals_.canEdit) head.appendChild(aceEl_('span', 'text-[11px] text-slate-500', 'คลิกที่แถบเพื่อตั้ง/แก้เป้า'));
+      host.appendChild(head);
+      if (!data.teams.length && !data.vjs.length) { host.appendChild(aceEl_('p', 'text-xs text-slate-400', 'ไม่มีข้อมูลทีม/VJ ในเดือนนี้')); return; }
+      if (data.teams.length) {
+        host.appendChild(aceEl_('p', 'text-[11px] font-bold text-slate-500', 'รายทีม'));
+        var tl = aceEl_('div', 'grid gap-3 md:grid-cols-2');
+        data.teams.forEach(function(r) { tl.appendChild(aceGoalBar_(r)); });
+        host.appendChild(tl);
+      }
+      if (data.vjs.length) {
+        var q = ((document.getElementById('admSearchOverall') || {}).value || '').trim().toLowerCase();
+        var vjs = q ? data.vjs.filter(function(r) { return (r.name + ' ' + r.team).toLowerCase().indexOf(q) >= 0; }) : data.vjs;
+        var shown = aceGoals_.showAll ? vjs : vjs.slice(0, 10);
+        host.appendChild(aceEl_('p', 'pt-2 text-[11px] font-bold text-slate-500', 'รายคน (' + vjs.length + ' คน · เรียงตาม % ความคืบหน้า)'));
+        var vl = aceEl_('div', 'grid gap-3 md:grid-cols-2');
+        shown.forEach(function(r) { vl.appendChild(aceGoalBar_(r)); });
+        host.appendChild(vl);
+        if (vjs.length > 10) {
+          var more = aceEl_('button', 'min-h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700', aceGoals_.showAll ? 'ย่อ' : 'ดูทั้งหมด ' + vjs.length + ' คน'); more.type = 'button';
+          more.onclick = function() { aceGoals_.showAll = !aceGoals_.showAll; renderAceGoals_(); };
+          host.appendChild(more);
+        }
+      }
+      var st = aceEl_('p', 'text-xs text-slate-500'); st.id = 'aceGoalsStatus'; st.setAttribute('role', 'status'); host.appendChild(st);
+    }
+
+    (function wireAceAlertsGoalsAudit() {
+      if (typeof switchSystemToolsPanel === 'function') {
+        var previousPanel = switchSystemToolsPanel;
+        switchSystemToolsPanel = function(panel) {
+          var result = previousPanel.apply(this, arguments);
+          if (panel === 'alerts') loadDailyAlertSettings();
+          else if (panel === 'audit') loadAuditLog(1);
+          else if (panel === 'twofa') loadTwofaOverview();
+          return result;
+        };
+      }
+      if (typeof loadAceMySessions === 'function') {
+        var previousSessions = loadAceMySessions;
+        loadAceMySessions = function(pre) { var r = previousSessions.apply(this, arguments); if (pre === 'adm') loadAce2faCard(); return r; };
+      }
+      if (typeof renderAdminDashboard === 'function') {
+        var previousAdmin = renderAdminDashboard;
+        renderAdminDashboard = function() { var r = previousAdmin.apply(this, arguments); try { loadAceGoals(false); } catch (ignore) {} return r; };
+      }
+      var search = document.getElementById('admSearchOverall');
+      if (search) search.addEventListener('input', function() { if (aceGoals_.loaded) renderAceGoals_(); });
+      if (typeof ACE_CALL_CACHE_INVALIDATES_ !== 'undefined') ACE_CALL_CACHE_INVALIDATES_.saveGoal = (ACE_CALL_CACHE_INVALIDATES_.saveGoal || []).concat(['getGoals']);
+    })();
+  </script>

@@ -1,0 +1,169 @@
+  <div id="acePasswordResetModal" class="fixed inset-0 z-[130] hidden items-center justify-center bg-slate-950/50 p-3 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="acePasswordResetTitle" onclick="if(event.target===this)closeAcePasswordReset()">
+    <section class="w-full max-w-md rounded-3xl bg-white p-5 shadow-2xl">
+      <div class="flex items-start justify-between gap-3"><div><h2 id="acePasswordResetTitle" class="text-lg font-extrabold text-slate-900">🔑 ลืมรหัสผ่าน</h2><p class="mt-1 text-xs text-slate-500">ระบบจะส่งลิงก์ตั้งรหัสใหม่ไปที่อีเมลในโปรไฟล์ของคุณ ไม่มีการส่งรหัสเดิมทางอีเมล</p></div><button type="button" onclick="closeAcePasswordReset()" aria-label="ปิด" class="min-h-10 min-w-10 rounded-xl bg-slate-100 text-lg font-bold text-slate-600">×</button></div>
+      <form id="acePwResetRequestForm" class="mt-4 space-y-3" onsubmit="event.preventDefault(); submitAcePasswordResetRequest();">
+        <p class="text-xs text-slate-600">บัญชี: <b id="acePwResetAccount">-</b></p>
+        <p class="text-[11px] text-slate-500">เลือกชื่อ VJ ในหน้าเข้าสู่ระบบก่อน แล้วกดส่งลิงก์</p>
+        <button type="submit" class="min-h-11 w-full rounded-xl bg-indigo-600 px-4 text-sm font-bold text-white">ส่งลิงก์ไปที่อีเมล</button>
+        <button type="button" onclick="showAcePasswordResetStep('code')" class="w-full text-xs font-bold text-indigo-600 underline">มีรหัสรีเซ็ตจากอีเมลแล้ว</button>
+      </form>
+      <form id="acePwResetCodeForm" class="mt-4 hidden space-y-3" onsubmit="event.preventDefault(); submitAcePasswordResetComplete();">
+        <label class="block text-xs font-bold text-slate-700">รหัสรีเซ็ตจากอีเมล<input id="acePwResetToken" autocomplete="one-time-code" class="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 px-3 font-mono text-xs"></label>
+        <label class="block text-xs font-bold text-slate-700">รหัสผ่านใหม่ (4–32 ตัว ไม่มีช่องว่าง)<input id="acePwResetNew" type="password" autocomplete="new-password" class="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 px-3"></label>
+        <label class="block text-xs font-bold text-slate-700">ยืนยันรหัสผ่านใหม่<input id="acePwResetConfirm" type="password" autocomplete="new-password" class="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 px-3"></label>
+        <button type="submit" class="min-h-11 w-full rounded-xl bg-emerald-600 px-4 text-sm font-bold text-white">ตั้งรหัสผ่านใหม่</button>
+      </form>
+      <p id="acePwResetStatus" class="mt-3 text-xs leading-relaxed text-slate-600" role="status" aria-live="polite"></p>
+    </section>
+  </div>
+  <div id="teamProfileEditModal" class="fixed inset-0 z-[120] hidden flex items-center justify-center bg-slate-950/50 p-3 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="teamProfileEditHeading" onclick="if(event.target===this)closeTeamProfileEdit()" onkeydown="if(event.key==='Escape')closeTeamProfileEdit()">
+    <section class="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl sm:p-6">
+      <header class="flex items-start justify-between gap-3"><div><h2 id="teamProfileEditHeading" class="text-base font-extrabold text-slate-900">แก้โปรไฟล์ทีม</h2><p id="teamProfileEditName" class="mt-1 text-xs text-slate-500"></p></div><button type="button" onclick="closeTeamProfileEdit()" aria-label="ปิดหน้าต่างแก้ไข" class="grid h-9 w-9 place-items-center rounded-xl bg-slate-100 text-lg font-bold text-slate-600">×</button></header>
+      <div class="mt-5 space-y-4">
+        <label class="block text-xs font-bold text-slate-700">TikTok ID หรือ URL รูปทีม<input id="teamProfileEditUrl" maxlength="2048" class="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100" placeholder="@ชื่อบัญชี TikTok หรือ URL รูป HTTPS"></label>
+        <p class="text-[10px] leading-relaxed text-slate-400">ถ้าใส่ @username ระบบจะดึงรูปจาก TikTok อัตโนมัติ · บันทึกเฉพาะ Team Data คอลัมน์ B · ไม่แก้ข้อมูล VJ</p>
+        <p id="teamProfileEditStatus" class="min-h-4 text-xs text-rose-600" aria-live="polite"></p>
+      </div>
+      <footer class="mt-4 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><button type="button" onclick="closeTeamProfileEdit()" class="min-h-10 rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600">ยกเลิก</button><button type="button" onclick="saveTeamProfileEdit()" class="min-h-10 rounded-xl bg-violet-600 px-5 py-2 text-xs font-bold text-white hover:bg-violet-700">บันทึกรูปทีม</button></footer>
+    </section>
+  </div>
+  <div id="opLiveMetadataModal" class="ace-team-profile-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="opLiveMetadataTitle" onclick="if(event.target===this)closeOpMetadataDetail()">
+    <section class="ace-team-profile-dialog" aria-describedby="opLiveMetadataMeta">
+      <header class="ace-team-profile-header"><div id="opLiveMetadataAvatar" class="grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-2xl bg-violet-100 text-xl">⏱</div><div class="min-w-0 flex-1"><p class="text-[10px] font-bold uppercase tracking-wider text-violet-600">ACEB Export Metadata</p><h2 id="opLiveMetadataTitle" class="mt-0.5 truncate text-lg font-extrabold text-slate-900">รายละเอียดชั่วโมงไลฟ์</h2><p id="opLiveMetadataMeta" class="mt-1 text-xs text-slate-500"></p></div><button type="button" onclick="closeOpMetadataDetail()" class="min-h-10 shrink-0 rounded-xl bg-slate-100 px-3.5 py-2 text-xs font-bold text-slate-600 hover:bg-slate-200">ปิด</button></header>
+      <div class="ace-team-profile-content space-y-4">
+        <div id="opLiveMetadataStats" class="grid grid-cols-2 gap-2 sm:grid-cols-4"></div>
+        <section id="opLiveMetadataChartWrap" class="hidden rounded-xl border border-violet-100 bg-violet-50/40 p-3"><h3 class="mb-3 text-xs font-extrabold text-slate-700">ชั่วโมงไลฟ์แยกตามทีม</h3><div id="opLiveMetadataChart" class="space-y-3"></div></section>
+        <div id="opLiveMetadataExtras" class="grid grid-cols-1 gap-2 sm:grid-cols-3"></div>
+        <section id="opLiveMetadataMembersWrap" class="hidden overflow-hidden rounded-xl border border-violet-100"><h3 class="border-b bg-violet-50 px-3 py-2 text-xs font-extrabold text-violet-900">VJ ในทีมและผลงานประจำเดือน</h3><div id="opLiveMetadataMembers" class="divide-y divide-slate-100"></div></section>
+        <section class="overflow-hidden rounded-xl border border-slate-200"><div class="border-b bg-slate-50 px-3 py-2"><h3 class="text-xs font-extrabold text-slate-700">ประวัติการปฏิบัติงานรายวัน</h3><p id="opLiveMetadataCount" class="mt-1 text-[10px] text-slate-500"></p></div><div class="max-h-[42dvh] overflow-auto"><table class="w-full min-w-[720px] text-left text-[11px]"><thead class="sticky top-0 bg-white text-slate-500"><tr><th class="p-2">วันที่</th><th class="p-2">ทีม</th><th class="p-2">จำนวน Studio</th><th class="p-2">Live Account</th><th class="p-2 text-right">Breaks</th><th class="p-2 text-right">ชั่วโมง</th><th class="p-2">MC</th></tr></thead><tbody id="opLiveMetadataRows" class="divide-y divide-slate-100"></tbody></table><p id="opLiveMetadataEmpty" class="hidden p-5 text-center text-xs text-slate-400">ไม่มีข้อมูลชั่วโมงไลฟ์ในเดือนนี้</p></div></section>
+      </div>
+    </section>
+  </div>
+
+  <div id="adminVJProfileModal" class="ace-vj-profile-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="adminVJProfileName" onclick="if(event.target===this)closeAdminVJProfile()">
+    <section class="ace-vj-profile-dialog">
+      <header class="ace-vj-profile-header">
+        <div id="adminVJProfileAvatar" class="ace-vj-profile-avatar" aria-label="รูปโปรไฟล์ VJ"></div>
+        <div class="min-w-0 flex-1"><p class="text-[10px] font-bold uppercase tracking-wider text-violet-600">รายละเอียด VJ · <span id="adminVJProfileMonth"></span></p><h2 id="adminVJProfileName" class="mt-0.5 truncate text-lg font-extrabold text-slate-900">VJ</h2><p class="mt-0.5 truncate text-xs text-slate-600"><span id="adminVJProfileFullName"></span> · ทีม <b id="adminVJProfileTeam" class="text-violet-700"></b> · Shift <span id="adminVJProfileShift"></span></p><p id="adminVJProfileEmployeeId" class="mt-1 text-[11px] font-bold text-cyan-700"></p></div>
+        <button id="adminVJProfileBack" type="button" onclick="closeAdminVJProfile()" aria-label="ย้อนกลับไปหน้าก่อนหน้า" class="min-h-10 shrink-0 rounded-xl bg-slate-100 px-3.5 py-2 text-xs font-bold text-slate-600 hover:bg-slate-200">ย้อนกลับ</button>
+      </header>
+      <div class="ace-vj-profile-body">
+        <div class="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <div class="ace-vj-profile-stat"><p class="text-[10px] text-slate-500">Target</p><p id="adminVJProfileTarget" class="mt-1 text-sm font-extrabold text-slate-800">0</p></div>
+          <div class="ace-vj-profile-stat"><p class="text-[10px] text-slate-500">ยอดสะสม</p><p id="adminVJProfileEarned" class="mt-1 text-sm font-extrabold text-orange-600">0</p></div>
+          <div class="ace-vj-profile-stat"><p class="text-[10px] text-slate-500">Achievement</p><p id="adminVJProfileAchievement" class="mt-1 text-sm font-extrabold text-violet-700">0%</p></div>
+        </div>
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-violet-100 bg-violet-50/60 p-3"><div><h3 class="text-xs font-extrabold text-slate-800">ผู้ส่งและของขวัญของ VJ</h3><p class="mt-1 text-[10px] text-slate-500">เปิดรายชื่อผู้ส่ง แล้วกดบัญชีเพื่อดูรายการของขวัญรายวันหรือรายเดือน</p></div><button id="adminVJProfileMapping" type="button" class="rounded-lg bg-violet-600 px-3 py-2 text-[11px] font-bold text-white hover:bg-violet-700">ดูผู้ส่งและของขวัญ</button></div>
+        <section class="rounded-xl border border-slate-200 bg-white p-3"><h3 class="mb-2 text-xs font-extrabold text-slate-700">📅 ยอดสะสมรายวัน</h3><div id="adminVJProfileDaily" class="grid grid-cols-2 gap-2 sm:grid-cols-4 md:grid-cols-7"></div></section>
+      </div>
+    </section>
+  </div>
+  <div id="adminTeamProfileModal" class="ace-team-profile-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="adminTeamProfileTitle" onclick="if(event.target===this)closeAdminTeamProfile()">
+    <section class="ace-team-profile-dialog" aria-describedby="adminTeamProfileMeta">
+      <header class="ace-team-profile-header">
+        <div id="adminTeamProfileImage" class="ace-team-profile-image" aria-label="รูปโปรไฟล์ทีม"></div>
+        <div class="min-w-0 flex-1"><p class="text-[10px] font-bold uppercase tracking-wider text-violet-600">โปรไฟล์ทีม</p><h2 id="adminTeamProfileTitle" class="mt-0.5 truncate text-lg font-extrabold text-slate-900">ทีม</h2><p id="adminTeamProfileMeta" class="mt-1 text-xs text-slate-500"></p></div>
+        <button id="adminTeamProfileClose" type="button" onclick="closeAdminTeamProfile()" aria-label="ปิดรายละเอียดทีม" class="min-h-10 shrink-0 rounded-xl bg-slate-100 px-3.5 py-2 text-xs font-bold text-slate-600 hover:bg-slate-200">ปิด</button>
+      </header>
+      <div class="ace-team-profile-content">
+        <div class="mb-4 grid grid-cols-3 gap-2">
+          <div class="ace-team-profile-stat"><p class="text-[10px] text-slate-500">สมาชิก</p><p id="adminTeamProfileMemberCount" class="mt-1 text-sm font-extrabold text-slate-800">0</p></div>
+          <div class="ace-team-profile-stat"><p class="text-[10px] text-slate-500">เพชรรวม</p><p id="adminTeamProfileTotal" class="mt-1 truncate text-sm font-extrabold text-violet-700">0</p></div>
+          <div class="ace-team-profile-stat"><p class="text-[10px] text-slate-500">เฉลี่ย / คน</p><p id="adminTeamProfileAverage" class="mt-1 truncate text-sm font-extrabold text-slate-800">0</p></div>
+        </div>
+        <div class="overflow-hidden rounded-xl border border-slate-200">
+          <div class="border-b border-slate-200 bg-slate-50 px-3 py-2"><h3 class="text-xs font-extrabold text-slate-700">สมาชิกและผลงานในเดือนนี้</h3><p class="mt-0.5 text-[10px] text-slate-500">กดชื่อสมาชิกเพื่อเปิดรายละเอียด VJ</p></div>
+          <div class="overflow-x-auto"><table class="w-full min-w-[560px] text-left text-xs"><thead class="bg-white text-[10px] text-slate-500"><tr><th class="p-2">VJ</th><th class="p-2 text-right">Target KPI</th><th class="p-2 text-right">ยอดสะสม</th><th class="p-2 text-right">Achievement</th><th class="p-2 text-center">อันดับ</th></tr></thead><tbody id="adminTeamProfileMembers" class="divide-y divide-slate-100"></tbody></table></div>
+          <p id="adminTeamProfileEmpty" class="hidden p-5 text-center text-xs text-slate-400">ยังไม่มีรายชื่อสมาชิกในทีมนี้</p>
+        </div>
+      </div>
+    </section>
+  </div>
+  <div id="userMapVjDetailModal" class="ace-um-detail-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="userMapVjDetailTitle" onclick="if(event.target===this)closeUserMapVjDetail()">
+    <section class="ace-um-detail-dialog">
+      <header class="ace-um-detail-header">
+        <div class="ace-um-detail-identity"><div id="userMapVjDetailAvatar" class="ace-um-detail-avatar" aria-label="รูปโปรไฟล์ VJ">👤</div><div class="ace-um-detail-heading"><p class="text-[10px] font-bold uppercase tracking-wider text-violet-600">สรุปผู้ส่งของขวัญ</p><h2 id="userMapVjDetailTitle" class="mt-0.5 text-base font-extrabold leading-tight text-slate-900">รายละเอียด VJ</h2><p id="userMapVjDetailMeta" class="ace-um-detail-meta"></p><a id="userMapVjDetailProfile" class="mt-1 inline-block hidden text-[11px] font-bold text-violet-600 hover:underline" target="_blank" rel="noopener noreferrer">เปิดโปรไฟล์ TikTok ↗</a></div></div>
+        <button type="button" onclick="closeUserMapVjDetail()" aria-label="ปิดหน้ารายละเอียด VJ" class="min-h-10 shrink-0 rounded-xl bg-slate-100 px-3.5 py-2 text-xs font-bold text-slate-600 transition hover:bg-slate-200">ปิด</button>
+      </header>
+      <nav class="ace-um-detail-tabs" aria-label="รายละเอียด VJ">
+        <div class="ace-um-detail-tabs-list">
+          <button id="userMapVjDetailTabUsers" class="ace-um-detail-tab active" type="button" onclick="switchUserMapVjDetailTab('users')">ผู้ใช้ทั้งหมด</button>
+          <button id="userMapVjDetailTabGifters" class="ace-um-detail-tab" type="button" onclick="switchUserMapVjDetailTab('gifters')">Top Gifter</button>
+          <button id="userMapVjDetailTabGifts" class="ace-um-detail-tab" type="button" onclick="switchUserMapVjDetailTab('gifts')">ของขวัญที่ส่ง</button>
+        </div>
+        <input id="userMapVjDetailSearch" type="search" oninput="filterUserMapVjDetail()" placeholder="ค้นหาชื่อหรือ TikTok ID..." class="ace-um-detail-search">
+      </nav>
+      <div id="userMapVjDetailUsersPanel" class="ace-um-detail-body"><div class="overflow-x-auto"><table class="ace-um-mobile-table ace-um-detail-table"><thead><tr><th>#</th><th>TikTok ID</th><th>ชื่อผู้ใช้</th><th>ทีม</th><th>เหรียญวันนี้</th><th>เหรียญสะสม</th></tr></thead><tbody id="userMapVjDetailUsersBody"></tbody></table></div></div>
+      <footer id="userMapVjDetailUsersFooter" class="ace-um-detail-footer"><span id="userMapVjDetailUsersPageText" class="text-[10px] text-slate-500"></span><div class="flex gap-2"><button id="userMapVjDetailUsersPrev" type="button" onclick="changeUserMapVjDetailUserPage(-1)" class="rounded-lg border border-slate-200 px-3 py-2 text-[11px] font-semibold">ก่อนหน้า</button><button id="userMapVjDetailUsersNext" type="button" onclick="changeUserMapVjDetailUserPage(1)" class="rounded-lg border border-slate-200 px-3 py-2 text-[11px] font-semibold">ถัดไป</button></div></footer>
+      <div id="userMapVjDetailGiftersPanel" class="ace-um-detail-body hidden"><div class="overflow-x-auto"><table class="ace-um-mobile-table ace-um-detail-table"><thead><tr><th>#</th><th>TikTok ID</th><th>ผู้ส่ง</th><th class="text-right">รายการ</th><th class="text-right">เหรียญรวม</th></tr></thead><tbody id="userMapVjDetailGiftersBody"></tbody></table></div></div>
+      <div id="userMapVjDetailGiftsPanel" class="ace-um-detail-body hidden"><div class="space-y-3 p-3"><section><h3 class="mb-2 text-xs font-extrabold text-slate-700">🎁 ของขวัญที่ได้รับใน 7 วัน · ผู้ส่งสูงสุดของแต่ละชิ้น</h3><div id="userMapVjDetailGiftSummary" class="grid grid-cols-1 gap-2 sm:grid-cols-2"></div></section><section><h3 class="mb-2 text-xs font-extrabold text-slate-700">📅 สรุปรายวัน</h3><div id="userMapVjDetailGiftDaily" class="grid grid-cols-2 gap-2 sm:grid-cols-4"></div></section></div><div class="overflow-x-auto"><table class="ace-um-mobile-table ace-um-detail-table min-w-[740px]"><thead><tr><th>เวลา</th><th>ผู้ส่ง</th><th>TikTok ID</th><th>ของขวัญ</th><th class="text-right">จำนวน</th><th class="text-right">เหรียญ</th></tr></thead><tbody id="userMapVjDetailGiftsBody"></tbody></table></div></div>
+      <footer id="userMapVjDetailFooter" class="ace-um-detail-footer hidden"><span id="userMapVjDetailPageText" class="text-[10px] text-slate-500"></span><div class="flex gap-2"><button type="button" onclick="changeUserMapVjDetailPage(-1)" class="rounded-lg border border-slate-200 px-3 py-2 text-[11px] font-semibold">ก่อนหน้า</button><button type="button" onclick="changeUserMapVjDetailPage(1)" class="rounded-lg border border-slate-200 px-3 py-2 text-[11px] font-semibold">ถัดไป</button></div></footer>
+    </section>
+  </div>
+  <div id="mappedUserGiftProfileModal" class="ace-um-detail-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="mappedUserGiftProfileTitle" onclick="if(event.target===this)closeMappedUserGiftProfile()">
+    <section class="ace-um-detail-dialog">
+      <header class="ace-um-detail-header">
+        <div class="ace-um-detail-identity"><div id="mappedUserGiftProfileAvatar" class="ace-um-detail-avatar" aria-label="รูปโปรไฟล์บัญชี USER">👤</div><div class="ace-um-detail-heading"><p class="text-[10px] font-bold uppercase tracking-wider text-violet-600">โปรไฟล์ USER · ประวัติของขวัญ</p><h2 id="mappedUserGiftProfileTitle" class="mt-0.5 text-base font-extrabold leading-tight text-slate-900">บัญชี USER</h2><p id="mappedUserGiftProfileMeta" class="ace-um-detail-meta"></p><p id="mappedUserGiftProfileSummary" class="mt-1 text-[11px] font-bold text-violet-700"></p></div></div>
+        <button type="button" onclick="closeMappedUserGiftProfile()" aria-label="ปิดโปรไฟล์บัญชี USER" class="min-h-10 shrink-0 rounded-xl bg-slate-100 px-3.5 py-2 text-xs font-bold text-slate-600 transition hover:bg-slate-200">ปิด</button>
+      </header>
+      <nav class="ace-um-detail-tabs" aria-label="ช่วงเวลาประวัติของขวัญ">
+        <div class="ace-um-detail-tabs-list"><button id="mappedUserGiftProfileDayTab" class="ace-um-detail-tab" type="button" onclick="setMappedUserGiftProfilePeriod('day')">รายวัน</button><button id="mappedUserGiftProfileRangeTab" class="ace-um-detail-tab" type="button" onclick="setMappedUserGiftProfilePeriod('range')">เลือกช่วงวันที่</button><button id="mappedUserGiftProfileMonthTab" class="ace-um-detail-tab active" type="button" onclick="setMappedUserGiftProfilePeriod('month')">สรุปรายเดือน</button></div>
+        <div class="flex min-w-0 flex-wrap items-center gap-2 p-2"><input id="mappedUserGiftProfileDate" type="date" class="hidden rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs" onchange="mappedUserGiftProfileState.page=1;loadMappedUserGiftProfile(true)"><div id="mappedUserGiftProfileDateRange" class="hidden flex items-center gap-1.5"><input id="mappedUserGiftProfileDateFrom" aria-label="วันที่เริ่มต้น" type="date" class="rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs" onchange="mappedUserGiftProfileState.page=1;loadMappedUserGiftProfile(true)"><span class="text-xs text-slate-400">ถึง</span><input id="mappedUserGiftProfileDateTo" aria-label="วันที่สิ้นสุด" type="date" class="rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs" onchange="mappedUserGiftProfileState.page=1;loadMappedUserGiftProfile(true)"></div><input id="mappedUserGiftProfileMonth" type="month" class="rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-xs" onchange="mappedUserGiftProfileState.page=1;loadMappedUserGiftProfile(true)"><input id="mappedUserGiftProfileSearch" type="search" oninput="searchMappedUserGiftProfile()" placeholder="ค้นหาชื่อของขวัญหรือผู้ส่ง..." class="ace-um-detail-search"></div>
+      </nav>
+      <section class="mx-3 mt-3 rounded-xl border border-amber-100 bg-amber-50/60 p-3"><div class="mb-2 flex flex-wrap items-center justify-between gap-1"><h3 class="text-xs font-extrabold text-slate-700">🎁 ของขวัญที่ได้รับ · ผู้ส่งสูงสุดของแต่ละชิ้น</h3><span class="text-[10px] text-slate-500">อิงตามช่วงเวลาที่เลือก</span></div><div id="mappedUserGiftProfileGiftSummary" class="grid grid-cols-1 gap-2 sm:grid-cols-2"></div></section>
+      <details class="mx-3 mt-3 overflow-hidden rounded-xl border border-slate-200 bg-white" open><summary class="cursor-pointer px-3 py-2 text-xs font-extrabold text-slate-700">สรุปยอดรายวันในช่วงที่เลือก</summary><div class="max-h-36 overflow-auto"><table class="w-full text-xs"><thead class="sticky top-0 bg-slate-50 text-slate-500"><tr><th class="p-2 text-left">วันที่</th><th class="p-2 text-right">รายการ</th><th class="p-2 text-right">เหรียญ</th></tr></thead><tbody id="mappedUserGiftProfileDailySummary" class="divide-y"></tbody></table></div></details>
+      <div class="ace-um-detail-body"><div class="overflow-x-auto"><table class="ace-um-mobile-table ace-um-detail-table min-w-[740px]"><thead><tr><th>เวลา</th><th>ผู้ส่ง</th><th>TikTok ID</th><th>ของขวัญ</th><th class="text-right">จำนวน</th><th class="text-right">เหรียญ</th></tr></thead><tbody id="mappedUserGiftProfileBody"></tbody></table></div></div>
+      <footer class="ace-um-detail-footer"><span id="mappedUserGiftProfilePageText" class="text-[10px] text-slate-500"></span><div class="flex gap-2"><button id="mappedUserGiftProfilePrev" type="button" onclick="changeMappedUserGiftProfilePage(-1)" class="rounded-lg border border-slate-200 px-3 py-2 text-[11px] font-semibold">ก่อนหน้า</button><button id="mappedUserGiftProfileNext" type="button" onclick="changeMappedUserGiftProfilePage(1)" class="rounded-lg border border-slate-200 px-3 py-2 text-[11px] font-semibold">ถัดไป</button></div></footer>
+    </section>
+  </div>
+  <div id="vjMonthlyHistoryModal" class="ace-um-detail-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="vjMonthlyHistoryTitle" onclick="if(event.target===this)closeVjMonthlyHistory()">
+    <section class="ace-um-detail-dialog max-w-3xl">
+      <header class="ace-um-detail-header"><div class="min-w-0"><p class="text-[10px] font-bold uppercase tracking-wider text-violet-600">ประวัติผลงานส่วนตัว</p><h2 id="vjMonthlyHistoryTitle" class="mt-0.5 text-base font-extrabold text-slate-900">ผลงานรายเดือน</h2><p id="vjMonthlyHistoryMeta" class="mt-1 text-xs text-slate-500"></p></div><button type="button" onclick="closeVjMonthlyHistory()" class="min-h-10 rounded-xl bg-slate-100 px-3.5 py-2 text-xs font-bold text-slate-600">ปิด</button></header>
+      <div class="ace-um-detail-body"><div class="grid grid-cols-3 gap-2"><article class="rounded-xl border border-slate-200 bg-white p-3"><p class="text-[10px] text-slate-500">ยอดเดือนนั้น</p><b id="vjMonthlyHistoryEarned" class="mt-1 block text-sm font-extrabold text-violet-700"></b></article><article class="rounded-xl border border-slate-200 bg-white p-3"><p class="text-[10px] text-slate-500">เป้าหมาย</p><b id="vjMonthlyHistoryTarget" class="mt-1 block text-sm font-extrabold text-slate-800"></b></article><article class="rounded-xl border border-slate-200 bg-white p-3"><p class="text-[10px] text-slate-500">ความคืบหน้า</p><b id="vjMonthlyHistoryProgress" class="mt-1 block text-sm font-extrabold text-emerald-700"></b></article></div><section class="mt-4"><h3 class="mb-2 text-xs font-extrabold text-slate-700">ยอดเพชรรายวัน</h3><div id="vjMonthlyHistoryDaily" class="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-7"></div></section></div>
+    </section>
+  </div>
+  <div id="admLogUserDetailModal" class="fixed inset-0 z-[120] hidden items-center justify-center overflow-y-auto bg-slate-950/60 p-3 backdrop-blur-sm sm:p-6" role="dialog" aria-modal="true" aria-labelledby="admLogUserDetailTitle" onclick="if(event.target===this)closeAdminLogUserProfile()">
+    <section class="my-auto flex max-h-[94dvh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-white/70 bg-white shadow-2xl">
+      <header class="flex items-start justify-between gap-3 border-b border-slate-100 bg-gradient-to-r from-violet-50 to-white p-4 sm:p-5"><div class="min-w-0"><p class="text-[10px] font-bold uppercase tracking-wider text-violet-600">รายละเอียดการใช้งาน</p><h2 id="admLogUserDetailTitle" class="mt-1 truncate text-lg font-extrabold text-slate-900">ผู้ใช้</h2><p id="admLogUserDetailMeta" class="mt-1 text-xs text-slate-500"></p></div><button id="admLogUserDetailClose" type="button" onclick="closeAdminLogUserProfile()" aria-label="ปิดรายละเอียดผู้ใช้" class="min-h-10 shrink-0 rounded-xl bg-slate-100 px-3.5 text-xs font-bold text-slate-600 hover:bg-slate-200">ปิด</button></header>
+      <div class="min-h-0 flex-1 space-y-3 overflow-y-auto p-3 sm:p-5">
+        <div class="grid grid-cols-2 gap-2 sm:grid-cols-4"><article class="rounded-xl border border-slate-200 bg-slate-50 p-3"><p class="text-[10px] text-slate-500">เข้าสู่ระบบสำเร็จ</p><strong id="admLogUserDetailLogins" class="mt-1 block text-lg font-black text-violet-700">0</strong></article><article class="rounded-xl border border-slate-200 bg-slate-50 p-3"><p class="text-[10px] text-slate-500">กิจกรรมใน Log</p><strong id="admLogUserDetailEvents" class="mt-1 block text-lg font-black text-slate-800">0</strong></article><article class="rounded-xl border border-slate-200 bg-slate-50 p-3"><p class="text-[10px] text-slate-500">เมนู/ฟีเจอร์ที่พบ</p><strong id="admLogUserDetailModules" class="mt-1 block text-lg font-black text-indigo-700">0</strong></article><article class="rounded-xl border border-slate-200 bg-slate-50 p-3"><p class="text-[10px] text-slate-500">อุปกรณ์ที่พบ</p><strong id="admLogUserDetailDevices" class="mt-1 block text-lg font-black text-emerald-700">0</strong></article></div>
+        <div class="grid min-w-0 gap-3 lg:grid-cols-2"><article class="min-w-0 rounded-xl border border-slate-200 p-3"><h3 class="mb-2 text-xs font-extrabold text-slate-700">เมนูและฟีเจอร์ที่ใช้</h3><div class="relative h-56"><canvas id="admLogUserModuleChart" aria-label="กราฟเมนูที่ผู้ใช้เปิด"></canvas></div></article><article class="min-w-0 rounded-xl border border-slate-200 p-3"><h3 class="mb-2 text-xs font-extrabold text-slate-700">กิจกรรมรายวัน</h3><div class="relative h-56"><canvas id="admLogUserDailyChart" aria-label="กราฟกิจกรรมรายวันของผู้ใช้"></canvas></div></article></div>
+        <article class="overflow-hidden rounded-xl border border-slate-200"><h3 class="border-b border-slate-100 bg-slate-50 px-3 py-2 text-xs font-extrabold text-slate-700">รายการกิจกรรมล่าสุด (สูงสุด 100 รายการ)</h3><div class="max-h-72 overflow-auto"><table class="w-full min-w-[680px] text-left text-xs"><thead class="sticky top-0 bg-white text-[10px] text-slate-500"><tr><th class="p-2">เวลา</th><th class="p-2">กิจกรรม</th><th class="p-2">รายละเอียด</th><th class="p-2">อุปกรณ์</th></tr></thead><tbody id="admLogUserDetailEventsBody" class="divide-y divide-slate-100"></tbody></table></div></article>
+      </div>
+    </section>
+  </div>
+  <div id="mobileVersionUpdateBanner" role="status" aria-live="polite"><span id="mobileVersionUpdateText">มีข้อมูลเวอร์ชันใหม่</span><button type="button" onclick="applyMobilePortalUpdate()">อัปเดตข้อมูล</button></div>
+  <div id="acePortalToastStack" aria-live="polite" aria-atomic="false"></div>
+  <div id="aceAssistantOverlay" aria-hidden="true" onclick="if(event.target===this)toggleAceAssistant(false)"></div>
+  <section id="aceAssistantPanel" class="p-4" role="dialog" aria-modal="true" aria-labelledby="aceAssistantTitle" aria-hidden="true">
+    <div id="aceAssistantPageContent">
+      <header class="ace-assistant-page-card flex items-center justify-between gap-3 px-4 py-3 sm:px-5">
+        <div class="flex min-w-0 items-center gap-3"><span class="grid h-10 w-10 flex-none place-items-center rounded-2xl bg-violet-100 text-xl" aria-hidden="true">✨</span><div class="min-w-0"><h2 id="aceAssistantTitle" class="truncate text-base font-extrabold text-slate-900">ผู้ช่วย AI · ACE Content Portal</h2><p class="mt-0.5 text-[10px] text-slate-500">แชทถามข้อมูลและดูสรุปที่ระบบตรวจพบ</p></div></div>
+        <div class="flex flex-none items-center gap-1.5"><button id="aceAssistantMinimize" type="button" onclick="setAceAssistantMinimized(!document.getElementById('aceAssistantPanel').classList.contains('ace-assistant-minimized'))" class="grid h-10 w-10 place-items-center rounded-xl bg-violet-50 text-xl font-bold text-violet-700 hover:bg-violet-100" aria-label="ย่อหน้าต่างแชท" title="ย่อหน้าต่างแชท">−</button><button id="aceAssistantClose" type="button" onclick="toggleAceAssistant(false)" class="grid h-10 w-10 place-items-center rounded-xl bg-slate-100 text-xl font-bold text-slate-600 hover:bg-slate-200" aria-label="ปิดหน้าแชท">×</button></div>
+      </header>
+      <div class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+        <div id="aceAssistantSummary" class="ace-assistant-page-card min-w-0 p-3" aria-live="polite"></div>
+        <details class="ace-assistant-page-card min-w-0 p-3 sm:max-w-sm"><summary class="cursor-pointer text-xs font-extrabold text-slate-700">เมนูลัด</summary><div id="aceAssistantShortcuts" class="mt-2 grid grid-cols-2 gap-2"></div></details>
+      </div>
+      <section class="ace-assistant-page-card flex min-h-0 flex-1 flex-col p-3 sm:p-4" aria-labelledby="aceAssistantChatTitle">
+        <div class="flex items-center justify-between gap-2 border-b border-slate-100 pb-2"><h3 id="aceAssistantChatTitle" class="text-sm font-extrabold text-slate-800">💬 สนทนากับผู้ช่วย</h3><div class="flex items-center gap-1"><button type="button" onclick="renderAceAssistantSummary();refreshAceAssistantFindings();loadAceAssistantHistoricalData(true)" class="rounded-lg px-2 py-1 text-[10px] font-bold text-violet-700 hover:bg-violet-50">คำนวณข้อมูลใหม่</button><button type="button" onclick="clearAceAssistantHistory()" class="rounded-lg px-2 py-1 text-[10px] font-semibold text-slate-500 hover:bg-slate-100">ล้างประวัติ</button></div></div>
+        <div id="aceAssistantChatLog" class="mt-3 rounded-xl bg-slate-50 p-3" aria-live="polite" aria-relevant="additions text"></div>
+        <form class="mt-3 flex gap-2 border-t border-slate-100 pt-3" onsubmit="submitAceAssistantQuestion(event)"><label class="sr-only" for="aceAssistantQuestion">พิมพ์คำถามถึงผู้ช่วยข้อมูล</label><input id="aceAssistantQuestion" type="text" maxlength="300" autocomplete="off" class="min-h-11 min-w-0 flex-1 rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-violet-400 focus:ring-2 focus:ring-violet-100" placeholder="พิมพ์คำถาม เช่น ทีมไหนมียอดสูงสุด..."/><button type="submit" class="min-h-11 rounded-xl bg-violet-600 px-5 text-xs font-bold text-white hover:bg-violet-700">ส่ง</button></form>
+        <p class="mt-2 text-[9px] leading-relaxed text-slate-400">ข้อมูลแชทบันทึกในระบบ · คำถามส่งให้ Gemini พร้อมข้อมูลที่บัญชีคุณมีสิทธิ์เห็นเท่านั้น · ระบบส่งคำขอแบบไม่เก็บ interaction (store=false) · ข้อความที่ตรวจพบว่าเป็นค่ารหัสลับจะไม่ถูกส่งหรือบันทึก</p>
+      </section>
+    </div>
+  </section>
+  <button id="acePortalMascot" type="button" aria-label="เปิดหน้าแชทผู้ช่วย AI" aria-haspopup="dialog" aria-expanded="false" onclick="toggleAceAssistant()">
+    <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path class="ace-mascot-spark" d="M10 13l1.5 4.5L16 19l-4.5 1.5L10 25l-1.5-4.5L4 19l4.5-1.5L10 13z" fill="#FDE68A"/>
+      <path class="ace-mascot-spark" d="M53 24l1.2 3.4 3.3 1.1-3.3 1.1-1.2 3.4-1.1-3.4-3.4-1.1 3.4-1.1L53 24z" fill="#A5F3FC"/>
+      <path d="M20 20c0-6.1 4.9-11 11-11h2c6.1 0 11 4.9 11 11v3.1c4.4 3.2 7 8.2 7 13.7v5.8c0 2.4-1.9 4.4-4.4 4.4H40v3.7c0 2.5-2 4.5-4.5 4.5h-5c-2.5 0-4.5-2-4.5-4.5V47h-7.6c-2.4 0-4.4-2-4.4-4.4v-5.8c0-5.5 2.6-10.5 7-13.7V20z" fill="#F8FAFC" stroke="#312E81" stroke-width="2.8" stroke-linejoin="round"/>
+      <path d="M25 34.5c1.1-1.8 2.6-1.8 3.7 0M35.3 34.5c1.1-1.8 2.6-1.8 3.7 0" stroke="#312E81" stroke-width="2.6" stroke-linecap="round"/>
+      <path d="M29 39.5c1.8 2 4.2 2 6 0" stroke="#A855F7" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M32 43l3.4 3.6L32 50l-3.4-3.4L32 43z" fill="#8B5CF6" stroke="#6D28D9" stroke-width="1.2"/>
+      <path d="M16 39l-4 2.2M48 39l4 2.2" stroke="#312E81" stroke-width="2.5" stroke-linecap="round"/>
+    </svg>
+  </button>
+</body>
+
+</html>

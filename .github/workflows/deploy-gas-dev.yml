@@ -37,6 +37,9 @@ jobs:
         with:
           node-version: 20
 
+      - name: Install build tools (esbuild is used to check the minified index.html)
+        run: npm ci
+
       - name: Run tests
         run: npm test
 

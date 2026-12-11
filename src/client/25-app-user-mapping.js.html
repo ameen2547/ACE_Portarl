@@ -1,0 +1,2183 @@
+    // ==========================================
+// 📱 USER MAPPING JASCICRIPT CONTROLLER
+// ==========================================
+
+var cachedUserMapData = [];
+var cachedUserMapHistory = [];
+var cachedUserMapHistoryOffset = 0;
+var cachedUserMapHistoryHasMore = false;
+var userMapHistoryPageLoading = false;
+var userMapCurrentPage = { VJ: 1, ADMIN: 1 };
+var userMapCurrentTotal = { VJ: 0, ADMIN: 0 };
+var userMapDuplicateState = { page:1, pageSize:25, requestId:0, searchTimer:null };
+var userMapReportState = {
+  VJ: { requestId: 0, searchTimer: null, summary: null, availableTeams: [], historyLoaded: false },
+  ADMIN: { requestId: 0, searchTimer: null, summary: null, availableTeams: [], historyLoaded: false }
+};
+var USER_MAPPING_PAGE_SIZE = 50;
+var cachedMappingAvatarUrls = Object.create(null);
+var cachedMappingAvatarLookups = Object.create(null);
+var pendingMappingAvatarLookups = Object.create(null);
+var userMapVjDetailState = { userType:'ADMIN', vjName:'', vjTikTokId:'', tab:'users', page:1, totalPages:0, totalUsers:0, result:null, filterKey:'', requestId:0, searchTimer:null, userRows:[] };
+var giftDetailsReportState = {
+  VJ: { page: 1, totalPages: 0, loading: false, requestId: 0, searchTimer: null, loaded: false, period:'day' },
+  ADMIN: { page: 1, totalPages: 0, loading: false, requestId: 0, searchTimer: null, loaded: false, period:'day' }
+};
+
+function requestUserMappingData(userName, userType, sessionToken, onSuccess, historyOffset, onFailure, options) {
+  var attempt = 0;
+  function request() {
+    google.script.run
+      .withSuccessHandler(function(res) {
+        hideLoading();
+        if (res && res.success) {
+          onSuccess(res);
+        } else {
+          if (typeof onFailure === 'function') onFailure();
+          showCustomAlert((res && res.message) || 'ไม่สามารถโหลดข้อมูล User Mapping ได้', 'เกิดข้อผิดพลาด');
+        }
+      })
+      .withFailureHandler(function(err) {
+        var message = (err && err.message) ? err.message : String(err || 'ไม่ทราบสาเหตุ');
+        // Apps Script occasionally reports a transient mobile/network failure as
+        // HTTP -1. Retry once; a persistent error still exits the loading state.
+        if (attempt === 0 && /networkerror|http\s*-1|failed to fetch|network request failed/i.test(message)) {
+          attempt++;
+          showLoading('การเชื่อมต่อสะดุด กำลังลองโหลดอีกครั้ง...');
+          window.setTimeout(request, 800);
+          return;
+        }
+        hideLoading();
+        if (typeof onFailure === 'function') onFailure();
+        console.error('โหลด User Mapping ไม่สำเร็จ:', err);
+        showCustomAlert('โหลด User Mapping ไม่สำเร็จ: ' + message + '\nกรุณาตรวจสัญญาณอินเทอร์เน็ต แล้วลองเปิดเมนูนี้อีกครั้ง', 'เกิดข้อผิดพลาด');
+      })
+      .getUserMappingData(userName, userType, sessionToken, clientIpAddress, historyOffset || 0, options || {});
+  }
+  request();
+}
+
+function userMapHistoryDateKey(value) {
+  var text=mappingText(value).trim();
+  var iso=text.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if(iso)return iso[1]+'-'+iso[2]+'-'+iso[3];
+  var parsed=new Date(value);
+  if(isNaN(parsed.getTime()))return '';
+  var parts=new Intl.DateTimeFormat('en',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(parsed),date=Object.create(null);
+  parts.forEach(function(part){if(part.type!=='literal')date[part.type]=part.value;});
+  return date.year+'-'+date.month+'-'+date.day;
+}
+
+function formatUserMapHistoryDate(value) {
+  var dateKey=userMapHistoryDateKey(value);
+  if(!dateKey)return 'ไม่ระบุวันที่';
+  var date=new Date(dateKey+'T12:00:00+07:00');
+  return new Intl.DateTimeFormat('th-TH',{timeZone:'Asia/Bangkok',weekday:'long',day:'numeric',month:'short',year:'numeric'}).format(date);
+}
+
+// Render daily history in a compact date > team > VJ > person hierarchy.
+function renderUserMapHistory(list, selectId, containerId) {
+  var select=document.getElementById(selectId),container=document.getElementById(containerId);
+  if(!select||!container)return;
+  list=Array.isArray(list)?list:[];
+  var selected=select.value||'all',byDate=Object.create(null);
+  list.forEach(function(item){
+    var date=userMapHistoryDateKey(item.snapshotDate),team=mappingText(item.team).trim()||'ไม่ระบุทีม',vj=mappingText(item.assignedVJ).trim()||'ไม่ระบุ VJ';
+    if(!date)date='unknown';
+    byDate[date]=byDate[date]||Object.create(null);
+    byDate[date][team]=byDate[date][team]||Object.create(null);
+    byDate[date][team][vj]=byDate[date][team][vj]||[];
+    byDate[date][team][vj].push(item);
+  });
+  var dates=Object.keys(byDate).sort(function(a,b){if(a==='unknown')return 1;if(b==='unknown')return -1;return b.localeCompare(a);});
+  select.replaceChildren();
+  var allOption=document.createElement('option');allOption.value='all';allOption.textContent='ทุกวันที่มีประวัติ ('+dates.length+' วัน)';select.appendChild(allOption);
+  dates.forEach(function(date){var option=document.createElement('option');option.value=date;option.textContent=formatUserMapHistoryDate(date);select.appendChild(option);});
+  if(dates.indexOf(selected)>=0)select.value=selected;else select.value='all';
+  var activeDate=select.value,visibleDates=activeDate==='all'?dates:(byDate[activeDate]?[activeDate]:[]);
+  container.replaceChildren();
+  if(!visibleDates.length){var empty=document.createElement('p');empty.className='rounded-xl border border-dashed border-slate-200 bg-white px-4 py-8 text-center text-xs text-slate-500';empty.textContent='ยังไม่มีประวัติรายวัน ระบบจะบันทึกข้อมูลเมื่อมี Snapshot ใหม่';container.appendChild(empty);return;}
+  visibleDates.forEach(function(date,dateIndex){
+    var teams=byDate[date],userCount=0,vjCount=0;
+    Object.keys(teams).forEach(function(team){vjCount+=Object.keys(teams[team]).length;Object.keys(teams[team]).forEach(function(vj){userCount+=teams[team][vj].length;});});
+    var dateGroup=document.createElement('details');dateGroup.className='overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm';dateGroup.open=dateIndex===0;
+    var dateSummary=document.createElement('summary');dateSummary.className='flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-indigo-50 to-white px-4 py-3 text-sm font-bold text-indigo-900 hover:from-indigo-100';
+    var title=document.createElement('span');title.className='flex items-center gap-2';title.textContent='📅 '+(date==='unknown'?'ไม่ระบุวันที่':formatUserMapHistoryDate(date));
+    var badges=document.createElement('span');badges.className='flex flex-wrap items-center gap-1.5 text-[10px] font-semibold';
+    [[Object.keys(teams).length,'ทีม'],[vjCount,'VJ'],[userCount,'บัญชี']].forEach(function(pair){var badge=document.createElement('span');badge.className='rounded-full border border-indigo-100 bg-white px-2 py-1 text-slate-600';badge.textContent=pair[0].toLocaleString()+' '+pair[1];badges.appendChild(badge);});
+    dateSummary.appendChild(title);dateSummary.appendChild(badges);dateGroup.appendChild(dateSummary);
+    var dateBody=document.createElement('div');dateBody.className='space-y-2 border-t border-slate-100 p-3';
+    Object.keys(teams).sort().forEach(function(team){
+      var teamPeople=Object.keys(teams[team]).reduce(function(n,vj){return n+teams[team][vj].length;},0);
+      var teamGroup=document.createElement('details');teamGroup.className='overflow-hidden rounded-xl border border-slate-200 bg-slate-50';
+      var teamSummary=document.createElement('summary');teamSummary.className='cursor-pointer px-3 py-2.5 text-xs font-bold text-slate-700 hover:bg-indigo-50';teamSummary.textContent='🏷️ '+team+' · '+teamPeople.toLocaleString()+' บัญชี';teamGroup.appendChild(teamSummary);
+      var teamBody=document.createElement('div');teamBody.className='space-y-2 p-2';
+      Object.keys(teams[team]).sort().forEach(function(vj){
+        var peopleList=teams[team][vj],vjGroup=document.createElement('details');vjGroup.className='overflow-hidden rounded-lg border border-slate-200 bg-white';
+        var vjSummary=document.createElement('summary');vjSummary.className='cursor-pointer px-3 py-2.5 text-xs font-semibold text-violet-800 hover:bg-violet-50';vjSummary.textContent='👤 '+vj+' · '+peopleList.length.toLocaleString()+' บัญชี';vjGroup.appendChild(vjSummary);
+        var people=document.createElement('div');people.className='grid grid-cols-1 gap-2 border-t border-slate-100 p-2 lg:grid-cols-2';
+        peopleList.sort(function(a,b){return mappingText(a.userName).localeCompare(mappingText(b.userName));}).forEach(function(person){
+          var card=document.createElement('article');card.className='min-w-0 rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs';
+          var identity=document.createElement('div');identity.className='flex min-w-0 items-center gap-2';
+          identity.appendChild(createMappingAvatar(person.tiktokId,person.userAvatar,person.userName||person.tiktokId,'h-9 w-9 shrink-0 rounded-full border border-slate-200 object-cover'));
+          var nameBlock=document.createElement('div');nameBlock.className='min-w-0 flex-1';
+          var name=document.createElement('p');name.className='truncate font-bold text-slate-800';name.textContent=person.userName||person.tiktokId||'ไม่ระบุชื่อ';
+          var id=document.createElement('p');id.className='truncate text-[10px] text-slate-500';id.textContent='@'+(person.tiktokId||'-');nameBlock.appendChild(name);nameBlock.appendChild(id);identity.appendChild(nameBlock);
+          identity.appendChild(createMappingAvatar(person.vjTikTokId,person.vjAvatar,person.assignedVJ,'h-7 w-7 shrink-0 rounded-full border border-violet-200 object-cover'));
+          var stats=document.createElement('div');stats.className='mt-3 grid grid-cols-3 gap-1.5';
+          [['วันนี้',Number(person.coinsToday)||0,'text-amber-700'],['เดือนนี้',Number(person.coinsMonth)||0,'text-indigo-700'],['วันที่ทำงาน',Number(person.totalDays)||0,'text-slate-700']].forEach(function(value){var stat=document.createElement('div');stat.className='rounded-lg border border-slate-100 bg-white px-2 py-1.5';var label=document.createElement('p');label.className='text-[9px] text-slate-400';label.textContent=value[0];var amount=document.createElement('p');amount.className='mt-0.5 truncate text-[10px] font-bold '+value[2];amount.textContent=value[1].toLocaleString()+(value[0]==='วันที่ทำงาน'?' วัน':' เหรียญ');stat.appendChild(label);stat.appendChild(amount);stats.appendChild(stat);});
+          card.appendChild(identity);card.appendChild(stats);
+          if(person.tiktokUrl){try{var url=new URL(person.tiktokUrl);if(url.protocol==='https:'&&(url.hostname==='tiktok.com'||url.hostname.endsWith('.tiktok.com'))){var link=document.createElement('a');link.href=url.href;link.target='_blank';link.rel='noopener noreferrer';link.className='mt-2 inline-flex min-h-9 items-center font-semibold text-indigo-600 hover:underline';link.textContent='เปิดโปรไฟล์ TikTok ↗';card.appendChild(link);}}catch(e){}}
+          people.appendChild(card);
+        });
+        vjGroup.appendChild(people);teamBody.appendChild(vjGroup);
+      });
+      teamGroup.appendChild(teamBody);dateBody.appendChild(teamGroup);
+    });
+    dateGroup.appendChild(dateBody);container.appendChild(dateGroup);
+  });
+}
+
+function updateUserMapHistoryMoreButton(userType, loading) {
+  var button = document.getElementById(userType === 'ADMIN' ? 'admUserMapHistoryMore' : 'vjUserMapHistoryMore');
+  if (!button) return;
+  button.classList.toggle('hidden', !cachedUserMapHistoryHasMore);
+  button.disabled = !!loading;
+  button.textContent = loading ? 'กำลังโหลด...' : 'โหลดประวัติเก่ากว่า';
+}
+
+function userMapLocalDate(value) {
+  var match = mappingText(value).match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!match) return '';
+  return match[1] + '-' + match[2] + '-' + match[3];
+}
+
+function switchUserMapPanel(userType, panel) {
+  var prefix = userType === 'ADMIN' ? 'adm' : 'vj';
+  var overview = panel === 'overview';
+  var current = panel === 'current';
+  var vjTeams = panel === 'vjteams';
+  var history = panel === 'history';
+  var gifts = panel === 'gifts';
+  var overviewPanel = document.getElementById(prefix + 'UserMapOverviewPanel');
+  var currentPanel = document.getElementById(prefix + 'UserMapCurrentPanel');
+  var vjTeamsPanel = document.getElementById(prefix + 'UserMapVjTeamsPanel');
+  var historyPanel = document.getElementById(prefix + 'UserMapHistoryPanel');
+  var giftsPanel = document.getElementById(prefix + 'UserMapGiftsPanel');
+  var overviewTab = document.getElementById(prefix + 'UserMapTabOverview');
+  var currentTab = document.getElementById(prefix + 'UserMapTabCurrent');
+  var vjTeamsTab = document.getElementById(prefix + 'UserMapTabVjTeams');
+  var historyTab = document.getElementById(prefix + 'UserMapTabHistory');
+  var giftsTab = document.getElementById(prefix + 'UserMapTabGifts');
+  var panelLabels = {overview:'ภาพรวม',current:'รายชื่อ User',vjteams:'VJ / ทีม',history:'ประวัติ',gifts:'ของขวัญ'};
+  var adminSubviewKey={overview:'userMap.overview',current:'userMap.accounts',vjteams:'userMap.teams',history:'userMap.history',gifts:'userMap.gifts'};
+  if(userType==='ADMIN'&&currentAdminRole!=='SUPER_ADMIN'&&currentAdminHasSubViewRules&&(currentAdminAllowedSubViews||[]).indexOf(adminSubviewKey[panel])<0&&!(panel==='current'&&(currentAdminAllowedSubViews||[]).indexOf('userMap.manage')>=0)){showCustomAlert('บัญชีนี้ไม่มีสิทธิ์เข้าถึงส่วนย่อยนี้','ไม่มีสิทธิ์เข้าถึง');return;}
+  recordPortalUserActivity('USER_MAPPING_TAB', (userType === 'ADMIN' ? 'แอดมิน' : 'ผู้ใช้') + ' · ' + (panelLabels[panel] || panel));
+  if (overviewPanel) overviewPanel.classList.toggle('hidden', !overview);
+  if (currentPanel) currentPanel.classList.toggle('hidden', !current);
+  if (vjTeamsPanel) vjTeamsPanel.classList.toggle('hidden', !vjTeams);
+  if (historyPanel) historyPanel.classList.toggle('hidden', !history);
+  if (giftsPanel) giftsPanel.classList.toggle('hidden', !gifts);
+  if (overviewTab) { overviewTab.classList.toggle('active', overview); overviewTab.setAttribute('aria-selected', String(overview)); }
+  if (currentTab) { currentTab.classList.toggle('active', current); currentTab.setAttribute('aria-selected', String(current)); }
+  if (vjTeamsTab) { vjTeamsTab.classList.toggle('active', vjTeams); vjTeamsTab.setAttribute('aria-selected', String(vjTeams)); }
+  if (historyTab) { historyTab.classList.toggle('active', history); historyTab.setAttribute('aria-selected', String(history)); }
+  if (giftsTab) { giftsTab.classList.toggle('active', gifts); giftsTab.setAttribute('aria-selected', String(gifts)); }
+  if(userType==='ADMIN'&&panel!=='history'&&panel!=='gifts'&&userMapReportState.ADMIN.summary)updateUserMapReport('ADMIN');
+  if (history && !userMapReportState[userType].historyLoaded) loadUserMapHistory(userType, 0);
+  if (gifts && !giftDetailsReportState[userType].loaded) {
+    var giftPrefix=userType==='ADMIN'?'adm':'vj';
+    var giftFrom=document.getElementById(giftPrefix+'GiftDateFrom'),giftTo=document.getElementById(giftPrefix+'GiftDateTo');
+    if(giftFrom&&giftTo&&!giftFrom.value&&!giftTo.value){
+      var giftToday=giftDetailsBangkokDate(),giftStart=new Date(giftToday+'T00:00:00+07:00');giftStart.setDate(giftStart.getDate()-6);
+      giftFrom.value=giftDetailsBangkokDate(giftStart);giftTo.value=giftToday;
+    }
+    loadGiftDetailsReport(userType, 1);
+  }
+}
+
+function populateGiftTeamFilter(userType) {
+  var prefix = userType === 'ADMIN' ? 'adm' : 'vj';
+  var select = document.getElementById(prefix + 'GiftTeamFilter');
+  if (!select) return;
+  var selected = select.value;
+  var reportTeams = userMapReportState[userType] && userMapReportState[userType].availableTeams || [];
+  var teams = reportTeams.length ? reportTeams.slice() : Array.from(new Set((cachedUserMapData || []).map(function(item) { return mappingText(item.team).trim(); }).filter(Boolean))).sort(function(a, b) { return a.localeCompare(b); });
+  select.innerHTML = '<option value="">ทุกทีม</option>';
+  teams.forEach(function(team) {
+    var option = document.createElement('option');
+    option.value = team;
+    option.textContent = team;
+    select.appendChild(option);
+  });
+  if (teams.indexOf(selected) !== -1) select.value = selected;
+}
+
+function scheduleGiftDetailsSearch(userType) {
+  var state = giftDetailsReportState[userType];
+  if (!state) return;
+  if (state.searchTimer) window.clearTimeout(state.searchTimer);
+  state.searchTimer = window.setTimeout(function() { loadGiftDetailsReport(userType, 1); }, 300);
+}
+
+function changeGiftDetailsPage(userType, delta) {
+  var state = giftDetailsReportState[userType];
+  if (!state || state.loading) return;
+  var nextPage = state.page + Number(delta || 0);
+  if (nextPage < 1 || nextPage > state.totalPages) return;
+  loadGiftDetailsReport(userType, nextPage);
+}
+
+function giftDetailsBangkokDate(value) {
+  var parts=new Intl.DateTimeFormat('en',{timeZone:'Asia/Bangkok',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(value||new Date());
+  var dateParts=Object.create(null);parts.forEach(function(part){if(part.type!=='literal')dateParts[part.type]=part.value;});
+  return dateParts.year+'-'+dateParts.month+'-'+dateParts.day;
+}
+
+function setGiftDetailsPeriod(userType, period) {
+  var state=giftDetailsReportState[userType];if(!state)return;
+  state.period=period==='month'?'month':'day';state.page=1;
+  var prefix=userType==='ADMIN'?'adm':'vj';
+  var from=document.getElementById(prefix+'GiftDateFrom'),to=document.getElementById(prefix+'GiftDateTo');
+  var bangkokToday=giftDetailsBangkokDate();
+  if(state.period==='month'){
+    if(from)from.value=bangkokToday.slice(0,7)+'-01';if(to)to.value=bangkokToday;
+  }else{
+    var startDate=new Date(bangkokToday+'T00:00:00+07:00');startDate.setDate(startDate.getDate()-6);
+    var bangkokStart=giftDetailsBangkokDate(startDate);
+    if(from)from.value=bangkokStart;if(to)to.value=bangkokToday;
+  }
+  loadGiftDetailsReport(userType,1);
+}
+
+function loadGiftDetailsReport(userType, page) {
+  var state = giftDetailsReportState[userType];
+  var prefix = userType === 'ADMIN' ? 'adm' : 'vj';
+  if (!state) return;
+  var status = document.getElementById(prefix + 'GiftReportStatus');
+  if (!hasAppsScriptBridge()) {
+    if (status) status.textContent = 'ไม่พบการเชื่อมต่อ Apps Script กรุณาเปิดระบบผ่านลิงก์ Web App';
+    return;
+  }
+  var sessionToken = userType === 'ADMIN' ? currentAdminToken : currentSessionToken;
+  if (!sessionToken) {
+    if (status) status.textContent = 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่';
+    return;
+  }
+  var requestId = ++state.requestId;
+  state.page = Math.max(1, Number(page) || 1);
+  state.loading = true;
+  if (status) status.textContent = 'กำลังโหลดข้อมูล Gift_Details...';
+  var previousButton = document.getElementById(prefix + 'GiftPrevPage');
+  var nextButton = document.getElementById(prefix + 'GiftNextPage');
+  if (previousButton) previousButton.disabled = true;
+  if (nextButton) nextButton.disabled = true;
+  var valueOf = function(id) { var el = document.getElementById(id); return el ? el.value : ''; };
+  var options = {
+    page: state.page,
+    dateFrom: valueOf(prefix + 'GiftDateFrom'),
+    dateTo: valueOf(prefix + 'GiftDateTo'),
+    team: valueOf(prefix + 'GiftTeamFilter'),
+    query: valueOf(prefix + 'GiftSearch'),
+    summaryPeriod: state.period || 'day',
+    // Keep the user-side daily view lightweight; admins retain the existing
+    // full-history access and can use the date filters when needed.
+    recentDaysOnly: userType === 'VJ' && state.period !== 'month'
+  };
+  google.script.run
+    .withSuccessHandler(function(res) {
+      if (requestId !== state.requestId) return;
+      state.loading = false;
+      if (!res || !res.success) {
+        state.loaded = false;
+        if (status) status.textContent = (res && res.message) || 'โหลดรายงาน Gift_Details ไม่สำเร็จ';
+        var tbody = document.getElementById(prefix + 'GiftReportTbody');
+        if (tbody) tbody.innerHTML = '<tr><td colspan="9" class="p-4 text-center text-rose-600">ไม่สามารถโหลดข้อมูลได้</td></tr>';
+        var previous = document.getElementById(prefix + 'GiftPrevPage');
+        var next = document.getElementById(prefix + 'GiftNextPage');
+        if (previous) previous.disabled = state.page <= 1;
+        if (next) next.disabled = !state.totalPages || state.page >= state.totalPages;
+        return;
+      }
+      state.loaded = true;
+      state.page = Number(res.page) || 1;
+      state.totalPages = Number(res.totalPages) || 0;
+      state.result = res;
+      renderGiftDetailsReport(userType, res);
+    })
+    .withFailureHandler(function(err) {
+      if (requestId !== state.requestId) return;
+      state.loading = false;
+      state.loaded = false;
+      var message = err && err.message ? err.message : String(err || 'ไม่ทราบสาเหตุ');
+      if (status) status.textContent = 'โหลดรายงาน Gift_Details ไม่สำเร็จ: ' + message;
+      var previous = document.getElementById(prefix + 'GiftPrevPage');
+      var next = document.getElementById(prefix + 'GiftNextPage');
+      if (previous) previous.disabled = state.page <= 1;
+      if (next) next.disabled = !state.totalPages || state.page >= state.totalPages;
+      console.error('โหลด Gift_Details ไม่สำเร็จ:', err);
+    })
+    .getGiftDetailsData(sessionToken, clientIpAddress, options);
+}
+
+function giftReportCell(row, value, className) {
+  var cell = document.createElement('td');
+  cell.className = className || 'p-3 text-slate-700';
+  cell.textContent = value === null || value === undefined || value === '' ? '-' : String(value);
+  row.appendChild(cell);
+  return cell;
+}
+
+function giftReportIdentityKey(value) {
+  return mappingText(value).trim().toLowerCase()
+    .replace(/^https?:\/\/(?:www\.)?tiktok\.com\//, '')
+    .replace(/^@/, '').replace(/\/$/, '');
+}
+
+function cachedUserMapVjProfile(stageName, userType) {
+  var key = mappingText(stageName).trim().toLowerCase();
+  if (!key) return null;
+  if (userType === 'ADMIN' && cachedAdminData && Array.isArray(cachedAdminData.vjList)) {
+    return cachedAdminData.vjList.find(function(item) { return mappingText(item.vjName).trim().toLowerCase() === key; }) || null;
+  }
+  if (cachedVJData && cachedVJData.personalData && mappingText(cachedVJData.personalData.stageName).trim().toLowerCase() === key) {
+    return { vjName: cachedVJData.personalData.stageName, profilePic: cachedVJData.personalData.profilePic };
+  }
+  return null;
+}
+
+function giftReportProfileCell(row, id, label, fallbackSource, onClick) {
+  var cell = document.createElement('td');
+  cell.className = 'p-3';
+  var wrap = document.createElement(onClick?'button':'div');
+  if(onClick)wrap.type='button';
+  wrap.className = 'flex min-w-24 items-center gap-2'+(onClick?' cursor-pointer rounded-lg text-left transition hover:bg-violet-50 focus:outline-none focus:ring-2 focus:ring-violet-300':'');
+  if(onClick){wrap.setAttribute('aria-label','เปิดรายละเอียด '+mappingText(label));wrap.addEventListener('click',onClick);}
+  var imageSource = cachedMappingAvatarSource(id, fallbackSource);
+  wrap.appendChild(createMappingAvatar(id, imageSource, label, 'h-7 w-7 shrink-0 rounded-full border border-slate-200 object-cover'));
+  var name = document.createElement('span');
+  name.className = 'max-w-40 truncate font-medium text-slate-700';
+  name.textContent = mappingText(label) || '-';
+  wrap.appendChild(name);
+  cell.appendChild(wrap);
+  row.appendChild(cell);
+  return cell;
+}
+
+function safeGiftReportImageSource(value) {
+  var source = mappingText(value).trim();
+  if (/^data:image\/(?:webp|png|jpeg|gif);base64,[A-Za-z0-9+/=]+$/i.test(source)) return source;
+  return /^https:\/\/beetgames\.com\/images\/gifts\/[a-z0-9_-]+\.(?:webp|png|jpe?g)$/i.test(source) ? source : '';
+}
+
+function giftReportGiftCell(row, item) {
+  var cell = document.createElement('td');
+  cell.className = 'p-3';
+  var wrap = document.createElement('div');
+  wrap.className = 'flex min-w-28 items-center gap-2';
+  var source = safeGiftReportImageSource(item.giftImageData) || safeGiftReportImageSource(item.giftImageUrl);
+  var placeholder = document.createElement('span');
+  placeholder.className = 'flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-lg';
+  placeholder.textContent = '🎁';
+  if (source) {
+    var image = document.createElement('img');
+    image.src = source;
+    image.alt = '';
+    image.loading = 'lazy';
+    image.decoding = 'async';
+    image.referrerPolicy = 'no-referrer';
+    image.className = 'h-9 w-9 shrink-0 rounded-lg border border-slate-100 bg-white object-contain p-0.5';
+    image.onerror = function() { if (image.parentNode) image.parentNode.replaceChild(placeholder, image); };
+    wrap.appendChild(image);
+  } else {
+    wrap.appendChild(placeholder);
+  }
+  var name = document.createElement('span');
+  name.className = 'max-w-36 truncate text-slate-700';
+  name.textContent = mappingText(item.giftName) || 'ของขวัญ';
+  wrap.appendChild(name);
+  cell.appendChild(wrap);
+  row.appendChild(cell);
+  return cell;
+}
+
+function renderGiftTypeSummary(containerId, gifts, onSelect) {
+  var container=document.getElementById(containerId);if(!container)return;
+  container.replaceChildren();
+  var list=Array.isArray(gifts)?gifts:[];
+  if(!list.length){var empty=document.createElement('p');empty.className='col-span-full rounded-xl border border-dashed border-slate-200 bg-white p-3 text-center text-[11px] text-slate-400';empty.textContent='ไม่พบของขวัญในช่วงเวลาที่เลือก';container.appendChild(empty);return;}
+  list.slice(0,50).forEach(function(item){
+    var card=document.createElement(onSelect?'button':'article');if(onSelect)card.type='button';card.className='flex min-w-0 items-center gap-2 rounded-xl border border-amber-100 bg-white p-2.5 text-left'+(onSelect?' cursor-pointer transition hover:border-amber-300 hover:bg-amber-50 focus:outline-none focus:ring-2 focus:ring-amber-300':'');
+    if(onSelect){card.setAttribute('aria-label','ดูรายการของขวัญ '+mappingText(item.giftName));card.title='กดเพื่อดูรายการของขวัญนี้';card.addEventListener('click',function(){onSelect(item);});}
+    var imageSource=safeGiftReportImageSource(item.imageUrl);
+    if(imageSource){var image=document.createElement('img');image.src=imageSource;image.alt='';image.loading='lazy';image.decoding='async';image.referrerPolicy='no-referrer';image.className='h-10 w-10 shrink-0 rounded-lg bg-amber-50 object-contain p-1';image.onerror=function(){if(image.parentNode){var fallback=document.createElement('span');fallback.className='grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-amber-50 text-lg';fallback.textContent='🎁';image.parentNode.replaceChild(fallback,image);}};card.appendChild(image);}
+    else{var fallback=document.createElement('span');fallback.className='grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-amber-50 text-lg';fallback.textContent='🎁';card.appendChild(fallback);}
+    var body=document.createElement('div');body.className='min-w-0 flex-1';
+    var name=document.createElement('p');name.className='truncate text-xs font-bold text-slate-800';name.textContent=mappingText(item.giftName)||'ของขวัญ';
+    var quantity=document.createElement('p');quantity.className='mt-0.5 text-[10px] font-semibold text-amber-700';quantity.textContent=(Number(item.quantity)||0).toLocaleString()+' ชิ้น · '+(Number(item.totalCoins)||0).toLocaleString()+' เหรียญ';
+    var top=item.topGifter||{};var leader=document.createElement('p');leader.className='mt-0.5 truncate text-[10px] text-slate-500';leader.textContent=top.gifterName?'ส่งมากสุด: '+top.gifterName+' · '+(Number(top.quantity)||0).toLocaleString()+' ชิ้น':'ยังไม่มีข้อมูลผู้ส่ง';
+    body.appendChild(name);body.appendChild(quantity);body.appendChild(leader);card.appendChild(body);container.appendChild(card);
+  });
+}
+
+function renderGiftDailySummary(containerId, days, onSelect) {
+  var container=document.getElementById(containerId);if(!container)return;
+  container.replaceChildren();
+  var list=Array.isArray(days)?days:[];
+  if(!list.length){var empty=document.createElement('p');empty.className='col-span-full rounded-xl bg-white p-3 text-center text-[11px] text-slate-400';empty.textContent='ไม่มีข้อมูลรายวันในช่วงเวลาที่เลือก';container.appendChild(empty);return;}
+  list.slice(0,7).forEach(function(item){var card=document.createElement(onSelect?'button':'article');if(onSelect)card.type='button';card.className='rounded-xl border border-slate-100 bg-white p-2 text-left'+(onSelect?' cursor-pointer transition hover:border-indigo-300 hover:bg-indigo-50 focus:outline-none focus:ring-2 focus:ring-indigo-300':'');if(onSelect){card.setAttribute('aria-label','ดูรายการของวันที่ '+mappingText(item.date));card.addEventListener('click',function(){onSelect(item);});}var date=document.createElement('p');date.className='text-[10px] font-semibold text-slate-500';date.textContent=item.date||'-';var count=document.createElement('p');count.className='mt-1 text-xs font-bold text-indigo-700';count.textContent=(Number(item.eventCount)||0).toLocaleString()+' รายการ';var coins=document.createElement('p');coins.className='text-[10px] text-amber-700';coins.textContent=(Number(item.totalCoins)||0).toLocaleString()+' เหรียญ';card.appendChild(date);card.appendChild(count);card.appendChild(coins);container.appendChild(card);});
+}
+
+function renderGiftMonthlySummary(containerId, days) {
+  var container=document.getElementById(containerId);if(!container)return;
+  container.replaceChildren();var months=Object.create(null);
+  (Array.isArray(days)?days:[]).forEach(function(item){var month=mappingText(item.date).slice(0,7);if(!/^\d{4}-\d{2}$/.test(month))return;var summary=months[month]||(months[month]={month:month,eventCount:0,totalCoins:0});summary.eventCount+=Number(item.eventCount)||0;summary.totalCoins+=Number(item.totalCoins)||0;});
+  var values=Object.keys(months).sort().reverse().map(function(key){return months[key];});
+  if(!values.length){var empty=document.createElement('p');empty.className='col-span-full rounded-xl bg-white p-3 text-center text-[11px] text-slate-400';empty.textContent='ไม่มีข้อมูลรายเดือนในช่วงเวลาที่เลือก';container.appendChild(empty);return;}
+  values.forEach(function(item){var card=document.createElement('article');card.className='rounded-xl border border-violet-100 bg-white p-3';var month=document.createElement('p');month.className='text-[10px] font-semibold text-slate-500';month.textContent=item.month;var events=document.createElement('p');events.className='mt-1 text-xs font-bold text-indigo-700';events.textContent=item.eventCount.toLocaleString()+' รายการ';var coins=document.createElement('p');coins.className='text-[10px] text-violet-700';coins.textContent=item.totalCoins.toLocaleString()+' เหรียญ';card.appendChild(month);card.appendChild(events);card.appendChild(coins);container.appendChild(card);});
+}
+
+function openGiftReportFilter(userType, filter) {
+  var prefix=userType==='ADMIN'?'adm':'vj', state=giftDetailsReportState[userType];
+  if(!state)return;
+  var search=document.getElementById(prefix+'GiftSearch'),from=document.getElementById(prefix+'GiftDateFrom'),to=document.getElementById(prefix+'GiftDateTo');
+  if(filter&&filter.giftName&&search)search.value=mappingText(filter.giftName);
+  if(filter&&filter.date&&from&&to){var date=mappingText(filter.date).slice(0,10);if(/^\d{4}-\d{2}-\d{2}$/.test(date)){from.value=date;to.value=date;}}
+  state.page=1;loadGiftDetailsReport(userType,1);
+  var table=document.getElementById(prefix+'GiftReportTbody');if(table&&table.closest('.overflow-x-auto'))table.closest('.overflow-x-auto').scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+function renderGiftDetailsReport(userType, result) {
+  var prefix = userType === 'ADMIN' ? 'adm' : 'vj';
+  var summary = result.summary || {};
+  var setMetric = function(name, value) {
+    var el = document.getElementById(prefix + 'GiftMetric' + name);
+    if (el) el.textContent = (Number(value) || 0).toLocaleString();
+  };
+  setMetric('Coins', summary.totalCoins);
+  setMetric('Events', summary.eventCount);
+  setMetric('People', summary.uniqueGifters);
+  setMetric('Mapped', summary.mappedRecords);
+
+  var state=giftDetailsReportState[userType],monthly=!!(state&&state.period==='month');
+  var typeTitle=document.getElementById(prefix+'GiftTypeSummaryTitle');if(typeTitle)typeTitle.textContent='🎁 '+(monthly?'ของขวัญประจำเดือน':'ของขวัญในช่วงวันที่เลือก')+' · ผู้ส่งสูงสุดของแต่ละชิ้น';
+  var dailyTitle=document.getElementById(prefix+'GiftDailySummaryTitle');if(dailyTitle)dailyTitle.textContent=monthly?'📅 สรุปของขวัญรายเดือน':'📅 สรุปของขวัญรายวันตามช่วงที่เลือก';
+  renderGiftTypeSummary(prefix + 'GiftTypeSummary', result.summaryByGift || [],function(item){openGiftReportFilter(userType,{giftName:item.giftName});});
+  if(monthly)renderGiftMonthlySummary(prefix+'GiftDailySummary',result.dailySummary||[]);
+  else renderGiftDailySummary(prefix + 'GiftDailySummary', result.dailySummary || [],function(item){openGiftReportFilter(userType,{date:item.date});});
+
+  var mappingSummary = document.getElementById(prefix + 'GiftMappingSummary');
+  if (mappingSummary) {
+    mappingSummary.replaceChildren();
+    var groups = Array.isArray(result.summaryByMapping) ? result.summaryByMapping : [];
+    if (!groups.length) {
+      var emptySummary = document.createElement('p');
+      emptySummary.className = 'col-span-full rounded-xl border border-dashed border-slate-200 bg-white p-3 text-center text-[11px] text-slate-400';
+      emptySummary.textContent = 'ยังไม่มีรายการที่จับคู่กับ User Mapping ในช่วงที่เลือก';
+      mappingSummary.appendChild(emptySummary);
+    } else {
+      groups.forEach(function(item) {
+        var card = document.createElement('button');
+        card.type='button';card.className = 'w-full cursor-pointer rounded-xl border border-slate-100 bg-white p-3 text-left transition hover:border-indigo-300 hover:bg-indigo-50 focus:outline-none focus:ring-2 focus:ring-indigo-300';
+        card.setAttribute('aria-label','เปิดรายละเอียดของขวัญสำหรับ '+mappingText(item.userName||item.tiktokId));
+        card.addEventListener('click',function(){openMappedUserGiftProfile(item);});
+        var title = document.createElement('p');
+        title.className = 'truncate text-xs font-bold text-slate-800';
+        title.textContent = item.userName || item.tiktokId || 'ไม่ระบุชื่อ';
+        var meta = document.createElement('p');
+        meta.className = 'mt-1 truncate text-[10px] text-slate-500';
+        meta.textContent = [item.tiktokId, item.assignedVJ, item.team].filter(Boolean).join(' · ') || 'ไม่ระบุข้อมูลทีม/VJ';
+        var total = document.createElement('p');
+        total.className = 'mt-2 text-sm font-extrabold text-indigo-700';
+        total.textContent = (Number(item.totalCoins) || 0).toLocaleString() + ' เหรียญ';
+        var events = document.createElement('span');
+        events.className = 'ml-2 text-[10px] font-medium text-slate-400';
+        events.textContent = (Number(item.eventCount) || 0).toLocaleString() + ' รายการ';
+        total.appendChild(events);
+        card.appendChild(title); card.appendChild(meta); card.appendChild(total);
+        mappingSummary.appendChild(card);
+      });
+    }
+  }
+
+  var tbody = document.getElementById(prefix + 'GiftReportTbody');
+  if (tbody) {
+    tbody.replaceChildren();
+    var list = Array.isArray(result.list) ? result.list : [];
+    var giftAvatarRows = list.map(function(item) {
+      return { tiktokId: item.isMapped ? item.tiktokId : '' };
+    });
+    loadMappingAvatarCache(giftAvatarRows);
+    if (!list.length) {
+      var emptyRow = document.createElement('tr');
+      giftReportCell(emptyRow, 'ไม่พบรายการ Gift_Details ตามตัวกรอง', 'p-4 text-center text-slate-400');
+      emptyRow.firstChild.colSpan = 9;
+      tbody.appendChild(emptyRow);
+    } else {
+      list.forEach(function(item) {
+        var row = document.createElement('tr');
+        row.className = 'hover:bg-amber-50/50';
+        giftReportCell(row, item.eventTime, 'whitespace-nowrap p-3 text-slate-600');
+        var vjName = item.vj || item.mappedVJ || '';
+        var vjProfile = cachedUserMapVjProfile(vjName, userType);
+        giftReportProfileCell(row, '', vjName, vjProfile && vjProfile.profilePic, vjName?function(){openUserMapVjDetail(userType,vjName);}:null);
+        giftReportProfileCell(row, item.isMapped ? item.tiktokId : '', item.gifterName, '', item.isMapped?function(){openMappedUserGiftProfile({tiktokId:item.tiktokId,userName:item.mappedUserName||item.gifterName,userAvatar:cachedMappingAvatarSource(item.tiktokId,''),assignedVJ:item.vj||item.mappedVJ||'',team:item.team||''});}:null);
+        giftReportCell(row, item.tiktokId, 'p-3 font-mono text-[11px] text-slate-600');
+        giftReportGiftCell(row, item);
+        giftReportCell(row, (Number(item.quantity) || 0).toLocaleString(), 'p-3 text-right text-slate-600');
+        giftReportCell(row, (Number(item.totalCoins) || 0).toLocaleString(), 'p-3 text-right font-bold text-indigo-700');
+        if (item.isMapped) giftReportProfileCell(row, item.tiktokId, item.mappedUserName || item.tiktokId, '', function(){openMappedUserGiftProfile({tiktokId:item.tiktokId,userName:item.mappedUserName||item.tiktokId,userAvatar:cachedMappingAvatarSource(item.tiktokId,''),assignedVJ:item.vj||item.mappedVJ||'',team:item.team||''});});
+        else giftReportCell(row, 'ไม่พบใน User Mapping', 'p-3 text-slate-400');
+        giftReportCell(row, item.team || 'ไม่ระบุทีม', 'p-3 text-slate-500');
+        if (!item.isMapped) row.classList.add('bg-slate-50/70');
+        tbody.appendChild(row);
+      });
+    }
+  }
+  var status = document.getElementById(prefix + 'GiftReportStatus');
+  if (status) {
+    var rangeText = result.dateRange ? ' · ย้อนหลัง ' + result.dateRange.from + ' ถึง ' + result.dateRange.to : '';
+    status.textContent = 'ข้อมูลจาก Gift_Details · แสดง ' + (result.list || []).length + ' จาก ' + (Number(result.totalRecords) || 0).toLocaleString() + ' รายการ' + rangeText;
+  }
+  var pageCount = Number(result.totalPages) || 0;
+  var pageText = document.getElementById(prefix + 'GiftPaginationText');
+  if (pageText) pageText.textContent = pageCount ? 'หน้า ' + result.page + ' / ' + pageCount + ' · รวม ' + Number(result.totalRecords || 0).toLocaleString() + ' รายการ' : 'ไม่มีรายการ';
+  var previousButton = document.getElementById(prefix + 'GiftPrevPage');
+  var nextButton = document.getElementById(prefix + 'GiftNextPage');
+  if (previousButton) previousButton.disabled = result.page <= 1;
+  if (nextButton) nextButton.disabled = result.page >= pageCount;
+}
+
+function openUserMapVjDetail(userType, vjName) {
+  vjName = mappingText(vjName).trim();
+  if (!vjName) return;
+  recordPortalUserActivity('VIEW_VJ_MAPPING_DETAIL', vjName);
+  var state = userMapVjDetailState;
+  state.userType = userType === 'VJ' ? 'VJ' : 'ADMIN';
+  state.vjName = vjName;
+  var reportState = userMapReportState[state.userType];
+  var vjSummary = reportState && reportState.summary && Array.isArray(reportState.summary.byVj)
+    ? reportState.summary.byVj.find(function(item) { return mappingText(item.name).toLowerCase() === vjName.toLowerCase(); }) : null;
+  var mappedVj = cachedUserMapData.find(function(item) { return mappingText(item.assignedVJ).toLowerCase() === vjName.toLowerCase() && item.vjTikTokId; });
+  state.vjTikTokId = (vjSummary && vjSummary.tiktokId) || (mappedVj && mappedVj.vjTikTokId) || '';
+  state.tab = 'users';
+  state.page = 1;
+  state.totalPages = 0;
+  state.totalUsers = 0;
+  state.result = null;
+  state.filterKey = '';
+  state.userRows = [];
+  var title = document.getElementById('userMapVjDetailTitle'); if (title) title.textContent = 'ผู้ที่ส่งให้ VJ: ' + vjName;
+  var meta = document.getElementById('userMapVjDetailMeta');
+  if (meta) meta.textContent = 'กำลังโหลดข้อมูลของ VJ นี้...';
+  renderUserMapVjDetailIdentity(state.vjTikTokId);
+  var search = document.getElementById('userMapVjDetailSearch'); if (search) search.value = '';
+  document.getElementById('userMapVjDetailModal').classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+  if (state.vjTikTokId) loadMappingAvatarCache([{ vjTikTokId:state.vjTikTokId }]);
+  switchUserMapVjDetailTab('users');
+}
+
+function renderUserMapVjDetailIdentity(vjTikTokId) {
+  var id = mappingText(vjTikTokId).trim();
+  var avatar = document.getElementById('userMapVjDetailAvatar');
+  if (avatar) {
+    avatar.replaceChildren();
+    avatar.appendChild(createMappingAvatar(id, cachedMappingAvatarSource(id, ''), userMapVjDetailState.vjName, 'h-full w-full rounded-full object-cover'));
+  }
+  var profile = document.getElementById('userMapVjDetailProfile');
+  if (profile && /^@?[a-zA-Z0-9._]{1,50}$/.test(id)) {
+    profile.href = 'https://www.tiktok.com/@' + encodeURIComponent(id.replace(/^@/,''));
+    profile.classList.remove('hidden');
+  } else if (profile) profile.classList.add('hidden');
+}
+
+function closeUserMapVjDetail() {
+  var modal = document.getElementById('userMapVjDetailModal');
+  if (modal) modal.classList.add('hidden');
+  document.body.style.overflow = '';
+  userMapVjDetailState.requestId++;
+}
+
+function switchUserMapVjDetailTab(tab) {
+  var state = userMapVjDetailState;
+  state.tab = tab;
+  var tabLabels={users:'ผู้ใช้ทั้งหมด',gifters:'Top Gifter',gifts:'ของขวัญที่ส่ง'};
+  recordPortalUserActivity('VJ_MAPPING_TAB', mappingText(state.vjName) + ' · ' + (tabLabels[tab] || tab));
+  ['users','gifters','gifts'].forEach(function(key) {
+    var panel = document.getElementById('userMapVjDetail' + key.charAt(0).toUpperCase() + key.slice(1) + 'Panel');
+    var button = document.getElementById('userMapVjDetailTab' + key.charAt(0).toUpperCase() + key.slice(1));
+    if (panel) panel.classList.toggle('hidden', key !== tab);
+    if (button) button.classList.toggle('active', key === tab);
+  });
+  var footer = document.getElementById('userMapVjDetailFooter');
+  if (footer) footer.classList.toggle('hidden', tab !== 'gifts');
+  var usersFooter = document.getElementById('userMapVjDetailUsersFooter');
+  if (usersFooter) usersFooter.classList.toggle('hidden', tab !== 'users');
+  var search = document.getElementById('userMapVjDetailSearch');
+  if (search) search.placeholder = tab === 'users' ? 'ค้นหาชื่อหรือ TikTok ID...' : 'ค้นหาผู้ส่งหรือ TikTok ID...';
+  if (tab === 'users') {
+    if (!state.userRows.length && !state.totalUsers) loadUserMapVjDetailUsers(state.page || 1);
+    else renderUserMapVjDetailUsers();
+  }
+  else if (tab === 'gifters' || tab === 'gifts') loadUserMapVjDetailGiftData(false);
+}
+
+function renderUserMapVjDetailUsers() {
+  var tbody = document.getElementById('userMapVjDetailUsersBody'); if (!tbody) return;
+  var rows = userMapVjDetailState.userRows || [];
+  tbody.replaceChildren();
+  if (!rows.length) {
+    var empty=document.createElement('tr'); var cell=document.createElement('td'); cell.colSpan=6; cell.className='py-8 text-center text-slate-400'; cell.textContent='ไม่พบ User ใน VJ นี้'; empty.appendChild(cell); tbody.appendChild(empty);
+    updateUserMapVjDetailUsersPager(); return;
+  }
+  rows.forEach(function(item,index) {
+    var row=document.createElement('tr');
+    [String((userMapVjDetailState.page - 1) * USER_MAPPING_PAGE_SIZE + index + 1),item.tiktokId].forEach(function(value) { var cell=document.createElement('td');cell.textContent=value||'-';row.appendChild(cell); });
+    var nameCell=document.createElement('td');var profile=createUserMapRankProfile(item);profile.className='flex min-w-0 items-center gap-2 rounded-lg text-left hover:bg-violet-50 focus:outline-none focus:ring-2 focus:ring-violet-300';nameCell.appendChild(profile);row.appendChild(nameCell);
+    [item.team || 'ไม่ระบุทีม',(Number(item.coinsToday)||0).toLocaleString(),(Number(item.coinsMonth)||0).toLocaleString()].forEach(function(value) { var cell=document.createElement('td');cell.textContent=value||'-';row.appendChild(cell); });
+    tbody.appendChild(row);
+  });
+  updateUserMapVjDetailUsersPager();
+}
+
+function updateUserMapVjDetailUsersPager() {
+  var state = userMapVjDetailState;
+  var text = document.getElementById('userMapVjDetailUsersPageText');
+  var previous = document.getElementById('userMapVjDetailUsersPrev');
+  var next = document.getElementById('userMapVjDetailUsersNext');
+  if (text) text.textContent = state.totalUsers ? 'หน้า ' + state.page + ' / ' + state.totalPages + ' · รวม ' + state.totalUsers.toLocaleString() + ' Users' : 'ไม่มีข้อมูล';
+  if (previous) previous.disabled = state.page <= 1;
+  if (next) next.disabled = !state.totalPages || state.page >= state.totalPages;
+}
+
+function loadUserMapVjDetailUsers(page) {
+  var state = userMapVjDetailState;
+  var token = state.userType === 'ADMIN' ? currentAdminToken : currentSessionToken;
+  var userName = state.userType === 'ADMIN' ? currentAdminUser : currentSessionVJ;
+  if (!token || !userName || !hasAppsScriptBridge()) return;
+  state.page = Math.max(1, Number(page) || 1);
+  var search = document.getElementById('userMapVjDetailSearch');
+  var prefix = state.userType === 'ADMIN' ? 'adm' : 'vj';
+  var from = document.getElementById(prefix + 'UserMapDateFrom');
+  var to = document.getElementById(prefix + 'UserMapDateTo');
+  var requestId = ++state.requestId;
+  var tbody = document.getElementById('userMapVjDetailUsersBody');
+  if (tbody) { tbody.replaceChildren(); var row=document.createElement('tr'); var cell=document.createElement('td'); cell.colSpan=6; cell.className='py-8 text-center text-slate-400'; cell.textContent='กำลังโหลดข้อมูล User Mapping ของ VJ นี้...'; row.appendChild(cell); tbody.appendChild(row); }
+  google.script.run.withSuccessHandler(function(res) {
+    if (requestId !== state.requestId) return;
+    if (!res || !res.success) {
+      if (tbody) { tbody.replaceChildren(); var failedRow=document.createElement('tr'); var failedCell=document.createElement('td'); failedCell.colSpan=6; failedCell.className='py-8 text-center text-rose-500'; failedCell.textContent='โหลด User Mapping ไม่สำเร็จ: ' + ((res && res.message) || 'กรุณาลองใหม่'); failedRow.appendChild(failedCell); tbody.appendChild(failedRow); }
+      var failedMeta=document.getElementById('userMapVjDetailMeta'); if (failedMeta) failedMeta.textContent=(res && res.message) || 'โหลดข้อมูลไม่สำเร็จ กรุณาลองใหม่';
+      return;
+    }
+    state.userRows = res.list || [];
+    state.page = Number(res.page) || 1;
+    state.totalPages = Number(res.totalPages) || 0;
+    state.totalUsers = Number(res.totalCount) || 0;
+    var summary = res.report || {};
+    var teams = (summary.byTeam || []).map(function(item) { return item.name; }).filter(Boolean);
+    var first = state.userRows[0] || {};
+    var vjId = first.vjTikTokId || state.vjTikTokId || '';
+    if (vjId) state.vjTikTokId = vjId;
+    var totalToday = Number(summary.todayCoins) || 0;
+    var totalMonth = Number(summary.monthCoins) || 0;
+    var meta = document.getElementById('userMapVjDetailMeta');
+    if (meta) meta.textContent = (teams.length ? 'ทีม ' + teams.join(', ') : 'ไม่ระบุทีม') + (vjId ? ' · TikTok ID @' + vjId.replace(/^@/,'') : '') + ' · ' + state.totalUsers.toLocaleString() + ' Users · วันนี้ ' + totalToday.toLocaleString() + ' · สะสม ' + totalMonth.toLocaleString();
+    renderUserMapVjDetailIdentity(vjId);
+    if (vjId) loadMappingAvatarCache([{ vjTikTokId:vjId }]);
+    renderUserMapVjDetailUsers();
+  }).withFailureHandler(function(error) {
+    if (requestId !== state.requestId) return;
+    if (tbody) { tbody.replaceChildren(); var row=document.createElement('tr'); var cell=document.createElement('td'); cell.colSpan=6; cell.className='py-8 text-center text-rose-500'; cell.textContent='โหลด User Mapping ไม่สำเร็จ: ' + ((error && error.message) || 'กรุณาลองอีกครั้ง'); row.appendChild(cell); tbody.appendChild(row); }
+  }).getUserMappingData(userName, state.userType, token, clientIpAddress, 0, {
+    reportMode: true, page: state.page, pageSize: USER_MAPPING_PAGE_SIZE,
+    vj: state.vjName, query: search && search.value || '',
+    subview: state.userType === 'ADMIN' ? 'userMap.accounts' : undefined,
+    dateFrom: from && from.value || '', dateTo: to && to.value || ''
+  });
+}
+
+function changeUserMapVjDetailUserPage(delta) {
+  var state = userMapVjDetailState;
+  var next = state.page + Number(delta || 0);
+  if (next < 1 || next > state.totalPages) return;
+  loadUserMapVjDetailUsers(next);
+}
+
+function userMapVjDetailFilterKey() {
+  var state=userMapVjDetailState, prefix=state.userType === 'ADMIN' ? 'adm' : 'vj';
+  var search=document.getElementById('userMapVjDetailSearch');
+  return [state.vjName,state.page,mappingText(document.getElementById(prefix+'UserMapDateFrom') && document.getElementById(prefix+'UserMapDateFrom').value),mappingText(document.getElementById(prefix+'UserMapDateTo') && document.getElementById(prefix+'UserMapDateTo').value),mappingText(search && search.value).trim().toLowerCase()].join('|');
+}
+
+function loadUserMapVjDetailGiftData(force) {
+  var state=userMapVjDetailState;
+  var filterKey=userMapVjDetailFilterKey();
+  if (!force && state.result && state.filterKey === filterKey) {
+    if (state.tab === 'gifters') renderUserMapVjDetailGifters(state.result);
+    else renderUserMapVjDetailGifts(state.result);
+    return;
+  }
+  var token=state.userType === 'ADMIN' ? currentAdminToken : currentSessionToken;
+  var user=state.userType === 'ADMIN' ? currentAdminUser : currentSessionVJ;
+  if (!token || !user || !hasAppsScriptBridge()) return;
+  var prefix=state.userType === 'ADMIN' ? 'adm' : 'vj';
+  var from=document.getElementById(prefix+'UserMapDateFrom'), to=document.getElementById(prefix+'UserMapDateTo');
+  var search=document.getElementById('userMapVjDetailSearch');
+  var options={ vj:state.vjName, page:state.page, dateFrom:from && from.value || '', dateTo:to && to.value || '', query:search && search.value || '', recentDaysOnly:true };
+  var requestId=++state.requestId;
+  var bodyId=state.tab === 'gifters' ? 'userMapVjDetailGiftersBody' : 'userMapVjDetailGiftsBody';
+  var tbody=document.getElementById(bodyId);
+  if (tbody) { tbody.replaceChildren(); var loading=document.createElement('tr'); var cell=document.createElement('td'); cell.colSpan=state.tab === 'gifters' ? 5 : 6; cell.className='py-8 text-center text-slate-400'; cell.textContent='กำลังโหลด Gift_Details...'; loading.appendChild(cell); tbody.appendChild(loading); }
+  google.script.run.withSuccessHandler(function(result) {
+    if (requestId !== state.requestId) return;
+    if (!result || !result.success) {
+      var failedTarget=document.getElementById(bodyId); if (failedTarget) { failedTarget.replaceChildren(); var failedRow=document.createElement('tr'); var failedCell=document.createElement('td'); failedCell.colSpan=state.tab === 'gifters' ? 5 : 6; failedCell.className='py-8 text-center text-rose-500'; failedCell.textContent='โหลด Gift_Details ไม่สำเร็จ: ' + ((result && result.message) || 'กรุณาลองใหม่'); failedRow.appendChild(failedCell); failedTarget.appendChild(failedRow); }
+      return;
+    }
+    state.result=result; state.filterKey=filterKey; state.page=Number(result.page)||1; state.totalPages=Number(result.totalPages)||0;
+    renderGiftTypeSummary('userMapVjDetailGiftSummary',result.summaryByGift||[]);
+    renderGiftDailySummary('userMapVjDetailGiftDaily',result.dailySummary||[]);
+    if (state.tab === 'gifters') renderUserMapVjDetailGifters(result); else renderUserMapVjDetailGifts(result);
+  }).withFailureHandler(function(error) {
+    if (requestId !== state.requestId) return;
+    var target=document.getElementById(bodyId); if (!target) return;
+    target.replaceChildren(); var row=document.createElement('tr'); var cell=document.createElement('td'); cell.colSpan=state.tab === 'gifters' ? 5 : 6; cell.className='py-8 text-center text-rose-500'; cell.textContent='โหลดข้อมูลไม่สำเร็จ: ' + ((error && error.message) || 'กรุณาลองอีกครั้ง'); row.appendChild(cell); target.appendChild(row);
+  }).getGiftDetailsData(token, clientIpAddress, options);
+}
+
+function renderUserMapVjDetailGifters(result) {
+  var tbody=document.getElementById('userMapVjDetailGiftersBody'); if (!tbody) return;
+  var search=mappingText(document.getElementById('userMapVjDetailSearch') && document.getElementById('userMapVjDetailSearch').value).trim().toLowerCase();
+  var rows=(result.summaryByGifter || []).filter(function(item) { return !search || [item.tiktokId,item.gifterName].join(' ').toLowerCase().indexOf(search) !== -1; });
+  tbody.replaceChildren();
+  if (!rows.length) { var empty=document.createElement('tr'); var cell=document.createElement('td'); cell.colSpan=5; cell.className='py-8 text-center text-slate-400'; cell.textContent='ไม่พบข้อมูล Top Gifter ในช่วงนี้'; empty.appendChild(cell); tbody.appendChild(empty); return; }
+  rows.forEach(function(item,index) {
+    var row=document.createElement('tr');
+    [String(index+1),item.tiktokId].forEach(function(value){var cell=document.createElement('td');cell.textContent=value||'-';row.appendChild(cell);});
+    var profileCell=document.createElement('td');var normalizeId=function(value){return mappingText(value).replace(/^@/,'').trim().toLowerCase();};var mappedAccount=(cachedUserMapData||[]).find(function(user){return normalizeId(user.tiktokId)===normalizeId(item.tiktokId);});
+    if(mappedAccount){var profile=createUserMapRankProfile(mappedAccount);profile.className='flex min-w-0 items-center gap-2 rounded-lg text-left hover:bg-violet-50 focus:outline-none focus:ring-2 focus:ring-violet-300';profileCell.appendChild(profile);}
+    else profileCell.textContent=item.gifterName||'ไม่พบ User Mapping';
+    row.appendChild(profileCell);
+    [Number(item.eventCount||0).toLocaleString(),Number(item.totalCoins||0).toLocaleString()].forEach(function(value){var cell=document.createElement('td');cell.textContent=value;cell.className='text-right font-semibold';row.appendChild(cell);});
+    tbody.appendChild(row);
+  });
+}
+
+function renderUserMapVjDetailGifts(result) {
+  var tbody=document.getElementById('userMapVjDetailGiftsBody'); if (!tbody) return;
+  tbody.replaceChildren();
+  var rows=result.list || [];
+  if (!rows.length) { var empty=document.createElement('tr'); var cell=document.createElement('td'); cell.colSpan=6; cell.className='py-8 text-center text-slate-400'; cell.textContent='ไม่พบรายการของขวัญในช่วงนี้'; empty.appendChild(cell); tbody.appendChild(empty); }
+  rows.forEach(function(item) {
+    var row=document.createElement('tr');
+    [item.eventTime,item.gifterName,item.tiktokId].forEach(function(value) { var cell=document.createElement('td'); cell.textContent=value || '-'; row.appendChild(cell); });
+    giftReportGiftCell(row,item);
+    [Number(item.quantity||0).toLocaleString(),Number(item.totalCoins||0).toLocaleString()].forEach(function(value) { var cell=document.createElement('td'); cell.className='text-right'; cell.textContent=value; row.appendChild(cell); });
+    tbody.appendChild(row);
+  });
+  var footer=document.getElementById('userMapVjDetailFooter'); if (footer) footer.classList.toggle('hidden',userMapVjDetailState.tab !== 'gifts');
+  var pageText=document.getElementById('userMapVjDetailPageText');
+  if(pageText) pageText.textContent=Number(result.totalPages) ? 'หน้า '+(result.page || 1)+' / '+result.totalPages+' · '+Number(result.totalRecords||0).toLocaleString()+' รายการ' : 'ไม่มีรายการของขวัญ';
+  var buttons=footer ? footer.querySelectorAll('button') : [];
+  if(buttons[0]) buttons[0].disabled=Number(result.page||1)<=1;
+  if(buttons[1]) buttons[1].disabled=Number(result.page||1)>=Number(result.totalPages||0);
+}
+
+function changeUserMapVjDetailPage(delta) {
+  var state=userMapVjDetailState, next=state.page+Number(delta||0);
+  if(next<1 || next>state.totalPages) return;
+  state.page=next; state.result=null; loadUserMapVjDetailGiftData(true);
+}
+
+function filterUserMapVjDetail() {
+  var state=userMapVjDetailState;
+  if(state.tab==='users') {
+    if(state.searchTimer) window.clearTimeout(state.searchTimer);
+    state.searchTimer=window.setTimeout(function() { loadUserMapVjDetailUsers(1); },250);
+    return;
+  }
+  if(state.tab==='gifters' && state.result && state.filterKey.split('|').slice(0,4).join('|')===userMapVjDetailFilterKey().split('|').slice(0,4).join('|')) { renderUserMapVjDetailGifters(state.result); return; }
+  if(state.searchTimer) window.clearTimeout(state.searchTimer);
+  state.searchTimer=window.setTimeout(function() { state.page=1; state.result=null; loadUserMapVjDetailGiftData(true); },250);
+}
+
+function populateUserMapTeamFilter(userType) {
+  var select = document.getElementById(userType === 'ADMIN' ? 'admUserMapTeamFilter' : 'vjUserMapTeamFilter');
+  if (!select) return;
+  var selected = select.value;
+  var state = userMapReportState[userType];
+  var teams = state && state.summary
+    ? (state.availableTeams || []).slice()
+    : Array.from(new Set(cachedUserMapData.map(function(item) { return mappingText(item.team).trim(); }).filter(Boolean))).sort(function(a,b) { return a.localeCompare(b); });
+  select.innerHTML = '<option value="">ทุกทีม</option>';
+  teams.forEach(function(team) {
+    var option = document.createElement('option');
+    option.value = team;
+    option.textContent = team;
+    select.appendChild(option);
+  });
+  if (teams.indexOf(selected) !== -1) select.value = selected;
+}
+
+function renderUserMapTeamSummary(userType, list, summary) {
+  var container = document.getElementById(userType === 'ADMIN' ? 'admUserMapTeamSummary' : 'vjUserMapTeamSummary');
+  if (!container) return;
+  var rows;
+  if (summary && Array.isArray(summary.byTeam)) {
+    rows = summary.byTeam.map(function(item) { return { team: item.name || 'ไม่ระบุทีม', count: Number(item.users) || 0 }; }).slice(0, 8);
+  } else {
+    var counts = Object.create(null);
+    (list || []).forEach(function(item) {
+      var team = mappingText(item.team).trim() || 'ไม่ระบุทีม';
+      counts[team] = (counts[team] || 0) + 1;
+    });
+    rows = Object.keys(counts).map(function(team) { return { team: team, count: counts[team] }; }).sort(function(a,b) { return b.count - a.count || a.team.localeCompare(b.team); }).slice(0, 8);
+  }
+  container.innerHTML = '';
+  var title = document.createElement('div');
+  title.className = 'text-xs font-bold text-slate-700';
+  title.textContent = 'ภาพรวมตามทีม';
+  container.appendChild(title);
+  if (!rows.length) {
+    var empty = document.createElement('p'); empty.className = 'text-[11px] text-slate-400'; empty.textContent = 'ไม่มีข้อมูลตามตัวกรอง'; container.appendChild(empty); return;
+  }
+  var max = rows[0].count;
+  var bars = document.createElement('div'); bars.className = 'ace-um-team-bars';
+  rows.forEach(function(row) {
+    var line = document.createElement('div'); line.className = 'ace-um-team-row';
+    var name = document.createElement('span'); name.className = 'truncate'; name.textContent = row.team;
+    var track = document.createElement('div'); track.className = 'ace-um-team-track';
+    var fill = document.createElement('div'); fill.className = 'ace-um-team-fill'; fill.style.width = Math.max(4, Math.round(row.count / max * 100)) + '%'; track.appendChild(fill);
+    var count = document.createElement('span'); count.className = 'text-right font-semibold text-slate-600'; count.textContent = String(row.count);
+    line.appendChild(name); line.appendChild(track); line.appendChild(count); bars.appendChild(line);
+  });
+  container.appendChild(bars);
+}
+
+function getFilteredUserMapRows(userType) {
+  var prefix = userType === 'ADMIN' ? 'adm' : 'vj';
+  var search = document.getElementById(prefix + 'SearchUserMap');
+  var teamSelect = document.getElementById(prefix + 'UserMapTeamFilter');
+  var dateFrom = document.getElementById(prefix + 'UserMapDateFrom');
+  var dateTo = document.getElementById(prefix + 'UserMapDateTo');
+  var query = mappingText(search && search.value).trim().toLowerCase();
+  var team = mappingText(teamSelect && teamSelect.value).trim().toLowerCase();
+  var from = mappingText(dateFrom && dateFrom.value);
+  var to = mappingText(dateTo && dateTo.value);
+  return cachedUserMapData.filter(function(item) {
+    var searchable = [item.tiktokId, item.userName, item.assignedVJ, item.team].map(function(value) { return mappingText(value).toLowerCase(); }).join(' ');
+    var date = userMapLocalDate(item.updatedDate);
+    return (!query || searchable.indexOf(query) !== -1) &&
+      (!team || mappingText(item.team).trim().toLowerCase() === team) &&
+      (!from || (date && date >= from)) && (!to || (date && date <= to));
+  });
+}
+
+function userMapAggregateBy(list, keyFn) {
+  var groups = Object.create(null);
+  (list || []).forEach(function(item) {
+    var key = mappingText(keyFn(item)).trim() || 'ไม่ระบุ';
+    var group = groups[key] || (groups[key] = { name: key, users: 0, coinsToday: 0, coinsMonth: 0, teams: Object.create(null), rows: [] });
+    group.users++;
+    group.coinsToday += Number(item.coinsToday) || 0;
+    group.coinsMonth += Number(item.coinsMonth) || 0;
+    if (item.team) group.teams[mappingText(item.team).trim()] = true;
+    group.rows.push(item);
+  });
+  return Object.keys(groups).map(function(key) { return groups[key]; });
+}
+
+function renderUserMapOverview(userType, list, summary) {
+  var prefix = userType === 'ADMIN' ? 'adm' : 'vj';
+  var chart = document.getElementById(prefix + 'UserMapActivityChart');
+  var insights = document.getElementById(prefix + 'UserMapInsightGrid');
+  list = Array.isArray(list) ? list : [];
+  if (!chart || !insights) return;
+
+  var daily = Object.create(null);
+  if (summary && Array.isArray(summary.daily)) {
+    summary.daily.forEach(function(item) { if (item && item.date) daily[item.date] = Number(item.count) || 0; });
+  } else {
+    list.forEach(function(item) {
+      var date = userMapLocalDate(item.updatedDate);
+      if (date) daily[date] = (daily[date] || 0) + 1;
+    });
+  }
+  var dates = Object.keys(daily).sort().slice(-24);
+  chart.replaceChildren();
+  if (!dates.length) {
+    var emptyChart = document.createElement('div'); emptyChart.className = 'ace-um-chart-empty'; emptyChart.textContent = 'ไม่มีข้อมูลอัปเดตในช่วงวันที่เลือก'; chart.appendChild(emptyChart);
+  } else {
+    var maxCount = Math.max.apply(null, dates.map(function(date) { return daily[date]; })) || 1;
+    dates.forEach(function(date) {
+      var item = document.createElement('div'); item.className = 'ace-um-chart-item';
+      var value = document.createElement('span'); value.className = 'ace-um-chart-value'; value.textContent = daily[date].toLocaleString();
+      var track = document.createElement('div'); track.className = 'ace-um-chart-track';
+      var bar = document.createElement('div'); bar.className = 'ace-um-chart-bar'; bar.style.height = Math.max(2, Math.round(daily[date] / maxCount * 100)) + '%';
+      bar.title = date + ': ' + daily[date].toLocaleString() + ' รายการ'; track.appendChild(bar);
+      var label = document.createElement('span'); label.className = 'ace-um-chart-date'; label.textContent = date.slice(8, 10) + '/' + date.slice(5, 7);
+      item.appendChild(value); item.appendChild(track); item.appendChild(label); chart.appendChild(item);
+    });
+  }
+
+  var uniqueUsers = [], byVj, byTeam, topUser, todayCoins, monthCoins, uniqueUserCount;
+  if (summary) {
+    byVj = summary.byVj || []; byTeam = summary.byTeam || []; topUser = summary.topUser;
+    todayCoins = Number(summary.todayCoins) || 0; monthCoins = Number(summary.monthCoins) || 0;
+    uniqueUserCount = Number(summary.uniqueUserCount) || 0;
+  } else {
+    var uniqueIds = Object.create(null);
+    list.forEach(function(item) { var key = mappingText(item.tiktokId).toLowerCase(); if (key) uniqueIds[key] = item; });
+    uniqueUsers = Object.keys(uniqueIds).map(function(key) { return uniqueIds[key]; });
+    byVj = userMapAggregateBy(uniqueUsers, function(item) { return item.assignedVJ; }).sort(function(a,b) { return b.users - a.users || a.name.localeCompare(b.name); });
+    byTeam = userMapAggregateBy(uniqueUsers, function(item) { return item.team; }).sort(function(a,b) { return b.users - a.users || a.name.localeCompare(b.name); });
+    topUser = uniqueUsers.slice().sort(function(a,b) { return (Number(b.totalDays)||0) - (Number(a.totalDays)||0) || (Number(b.coinsMonth)||0) - (Number(a.coinsMonth)||0); })[0];
+    todayCoins = uniqueUsers.reduce(function(total,item) { return total + (Number(item.coinsToday)||0); }, 0);
+    monthCoins = uniqueUsers.reduce(function(total,item) { return total + (Number(item.coinsMonth)||0); }, 0);
+    uniqueUserCount = uniqueUsers.length;
+  }
+  insights.replaceChildren();
+  var definitions = [
+    { label:'USER ส่งข้อมูลสะสมมากที่สุด', value:topUser ? (topUser.tiktokId || topUser.userName) : '—', meta:topUser ? (Number(topUser.totalDays)||0).toLocaleString() + ' วัน · ' + (topUser.userName || '') : 'ยังไม่มีข้อมูล', icon:'🏆', style:'--insight-border:#fbcfe8;--insight-bg:#fff1f5;--insight-value:#be185d;--insight-label:#db2777' },
+    { label:'VJ ที่ดูแล USER มากที่สุด', value:byVj[0] ? byVj[0].name : '—', meta:byVj[0] ? Number(byVj[0].users || 0).toLocaleString() + ' Users' : 'ยังไม่มีข้อมูล', icon:'🎯', style:'--insight-border:#c7d2fe;--insight-bg:#eff6ff;--insight-value:#4f46e5;--insight-label:#4f46e5' },
+    { label:'USER ทั้งหมด (ไม่ซ้ำ)', value:uniqueUserCount.toLocaleString(), meta:'รายการตามตัวกรองปัจจุบัน', icon:'👥', style:'--insight-border:#e2e8f0;--insight-bg:#fff' },
+    { label:'เหรียญที่ส่งวันนี้', value:todayCoins.toLocaleString(), meta:'รวมจาก User_Mapping', icon:'🪙', style:'--insight-border:#fde68a;--insight-bg:#fffbeb;--insight-value:#b45309;--insight-label:#b45309' },
+    { label:'เหรียญสะสมในเดือนนี้', value:monthCoins.toLocaleString(), meta:'รวมจาก User_Mapping', icon:'💰', style:'--insight-border:#a7f3d0;--insight-bg:#ecfdf5;--insight-value:#047857;--insight-label:#059669' },
+    { label:'ทีมที่มี USER มากที่สุด', value:byTeam[0] ? byTeam[0].name : '—', meta:byTeam[0] ? Number(byTeam[0].users || 0).toLocaleString() + ' Users' : 'ยังไม่มีข้อมูล', icon:'👑', style:'--insight-border:#e9d5ff;--insight-bg:#faf5ff;--insight-value:#7e22ce;--insight-label:#9333ea' }
+  ];
+  definitions.forEach(function(definition) {
+    var card = document.createElement('article'); card.className = 'ace-um-insight'; card.style.cssText = definition.style;
+    var copy = document.createElement('div'); copy.className = 'min-w-0';
+    var label = document.createElement('p'); label.className = 'ace-um-insight-label'; label.textContent = definition.label;
+    var value = document.createElement('p'); value.className = 'ace-um-insight-value'; value.textContent = definition.value;
+    var meta = document.createElement('p'); meta.className = 'ace-um-insight-meta'; meta.textContent = definition.meta;
+    copy.appendChild(label); copy.appendChild(value); copy.appendChild(meta);
+    var icon = document.createElement('span'); icon.className = 'ace-um-insight-icon'; icon.textContent = definition.icon;
+    card.appendChild(copy); card.appendChild(icon); insights.appendChild(card);
+  });
+  renderUserMapRankings(userType, list, summary);
+  if (userType === 'ADMIN') renderUserMapDuplicateAccounts(summary.duplicateVjAccounts || [], summary);
+}
+
+function renderUserMapRankings(userType, list, summary) {
+  var prefix=userType==='ADMIN'?'adm':'vj',container=document.getElementById(prefix+'UserMapRankings');
+  if(!container)return;
+  var rows=Array.isArray(list)?list:[];
+  var latestDate=mappingText(summary.latestDataDate||'');
+  var latestRows=Array.isArray(summary.topUsersLatestDay)?summary.topUsersLatestDay:(Array.isArray(summary.topUsersToday)?summary.topUsersToday:[]);
+  var today=latestRows;
+  var month=Array.isArray(summary.topUsersMonth)?summary.topUsersMonth:rows.slice().sort(function(a,b){return(Number(b.coinsMonth)||0)-(Number(a.coinsMonth)||0);}).slice(0,10);
+  var overall=Array.isArray(summary.topUsersOverall)?summary.topUsersOverall:rows.slice().sort(function(a,b){return(Number(b.totalDays)||0)-(Number(a.totalDays)||0)||(Number(b.coinsMonth)||0)-(Number(a.coinsMonth)||0);}).slice(0,10);
+  container.replaceChildren();
+  var toolbar=document.createElement('div');toolbar.className='ace-um-rank-toolbar col-span-full rounded-xl border border-violet-100 bg-violet-50/70 px-3 py-2';
+  var title=document.createElement('strong');title.className='text-xs font-extrabold text-slate-800';title.textContent='🏆 อันดับผู้ใช้และผู้ส่งของขวัญ';toolbar.appendChild(title);
+  var linkButton=document.createElement('button');linkButton.type='button';linkButton.className='rounded-lg border border-violet-200 bg-white px-3 py-2 text-[10px] font-bold text-violet-700 hover:bg-violet-100';linkButton.textContent='🔗 คัดลอกลิงก์หน้า TOP USER';linkButton.addEventListener('click',copyDirectTopUserLink);toolbar.appendChild(linkButton);container.appendChild(toolbar);
+  var latestTitle=latestDate?'🏆 TOP USER · วันที่มีข้อมูลล่าสุด '+latestDate:'🏆 TOP USER · วันที่มีข้อมูลล่าสุด';
+  [[today,latestTitle,'coinsToday'],[month,'📅 TOP USER · เดือนนี้','coinsMonth'],[overall,'⭐ TOP USER · ใช้งานสะสม','totalDays']].forEach(function(set){
+    var card=document.createElement('article');card.className='overflow-hidden rounded-xl border border-slate-200 bg-white';
+    var heading=document.createElement('h4');heading.className='border-b border-slate-100 bg-slate-50 px-3 py-2 text-xs font-extrabold text-slate-700';heading.textContent=set[1];card.appendChild(heading);
+    var body=document.createElement('ol');body.className='divide-y divide-slate-100';
+    if(!set[0].length){var empty=document.createElement('li');empty.className='p-3 text-center text-[11px] text-slate-400';empty.textContent=set[2]==='coinsToday'?(latestDate?'ยังไม่มีข้อมูลในวันที่มีข้อมูลล่าสุด':'ยังไม่มีข้อมูล'):'ยังไม่มีข้อมูลจัดอันดับ';body.appendChild(empty);}
+    set[0].forEach(function(item,index){var row=document.createElement('li');row.className='flex min-w-0 items-center gap-2 px-3 py-2';var rank=document.createElement('span');rank.className='grid h-6 w-6 shrink-0 place-items-center rounded-full bg-violet-50 text-[10px] font-extrabold text-violet-700';rank.textContent=String(item.rank||index+1);var detail=document.createElement('div');detail.className='min-w-0 flex-1';var profile=createUserMapRankProfile(item);profile.className='flex min-w-0 items-center gap-2 rounded-lg text-left hover:bg-violet-50 focus:outline-none focus:ring-2 focus:ring-violet-300';detail.appendChild(profile);var meta=document.createElement('p');meta.className='ml-11 truncate text-[10px] text-slate-400';meta.textContent=[item.team,item.assignedVJ].filter(Boolean).join(' · ');detail.appendChild(meta);var amount=document.createElement('strong');amount.className='shrink-0 text-[11px] font-extrabold text-violet-700';var score=Number(item[set[2]])||0;amount.textContent=set[2]==='totalDays'?score.toLocaleString()+' วัน':score.toLocaleString()+' เหรียญ';row.appendChild(rank);row.appendChild(detail);row.appendChild(amount);body.appendChild(row);});
+    card.appendChild(body);container.appendChild(card);
+  });
+  if(window.acePendingTopUsersScroll_){window.acePendingTopUsersScroll_=false;window.requestAnimationFrame(function(){container.scrollIntoView({behavior:'smooth',block:'start'});});}
+}
+
+function copyDirectTopUserLink() {
+  try {
+    var url=buildPortalShareUrl('topUsers','top-users');
+    var done=function(){showPortalToast('ACE Content Portal','คัดลอกลิงก์หน้า TOP USER แล้ว','success');};
+    if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(url.toString()).then(done).catch(function(){copyFallback(url.toString(),done);});
+    else copyFallback(url.toString(),done);
+  } catch(error) { showCustomAlert('ไม่สามารถสร้างลิงก์ TOP USER ได้','เกิดข้อผิดพลาด'); }
+}
+
+function renderUserMapDuplicateAccounts(items, summary) {
+  var panel=document.getElementById('admUserMapDuplicatePanel'),tbody=document.getElementById('admUserMapDuplicateTbody');
+  if(!panel||!tbody)return;
+  summary=summary||{};
+  tbody.replaceChildren();
+  var rows=Array.isArray(items)?items:[];
+  var totalAvailable=Number(summary.duplicateVjTotalCount)||0,totalFiltered=Number(summary.duplicateVjCount)||0,page=Number(summary.duplicateVjPage)||1,pageSize=Number(summary.duplicateVjPageSize)||userMapDuplicateState.pageSize,totalPages=Number(summary.duplicateVjTotalPages)||0;
+  panel.classList.toggle('hidden',!totalAvailable);
+  if(!rows.length){var empty=document.createElement('tr'),emptyCell=document.createElement('td');emptyCell.colSpan=3;emptyCell.className='p-5 text-center text-slate-400';emptyCell.textContent=totalAvailable?'ไม่พบรายการที่ตรงกับคำค้น':'ไม่พบ USER ที่ใช้ TikTok ID ซ้ำกับ VJ';empty.appendChild(emptyCell);tbody.appendChild(empty);}
+  rows.forEach(function(item){var tr=document.createElement('tr');tr.className='hover:bg-rose-50/40';var identity=document.createElement('td');identity.className='p-2';var user=document.createElement('p');user.className='break-words font-bold text-slate-800';user.textContent=item.userName||'ไม่ระบุชื่อ';var id=document.createElement('p');id.className='break-all text-[10px] text-slate-500';id.textContent='@'+mappingText(item.tiktokId).replace(/^@/,'');identity.appendChild(user);identity.appendChild(id);var owner=document.createElement('td');owner.className='break-words p-2';owner.textContent=[item.team||'ไม่ระบุทีม',item.assignedVJ||'ไม่ระบุ VJ'].join(' · ');var matches=document.createElement('td');matches.className='break-words p-2 font-bold text-rose-700';matches.textContent=(item.matchingVJs||[]).join(', ');tr.appendChild(identity);tr.appendChild(owner);tr.appendChild(matches);tbody.appendChild(tr);});
+  var first=totalFiltered?(page-1)*pageSize+1:0,last=Math.min(page*pageSize,totalFiltered),pageText=document.getElementById('admUserMapDuplicatePageText'),previous=document.getElementById('admUserMapDuplicatePrev'),next=document.getElementById('admUserMapDuplicateNext');
+  if(pageText)pageText.textContent=totalFiltered?'แสดง '+first.toLocaleString()+'–'+last.toLocaleString()+' จาก '+totalFiltered.toLocaleString()+' รายการที่ตรงกัน · พบทั้งหมด '+totalAvailable.toLocaleString()+' รายการ · '+pageSize+' แถว/หน้า':'ไม่พบรายการที่ตรงกับคำค้น · พบทั้งหมด '+totalAvailable.toLocaleString()+' รายการ';
+  if(previous)previous.disabled=page<=1||!totalFiltered;
+  if(next)next.disabled=!totalPages||page>=totalPages;
+}
+
+function scheduleUserMapDuplicateSearch() {
+  if(userMapDuplicateState.searchTimer)window.clearTimeout(userMapDuplicateState.searchTimer);
+  userMapDuplicateState.searchTimer=window.setTimeout(function(){userMapDuplicateState.page=1;updateUserMapReport('ADMIN');},300);
+}
+
+function setUserMapDuplicatePageSize(value) {
+  userMapDuplicateState.pageSize=Math.max(1,Math.min(100,Number(value)||25));
+  userMapDuplicateState.page=1;
+  updateUserMapReport('ADMIN');
+}
+
+function changeUserMapDuplicatePage(delta) {
+  var summary=userMapReportState.ADMIN&&userMapReportState.ADMIN.summary||{};
+  var totalPages=Number(summary.duplicateVjTotalPages)||0,next=userMapDuplicateState.page+Number(delta||0);
+  if(next<1||next>totalPages)return;
+  userMapDuplicateState.page=next;
+  updateUserMapReport('ADMIN');
+}
+
+function copyDirectUserMapLink() {
+  try {
+    var url=buildPortalShareUrl('userMap','');
+    var done=function(){showPortalToast('ACE Content Portal','คัดลอกลิงก์ User Mapping แล้ว','success');};
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(url.toString()).then(done).catch(function(){copyFallback(url.toString(),done);});}
+    else copyFallback(url.toString(),done);
+  } catch(error) { showCustomAlert('ไม่สามารถสร้างลิงก์ User Mapping ได้','เกิดข้อผิดพลาด'); }
+}
+
+function buildPortalShareUrl(view, hash) {
+  // Apps Script runs this page inside userCodeAppPanel, so location.href can
+  // point to Google's temporary script.googleusercontent.com iframe URL.
+  // Share the stable Web App deployment URL instead.
+  var base=(typeof ACE_MOBILE_APP_URL==='string'&&ACE_MOBILE_APP_URL)
+    ? ACE_MOBILE_APP_URL
+    : window.location.origin+window.location.pathname;
+  var url=new URL(base);
+  url.search='';url.hash='';
+  if(view)url.searchParams.set('view',view);
+  if(hash)url.hash=hash;
+  return url.toString();
+}
+
+function copyFallback(text,onSuccess) {
+  var input=document.createElement('textarea');input.value=text;input.setAttribute('readonly','');input.style.position='fixed';input.style.opacity='0';document.body.appendChild(input);input.select();
+  try { if(document.execCommand('copy'))onSuccess();else showCustomAlert('คัดลอกไม่สำเร็จ กรุณาคัดลอก URL จากแถบที่อยู่','คัดลอกลิงก์'); } finally { input.remove(); }
+}
+
+function renderUserMapVjTeams(userType, list, summary) {
+  var prefix = userType === 'ADMIN' ? 'adm' : 'vj';
+  var tbody = document.getElementById(prefix + 'UserMapVjTbody');
+  if (!tbody) return;
+  var groups = summary && Array.isArray(summary.byVj)
+    ? summary.byVj
+    : userMapAggregateBy(list, function(item) { return item.assignedVJ; }).sort(function(a,b) { return b.users - a.users || a.name.localeCompare(b.name); });
+  tbody.replaceChildren();
+  if (!groups.length) {
+    var empty = document.createElement('tr'); var cell = document.createElement('td'); cell.colSpan = 7; cell.className = 'p-5 text-center text-slate-400'; cell.textContent = 'ไม่พบข้อมูล VJ / ทีม'; empty.appendChild(cell); tbody.appendChild(empty); return;
+  }
+  groups.forEach(function(group,index) {
+    var row = document.createElement('tr'); row.className = 'hover:bg-violet-50/40';
+    createMappingCell(row,'p-3 font-bold text-slate-400',String(index+1));
+    var vjMatch = cachedUserMapData.find(function(item) { return mappingText(item.assignedVJ).toLowerCase() === mappingText(group.name).toLowerCase() && item.vjTikTokId; });
+    var vjId = group.tiktokId || (vjMatch ? vjMatch.vjTikTokId : '');
+    var vjIdentity = document.createElement('div'); vjIdentity.className = 'flex items-center gap-2 min-w-0';
+    vjIdentity.appendChild(createMappingAvatar(vjId, cachedMappingAvatarSource(vjId, ''), group.name, 'h-8 w-8 rounded-full border border-violet-100 object-cover shrink-0'));
+    var vjLabel = document.createElement('span'); vjLabel.className = 'truncate font-extrabold text-slate-800'; vjLabel.textContent = group.name; vjIdentity.appendChild(vjLabel);
+    createMappingCell(row,'p-3',vjIdentity);
+    var teamCell = createMappingCell(row,'p-3', ''); teamCell.textContent = '';
+    var teamNames = Array.isArray(group.teams) ? group.teams : Object.keys(group.teams || {});
+    if (teamNames.length) teamNames.forEach(function(team) { var chip=document.createElement('span'); chip.className='ace-um-team-chip mr-1 mb-1'; chip.textContent=team; teamCell.appendChild(chip); });
+    else teamCell.textContent='ไม่ระบุทีม';
+    createMappingCell(row,'p-3 text-right font-bold text-slate-700',group.users.toLocaleString());
+    createMappingCell(row,'p-3 text-right font-semibold text-amber-700',(Number(group.coinsToday)||0).toLocaleString());
+    createMappingCell(row,'p-3 text-right font-extrabold text-violet-700',(Number(group.coinsMonth)||0).toLocaleString());
+    var actionCell=document.createElement('td'); actionCell.className='p-3 text-center';
+    var button=document.createElement('button'); button.type='button'; button.className='rounded-lg bg-violet-50 px-3 py-2 text-[10px] font-bold text-violet-700 hover:bg-violet-100'; button.textContent='ดูรายละเอียด';
+    button.addEventListener('click',function(){ openUserMapVjDetail(userType,group.name); }); actionCell.appendChild(button); row.appendChild(actionCell); tbody.appendChild(row);
+  });
+  loadMappingAvatarCache(groups.map(function(group) {
+    var match = cachedUserMapData.find(function(item) { return mappingText(item.assignedVJ).toLowerCase() === mappingText(group.name).toLowerCase() && item.vjTikTokId; });
+    return { vjTikTokId: group.tiktokId || (match ? match.vjTikTokId : '') };
+  }));
+}
+
+function exportUserMapCsv(userType) {
+  var userName = userType === 'ADMIN' ? currentAdminUser : currentSessionVJ;
+  var token = userType === 'ADMIN' ? currentAdminToken : currentSessionToken;
+  var prefix = userType === 'ADMIN' ? 'adm' : 'vj';
+  var search = document.getElementById(prefix + 'SearchUserMap');
+  var team = document.getElementById(prefix + 'UserMapTeamFilter');
+  var from = document.getElementById(prefix + 'UserMapDateFrom');
+  var to = document.getElementById(prefix + 'UserMapDateTo');
+  if (!userName || !token || !hasAppsScriptBridge()) return;
+  showLoading('กำลังเตรียมไฟล์ CSV...');
+  var rows = [];
+  var page = 1;
+  var totalPages = 1;
+  var filters = {
+    reportMode: true, pageSize: 500,
+    query: search && search.value || '', team: team && team.value || '',
+    dateFrom: from && from.value || '', dateTo: to && to.value || ''
+  };
+  function finishExport() {
+    var headers = ['TikTok ID','User Name','VJ','Team','Coins Today','Coins Month','Total Days','Updated Date'];
+    function quote(value) { return '"' + mappingText(value).replace(/"/g,'""') + '"'; }
+    var csv = '\uFEFF' + [headers].concat(rows.map(function(item) { return [item.tiktokId,item.userName,item.assignedVJ,item.team,item.coinsToday,item.coinsMonth,item.totalDays,item.updatedDate]; })).map(function(row) { return row.map(quote).join(','); }).join('\r\n');
+    var blob = new Blob([csv], { type:'text/csv;charset=utf-8' });
+    var localDate = new Date();
+    var dateStamp = [localDate.getFullYear(), String(localDate.getMonth()+1).padStart(2,'0'), String(localDate.getDate()).padStart(2,'0')].join('-');
+    saveExportFile(blob, 'ACE_User_Mapping_' + dateStamp + '.csv');
+    hideLoading();
+  }
+  function requestPage() {
+    google.script.run.withSuccessHandler(function(res) {
+      if (!res || !res.success) {
+        hideLoading();
+        showCustomAlert((res && res.message) || 'ส่งออก User Mapping ไม่สำเร็จ', 'เกิดข้อผิดพลาด');
+        return;
+      }
+      rows = rows.concat(res.list || []);
+      totalPages = Number(res.totalPages) || 0;
+      if (page < totalPages) {
+        page++;
+        var overlayText = document.getElementById('loadingText');
+        if (overlayText) overlayText.textContent = 'กำลังรวบรวมข้อมูล CSV ' + Math.min(rows.length, Number(res.totalCount) || rows.length).toLocaleString() + ' / ' + Number(res.totalCount || 0).toLocaleString();
+        requestPage();
+      } else finishExport();
+    }).withFailureHandler(function(error) {
+      hideLoading();
+      showCustomAlert('ส่งออก User Mapping ไม่สำเร็จ: ' + ((error && error.message) || 'กรุณาลองอีกครั้ง'), 'เกิดข้อผิดพลาด');
+    }).getUserMappingData(userName, userType, token, clientIpAddress, 0, Object.assign({}, filters, { page: page, subview: userType === 'ADMIN' ? 'userMap.accounts' : undefined }));
+  }
+  requestPage();
+}
+
+function updateUserMapReport(userType) {
+  var isAdmin = userType === 'ADMIN';
+  var prefix = isAdmin ? 'adm' : 'vj';
+  var state = userMapReportState[userType];
+  var userName = isAdmin ? currentAdminUser : currentSessionVJ;
+  var token = isAdmin ? currentAdminToken : currentSessionToken;
+  if (!state || !userName || !token || !hasAppsScriptBridge()) return;
+  var search = document.getElementById(prefix + 'SearchUserMap');
+  var team = document.getElementById(prefix + 'UserMapTeamFilter');
+  var from = document.getElementById(prefix + 'UserMapDateFrom');
+  var to = document.getElementById(prefix + 'UserMapDateTo');
+  var requestId = ++state.requestId;
+  var isFirstLoad = !state.summary;
+  if (isFirstLoad) showLoading('กำลังดึงข้อมูล User Mapping ที่จำเป็น...');
+  var pageText = document.getElementById(prefix + 'UserMapPageText');
+  if (pageText) pageText.textContent = 'กำลังโหลดข้อมูล...';
+  google.script.run.withSuccessHandler(function(res) {
+    if (requestId !== state.requestId) return;
+    if (isFirstLoad) hideLoading();
+    if (!res || !res.success) {
+      if (pageText) pageText.textContent = (res && res.message) || 'โหลดข้อมูลไม่สำเร็จ';
+      return;
+    }
+    var pageRows = Array.isArray(res.list) ? res.list : [];
+    var summary = res.report || {};
+    state.summary = summary;
+    state.availableTeams = res.availableTeams || summary.availableTeams || [];
+    cachedUserMapData = pageRows;
+    userMapCurrentPage[userType] = Number(res.page) || 1;
+    userMapCurrentTotal[userType] = Number(res.totalCount) || 0;
+    if (isAdmin) renderAdminUserMapTable(pageRows); else renderVJUserMapTable(pageRows);
+    loadMappingAvatarCache(pageRows);
+    populateUserMapTeamFilter(userType);
+    populateGiftTeamFilter(userType);
+    updateUserMapCurrentPagination(userType, userMapCurrentTotal[userType]);
+    renderUserMapOverview(userType, pageRows, summary);
+    renderUserMapVjTeams(userType, pageRows, summary);
+    renderUserMapTeamSummary(userType, pageRows, summary);
+    var setMetric = function(id, value) { var node = document.getElementById(id); if (node) node.textContent = Number(value || 0).toLocaleString(); };
+    var vjCount = (summary.byVj || []).length;
+    var teamCount = (summary.byTeam || []).length;
+    if (isAdmin) {
+      setMetric('admUmMetricUsers', summary.uniqueUserCount);
+      setMetric('admUmMetricVjs', vjCount);
+      setMetric('admUmMetricTeams', teamCount);
+      setMetric('admUmMetricToday', res.todayUpdatedCount);
+    } else {
+      setMetric('vjUmMetricUsers', summary.uniqueUserCount);
+      setMetric('vjUmMetricTeams', teamCount);
+      setMetric('vjUmMetricToday', res.todayUpdatedCount);
+      setMetric('vjUmMetricHistory', cachedUserMapHistory.length);
+    }
+    markUserMapReportLoaded(userType);
+  }).withFailureHandler(function(error) {
+    if (requestId !== state.requestId) return;
+    if (isFirstLoad) hideLoading();
+    if (pageText) pageText.textContent = 'โหลดข้อมูลไม่สำเร็จ: ' + ((error && error.message) || 'กรุณาลองอีกครั้ง');
+    console.error('โหลดรายงาน User Mapping ไม่สำเร็จ:', error);
+  }).getUserMappingData(userName, userType, token, clientIpAddress, 0, {
+    reportMode: true,
+    subview: (function(){var active=document.querySelector('#admViewUserMap .ace-um-section-tab.active');var id=active&&active.id||'';return id.indexOf('Current')>=0?'userMap.accounts':id.indexOf('VjTeams')>=0?'userMap.teams':id.indexOf('History')>=0?'userMap.history':id.indexOf('Gifts')>=0?'userMap.gifts':'userMap.overview';})(),
+    page: userMapCurrentPage[userType] || 1,
+    pageSize: USER_MAPPING_PAGE_SIZE,
+    duplicatePage: userMapDuplicateState.page,
+    duplicatePageSize: userMapDuplicateState.pageSize,
+    duplicateQuery: (document.getElementById('admUserMapDuplicateSearch') || {}).value || '',
+    query: search && search.value || '',
+    team: team && team.value || '',
+    dateFrom: from && from.value || '',
+    dateTo: to && to.value || ''
+  });
+}
+
+function scheduleUserMapReport(userType) {
+  var state = userMapReportState[userType];
+  if (!state) return;
+  if (state.searchTimer) window.clearTimeout(state.searchTimer);
+  userMapCurrentPage[userType] = 1;
+  clearUserMapQuickRange(userType);
+  state.searchTimer = window.setTimeout(function() { updateUserMapReport(userType); }, 250);
+}
+
+function updateUserMapCurrentPagination(userType, filteredCount) {
+  var prefix = userType === 'ADMIN' ? 'adm' : 'vj';
+  var page = userMapCurrentPage[userType] || 1;
+  var pageCount = Math.ceil((Number(filteredCount) || 0) / USER_MAPPING_PAGE_SIZE);
+  var first = filteredCount ? (page - 1) * USER_MAPPING_PAGE_SIZE + 1 : 0;
+  var last = Math.min(page * USER_MAPPING_PAGE_SIZE, filteredCount || 0);
+  var text = document.getElementById(prefix + 'UserMapPageText');
+  var previous = document.getElementById(prefix + 'UserMapPrevPage');
+  var next = document.getElementById(prefix + 'UserMapNextPage');
+  if (text) text.textContent = filteredCount
+    ? 'แสดง ' + first.toLocaleString() + '–' + last.toLocaleString() + ' จาก ' + filteredCount.toLocaleString() + ' รายการ · 50 รายการต่อหน้า'
+    : 'ไม่พบรายการ · 50 รายการต่อหน้า';
+  if (previous) previous.disabled = page <= 1;
+  if (next) next.disabled = !pageCount || page >= pageCount;
+}
+
+function changeUserMapCurrentPage(userType, delta) {
+  var next = (userMapCurrentPage[userType] || 1) + Number(delta || 0);
+  var count = Math.ceil((userMapCurrentTotal[userType] || 0) / USER_MAPPING_PAGE_SIZE);
+  if (next < 1 || next > count) return;
+  userMapCurrentPage[userType] = next;
+  updateUserMapReport(userType);
+}
+
+function markUserMapReportLoaded(userType) {
+  var stamp = document.getElementById((userType === 'ADMIN' ? 'adm' : 'vj') + 'UserMapUpdatedAt');
+  if (stamp) stamp.textContent = 'อัปเดต ' + new Date().toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+function setUserMapQuickRange(userType, range) {
+  var prefix = userType === 'ADMIN' ? 'adm' : 'vj';
+  userMapCurrentPage[userType] = 1;
+  var from = document.getElementById(prefix + 'UserMapDateFrom');
+  var to = document.getElementById(prefix + 'UserMapDateTo');
+  var end = new Date();
+  var start = new Date(end.getFullYear(), end.getMonth(), end.getDate());
+  if (range === 'today') {
+    // start and end are already today
+  } else if (range === 'week') {
+    start.setDate(start.getDate() - 6);
+  } else if (range === 'month') {
+    start.setDate(1);
+  }
+  function asDateInput(date) { return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0') + '-' + String(date.getDate()).padStart(2, '0'); }
+  if (from) from.value = range === 'all' ? '' : asDateInput(start);
+  if (to) to.value = range === 'all' ? '' : asDateInput(end);
+  document.querySelectorAll('#' + (userType === 'ADMIN' ? 'admViewUserMap' : 'vjViewUserMap') + ' .ace-um-quick-btn').forEach(function(button) {
+    button.classList.toggle('active', button.getAttribute('data-range') === range);
+  });
+  updateUserMapReport(userType);
+}
+
+function clearUserMapQuickRange(userType) {
+  var sectionId = userType === 'ADMIN' ? 'admViewUserMap' : 'vjViewUserMap';
+  document.querySelectorAll('#' + sectionId + ' .ace-um-quick-btn').forEach(function(button) { button.classList.remove('active'); });
+}
+
+function loadOlderUserMapHistory(userType) {
+  if (userMapHistoryPageLoading || !cachedUserMapHistoryHasMore) return;
+  loadUserMapHistory(userType, cachedUserMapHistoryOffset);
+}
+
+function loadUserMapHistory(userType, offset) {
+  if (userMapHistoryPageLoading) return;
+  var isAdmin = userType === 'ADMIN';
+  var userName = isAdmin ? currentAdminUser : currentSessionVJ;
+  var token = isAdmin ? currentAdminToken : currentSessionToken;
+  if (!userName || !token || !hasAppsScriptBridge()) return;
+
+  var state = userMapReportState[userType];
+  var container = document.getElementById(isAdmin ? 'admUserMapHistoryGroups' : 'vjUserMapHistoryGroups');
+  if (container && !state.historyLoaded) container.textContent = 'กำลังโหลดประวัติที่จำเป็น...';
+  userMapHistoryPageLoading = true;
+  updateUserMapHistoryMoreButton(userType, true);
+  requestUserMappingData(userName, userType, token, function(res) {
+    var known = Object.create(null);
+    cachedUserMapHistory.forEach(function(item) {
+      known[(item.snapshotDate || '') + '|' + (item.tiktokId || '').toLowerCase()] = true;
+    });
+    (res.historyList || []).forEach(function(item) {
+      var key = (item.snapshotDate || '') + '|' + (item.tiktokId || '').toLowerCase();
+      if (!known[key]) {
+        known[key] = true;
+        cachedUserMapHistory.push(item);
+      }
+    });
+    cachedUserMapHistoryOffset = Number(res.historyNextOffset) || (Number(offset) || 0) + (res.historyList || []).length;
+    cachedUserMapHistoryHasMore = !!res.historyHasMore;
+    state.historyLoaded = true;
+    userMapHistoryPageLoading = false;
+    if (isAdmin) renderUserMapHistory(cachedUserMapHistory, 'admUserMapHistoryDate', 'admUserMapHistoryGroups');
+    else renderUserMapHistory(cachedUserMapHistory, 'vjUserMapHistoryDate', 'vjUserMapHistoryGroups');
+    if (!isAdmin) {
+      var historyMetric = document.getElementById('vjUmMetricHistory');
+      if (historyMetric) historyMetric.textContent = cachedUserMapHistory.length.toLocaleString();
+    }
+    updateUserMapHistoryMoreButton(userType);
+  }, Number(offset) || 0, function() {
+    userMapHistoryPageLoading = false;
+    updateUserMapHistoryMoreButton(userType);
+    if (!state.historyLoaded && container) {
+      container.replaceChildren();
+      var message = document.createElement('p');
+      message.className = 'rounded-xl bg-white px-4 py-4 text-center text-xs text-rose-600';
+      message.textContent = 'โหลดประวัติไม่สำเร็จ';
+      var retry = document.createElement('button');
+      retry.type = 'button'; retry.className = 'mt-2 rounded-lg bg-indigo-50 px-3 py-2 font-semibold text-indigo-700'; retry.textContent = 'ลองโหลดอีกครั้ง';
+      retry.addEventListener('click', function() { loadUserMapHistory(userType, 0); });
+      container.appendChild(message); container.appendChild(retry);
+    }
+  }, { historyOnly: true, subview: isAdmin ? 'userMap.history' : undefined });
+}
+
+// ------------------------------------------
+// 👤 ฝั่ง VJ USER MAPPING LOGIC
+// ------------------------------------------
+
+function loadUserMappingForVJ() {
+  if (!currentSessionVJ) return;
+  if (!hasAppsScriptBridge()) {
+    hideLoading();
+    showCustomAlert('ไม่พบการเชื่อมต่อ Apps Script กรุณาเปิดระบบผ่านลิงก์ Web App แล้วลองอีกครั้ง', 'เชื่อมต่อระบบไม่ได้');
+    return;
+  }
+  cachedUserMapData = [];
+  cachedUserMapHistory = [];
+  cachedUserMapHistoryOffset = 0;
+  cachedUserMapHistoryHasMore = false;
+  userMapReportState.VJ.historyLoaded = false;
+  userMapReportState.VJ.requestId++;
+  userMapReportState.VJ.summary = null;
+  userMapReportState.VJ.availableTeams = [];
+  setUserMapQuickRange('VJ', 'all');
+  updateUserMapHistoryMoreButton('VJ');
+}
+
+function mappingText(value) {
+  return value === null || value === undefined ? '' : String(value);
+}
+
+function mappingImageSource(value) {
+  var source = mappingText(value).trim();
+  if (/^data:image\/(?:png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/i.test(source)) return source;
+  try {
+    var parsed = new URL(source);
+    if (parsed.protocol === 'https:' && ['unavatar.io', 'ui-avatars.com'].indexOf(parsed.hostname.toLowerCase()) !== -1) return parsed.href;
+  } catch (e) {}
+  return '';
+}
+
+function mappingFallbackAvatar(label) {
+  return 'https://ui-avatars.com/api/?name=' + encodeURIComponent(mappingText(label).slice(0, 40) || 'ACE') + '&background=cbd5e1&color=334155';
+}
+
+function createMappingAvatar(id, source, label, className) {
+  var img = document.createElement('img');
+  img.className = className;
+  img.alt = 'รูปโปรไฟล์ ' + mappingText(label);
+  img.loading = 'lazy';
+  img.referrerPolicy = 'no-referrer';
+  img.setAttribute('data-tiktok-avatar', encodeURIComponent(mappingText(id)));
+  img.onerror = function() {
+    img.onerror = null;
+    img.src = mappingFallbackAvatar(label);
+  };
+  img.src = mappingImageSource(source) || mappingFallbackAvatar(label);
+  return img;
+}
+
+function createMappingCell(row, className, value) {
+  var cell = document.createElement('td');
+  cell.className = className || '';
+  if (value && value.nodeType) cell.appendChild(value);
+  else cell.textContent = mappingText(value) || '-';
+  row.appendChild(cell);
+  return cell;
+}
+
+function createMappingStatusBadge(isUpdated) {
+  var badge = document.createElement('span');
+  badge.className = isUpdated
+    ? 'px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 inline-flex items-center justify-center gap-1 shadow-sm'
+    : 'px-2.5 py-1 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500 border border-slate-200 inline-flex items-center justify-center gap-1';
+  badge.textContent = isUpdated ? '🟢 UPDATE' : '⚪ ไม่มีการอัปเดต';
+  return badge;
+}
+
+function createMappingProfileCell(item, isVj) {
+  var wrapper = document.createElement('div');
+  wrapper.className = 'flex items-center gap-2.5';
+  var displayName = isVj ? item.assignedVJ : item.userName;
+  var id = isVj ? item.vjTikTokId : item.tiktokId;
+  var src = isVj ? item.vjAvatar : item.userAvatar;
+  wrapper.appendChild(createMappingAvatar(id, src, displayName, isVj
+    ? 'w-6 h-6 rounded-full object-cover border border-purple-200'
+    : 'w-8 h-8 rounded-full object-cover border border-slate-200 shadow-sm'));
+  var name = document.createElement('span');
+  name.textContent = mappingText(displayName) || '-';
+  wrapper.appendChild(name);
+  return wrapper;
+}
+
+function createUserMapRankProfile(item) {
+  var wrap = document.createElement('button'); wrap.type='button'; wrap.className = 'flex min-w-40 cursor-pointer items-center gap-2.5 rounded-xl text-left transition hover:bg-violet-50 focus:outline-none focus:ring-2 focus:ring-violet-300';
+  wrap.setAttribute('aria-label','เปิดโปรไฟล์และประวัติของขวัญ '+mappingText(item.userName||item.tiktokId));
+  wrap.addEventListener('click',function(){openMappedUserGiftProfile(item);});
+  wrap.appendChild(createMappingAvatar(item.tiktokId, item.userAvatar, item.userName || item.tiktokId, 'h-9 w-9 shrink-0 rounded-full border border-slate-200 object-cover'));
+  var copy = document.createElement('div'); copy.className = 'min-w-0';
+  var name = document.createElement('p'); name.className = 'truncate font-bold text-slate-800'; name.textContent = item.userName || item.tiktokId || 'ไม่ระบุชื่อ';
+  var id = document.createElement('p'); id.className = 'truncate text-[10px] text-slate-400'; id.textContent = item.tiktokId || 'ไม่มี TikTok ID';
+  copy.appendChild(name); copy.appendChild(id); wrap.appendChild(copy); return wrap;
+}
+
+var mappedUserGiftProfileState={account:null,period:'month',page:1,totalPages:0,requestId:0};
+function openMappedUserGiftProfile(item) {
+  if(!item||!mappingText(item.tiktokId).trim()){showCustomAlert('บัญชีนี้ไม่มี TikTok ID สำหรับค้นประวัติของขวัญ','ไม่พบข้อมูลบัญชี');return;}
+  recordPortalUserActivity('VIEW_USER_GIFT_PROFILE', mappingText(item.userName||item.tiktokId) + ' · ทีม ' + mappingText(item.team||'ไม่ระบุทีม') + ' · VJ ' + mappingText(item.assignedVJ||currentSessionVJ||currentAdminUser||''));
+  mappedUserGiftProfileState={account:item,period:'month',page:1,totalPages:0,requestId:mappedUserGiftProfileState.requestId+1};
+  var name=mappingText(item.userName||item.tiktokId), id=mappingText(item.tiktokId).replace(/^@/,''), avatar=document.getElementById('mappedUserGiftProfileAvatar');
+  document.getElementById('mappedUserGiftProfileTitle').textContent=name;
+  document.getElementById('mappedUserGiftProfileMeta').textContent='@'+id+' · '+mappingText(item.assignedVJ||currentSessionVJ||currentAdminUser||'')+' · '+mappingText(item.team||'ไม่ระบุทีม');
+  if(avatar){avatar.replaceChildren(createMappingAvatar(item.tiktokId,item.userAvatar||cachedMappingAvatarSource(item.tiktokId,''),name,'h-full w-full rounded-full object-cover'));}
+  var now=new Date(),date=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0'),month=date.slice(0,7);
+  document.getElementById('mappedUserGiftProfileDate').value=date;
+  document.getElementById('mappedUserGiftProfileMonth').value=month;
+  document.getElementById('mappedUserGiftProfileDateFrom').value=date;
+  document.getElementById('mappedUserGiftProfileDateTo').value=date;
+  document.getElementById('mappedUserGiftProfileSearch').value='';
+  document.getElementById('mappedUserGiftProfileModal').classList.remove('hidden');document.body.style.overflow='hidden';
+  if(typeof loadMappingAvatarCache==='function')loadMappingAvatarCache([{tiktokId:item.tiktokId}]);
+  setMappedUserGiftProfilePeriod('month');
+}
+function closeMappedUserGiftProfile(){var modal=document.getElementById('mappedUserGiftProfileModal');if(modal)modal.classList.add('hidden');document.body.style.overflow='';mappedUserGiftProfileState.requestId++;}
+function setMappedUserGiftProfilePeriod(period){
+  var state=mappedUserGiftProfileState;state.period=['day','range'].indexOf(period)!==-1?period:'month';state.page=1;
+  var periodLabels={day:'รายวัน '+mappingText(document.getElementById('mappedUserGiftProfileDate').value),range:'ช่วงวันที่ '+mappingText(document.getElementById('mappedUserGiftProfileDateFrom').value)+' ถึง '+mappingText(document.getElementById('mappedUserGiftProfileDateTo').value),month:'รายเดือน '+mappingText(document.getElementById('mappedUserGiftProfileMonth').value)};
+  var account=state.account||{};
+  recordPortalUserActivity('USER_GIFT_PERIOD', mappingText(account.userName||account.tiktokId) + ' · ' + (periodLabels[state.period]||state.period));
+  document.getElementById('mappedUserGiftProfileDate').classList.toggle('hidden',state.period!=='day');
+  document.getElementById('mappedUserGiftProfileMonth').classList.toggle('hidden',state.period!=='month');
+  document.getElementById('mappedUserGiftProfileDateRange').classList.toggle('hidden',state.period!=='range');
+  document.getElementById('mappedUserGiftProfileDayTab').classList.toggle('active',state.period==='day');
+  document.getElementById('mappedUserGiftProfileRangeTab').classList.toggle('active',state.period==='range');
+  document.getElementById('mappedUserGiftProfileMonthTab').classList.toggle('active',state.period==='month');
+  loadMappedUserGiftProfile(true);
+}
+function loadMappedUserGiftProfile(force){
+  var state=mappedUserGiftProfileState,item=state.account;if(!item)return;
+  var token=currentAdminUser&&!currentSessionVJ?currentAdminToken:currentSessionToken;
+  if(!token||!hasAppsScriptBridge())return;
+  var dateFrom,dateTo;
+  if(state.period==='day'){dateFrom=dateTo=document.getElementById('mappedUserGiftProfileDate').value;}
+  else if(state.period==='range'){dateFrom=document.getElementById('mappedUserGiftProfileDateFrom').value;dateTo=document.getElementById('mappedUserGiftProfileDateTo').value;if(!dateFrom||!dateTo||dateFrom>dateTo){renderMappedUserGiftProfileError('โปรดเลือกช่วงวันที่ให้ถูกต้อง');return;}}
+  else {var month=document.getElementById('mappedUserGiftProfileMonth').value;if(!/^\d{4}-\d{2}$/.test(month))return;var parts=month.split('-');dateFrom=month+'-01';dateTo=month+'-'+String(new Date(Number(parts[0]),Number(parts[1]),0).getDate()).padStart(2,'0');}
+  var requestId=++state.requestId,body=document.getElementById('mappedUserGiftProfileBody');
+  document.getElementById('mappedUserGiftProfileSummary').textContent='กำลังโหลดสรุป...';
+  document.getElementById('mappedUserGiftProfileDailySummary').replaceChildren();
+  document.getElementById('mappedUserGiftProfileGiftSummary').replaceChildren();
+  body.replaceChildren();var loading=document.createElement('tr'),cell=document.createElement('td');cell.colSpan=6;cell.className='p-6 text-center text-slate-400';cell.textContent='กำลังโหลดรายการของขวัญ...';loading.appendChild(cell);body.appendChild(loading);
+  google.script.run.withSuccessHandler(function(result){if(requestId!==state.requestId)return;if(!result||!result.success){renderMappedUserGiftProfileError((result&&result.message)||'โหลดประวัติไม่สำเร็จ');return;}state.totalPages=Number(result.totalPages)||0;renderMappedUserGiftProfileRows(result);}).withFailureHandler(function(){if(requestId===state.requestId)renderMappedUserGiftProfileError('เชื่อมต่อเพื่อโหลดประวัติไม่สำเร็จ');}).getGiftDetailsData(token,clientIpAddress,{mappingId:item.tiktokId,vj:item.assignedVJ||'',page:state.page,dateFrom:dateFrom,dateTo:dateTo,query:document.getElementById('mappedUserGiftProfileSearch').value||''});
+}
+function renderMappedUserGiftProfileError(message){var body=document.getElementById('mappedUserGiftProfileBody');if(!body)return;document.getElementById('mappedUserGiftProfileSummary').textContent='';body.replaceChildren();var row=document.createElement('tr'),cell=document.createElement('td');cell.colSpan=6;cell.className='p-6 text-center text-rose-500';cell.textContent=message;row.appendChild(cell);body.appendChild(row);}
+function renderMappedUserGiftProfileRows(result){
+  var body=document.getElementById('mappedUserGiftProfileBody');body.replaceChildren();var rows=result.list||[];
+  renderGiftTypeSummary('mappedUserGiftProfileGiftSummary',result.summaryByGift||[]);
+  var dailyBody=document.getElementById('mappedUserGiftProfileDailySummary');dailyBody.replaceChildren();
+  (result.dailySummary||[]).forEach(function(summary){var row=document.createElement('tr');[summary.date,(Number(summary.eventCount)||0).toLocaleString(),(Number(summary.totalCoins)||0).toLocaleString()].forEach(function(value,index){var cell=document.createElement('td');cell.className=index?'text-right':'';cell.textContent=value;row.appendChild(cell);});dailyBody.appendChild(row);});
+  if(!dailyBody.childElementCount){var summaryRow=document.createElement('tr'),summaryCell=document.createElement('td');summaryCell.colSpan=3;summaryCell.className='p-3 text-center text-slate-400';summaryCell.textContent='ไม่มีสรุปรายวันในช่วงที่เลือก';summaryRow.appendChild(summaryCell);dailyBody.appendChild(summaryRow);}
+  if(!rows.length){
+    var diagnostics=result.accountDiagnostics||{}, emptyMessage='ไม่พบรายการของขวัญในช่วงเวลานี้';
+    if(Number(diagnostics.matchedAccountRows)>0&&Number(diagnostics.matchedRowsInDateRange)===0){
+      emptyMessage='ไม่พบรายการในช่วงวันที่เลือก · พบบัญชีนี้ในประวัติ '+Number(diagnostics.matchedAccountRows).toLocaleString()+' รายการ ('+(diagnostics.firstEventDate||'ไม่ระบุวันที่')+' ถึง '+(diagnostics.lastEventDate||'ไม่ระบุวันที่')+')';
+    }else if(Number(diagnostics.matchedAccountRows)===0){
+      emptyMessage='ยังไม่พบ TikTok ID นี้ใน Gift_Details · ตรวจสอบค่า TikTok ID ในชีตและคอลัมน์ TikTok ID';
+    }else if(Number(diagnostics.matchedRowsInDateRange)>0){
+      emptyMessage='พบรายการในช่วงวันที่ แต่ไม่ตรงกับคำค้นหรือสิทธิ์การมองเห็น';
+    }
+    renderMappedUserGiftProfileError(emptyMessage);
+    document.getElementById('mappedUserGiftProfileSummary').textContent=(Number(result.summary&&result.summary.eventCount)||0).toLocaleString()+' รายการ · '+(Number(result.summary&&result.summary.totalCoins)||0).toLocaleString()+' เหรียญ';
+    document.getElementById('mappedUserGiftProfilePageText').textContent='ไม่มีรายการ';document.getElementById('mappedUserGiftProfilePrev').disabled=true;document.getElementById('mappedUserGiftProfileNext').disabled=true;return;
+  }
+  rows.forEach(function(item){var row=document.createElement('tr');[item.eventTime,item.gifterName,item.tiktokId].forEach(function(value){var cell=document.createElement('td');cell.textContent=value||'-';row.appendChild(cell);});giftReportGiftCell(row,item);[Number(item.quantity||0).toLocaleString(),Number(item.totalCoins||0).toLocaleString()].forEach(function(value){var cell=document.createElement('td');cell.className='text-right';cell.textContent=value;row.appendChild(cell);});body.appendChild(row);});
+  document.getElementById('mappedUserGiftProfileSummary').textContent=(Number(result.summary&&result.summary.eventCount)||0).toLocaleString()+' รายการ · '+(Number(result.summary&&result.summary.totalCoins)||0).toLocaleString()+' เหรียญ';
+  document.getElementById('mappedUserGiftProfilePageText').textContent='หน้า '+(result.page||1)+' / '+(result.totalPages||1)+' · รวม '+(Number(result.totalRecords)||0).toLocaleString()+' รายการ';
+  document.getElementById('mappedUserGiftProfilePrev').disabled=Number(result.page||1)<=1;document.getElementById('mappedUserGiftProfileNext').disabled=Number(result.page||1)>=Number(result.totalPages||0);
+}
+function changeMappedUserGiftProfilePage(delta){var state=mappedUserGiftProfileState,next=state.page+Number(delta||0);if(next<1||next>state.totalPages)return;state.page=next;loadMappedUserGiftProfile(true);}
+function searchMappedUserGiftProfile(){window.clearTimeout(mappedUserGiftProfileState.searchTimer);mappedUserGiftProfileState.searchTimer=window.setTimeout(function(){mappedUserGiftProfileState.page=1;loadMappedUserGiftProfile(true);},250);}
+
+function openVjMonthlyHistory(month){
+  if(!month)return;
+  var number=function(value){return (Number(value)||0).toLocaleString();};
+  document.getElementById('vjMonthlyHistoryTitle').textContent='ผลงานของคุณ · '+mappingText(month.month);
+  document.getElementById('vjMonthlyHistoryMeta').textContent='ทีม '+mappingText(month.team||'-')+' · ตำแหน่ง '+mappingText(month.role||'-')+' · อันดับ '+(Number(month.rank)||'-')+'/'+number(month.totalVJs);
+  document.getElementById('vjMonthlyHistoryEarned').textContent=number(month.diamonds)+' เพชร';
+  document.getElementById('vjMonthlyHistoryTarget').textContent=number(month.target)+' เพชร';
+  document.getElementById('vjMonthlyHistoryProgress').textContent=number(month.progress)+'%';
+  var grid=document.getElementById('vjMonthlyHistoryDaily');grid.replaceChildren();
+  (month.dailyEarnings||[]).forEach(function(value,index){var card=document.createElement('div');card.className='rounded-xl border border-slate-200 bg-white p-2 text-center';var day=document.createElement('span');day.className='block text-[10px] font-semibold text-slate-400';day.textContent='วันที่ '+(index+1);var amount=document.createElement('strong');amount.className='mt-1 block text-xs font-extrabold '+(Number(value)>0?'text-violet-700':'text-slate-400');amount.textContent=Number(value)>0?number(value):'—';card.appendChild(day);card.appendChild(amount);grid.appendChild(card);});
+  if(!grid.childElementCount){var empty=document.createElement('p');empty.className='col-span-full py-6 text-center text-xs text-slate-400';empty.textContent='ไม่มีข้อมูลยอดรายวันในเดือนนี้';grid.appendChild(empty);}
+  document.getElementById('vjMonthlyHistoryModal').classList.remove('hidden');document.body.style.overflow='hidden';
+}
+function closeVjMonthlyHistory(){var modal=document.getElementById('vjMonthlyHistoryModal');if(modal)modal.classList.add('hidden');document.body.style.overflow='';}
+
+function createUserMapTag(text, className) {
+  var tag = document.createElement('span'); tag.className = className; tag.textContent = mappingText(text) || 'ไม่ระบุ'; return tag;
+}
+
+function createMappingLinkCell(item, compact) {
+  var url = mappingText(item.tiktokUrl).trim();
+  var cell = document.createElement('td');
+  cell.className = 'p-3';
+  try {
+    var parsed = new URL(url);
+    if (parsed.protocol === 'https:' && (parsed.hostname === 'tiktok.com' || parsed.hostname.endsWith('.tiktok.com'))) {
+      var link = document.createElement('a');
+      link.href = parsed.href;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.className = 'text-indigo-600 hover:underline font-medium';
+      link.textContent = compact ? '🔗 ลิงก์' : '🔗 เปิดลิงก์ TikTok';
+      cell.appendChild(link);
+      return cell;
+    }
+  } catch (e) {}
+  cell.textContent = '-';
+  return cell;
+}
+
+function loadMappingAvatarCache(items) {
+  var viewerName = currentAdminUser || currentSessionVJ;
+  var viewerType = currentAdminUser ? 'ADMIN' : 'VJ';
+  var sessionToken = viewerType === 'ADMIN' ? currentAdminToken : currentSessionToken;
+  if (!viewerName || !sessionToken) return;
+  var ids = [];
+  var seen = Object.create(null);
+  (items || []).forEach(function(item) {
+    [item.tiktokId, item.vjTikTokId].forEach(function(value) {
+      var id = (value || '').trim();
+      var key = id.toLowerCase();
+      var lookupKey = viewerType + '|' + viewerName.toLowerCase() + '|' + key;
+      if (id && !seen[key] && !cachedMappingAvatarUrls[key] && !cachedMappingAvatarLookups[lookupKey] && !pendingMappingAvatarLookups[lookupKey]) {
+        seen[key] = true;
+        ids.push({ id: id, key: key, lookupKey: lookupKey });
+      }
+    });
+  });
+  if (!ids.length || typeof google === 'undefined' || !google.script || !google.script.run) return;
+  function applyAvatarResult(avatarMap) {
+    if (!avatarMap) return;
+    Object.keys(avatarMap).forEach(function(key) {
+      var safeSource = mappingImageSource(avatarMap[key]);
+      if (safeSource) cachedMappingAvatarUrls[key.toLowerCase()] = safeSource;
+    });
+    document.querySelectorAll('img[data-tiktok-avatar]').forEach(function(img) {
+      var key = '';
+      try { key = decodeURIComponent(img.getAttribute('data-tiktok-avatar') || '').toLowerCase(); } catch (e) { return; }
+      var safeSource = mappingImageSource(avatarMap[key]);
+      if (safeSource) img.src = safeSource;
+    });
+  }
+  function loadBatch(offset) {
+    if (offset >= ids.length) return;
+    var batch = ids.slice(offset, offset + 10);
+    batch.forEach(function(item) { pendingMappingAvatarLookups[item.lookupKey] = true; });
+    var batchIds = batch.map(function(item) { return item.id; });
+    google.script.run.withSuccessHandler(function(res) {
+      batch.forEach(function(item) {
+        delete pendingMappingAvatarLookups[item.lookupKey];
+        if (res && res.success) cachedMappingAvatarLookups[item.lookupKey] = true;
+      });
+      if (res && res.success) applyAvatarResult(res.avatars || {});
+      loadBatch(offset + 10);
+    }).withFailureHandler(function(err) {
+      batch.forEach(function(item) { delete pendingMappingAvatarLookups[item.lookupKey]; });
+      console.warn('โหลดภาพโปรไฟล์จาก cache ไม่สำเร็จ:', err);
+      loadBatch(offset + 10);
+    }).getUserMappingAvatarData(batchIds, viewerName, viewerType, sessionToken, clientIpAddress);
+  }
+  loadBatch(0);
+}
+
+function cachedMappingAvatarSource(id, fallback) {
+  var key = mappingText(id).trim().toLowerCase();
+  return mappingImageSource(cachedMappingAvatarUrls[key]) || mappingImageSource(fallback);
+}
+
+// ------------------------------------------
+// 👤 เรนเดอร์ตารางฝั่ง VJ (พร้อมรูปโปรไฟล์)
+// ------------------------------------------
+// ------------------------------------------
+// 👤 เรนเดอร์ตารางฝั่ง VJ (แสดงสถานะอัปเดตวันนี้)
+// ------------------------------------------
+function renderVJUserMapTable(list) {
+  var tbody = document.getElementById('vjUserMapTbody');
+  if (!tbody) return;
+  tbody.innerHTML = '';
+  if (!list || list.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="8" class="p-5 text-center text-slate-400">ไม่พบข้อมูล User Mapping ที่ถูกมอบหมายให้คุณ</td></tr>';
+    return;
+  }
+  var rankStart = ((userMapCurrentPage.VJ || 1) - 1) * USER_MAPPING_PAGE_SIZE;
+  list.forEach(function(item,index) {
+    var tr = document.createElement('tr');
+    tr.className = item.isUpdatedToday ? 'bg-emerald-50/30 hover:bg-violet-50/50 transition' : 'hover:bg-violet-50/50 transition';
+    createMappingCell(tr, 'p-3 text-center', createUserMapTag(String(rankStart + index + 1), 'ace-um-rank-number'));
+    createMappingCell(tr, 'p-3', createUserMapRankProfile(item));
+    createMappingCell(tr, 'p-3 text-right font-bold text-slate-700', (Number(item.totalDays)||0).toLocaleString() + ' วัน');
+    createMappingCell(tr, 'p-3', createUserMapTag(item.assignedVJ, 'ace-um-vj-chip'));
+    createMappingCell(tr, 'p-3', createUserMapTag(item.team, 'ace-um-team-chip'));
+    createMappingCell(tr, 'p-3 text-right font-semibold text-amber-700', (Number(item.coinsToday)||0).toLocaleString());
+    createMappingCell(tr, 'p-3 text-right font-extrabold text-violet-700', (Number(item.coinsMonth)||0).toLocaleString());
+    createMappingCell(tr, 'p-3 whitespace-nowrap text-[10px] text-slate-500', item.updatedDate || '-');
+    tbody.appendChild(tr);
+  });
+}
+
+
+function filterVJUserMapTable() {
+  scheduleUserMapReport('VJ');
+}
+
+// ------------------------------------------
+// 👑 ฝั่ง ADMIN USER MAPPING LOGIC
+// ------------------------------------------
+
+function loadUserMappingForAdmin() {
+  if (!hasAppsScriptBridge()) {
+    hideLoading();
+    showCustomAlert('ไม่พบการเชื่อมต่อ Apps Script กรุณาเปิดระบบผ่านลิงก์ Web App แล้วลองอีกครั้ง', 'เชื่อมต่อระบบไม่ได้');
+    return;
+  }
+  cachedUserMapData = [];
+  cachedUserMapHistory = [];
+  cachedUserMapHistoryOffset = 0;
+  cachedUserMapHistoryHasMore = false;
+  userMapReportState.ADMIN.historyLoaded = false;
+  userMapReportState.ADMIN.requestId++;
+  userMapReportState.ADMIN.summary = null;
+  userMapReportState.ADMIN.availableTeams = [];
+  populateUserMapVJDropdown();
+  setUserMapQuickRange('ADMIN', 'all');
+  updateUserMapHistoryMoreButton('ADMIN');
+}
+
+// ------------------------------------------
+// 👑 เรนเดอร์ตารางฝั่ง ADMIN (พร้อมรูปโปรไฟล์)
+// ------------------------------------------
+// ------------------------------------------
+// 👑 เรนเดอร์ตารางฝั่ง ADMIN (แสดงสถานะอัปเดตวันนี้)
+// ------------------------------------------
+function renderAdminUserMapTable(list) {
+  var tbody = document.getElementById('admUserMapTbody');
+  if (!tbody) return;
+  tbody.innerHTML = '';
+  if (!list || list.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="9" class="p-5 text-center text-slate-400">ไม่พบข้อมูล User Mapping ในระบบ</td></tr>';
+    return;
+  }
+  var rankStart = ((userMapCurrentPage.ADMIN || 1) - 1) * USER_MAPPING_PAGE_SIZE;
+  list.forEach(function(item,index) {
+    var tr = document.createElement('tr');
+    tr.className = item.isUpdatedToday ? 'bg-emerald-50/30 hover:bg-violet-50/50 transition' : 'hover:bg-violet-50/50 transition';
+    createMappingCell(tr, 'p-3 text-center', createUserMapTag(String(rankStart + index + 1), 'ace-um-rank-number'));
+    createMappingCell(tr, 'p-3', createUserMapRankProfile(item));
+    createMappingCell(tr, 'p-3 text-right font-bold text-slate-700', (Number(item.totalDays)||0).toLocaleString() + ' วัน');
+    createMappingCell(tr, 'p-3', createUserMapTag(item.assignedVJ, 'ace-um-vj-chip'));
+    createMappingCell(tr, 'p-3', createUserMapTag(item.team, 'ace-um-team-chip'));
+    createMappingCell(tr, 'p-3 text-right font-semibold text-amber-700', (Number(item.coinsToday)||0).toLocaleString());
+    createMappingCell(tr, 'p-3 text-right font-extrabold text-violet-700', (Number(item.coinsMonth)||0).toLocaleString());
+    createMappingCell(tr, 'p-3 whitespace-nowrap text-[10px] text-slate-500', item.updatedDate || '-');
+    var actions = document.createElement('td');
+    actions.className = 'p-3 text-center';
+    var actionWrap = document.createElement('div');
+    actionWrap.className = 'flex min-w-20 items-center justify-center gap-2';
+    var vjButton = document.createElement('button');
+    vjButton.type = 'button'; vjButton.className = 'rounded-lg bg-violet-50 px-2 py-1.5 text-[10px] font-bold text-violet-700 hover:bg-violet-100';
+    vjButton.textContent = 'VJ'; vjButton.addEventListener('click', function() { openUserMapVjDetail('ADMIN', item.assignedVJ); });
+    var editButton = document.createElement('button');
+    editButton.type = 'button'; editButton.className = 'text-teal-600 hover:text-teal-800 font-bold';
+    editButton.textContent = 'แก้ไข'; editButton.addEventListener('click', function() { editUserMapRow(item); });
+    var deleteButton = document.createElement('button');
+    deleteButton.type = 'button'; deleteButton.className = 'text-rose-600 hover:text-rose-800 font-bold';
+    deleteButton.textContent = 'ลบ'; deleteButton.addEventListener('click', function() { deleteUserMapRow(item.rowIndex); });
+    actionWrap.appendChild(vjButton);
+    if (canAdminManageUserMap()) { actionWrap.appendChild(editButton); actionWrap.appendChild(deleteButton); }
+    actions.appendChild(actionWrap); tr.appendChild(actions);
+    tbody.appendChild(tr);
+  });
+}
+
+function filterAdminUserMapTable() {
+  scheduleUserMapReport('ADMIN');
+}
+
+function populateUserMapVJDropdown() {
+  var sel = document.getElementById('userMapInputAssignedVJ');
+  if (!sel) return;
+  sel.innerHTML = '<option value="">-- เลือก VJ ที่มอบหมาย --</option>';
+  if (cachedAdminData && cachedAdminData.vjList) {
+    cachedAdminData.vjList.forEach(function(v) {
+      var opt = document.createElement('option');
+      opt.value = v.vjName;
+      opt.textContent = v.vjName + ' (' + v.fullName + ')';
+      sel.appendChild(opt);
+    });
+  }
+}
+
+function canAdminManageUserMap() {
+  return currentAdminRole === 'SUPER_ADMIN' || !currentAdminHasSubViewRules ||
+    (currentAdminAllowedSubViews || []).indexOf('userMap.manage') >= 0;
+}
+
+function openUserMapModal() {
+  if (!canAdminManageUserMap()) { showCustomAlert('บัญชีนี้ไม่มีสิทธิ์เพิ่มหรือแก้ไข User Mapping', 'ไม่มีสิทธิ์เข้าถึง'); return; }
+  document.getElementById('userMapModalTitle').textContent = '➕ เพิ่ม User Mapping';
+  document.getElementById('userMapRowIndex').value = '';
+  document.getElementById('userMapInputTiktokId').value = '';
+  document.getElementById('userMapInputUserName').value = '';
+  document.getElementById('userMapInputTiktokUrl').value = '';
+  document.getElementById('userMapInputAssignedVJ').value = '';
+  document.getElementById('userMapInputTeam').value = '';
+  populateUserMapVJDropdown();
+  document.getElementById('userMapModal').classList.remove('hidden');
+}
+
+function closeUserMapModal() {
+  document.getElementById('userMapModal').classList.add('hidden');
+}
+
+function editUserMapRow(item) {
+  if (!canAdminManageUserMap()) { showCustomAlert('บัญชีนี้ไม่มีสิทธิ์แก้ไข User Mapping', 'ไม่มีสิทธิ์เข้าถึง'); return; }
+  document.getElementById('userMapModalTitle').textContent = '✏️ แก้ไข User Mapping (' + item.tiktokId + ')';
+  document.getElementById('userMapRowIndex').value = item.rowIndex;
+  document.getElementById('userMapInputTiktokId').value = item.tiktokId;
+  document.getElementById('userMapInputUserName').value = item.userName;
+  document.getElementById('userMapInputTiktokUrl').value = item.tiktokUrl;
+  populateUserMapVJDropdown();
+  document.getElementById('userMapInputAssignedVJ').value = item.assignedVJ;
+  document.getElementById('userMapInputTeam').value = item.team;
+  document.getElementById('userMapModal').classList.remove('hidden');
+}
+
+function submitSaveUserMapping() {
+  if (!canAdminManageUserMap()) { showCustomAlert('บัญชีนี้ไม่มีสิทธิ์บันทึก User Mapping', 'ไม่มีสิทธิ์เข้าถึง'); return; }
+  var rowIndex = document.getElementById('userMapRowIndex').value;
+  var tiktokId = document.getElementById('userMapInputTiktokId').value;
+  var userName = document.getElementById('userMapInputUserName').value;
+  var tiktokUrl = document.getElementById('userMapInputTiktokUrl').value;
+  var assignedVJ = document.getElementById('userMapInputAssignedVJ').value;
+  var team = document.getElementById('userMapInputTeam').value;
+
+  if (!tiktokId || !userName || !assignedVJ) {
+    showCustomAlert('กรุณากรอก ID TikTok, User Name และเลือก Assigned VJ', 'ข้อมูลไม่ครบถ้วน');
+    return;
+  }
+
+  showLoading('กำลังบันทึกข้อมูล User Mapping...');
+  google.script.run
+    .withSuccessHandler(function(res) {
+      hideLoading();
+      if (res.success) {
+        showCustomAlert('✅ ' + res.message, 'สำเร็จ');
+        closeUserMapModal();
+        loadUserMappingForAdmin();
+      } else {
+        showCustomAlert(res.message, 'เกิดข้อผิดพลาด');
+      }
+    })
+    .saveUserMappingRecord({
+      rowIndex: rowIndex,
+      tiktokId: tiktokId,
+      userName: userName,
+      tiktokUrl: tiktokUrl,
+      assignedVJ: assignedVJ,
+      team: team
+    }, currentAdminUser, currentAdminToken, clientIpAddress);
+}
+
+function deleteUserMapRow(rowIndex) {
+  if (!canAdminManageUserMap()) { showCustomAlert('บัญชีนี้ไม่มีสิทธิ์ลบ User Mapping', 'ไม่มีสิทธิ์เข้าถึง'); return; }
+  if (!confirm('คุณแน่ใจหรือไม่ว่าต้องการลบรายการนี้?')) return;
+  showLoading('กำลังลบข้อมูล...');
+  google.script.run
+    .withSuccessHandler(function(res) {
+      hideLoading();
+      if (res.success) {
+        showCustomAlert('✅ ' + res.message, 'สำเร็จ');
+        loadUserMappingForAdmin();
+      } else {
+        showCustomAlert(res.message, 'เกิดข้อผิดพลาด');
+      }
+    })
+    .deleteUserMappingRecord(rowIndex, currentAdminUser, currentAdminToken, clientIpAddress);
+}
+
+    // Sidebar navigation mirrors the existing dashboard tabs and keeps their original handlers.
+    function toggleAceSidebar(force) {
+      var side = document.getElementById('aceSidebar');
+      if (!side) return;
+      var backdrop = document.getElementById('aceSidebarBackdrop');
+      if (window.matchMedia('(max-width: 767px)').matches) {
+        var open = typeof force === 'boolean' ? force : !side.classList.contains('open');
+        side.classList.toggle('open', open);
+        document.body.classList.toggle('ace-drawer-open', open);
+        if (backdrop) backdrop.classList.toggle('open', open);
+        var menuButton = document.getElementById('aceMenuToggle');
+        if (menuButton) {
+          menuButton.setAttribute('aria-expanded', open ? 'true' : 'false');
+          menuButton.setAttribute('aria-label', 'เปิดเมนู');
+          menuButton.textContent = '☰';
+        }
+        return;
+      }
+      // Desktop menu navigation calls toggleAceSidebar(false) to close the drawer; it must not undo collapse state.
+      if (force === false) return;
+      var collapsed = document.body.classList.toggle('ace-sidebar-collapsed');
+      try { localStorage.setItem('ace_sidebar_collapsed', collapsed ? '1' : '0'); } catch (e) {}
+      var toggle = document.getElementById('aceSidebarToggle');
+      if (toggle) {
+        toggle.textContent = collapsed ? '»' : '«';
+        toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+        toggle.setAttribute('aria-label', collapsed ? 'ขยายเมนู' : 'ย่อเมนู');
+        toggle.title = collapsed ? 'ขยายเมนู' : 'ย่อเมนู';
+      }
+      saveAceUserPreferences_();
+    }
+
+    function renderAceSidebar() {
+      var nav = document.getElementById('aceSidebarNav');
+      if (!nav) return;
+      // A VJ session wins if stale in-memory Admin state exists from an earlier login.
+      var vj = !!currentSessionVJ, admin = !!currentAdminUser && !vj;
+      var profileName = admin ? currentAdminUser : (currentSessionVJ || '');
+      var nameNode = document.getElementById('aceSidebarName');
+      var roleNode = document.getElementById('aceSidebarRole');
+      var avatar = document.getElementById('aceSidebarAvatar');
+      document.body.classList.toggle('ace-session', admin || vj);
+      document.body.classList.toggle('ace-admin-session', admin);
+      document.body.classList.toggle('ace-vj-session', !admin && vj);
+      if (nameNode) nameNode.textContent = profileName || 'ยังไม่ได้เข้าสู่ระบบ';
+      if (roleNode) roleNode.textContent = admin ? (currentAdminRole === 'SUPER_ADMIN' ? 'SUPER ADMIN' : 'ADMIN') : (vj ? 'VJ / MC' : 'ACE Content Portal');
+      if (avatar) {
+        var profileImg = document.getElementById('myAvatar');
+        var source = (!admin && profileImg) ? (profileImg.getAttribute('src') || '') : '';
+        avatar.onerror = function() { this.onerror = null; this.src = 'https://ui-avatars.com/api/?name=ACE&background=334155&color=fff&bold=true'; };
+        avatar.src = source || ('https://ui-avatars.com/api/?name=' + encodeURIComponent(profileName || 'ACE') + '&background=334155&color=fff&bold=true');
+      }
+      var portalContentTab = document.getElementById('admTabPortalContent');
+      if (portalContentTab) portalContentTab.classList.toggle('hidden', !admin || currentAdminRole !== 'SUPER_ADMIN');
+      var groups = admin ? [
+        { title:'ภาพรวมและรายงาน', items:[['📊','ยอดทั้งหมด','overall'],['👥','รายทีม','team'],['👤','รายบุคคล','individual'],['📈','เปรียบเทียบ KPI','kpiCompare'],['🎯','สรุปและรายงาน KPI','kpiReport'],['📑','รายงาน VJ','staffReport'],['🧾','ตรวจยอดรายวัน','dailyReview'],['🧑‍💼','สรุปงาน OP รายทีม','opSummary'],['🎥','TikTok LIVE · VJ','tiktokLive'],['🤖','สรุปข้อมูลผู้ช่วย','assistantSummary'],['🏅','อันดับ VJ ประจำเดือน','vjRanking'],['📅','ปฏิทินกะงาน','shiftCalendar'],['🗂️','รายงานสรุปผู้บริหาร','mgmtReport']] },
+        { title:'ระบบแข่งขัน', items:[['🏆','ACE STAR LEGACY · Season 5','legacyCompetition']] },
+        { title:'จัดการข้อมูล', items:(currentAdminRole === 'SUPER_ADMIN' ? [['🔑','รหัสผ่านและประวัติ','password']] : []).concat([['🗂️','ประวัติพนักงาน','employeeHistory'],['🎵','Account Sound','accountSound'],['📱','User Mapping','userMap'],['⏱️','บันทึกเวลา','attendance'],['📝','คำขอลางาน','leaveRequests'],['📈','สรุปเข้างาน','summary']]) },
+        { title:'ประกาศข่าวสาร', items:[['📢','สร้างประกาศ','annCreate'],['📊','สถิติประกาศ','annStats']] },
+        { title:'ระบบและความปลอดภัย', items:[['🔐','จัดการบัญชี','myAccount'],['🔒','ล็อก ID / IP','accessControl']].concat(currentAdminRole === 'SUPER_ADMIN' ? [['🛡️','ติดตาม Login & คุมสิทธิ์','loginTracker']] : []).concat([['⚙️','ตั้งค่าเวอร์ชัน','version']]).concat(currentAdminRole === 'SUPER_ADMIN' ? [['🎨','ข้อความและแอนิเมชัน','portalContent']] : []).concat([['📜','ประวัติ Log','logs']]).concat(currentAdminRole === 'SUPER_ADMIN' ? [['🧰','เครื่องมือระบบ','systemTools']] : []) }
+      ] : (vj ? [
+        { title:'ภาพรวม', items:[['📊','ยอด Target KPI','perf'],['🏅','อันดับ VJ ประจำเดือน','ranking'],['📅','ปฏิทินกะงาน','shifts']] },
+        { title:'ข้อมูลของฉัน', items:[['👤','โปรไฟล์ของฉัน','profile'],['🔐','จัดการบัญชี','myAccount'],['📱','User Mapping','userMap'],['⏱️','เวลาเข้าออก','att'],['📝','ลางาน','leave'],['📢','ประกาศข่าวสาร','ann'],['🤖','สรุปข้อมูลผู้ช่วย','assistantSummary']] }
+      ] : []);
+      if ((admin || vj) && groups.length) groups[groups.length - 1].items = groups[groups.length - 1].items.concat([['💻','ติดตั้งบน PC / Mac','desktopInstall']]);
+      if (admin) {
+        var allowedAdminViews = new Set(currentAdminAllowedViews || []);
+        if (currentAdminRole === 'SUPER_ADMIN') Object.keys(adminPermissionViewLabels).forEach(function(key){allowedAdminViews.add(key);});
+        groups.forEach(function(group){group.items=group.items.filter(function(item){return (item[2]==='shiftCalendar'||item[2]==='myAccount'||item[2]==='desktopInstall'||(item[2]==='mgmtReport'&&typeof aceMgmtAllowed_==='function'&&aceMgmtAllowed_())||allowedAdminViews.has(item[2])) && !((item[2]==='password'||item[2]==='portalContent'||item[2]==='loginTracker')&&currentAdminRole!=='SUPER_ADMIN');});});
+      }
+      var logoutButton=document.getElementById('aceSidebarLogout'); if(logoutButton) logoutButton.classList.toggle('hidden', !(admin || vj));
+      nav.innerHTML = '';
+      groups.forEach(function(group) {
+        var heading=document.createElement('div'); heading.className='ace-group-title'; heading.textContent=group.title; nav.appendChild(heading);
+        group.items.forEach(function(item) {
+          var b = document.createElement('button'); b.type='button'; b.className='ace-nav-btn'; b.dataset.view=item[2]; b.title=item[1]; b.setAttribute('aria-label',item[1]);
+          var icon=document.createElement('span'); icon.className='ace-nav-icon inline-block w-7'; icon.setAttribute('aria-hidden','true'); icon.textContent=item[0];
+          var label=document.createElement('span'); label.className='ace-nav-label'; label.textContent=item[1];
+          b.appendChild(icon); b.appendChild(label);
+          if(item[2]==='loginTracker'&&loginTrackingAlertCount_){var navBadge=document.createElement('span');navBadge.dataset.loginTrackerBadge='1';navBadge.className='ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-extrabold leading-4 text-white';navBadge.textContent=loginTrackingAlertCount_>99?'99+':String(loginTrackingAlertCount_);b.appendChild(navBadge);}
+          b.onclick = function() {
+            if (item[2] === 'legacyCompetition') { openAceStarLegacy(); toggleAceSidebar(false); return; }
+            if (item[2] === 'desktopInstall') { openAceDesktopInstall(); toggleAceSidebar(false); return; }
+            if (admin) switchAdminTab(item[2]); else switchVJTab(item[2]);
+            Array.prototype.forEach.call(nav.querySelectorAll('.ace-nav-btn'),function(btn){btn.classList.toggle('active',btn===b);btn.setAttribute('aria-current',btn===b?'page':'false');});
+            toggleAceSidebar(false);
+          };
+          nav.appendChild(b);
+        });
+      });
+      var activeView = admin ? (document.querySelector('#adminDashboardSection section[id^="admView"]:not(.hidden)') || {}).id : '';
+      var visibleVjView = vj ? ['userMap','perf','att','leave','ann','assistantSummary','ranking','shifts','profile'].filter(function(key){ var el=document.getElementById('vjView'+key.charAt(0).toUpperCase()+key.slice(1)); return el && !el.classList.contains('hidden'); })[0] : '';
+      var activeKey = activeView ? activeView.replace('admView','').replace(/^./,function(c){return c.toLowerCase();}) : visibleVjView;
+      var activeButton=nav.querySelector('[data-view="'+activeKey+'"]');
+      if(activeButton) { activeButton.classList.add('active'); activeButton.setAttribute('aria-current','page'); }
+      if (vj) updateAceVjNavigation(activeKey);
+      if (admin) updateAceAdminNavigation(activeKey);
+      updateLoginTrackingNavBadges_();
+      var mobileMenu=document.getElementById('aceMenuToggle'); if(mobileMenu && window.innerWidth < 768) mobileMenu.classList.remove('hidden');
+    }
+
+    // Searchable dropdowns retain their native select as the source of truth for existing app logic.
+    var aceSearchSelectIds = ['vjLoginSelect','admSelectVJIndividual','lockUserSelect','userMapInputAssignedVJ','attInputVJ','attFilterVJ'];
+    var aceSearchWidgets = {};
+    function positionAceSearchPanel(widget) {
+      if (!widget || widget.panel.classList.contains('hidden') || !widget.trigger.isConnected) return;
+      var rect = widget.trigger.getBoundingClientRect();
+      var margin = 8;
+      var viewportWidth = document.documentElement.clientWidth || window.innerWidth;
+      var viewportHeight = window.innerHeight;
+      var below = Math.max(0, viewportHeight - rect.bottom - margin);
+      var above = Math.max(0, rect.top - margin);
+      var openBelow = below >= 190 || below >= above;
+      var available = Math.max(120, Math.min(320, openBelow ? below : above));
+      var width = Math.min(rect.width, viewportWidth - margin * 2);
+      var left = Math.max(margin, Math.min(rect.left, viewportWidth - width - margin));
+      widget.panel.style.width = width + 'px';
+      widget.panel.style.left = left + 'px';
+      widget.panel.style.maxHeight = available + 'px';
+      widget.panel.style.top = openBelow ? Math.min(viewportHeight - available - margin, rect.bottom + 5) + 'px' : 'auto';
+      widget.panel.style.bottom = openBelow ? 'auto' : Math.max(margin, viewportHeight - rect.top + 5) + 'px';
+      widget.options.style.maxHeight = Math.max(48, available - widget.search.offsetHeight - 24) + 'px';
+      widget.panel.dataset.openDirection = openBelow ? 'down' : 'up';
+    }
+    function closeAceSearchWidget(widget) {
+      if (!widget) return;
+      widget.panel.classList.add('hidden');
+      widget.trigger.setAttribute('aria-expanded', 'false');
+    }
+    var aceGroupingModes = {
+      vjAttTbody: 'date', vjGiftReportTbody: 'date', vjUserMapTbody: 'team', vjUserMapVjTbody: 'team',
+      admOverallTbody: 'team', momTeamTbody: 'team', momVjTbody: 'team', admAccessRulesTbody: 'type',
+      admPasswordAuditTbody: 'date', admAttendanceTbody: 'date',
+      admSummaryTbody: 'team', admUserMapTbody: 'team', admUserMapVjTbody: 'team',
+      admGiftReportTbody: 'date', userMapVjDetailUsersBody: 'team', userMapVjDetailGiftersBody: 'rank', userMapVjDetailGiftsBody: 'date'
+    };
+    var aceTableGroupSequence = 0;
+    function buildAccessibleTableGroups(headerLabels, rowValues, mode) {
+      var pattern = mode === 'team' ? /ทีม|team/i : (mode === 'date' ? /วันที่|วัน\s*\/\s*เวลา|timestamp|เวลา\s*\(|^เวลา$/i : (mode === 'rank' ? /#|อันดับ/i : /ประเภท|สถานะ|type/i));
+      var groupColumn = -1;
+      for (var h = 0; h < headerLabels.length; h++) {
+        if (pattern.test(headerLabels[h] || '')) { groupColumn = h; break; }
+      }
+      if (groupColumn < 0) return { groupColumn: -1, groups: [] };
+      var groups = [];
+      var groupMap = Object.create(null);
+      rowValues.forEach(function(values, index) {
+        var label = String(values[groupColumn] || '').replace(/\s+/g, ' ').trim() || 'ไม่ระบุ';
+        if (mode === 'date') {
+          var isoDate = label.match(/^(\d{4}-\d{1,2}-\d{1,2})/);
+          var localDate = label.match(/^(\d{1,2}\/\d{1,2}\/\d{4})/);
+          if (isoDate) label = isoDate[1];
+          else if (localDate) label = localDate[1];
+        }
+        if (mode === 'rank') {
+          var rank = parseInt(label.replace(/[^0-9]/g, ''), 10) || index + 1;
+          var start = Math.floor((rank - 1) / 10) * 10 + 1;
+          label = start + '–' + (start + 9) + ' อันดับ';
+        }
+        var key = label.toLocaleLowerCase();
+        if (!groupMap[key]) { groupMap[key] = { label: label, rowIndexes: [] }; groups.push(groupMap[key]); }
+        groupMap[key].rowIndexes.push(index);
+      });
+      return { groupColumn: groupColumn, groups: groups };
+    }
+
+    function applyAccessibleGroupingToBody(tbody) {
+      if (!tbody || !aceGroupingModes[tbody.id] || tbody.querySelector('.ace-table-group-row')) return;
+      var rows = Array.prototype.filter.call(tbody.children, function(row) { return row.tagName === 'TR'; });
+      if (rows.length < 2) return;
+      var table = tbody.closest('table');
+      var headerCells = table && table.tHead && table.tHead.rows.length ? table.tHead.rows[0].cells : [];
+      var mode = aceGroupingModes[tbody.id];
+      var headerLabels = Array.prototype.map.call(headerCells, function(cell) { return cell.textContent || ''; });
+      var rowValues = rows.map(function(row) { return Array.prototype.map.call(row.cells, function(cell) { return cell.textContent || ''; }); });
+      var grouped = buildAccessibleTableGroups(headerLabels, rowValues, mode);
+      if (grouped.groupColumn < 0) return;
+      var fragment = document.createDocumentFragment();
+      grouped.groups.forEach(function(group) {
+        var groupId = 'ace-table-group-' + (++aceTableGroupSequence);
+        var groupRow = document.createElement('tr');
+        groupRow.className = 'ace-table-group-row';
+        groupRow.id = groupId;
+        var groupCell = document.createElement('td');
+        groupCell.colSpan = Math.max(1, headerCells.length || rows[0].cells.length);
+        var toggle = document.createElement('button');
+        toggle.type = 'button'; toggle.className = 'ace-table-group-toggle'; toggle.setAttribute('aria-expanded', 'true');
+        toggle.setAttribute('aria-label', 'พับกลุ่ม ' + group.label + ' จำนวน ' + group.rowIndexes.length + ' รายการ');
+        var title = document.createElement('span'); title.textContent = group.label;
+        var count = document.createElement('span'); count.className = 'ace-table-group-count'; count.textContent = group.rowIndexes.length.toLocaleString() + ' รายการ';
+        var icon = document.createElement('span'); icon.className = 'ace-table-group-chevron'; icon.setAttribute('aria-hidden', 'true'); icon.textContent = '⌄';
+        toggle.appendChild(icon); toggle.appendChild(title); toggle.appendChild(count);
+        toggle.onclick = function() {
+          var expanded = toggle.getAttribute('aria-expanded') !== 'true';
+          toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+          toggle.setAttribute('aria-label', (expanded ? 'พับ' : 'ขยาย') + 'กลุ่ม ' + group.label + ' จำนวน ' + group.rowIndexes.length + ' รายการ');
+          group.rowIndexes.forEach(function(index) { rows[index].hidden = !expanded; });
+        };
+        groupCell.appendChild(toggle); groupRow.appendChild(groupCell); fragment.appendChild(groupRow);
+        group.rowIndexes.forEach(function(index) { rows[index].hidden = false; fragment.appendChild(rows[index]); });
+      });
+      tbody.replaceChildren(fragment);
+    }
+
+    var responsiveMobileTableObserver = null;
+    function decorateResponsiveMobileTable(table) {
+      if (!table || table.tagName !== 'TABLE' || table.classList.contains('ace-um-mobile-table') || (table.closest && table.closest('[data-no-mobile-table]'))) return;
+      table.classList.add('ace-responsive-mobile-table');
+      var headerRow = table.tHead && table.tHead.rows.length ? table.tHead.rows[table.tHead.rows.length - 1] : null;
+      var headers = headerRow ? Array.prototype.map.call(headerRow.cells, function(cell) { return (cell.textContent || '').replace(/\s+/g, ' ').trim(); }) : [];
+      Array.prototype.forEach.call(table.tBodies, function(tbody) {
+        Array.prototype.forEach.call(tbody.rows, function(row) {
+          if (row.classList.contains('ace-table-group-row')) return;
+          Array.prototype.forEach.call(row.cells, function(cell) {
+            if (cell.hasAttribute('colspan')) { cell.removeAttribute('data-label'); return; }
+            var label = headers[cell.cellIndex] || '';
+            if (label) cell.setAttribute('data-label', label);
+          });
+        });
+      });
+    }
+
+    function initResponsiveMobileTables() {
+      var roots = ['personalDashboardSection','adminDashboardSection','printableArea','userMapVjDetailModal']
+        .map(function(id) { return document.getElementById(id); }).filter(Boolean);
+      function collectTables(node, tables) {
+        if (!node || node.nodeType !== 1) return;
+        if (node.tagName === 'TABLE' && tables.indexOf(node) < 0) tables.push(node);
+        if (node.closest) {
+          var parentTable = node.closest('table');
+          if (parentTable && tables.indexOf(parentTable) < 0) tables.push(parentTable);
+        }
+        if (node.querySelectorAll) Array.prototype.forEach.call(node.querySelectorAll('table'), function(table) { if (tables.indexOf(table) < 0) tables.push(table); });
+      }
+      roots.forEach(function(root) {
+        Array.prototype.forEach.call(root.querySelectorAll('table'), decorateResponsiveMobileTable);
+      });
+      if (responsiveMobileTableObserver) responsiveMobileTableObserver.disconnect();
+      responsiveMobileTableObserver = new MutationObserver(function(mutations) {
+        var changedTables = [];
+        mutations.forEach(function(mutation) {
+          Array.prototype.forEach.call(mutation.addedNodes, function(node) { collectTables(node, changedTables); });
+          if (mutation.target && mutation.target.nodeType === 1) collectTables(mutation.target, changedTables);
+        });
+        changedTables.forEach(decorateResponsiveMobileTable);
+      });
+      roots.forEach(function(root) { responsiveMobileTableObserver.observe(root, { childList:true, subtree:true }); });
+    }
+
+    function initAccessibleTableGrouping() {
+      Array.prototype.forEach.call(document.querySelectorAll('tbody[id]'), applyAccessibleGroupingToBody);
+      if (window.aceTableGroupingObserver) window.aceTableGroupingObserver.disconnect();
+      window.aceTableGroupingObserver = new MutationObserver(function(mutations) {
+        var visited = Object.create(null);
+        mutations.forEach(function(mutation) {
+          var tbody = mutation.target && mutation.target.closest ? mutation.target.closest('tbody[id]') : null;
+          if (tbody && !visited[tbody.id]) { visited[tbody.id] = true; applyAccessibleGroupingToBody(tbody); }
+        });
+      });
+      window.aceTableGroupingObserver.observe(document.body, { childList: true, subtree: true });
+    }
+
+    function enhanceAceSearchSelect(select) {
+      if (!select || select.dataset.aceSearchEnhanced) return;
+      select.dataset.aceSearchEnhanced = '1';
+      select.classList.add('ace-native-select'); select.removeAttribute('required'); select.tabIndex = -1; select.setAttribute('aria-hidden','true');
+      var wrap = document.createElement('div'); wrap.className='ace-search-select';
+      select.parentNode.insertBefore(wrap, select); wrap.appendChild(select);
+      var trigger=document.createElement('button'); trigger.type='button'; trigger.className='ace-select-trigger'; trigger.setAttribute('aria-haspopup','listbox'); trigger.setAttribute('aria-expanded','false');
+      var label=document.createElement('span'), arrow=document.createElement('span'); arrow.textContent='⌄'; label.className='truncate'; trigger.appendChild(label); trigger.appendChild(arrow); wrap.appendChild(trigger);
+      var panel=document.createElement('div'); panel.className='ace-select-panel hidden';
+      var search=document.createElement('input'); search.type='search'; search.className='ace-select-search'; search.placeholder='ค้นหาชื่อ...'; search.setAttribute('aria-label','ค้นหารายชื่อ');
+      var options=document.createElement('div'); options.className='ace-select-options'; options.setAttribute('role','listbox'); panel.appendChild(search); panel.appendChild(options); document.body.appendChild(panel);
+      var widget={select:select,wrap:wrap,trigger:trigger,panel:panel,search:search,options:options};
+      function refresh() {
+        var selected=select.options[select.selectedIndex]; label.textContent=selected ? selected.textContent : '-- เลือกรายการ --';
+        var q=search.value.trim().toLocaleLowerCase(); options.innerHTML='';
+        Array.prototype.forEach.call(select.options,function(opt) {
+          if (!opt.value || opt.textContent.toLocaleLowerCase().indexOf(q) !== -1) {
+            var b=document.createElement('button'); b.type='button'; b.className='ace-select-option'; b.setAttribute('role','option'); b.textContent=opt.textContent; b.setAttribute('aria-selected', opt.value === select.value ? 'true':'false');
+            b.onclick=function(){ select.value=opt.value; select.dispatchEvent(new Event('change',{bubbles:true})); refresh(); closeAceSearchWidget(widget); trigger.focus(); };
+            options.appendChild(b);
+          }
+        });
+      }
+      widget.close=function(){ closeAceSearchWidget(widget); };
+      widget.refresh=refresh;
+      trigger.onclick=function(){
+        var opening=panel.classList.contains('hidden');
+        Object.keys(aceSearchWidgets).forEach(function(id){ if(id!==select.id) closeAceSearchWidget(aceSearchWidgets[id]); });
+        if (!opening) { closeAceSearchWidget(widget); return; }
+        panel.classList.remove('hidden'); trigger.setAttribute('aria-expanded','true'); search.value=''; refresh(); positionAceSearchPanel(widget);
+        try { search.focus({preventScroll:true}); } catch(ignoreFocusOptions) { search.focus(); }
+      };
+      search.oninput=refresh; select.addEventListener('change',refresh);
+      new MutationObserver(refresh).observe(select,{childList:true,subtree:true,attributes:true});
+      aceSearchWidgets[select.id]=widget; refresh();
+    }
+    function initAceSearchSelects() { aceSearchSelectIds.forEach(function(id){ enhanceAceSearchSelect(document.getElementById(id)); }); }
+    document.addEventListener('click',function(e){ Object.keys(aceSearchWidgets).forEach(function(id){ var widget=aceSearchWidgets[id]; if (widget && !widget.wrap.contains(e.target) && !widget.panel.contains(e.target)) closeAceSearchWidget(widget); }); });
+    window.addEventListener('resize',function(){ Object.keys(aceSearchWidgets).forEach(function(id){ positionAceSearchPanel(aceSearchWidgets[id]); }); });
+    window.addEventListener('scroll',function(){ Object.keys(aceSearchWidgets).forEach(function(id){ positionAceSearchPanel(aceSearchWidgets[id]); }); },true);
+    document.addEventListener('visibilitychange',function(){ if(document.hidden) clearAdminPasswordReveal(); });
+    window.addEventListener('blur',function(){ clearAdminPasswordReveal(); });
+    document.addEventListener('keydown',function(event){ if(event.key==='Escape') { Object.keys(aceSearchWidgets).forEach(function(id){ closeAceSearchWidget(aceSearchWidgets[id]); }); var downloadModal=document.getElementById('mobileDownloadModal'); var installModal=document.getElementById('mobileInstallGuideModal'); if(downloadModal&&!downloadModal.classList.contains('hidden')) closeMobileDownloadModal(); if(installModal&&!installModal.classList.contains('hidden')) closeMobileInstallGuide(); toggleAceSidebar(false); } });
+    document.addEventListener('DOMContentLoaded',function(){
+      closeAdminVJProfile();
+      initAceSearchSelects();
+      initAccessibleTableGrouping();
+      initResponsiveMobileTables();
+      initWebsiteMotion();
+      try { if(window.innerWidth >= 768 && localStorage.getItem('ace_sidebar_collapsed') === '1') document.body.classList.add('ace-sidebar-collapsed'); } catch(e) {}
+      var sidebarToggle=document.getElementById('aceSidebarToggle');
+      if(sidebarToggle) {
+        var initialCollapsed=document.body.classList.contains('ace-sidebar-collapsed');
+        sidebarToggle.textContent=initialCollapsed?'»':'«';
+        sidebarToggle.setAttribute('aria-expanded',initialCollapsed?'false':'true');
+        sidebarToggle.setAttribute('aria-label',initialCollapsed?'ขยายเมนู':'ย่อเมนู');
+        sidebarToggle.title=initialCollapsed?'ขยายเมนู':'ย่อเมนู';
+      }
+      window.addEventListener('resize',function(){
+        if(window.innerWidth < 768) document.body.classList.remove('ace-sidebar-collapsed');
+        else { try { document.body.classList.toggle('ace-sidebar-collapsed',localStorage.getItem('ace_sidebar_collapsed')==='1'); } catch(e) {} }
+        if(sidebarToggle) {
+          var isCollapsed=document.body.classList.contains('ace-sidebar-collapsed');
+          sidebarToggle.textContent=isCollapsed?'»':'«';
+          sidebarToggle.setAttribute('aria-expanded',isCollapsed?'false':'true');
+          sidebarToggle.setAttribute('aria-label',isCollapsed?'ขยายเมนู':'ย่อเมนู');
+          sidebarToggle.title=isCollapsed?'ขยายเมนู':'ย่อเมนู';
+        }
+      });
+      renderAceSidebar();
+      var watch=new MutationObserver(function(){ renderAceSidebar(); initAceSearchSelects(); });
+      ['adminDashboardSection','personalDashboardSection','myAvatar','myStageName'].forEach(function(id){ var n=document.getElementById(id); if(n) watch.observe(n,{attributes:true,childList:true,subtree:false}); });
+    });
+
+    // Charts and Excel tools need libraries that now load on demand (see the
+    // head loader). Run these functions once their library is ready.
+    ['renderAceAssistantDataPage','renderAdminOverallInsights','renderAdminTeamSummary','renderMoMView','renderPasswordAuditCharts','renderAdminSummaryCharts','openAdminLogUserProfile','renderAdminLogsCharts'].forEach(function(name){
+      if (typeof window[name] === 'function') window[name] = aceWithLib('chart', window[name]);
+    });
+    ['processExcelFile','downloadExcelData'].forEach(function(name){
+      if (typeof window[name] === 'function') window[name] = aceWithLib('xlsx', window[name]);
+    });
+    // Start fetching SheetJS as soon as an admin points at an Excel action.
+    document.addEventListener('pointerover', function warmXlsx(event){
+      var target = event.target && event.target.closest && event.target.closest('[onclick*="Excel"],[onclick*="exportAdminEmployeeReport"],[onclick*="excelFileInput"],#excelFileInput');
+      if (!target) return;
+      document.removeEventListener('pointerover', warmXlsx);
+      aceLoadLib('xlsx').catch(function(){});
+    });
+    if (typeof exportAdminEmployeeReport === 'function') {
+      exportAdminEmployeeReport = aceWithLib('xlsx', exportAdminEmployeeReport, function(format){ return format === 'excel'; });
+    }
+
+  </script>
