@@ -1285,6 +1285,35 @@
       #aceLanguageSelectTop { max-width:100%; }
       #aceAssistantPanel:not(.ace-assistant-minimized) { left:.35rem; right:.35rem; }
     }
+    /* 📱 On phones the admin summary cards show on the overview only, so other pages start right under the toolbar */
+    @media(max-width:767px) {
+      body.ace-adm-subview #companyKpiHeaderBar,
+      body.ace-adm-subview #adminProfileHeader,
+      body.ace-adm-subview #adminKpiCards { display:none!important; }
+      body.ace-session #adminProfileHeader { padding:1rem; }
+    }
+    /* hidden file pickers stay hidden even when a permission script un-hides their section */
+    #excelFileInput { display:none!important; }
+    @media(max-width:767px) { body.ace-session .flex-col.items-start > .flex-wrap { max-width:100%; } }
+    /* 📱 Compact phone toolbar (all signed-in users): 3 short rows instead of 6 tall ones */
+    @media(max-width:767px) {
+      body.ace-session > header#aceTopbar > div:last-child { display:grid!important; grid-template-columns:minmax(0,1fr) auto auto!important; gap:.4rem!important; }
+      body.ace-session > header#aceTopbar div:has(> #clientDeviceBadge),
+      body.ace-session > header#aceTopbar #systemClockBadge,
+      body.ace-session > header#aceTopbar #autoRefreshControls { display:none!important; }
+      body.ace-session > header#aceTopbar > div:last-child > label { grid-column:1; min-height:2.5rem; }
+      body.ace-session > header#aceTopbar #aceNotifyWrap { grid-column:2; }
+      body.ace-session > header#aceTopbar #aceNotifyButton { min-width:2.75rem; min-height:2.5rem; }
+      body.ace-session > header#aceTopbar #systemVersionButton { grid-column:3; font-size:0; gap:.25rem; padding:.4rem .6rem; min-height:2.5rem; }
+      body.ace-session > header#aceTopbar #systemVersionButton::before { content:'🚀'; font-size:.85rem; }
+      body.ace-session > header#aceTopbar #headerVersionBadge { font-size:.68rem; }
+      body.ace-session > header#aceTopbar #monthSelectorControls { grid-column:1/-1!important; display:flex!important; min-height:2.6rem; padding:.35rem .6rem!important; }
+      body.ace-session > header#aceTopbar #monthSelectorControls label { font-size:.7rem; }
+      body.ace-session > header#aceTopbar #monthSelect { flex:1; width:100%; min-width:0; max-width:none!important; min-height:2.1rem; font-size:.78rem; }
+      body.ace-session > header#aceTopbar #attendancePortalLink { grid-column:1/-1!important; justify-self:stretch!important; padding:.3rem .5rem!important; }
+      body.ace-session > header#aceTopbar #attendancePortalLink .shsojvp { width:100%; justify-content:center; min-height:2.3rem; font-size:.75rem; }
+      body.ace-session > header#aceTopbar > div:first-child { padding-top:.35rem!important; padding-bottom:.35rem!important; }
+    }
 
     /* Shared white-and-violet visual language based on the PDF preview screen. */
     :root {

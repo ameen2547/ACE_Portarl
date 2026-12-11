@@ -378,3 +378,10 @@ test('account page lists signed-in devices and signs out other devices; admins c
   assert.match(frontendSource, /id="vjViewMyAccount"/);
   assert.match(frontendSource, /id="admViewMyAccount"/);
 });
+
+test('phone layout: compact toolbar and admin summary only on the overview', () => {
+  assert.match(frontendSource, /Compact phone toolbar/);
+  assert.match(frontendSource, /body\.ace-adm-subview #adminKpiCards/);
+  assert.match(frontendSource, /classList\.toggle\('ace-adm-subview'/);
+  assert.match(frontendSource, /data-no-mobile-table/);
+});

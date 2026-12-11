@@ -9,41 +9,42 @@
       if (s.deviceType === 'mobile' || /iphone|android|ios|mobile|ipad/.test(d)) return '📱';
       return '💻';
     }
-    /** ตารางอุปกรณ์ (ใช้ทั้งของตัวเองและหน้าแอดมิน) */
+    /** รายการอุปกรณ์ (ใช้ทั้งของตัวเองและหน้าแอดมิน): มือถือเป็นการ์ดซ้อนกัน จอใหญ่เป็นแถวแบบตาราง */
     function aceSessionTable_(sessions, onSignOut, signOutLabel) {
-      var wrap = aceEl_('div', 'overflow-x-auto');
-      var table = aceEl_('table', 'w-full min-w-[640px] text-left text-xs');
-      var thead = aceEl_('thead'), hr = aceEl_('tr', 'border-b border-slate-200 text-[11px] text-slate-500');
-      ['อุปกรณ์', 'ตำแหน่ง (IP)', 'เข้าสู่ระบบ', 'ใช้งานล่าสุด', ''].forEach(function(h) { hr.appendChild(aceEl_('th', 'px-2 py-2 font-bold', h)); });
-      thead.appendChild(hr); table.appendChild(thead);
-      var tbody = aceEl_('tbody');
+      var wrap = aceEl_('div', 'space-y-2');
+      wrap.setAttribute('role', 'list');
+      var head = aceEl_('div', 'hidden grid-cols-12 gap-3 border-b border-slate-200 px-3 pb-2 text-[11px] font-bold text-slate-500 md:grid');
+      [['อุปกรณ์', 'col-span-4'], ['ตำแหน่ง (IP)', 'col-span-2'], ['เข้าสู่ระบบ', 'col-span-2'], ['ใช้งานล่าสุด', 'col-span-2'], ['', 'col-span-2']].forEach(function(h) { head.appendChild(aceEl_('span', h[1], h[0])); });
+      wrap.appendChild(head);
+      function field(label, value, sub, cls) {
+        var box = aceEl_('div', 'min-w-0 ' + cls);
+        box.appendChild(aceEl_('p', 'text-[10px] text-slate-400 md:hidden', label));
+        box.appendChild(aceEl_('p', 'break-words text-xs text-slate-700', value));
+        if (sub) box.appendChild(aceEl_('p', 'text-[10px] text-slate-400', sub));
+        return box;
+      }
       sessions.forEach(function(s) {
-        var tr = aceEl_('tr', 'border-b border-slate-100 ' + (s.current ? 'bg-indigo-50/60' : ''));
-        var dev = aceEl_('td', 'px-2 py-2.5');
-        var line = aceEl_('div', 'flex items-center gap-2');
-        line.appendChild(aceEl_('span', 'text-base', aceSessionDeviceIcon_(s)));
-        line.appendChild(aceEl_('span', 'font-bold text-slate-800', s.device || '-'));
-        if (s.current) line.appendChild(aceEl_('span', 'rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-700', 'เครื่องนี้'));
-        dev.appendChild(line);
-        tr.appendChild(dev);
-        var ip = aceEl_('td', 'px-2 py-2.5 text-slate-600', s.ip || 'ไม่ทราบ');
-        if (s.signInIp && s.ip && s.signInIp !== s.ip) ip.appendChild(aceEl_('div', 'text-[10px] text-slate-400', 'เข้าสู่ระบบจาก ' + s.signInIp));
-        tr.appendChild(ip);
-        tr.appendChild(aceEl_('td', 'px-2 py-2.5 text-slate-600', s.signedInAt || 'ไม่ทราบ'));
-        var last = aceEl_('td', 'px-2 py-2.5 text-slate-600', s.lastActiveAt || '-');
-        last.appendChild(aceEl_('div', 'text-[10px] text-slate-400', 'หมดอายุถ้าไม่ใช้ใน ' + s.expiresInMinutes + ' นาที'));
-        tr.appendChild(last);
-        var act = aceEl_('td', 'px-2 py-2.5 text-right');
+        var row = aceEl_('div', 'grid grid-cols-2 gap-x-3 gap-y-2 rounded-2xl border px-3 py-3 md:grid-cols-12 md:items-center ' + (s.current ? 'border-indigo-200 bg-indigo-50/60' : 'border-slate-200 bg-white'));
+        row.setAttribute('role', 'listitem');
+        var dev = aceEl_('div', 'col-span-2 flex min-w-0 items-start gap-2 md:col-span-4');
+        dev.appendChild(aceEl_('span', 'flex-none text-lg leading-none', aceSessionDeviceIcon_(s)));
+        var name = aceEl_('div', 'min-w-0');
+        name.appendChild(aceEl_('p', 'break-words text-xs font-bold text-slate-800', s.device || '-'));
+        if (s.current) name.appendChild(aceEl_('span', 'mt-1 inline-block rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold text-indigo-700', 'เครื่องนี้'));
+        dev.appendChild(name); row.appendChild(dev);
+        row.appendChild(field('ตำแหน่ง (IP)', s.ip || 'ไม่ทราบ', s.signInIp && s.ip && s.signInIp !== s.ip ? 'เข้าสู่ระบบจาก ' + s.signInIp : '', 'md:col-span-2'));
+        row.appendChild(field('เข้าสู่ระบบ', s.signedInAt || 'ไม่ทราบ', '', 'md:col-span-2'));
+        row.appendChild(field('ใช้งานล่าสุด', s.lastActiveAt || '-', 'หมดอายุถ้าไม่ใช้ใน ' + s.expiresInMinutes + ' นาที', 'md:col-span-2'));
+        var act = aceEl_('div', 'col-span-2 md:col-span-2 md:text-right');
         if (onSignOut && (!s.current || signOutLabel)) {
-          var b = aceEl_('button', 'min-h-8 rounded-lg border border-rose-200 bg-white px-2.5 text-[11px] font-bold text-rose-700 hover:bg-rose-50', signOutLabel || 'ออกจากระบบ');
+          var b = aceEl_('button', 'min-h-10 w-full rounded-xl border border-rose-200 bg-white px-3 text-xs font-bold text-rose-700 hover:bg-rose-50 md:min-h-8 md:w-auto', signOutLabel || 'ออกจากระบบ');
           b.type = 'button'; b.onclick = function() { onSignOut(s); };
           act.appendChild(b);
         }
-        tr.appendChild(act);
-        tbody.appendChild(tr);
+        row.appendChild(act);
+        wrap.appendChild(row);
       });
-      if (!sessions.length) { var empty = aceEl_('tr'); var td = aceEl_('td', 'px-2 py-4 text-center text-slate-400', 'ไม่มีอุปกรณ์ที่เข้าสู่ระบบอยู่'); td.colSpan = 5; empty.appendChild(td); tbody.appendChild(empty); }
-      table.appendChild(tbody); wrap.appendChild(table);
+      if (!sessions.length) wrap.appendChild(aceEl_('p', 'rounded-2xl bg-slate-50 px-3 py-4 text-center text-xs text-slate-400', 'ไม่มีอุปกรณ์ที่เข้าสู่ระบบอยู่'));
       return wrap;
     }
 
@@ -65,7 +66,7 @@
       head.appendChild(aceEl_('h4', 'mr-auto text-sm font-extrabold text-slate-800', '📋 อุปกรณ์ที่เข้าสู่ระบบ (' + (res.sessions || []).length + ')'));
       var others = (res.sessions || []).filter(function(s) { return !s.current; });
       if (others.length) {
-        var all = aceEl_('button', 'min-h-9 rounded-xl bg-rose-600 px-3 text-xs font-bold text-white hover:bg-rose-700', 'ออกจากระบบเครื่องอื่นทั้งหมด (' + others.length + ')');
+        var all = aceEl_('button', 'min-h-10 w-full rounded-xl bg-rose-600 px-3 text-xs font-bold text-white hover:bg-rose-700 sm:w-auto', 'ออกจากระบบเครื่องอื่นทั้งหมด (' + others.length + ')');
         all.type = 'button';
         all.onclick = function() { if (window.confirm('ออกจากระบบทุกเครื่องยกเว้นเครื่องนี้ใช่หรือไม่?')) aceSignOutMySession_(pre, 'OTHERS'); };
         head.appendChild(all);
@@ -98,10 +99,10 @@
       var card = aceEl_('section', 'rounded-3xl border border-amber-200 bg-white p-4 shadow-sm');
       card.appendChild(aceEl_('h4', 'text-sm font-extrabold text-slate-800', '🛡️ จัดการเซสชันของผู้ใช้'));
       card.appendChild(aceEl_('p', 'mt-0.5 text-[11px] text-slate-500', 'ดูว่าบัญชีไหนเข้าสู่ระบบจากเครื่องใดอยู่ และบังคับออกจากระบบได้ (เช่น ทำโทรศัพท์หาย หรือสงสัยว่ามีคนอื่นใช้บัญชี)'));
-      var form = aceEl_('div', 'mt-3 flex flex-wrap items-end gap-2');
+      var form = aceEl_('div', 'mt-3 grid grid-cols-1 gap-2 sm:grid-cols-[auto,1fr,auto]');
       var type = aceEl_('select', 'min-h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold'); type.id = 'admUserSessType'; type.setAttribute('aria-label', 'ประเภทบัญชี');
       [['VJ', 'VJ / MC']].concat(currentAdminRole === 'SUPER_ADMIN' ? [['ADMIN', 'แอดมิน']] : []).forEach(function(o) { var op = aceEl_('option', '', o[1]); op.value = o[0]; type.appendChild(op); });
-      var name = aceEl_('input', 'min-h-10 min-w-[200px] flex-1 rounded-xl border border-slate-200 bg-white px-3 text-xs'); name.id = 'admUserSessName'; name.placeholder = 'Stage Name หรือชื่อแอดมิน'; name.setAttribute('list', 'admUserSessNames'); name.setAttribute('aria-label', 'ชื่อผู้ใช้');
+      var name = aceEl_('input', 'min-h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm'); name.id = 'admUserSessName'; name.placeholder = 'Stage Name หรือชื่อแอดมิน'; name.setAttribute('list', 'admUserSessNames'); name.setAttribute('aria-label', 'ชื่อผู้ใช้');
       var list = aceEl_('datalist'); list.id = 'admUserSessNames';
       ((typeof cachedAdminData !== 'undefined' && cachedAdminData && cachedAdminData.vjList) || []).forEach(function(v) { var op = aceEl_('option'); op.value = v.vjName; op.label = v.team || ''; list.appendChild(op); });
       var go = aceEl_('button', 'min-h-10 rounded-xl bg-indigo-600 px-4 text-xs font-bold text-white hover:bg-indigo-700', 'ดูอุปกรณ์'); go.type = 'button';
@@ -130,7 +131,7 @@
         aceCall_('revokeUserSessionsForAdmin', [res.userType, res.userName, ref, currentAdminToken, clientIpAddress, clientDeviceInfo], renderAceUserSessions_, 'admUserSessStatus', 'กำลังบังคับออกจากระบบ...');
       };
       if ((res.sessions || []).length) {
-        var all = aceEl_('button', 'min-h-9 rounded-xl bg-rose-600 px-3 text-xs font-bold text-white hover:bg-rose-700', 'บังคับออกทุกเครื่อง'); all.type = 'button';
+        var all = aceEl_('button', 'min-h-10 w-full rounded-xl bg-rose-600 px-3 text-xs font-bold text-white hover:bg-rose-700 sm:w-auto', 'บังคับออกทุกเครื่อง'); all.type = 'button';
         all.onclick = function() { revoke('ALL', 'บังคับให้ ' + res.userName + ' ออกจากระบบทุกเครื่องใช่หรือไม่?'); };
         head.appendChild(all);
       }
@@ -168,6 +169,15 @@
           loadAceMySessions('adm');
           aceRoutePush_('admin', tab);
           saveAceUserPreferences_();
+        };
+      }
+      // มือถือ: การ์ดสรุปด้านบนของแอดมินแสดงเฉพาะหน้าภาพรวม (ดู CSS ace-adm-subview)
+      if (typeof switchAdminTab === 'function') {
+        var previousAdminOuter = switchAdminTab;
+        switchAdminTab = function(tab) {
+          var out = previousAdminOuter.apply(this, arguments);
+          document.body.classList.toggle('ace-adm-subview', !!tab && tab !== 'overall');
+          return out;
         };
       }
       if (typeof getAceMoreMenuItems === 'function') {

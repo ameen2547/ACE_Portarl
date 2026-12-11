@@ -2029,7 +2029,7 @@ function deleteUserMapRow(rowIndex) {
 
     var responsiveMobileTableObserver = null;
     function decorateResponsiveMobileTable(table) {
-      if (!table || table.tagName !== 'TABLE' || table.classList.contains('ace-um-mobile-table')) return;
+      if (!table || table.tagName !== 'TABLE' || table.classList.contains('ace-um-mobile-table') || (table.closest && table.closest('[data-no-mobile-table]'))) return;
       table.classList.add('ace-responsive-mobile-table');
       var headerRow = table.tHead && table.tHead.rows.length ? table.tHead.rows[table.tHead.rows.length - 1] : null;
       var headers = headerRow ? Array.prototype.map.call(headerRow.cells, function(cell) { return (cell.textContent || '').replace(/\s+/g, ' ').trim(); }) : [];

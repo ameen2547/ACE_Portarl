@@ -19,7 +19,7 @@
       </div>
     </div>
 
-    <div
+    <div id="adminProfileHeader"
       class="bg-white rounded-3xl p-6 shadow-sm border border-slate-200/80 flex flex-col md:flex-row justify-between items-center gap-4">
       <div class="flex items-center gap-3">
         <div
@@ -43,7 +43,7 @@
     </div>
 
     <!-- Admin KPI Cards -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+    <div id="adminKpiCards" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
       <div class="bg-white rounded-3xl p-5 border border-slate-200/80 shadow-sm">
         <p class="text-slate-400 text-xs font-medium">💎 ยอดเพชรรวมทั้งบริษัท</p>
         <h3 id="admTotalCompanyDiamonds" class="text-2xl font-extrabold text-indigo-600 mt-2">0</h3>
@@ -292,15 +292,16 @@
           </div>
           <label class="flex flex-col gap-1 text-[11px] font-bold text-slate-600">วันที่<select id="admMgmtDay" onchange="setAceMgmtDay(this.value)" class="min-h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold"></select></label>
           <label class="flex flex-col gap-1 text-[11px] font-bold text-slate-600">ทีม<select id="admMgmtTeam" onchange="setAceMgmtTeam(this.value)" class="min-h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold"></select></label>
-          <div class="flex flex-wrap gap-2 sm:ml-auto">
+          <div class="grid w-full grid-cols-2 gap-2 sm:ml-auto sm:flex sm:w-auto sm:flex-wrap">
             <button type="button" onclick="downloadAceMgmtPdf()" class="min-h-10 rounded-xl bg-rose-600 px-4 text-xs font-bold text-white hover:bg-rose-700">📄 ดาวน์โหลด PDF</button>
             <button type="button" onclick="downloadAceMgmtExcel()" class="min-h-10 rounded-xl bg-emerald-600 px-4 text-xs font-bold text-white hover:bg-emerald-700">📊 ดาวน์โหลด Excel</button>
-            <button type="button" onclick="printAceMgmtReport()" class="min-h-10 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700">🖨️ พิมพ์ / บันทึกเป็น PDF</button>
+            <button type="button" onclick="printAceMgmtReport()" class="col-span-2 min-h-10 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700">🖨️ พิมพ์ / บันทึกเป็น PDF</button>
           </div>
         </div>
         <p id="admMgmtStatus" class="text-xs text-slate-500" role="status"></p>
       </header>
-      <div class="overflow-x-auto rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm"><div id="admMgmtPreview"><p class="text-xs text-slate-400">กำลังโหลด...</p></div></div>
+      <p class="text-[11px] text-slate-500 sm:hidden">👉 บนมือถือ เลื่อนตัวอย่างรายงานไปทางซ้าย-ขวาได้ ไฟล์ที่ดาวน์โหลดจะเป็นขนาด A4 ตามปกติ</p>
+      <div class="overflow-x-auto rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm" data-no-mobile-table><div id="admMgmtPreview"><p class="text-xs text-slate-400">กำลังโหลด...</p></div></div>
     </section>
 
     <section id="admViewShiftCalendar" class="hidden space-y-4" aria-labelledby="admShiftTitle">
