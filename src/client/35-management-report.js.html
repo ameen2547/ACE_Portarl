@@ -1,0 +1,337 @@
+  <script>
+    // =====================================================================
+    // 🗂️ รายงานสรุปผู้บริหาร (Official Management Report)
+    // - ใช้ข้อมูลเดือนที่เลือกอยู่ (cachedAdminData) ไม่ต้องเรียกเซิร์ฟเวอร์เพิ่ม
+    //   ข้อมูลจึงถูกจำกัดตามสิทธิ์ทีมของแอดมินแต่ละคนเหมือนหน้าอื่น
+    // - เลือก รายเดือน / รายวัน และ ทุกทีม / เฉพาะทีม
+    // - ดาวน์โหลด PDF (หน้าตาเดียวกับตัวอย่างที่ใช้จริง) และ Excel
+    // =====================================================================
+    var ACE_MGMT_ = { period: 'monthly', day: 0, team: '' };
+
+    // ---------- คำนวณ (pure: ทดสอบได้โดยไม่ต้องมีหน้าเว็บ) ----------
+    function aceMgmtNum_(value) {
+      if (typeof value === 'number') return isFinite(value) ? value : 0;
+      var n = Number(String(value == null ? '' : value).replace(/[^0-9.\-]/g, ''));
+      return isFinite(n) ? n : 0;
+    }
+    /** วันสุดท้ายที่มียอด (1-31); 0 ถ้ายังไม่มี */
+    function aceMgmtLastDataDay(list) {
+      var last = 0;
+      (list || []).forEach(function(vj) {
+        (vj.dailyEarnings || []).forEach(function(v, i) { if (aceMgmtNum_(v) > 0 && i + 1 > last) last = i + 1; });
+      });
+      return last;
+    }
+    /**
+     * สร้างข้อมูลรายงาน
+     * opts: { period: 'monthly'|'daily', day: 1-31, team: '' | ชื่อทีม, month, by, printedAt }
+     */
+    function aceMgmtBuildReport(list, opts) {
+      opts = opts || {};
+      var daily = opts.period === 'daily';
+      var lastDay = aceMgmtLastDataDay(list);
+      var day = daily ? Math.max(1, Math.min(31, Number(opts.day) || lastDay || 1)) : lastDay;
+      var rows = (list || []).map(function(vj) {
+        var days = vj.dailyEarnings || [];
+        var cutoff = daily ? day : 31;
+        var live = 0, cum = 0;
+        for (var i = 0; i < cutoff && i < days.length; i++) { var v = aceMgmtNum_(days[i]); if (v > 0) live++; cum += v; }
+        var monthTotal = aceMgmtNum_(vj.currentDiamond);
+        if (!daily && monthTotal === 0) monthTotal = cum;
+        var amount = daily ? aceMgmtNum_(days[day - 1]) : monthTotal;
+        var progressBase = daily ? cum : monthTotal;
+        var target = aceMgmtNum_(vj.targetDiamond);
+        return {
+          name: String(vj.vjName || vj.stageName || '-'), tiktok: String(vj.tiktokId || '-').replace(/^@/, '') || '-', team: String(vj.team || 'ไม่ระบุทีม'),
+          liveDays: live, target: target, amount: amount, cumulative: progressBase,
+          percent: target > 0 ? Math.round(progressBase / target * 100) : 0
+        };
+      });
+      var companyTotal = rows.reduce(function(s, r) { return s + r.amount; }, 0);
+      var teamMap = {};
+      rows.forEach(function(r) {
+        var t = teamMap[r.team] || (teamMap[r.team] = { team: r.team, count: 0, total: 0, live: 0 });
+        t.count++; t.total += r.amount; if (daily ? r.amount > 0 : r.liveDays > 0) t.live++;
+      });
+      var teams = Object.keys(teamMap).map(function(k) { return teamMap[k]; }).sort(function(a, b) { return b.total - a.total || a.team.localeCompare(b.team); });
+      teams.forEach(function(t, i) { t.rank = i + 1; t.avg = t.count ? Math.round(t.total / t.count) : 0; t.share = companyTotal > 0 ? t.total / companyTotal * 100 : 0; });
+      var team = opts.team || '';
+      var scoped = rows.filter(function(r) { return !team || r.team === team; });
+      scoped.sort(function(a, b) { return b.amount - a.amount || b.cumulative - a.cumulative || a.name.localeCompare(b.name); });
+      scoped.forEach(function(r, i) { r.rank = i + 1; });
+      var scopedTeams = team ? teams.filter(function(t) { return t.team === team; }) : teams;
+      var total = scoped.reduce(function(s, r) { return s + r.amount; }, 0);
+      var mvp = scoped[0] && scoped[0].amount > 0 ? scoped[0] : null;
+      var liveCount = scoped.filter(function(r) { return r.amount > 0; }).length;
+      var cards;
+      if (daily) {
+        cards = [
+          { icon: '💎', label: 'ยอด DIAMOND วันนี้', value: total, unit: '💎' },
+          team ? { icon: '🏆', label: 'อันดับทีมของวันนี้', text: scopedTeams[0] ? '#' + scopedTeams[0].rank + ' จาก ' + teams.length + ' ทีม' : '-' } : { icon: '🏆', label: 'ทีมอันดับ 1 ของวัน', text: teams[0] && teams[0].total > 0 ? teams[0].team : '-' },
+          { icon: '👑', label: 'VJ MVP ประจำวัน', text: mvp ? mvp.name : '-' },
+          { icon: '🎥', label: 'เฉลี่ยต่อ VJ ที่ LIVE', value: liveCount ? Math.round(total / liveCount) : 0, unit: '💎', note: liveCount + ' คน LIVE' }
+        ];
+      } else {
+        cards = [
+          { icon: '💎', label: 'ยอด DIAMOND รวมทั้งหมด', value: total, unit: '💎' },
+          team ? { icon: '🏆', label: 'อันดับทีมประจำเดือน', text: scopedTeams[0] ? '#' + scopedTeams[0].rank + ' จาก ' + teams.length + ' ทีม' : '-' } : { icon: '🏆', label: 'ทีมอันดับ 1', text: teams[0] && teams[0].total > 0 ? teams[0].team : '-' },
+          { icon: '👑', label: 'VJ MVP ประจำเดือน', text: mvp ? mvp.name : '-' },
+          { icon: '📅', label: 'ยอดเฉลี่ย / วัน', value: day ? Math.round(total / day) : 0, unit: '💎', note: day ? 'คิดจาก ' + day + ' วันที่มียอด' : '' }
+        ];
+      }
+      var monthLabel = String(opts.month || '');
+      return {
+        period: daily ? 'daily' : 'monthly', day: day, lastDataDay: lastDay, team: team, month: monthLabel,
+        periodLabel: daily ? 'ประจำวันที่ ' + day + ' ' + monthLabel : 'ประจำเดือน ' + monthLabel,
+        scopeLabel: team ? 'ทีม ' + team : 'ทุกทีม', by: opts.by || '-', printedAt: opts.printedAt || '',
+        cards: cards, teams: scopedTeams, teamCount: teams.length, companyTotal: companyTotal, total: total,
+        top10: scoped.slice(0, 10).filter(function(r) { return r.amount > 0; }), rows: scoped
+      };
+    }
+    function aceMgmtFileName(model, ext) {
+      var safe = function(s) { return String(s || '').replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, '_'); };
+      return 'ACE_Report_' + safe(model.month) + (model.period === 'daily' ? '_D' + String(model.day).padStart(2, '0') : '_Monthly') + '_' + (model.team ? safe(model.team) : 'ALL') + '.' + ext;
+    }
+
+    // ---------- HTML ของรายงาน (ใช้ทั้งหน้าพรีวิวและ PDF; สไตล์ inline ไม่ขึ้นกับธีมมืด/สว่าง) ----------
+    function aceMgmtEsc_(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+    function aceMgmtFmt_(n) { return Math.round(Number(n) || 0).toLocaleString('en-US'); }
+    function aceMgmtReportHtml(model) {
+      var e = aceMgmtEsc_, f = aceMgmtFmt_;
+      var daily = model.period === 'daily';
+      var th = 'background:#0f172a;color:#fff;font-weight:700;font-size:10px;padding:7px 8px;text-align:left;';
+      var td = 'padding:6px 8px;font-size:10px;border-bottom:1px solid #e2e8f0;color:#1e293b;';
+      var num = 'text-align:right;white-space:nowrap;';
+      var accents = ['#10b981', '#8b5cf6', '#f59e0b', '#3b82f6'];
+      var h = [];
+      h.push('<div class="ace-mgmt-doc" style="font-family:Kanit,Sarabun,system-ui,sans-serif;background:#fff;color:#0f172a;width:760px;max-width:100%;margin:0 auto;padding:4px;">');
+      h.push('<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;background:#0f172a;color:#fff;border-radius:14px;padding:14px 18px;margin-bottom:12px;">');
+      h.push('<div style="display:flex;align-items:center;gap:12px;"><div style="width:42px;height:42px;border-radius:10px;background:linear-gradient(135deg,#6366f1,#a855f7);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:14px;">ACE</div>');
+      h.push('<div><div style="font-size:18px;font-weight:900;letter-spacing:.5px;">ACE LIVE TRACKING</div><div style="font-size:10px;color:#cbd5e1;">รายงานสรุปผลการปฏิบัติงาน และยอด Diamond ' + e(model.periodLabel) + ' · ' + e(model.scopeLabel) + '</div></div></div>');
+      h.push('<div style="text-align:right;font-size:9px;line-height:1.6;color:#cbd5e1;">ชีตข้อมูล: <b style="color:#fff;">' + e(model.month) + '</b><br>วันที่พิมพ์: <b style="color:#fff;">' + e(model.printedAt) + '</b><br>ผู้ออกรายงาน: <b style="color:#fff;">' + e(model.by) + '</b></div></div>');
+      h.push('<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px;">');
+      model.cards.forEach(function(c, i) {
+        h.push('<div class="ace-mgmt-card" style="border:1px solid #e2e8f0;border-top:3px solid ' + accents[i] + ';border-radius:10px;padding:8px 10px;text-align:center;">');
+        h.push('<div style="font-size:9px;color:#64748b;">' + c.icon + ' ' + e(c.label) + '</div>');
+        h.push('<div style="font-size:15px;font-weight:900;color:' + accents[i] + ';margin-top:2px;">' + (c.text !== undefined ? e(c.text) : f(c.value) + ' ' + c.unit) + '</div>');
+        if (c.note) h.push('<div style="font-size:8px;color:#94a3b8;">' + e(c.note) + '</div>');
+        h.push('</div>');
+      });
+      h.push('</div>');
+      // 1. ทีม
+      h.push('<div style="font-size:12px;font-weight:800;margin:6px 0;">1. สรุปผลการดำเนินงานแยกตามทีม (TEAM PERFORMANCE SUMMARY)</div>');
+      h.push('<table style="width:100%;border-collapse:collapse;margin-bottom:14px;"><thead><tr><th style="' + th + 'width:36px;">#</th><th style="' + th + '">ทีม / ห้อง LIVE</th><th style="' + th + num + '">จำนวน VJ</th><th style="' + th + num + '">' + (daily ? 'ยอดวันนี้' : 'ยอดรวม Diamond') + ' (💎)</th><th style="' + th + num + '">เฉลี่ยต่อคน (💎)</th><th style="' + th + num + '">สัดส่วน (%)</th></tr></thead><tbody>');
+      model.teams.forEach(function(t) {
+        h.push('<tr><td style="' + td + 'font-weight:800;color:#6366f1;">#' + t.rank + '</td><td style="' + td + 'font-weight:700;">' + e(t.team) + '</td><td style="' + td + num + '">' + t.count + ' คน</td><td style="' + td + num + 'font-weight:800;color:#059669;">' + f(t.total) + ' 💎</td><td style="' + td + num + '">' + f(t.avg) + '</td><td style="' + td + num + 'font-weight:700;color:#7c3aed;">' + t.share.toFixed(1) + '%</td></tr>');
+      });
+      if (!model.teams.length) h.push('<tr><td colspan="6" style="' + td + 'text-align:center;color:#94a3b8;">ไม่มีข้อมูล</td></tr>');
+      h.push('</tbody></table>');
+      // 2. Top 10
+      h.push('<div style="font-size:12px;font-weight:800;margin:6px 0;">2. อันดับ TOP 10 VJ ' + (daily ? 'ประจำวัน' : 'ประจำเดือน') + ' (TOP 10 VJ LEADERBOARD)</div>');
+      h.push('<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:14px;">');
+      model.top10.forEach(function(r) {
+        h.push('<div class="ace-mgmt-card" style="display:flex;align-items:center;gap:8px;border:1px solid #e2e8f0;border-radius:10px;padding:6px 10px;">');
+        h.push('<span style="background:' + (r.rank <= 3 ? '#7c3aed' : '#6366f1') + ';color:#fff;border-radius:6px;display:inline-block;min-width:24px;text-align:center;line-height:16px;height:16px;padding:0 5px;font-size:9px;font-weight:800;">#' + r.rank + '</span>');
+        h.push('<div style="flex:1;min-width:0;"><div style="font-size:11px;font-weight:800;">' + e(r.name) + '</div><div style="font-size:8px;color:#64748b;">ทีม: ' + e(r.team) + ' | TikTok: ' + e(r.tiktok) + '</div></div>');
+        h.push('<div style="font-size:11px;font-weight:900;color:#d97706;white-space:nowrap;">' + f(r.amount) + ' 💎</div></div>');
+      });
+      if (!model.top10.length) h.push('<div style="font-size:10px;color:#94a3b8;">ยังไม่มียอดในช่วงนี้</div>');
+      h.push('</div>');
+      // 3. รายบุคคล
+      h.push('<div style="font-size:12px;font-weight:800;margin:6px 0;">3. รายละเอียดผลงาน VJ รายบุคคล (DETAILED VJ PERFORMANCE)</div>');
+      h.push('<table style="width:100%;border-collapse:collapse;margin-bottom:16px;"><thead><tr><th style="' + th + 'width:36px;">#</th><th style="' + th + '">ชื่อ VJ</th><th style="' + th + '">TikTok ID</th><th style="' + th + '">สังกัดทีม</th><th style="' + th + num + '">' + (daily ? 'LIVE ถึงวันนี้' : 'วัน LIVE') + '</th><th style="' + th + num + '">เป้า KPI</th><th style="' + th + num + '">' + (daily ? 'ยอดวันนี้' : 'ยอด Diamond') + '</th>' + (daily ? '<th style="' + th + num + '">ยอดสะสม</th>' : '') + '<th style="' + th + num + '">% สำเร็จ</th></tr></thead><tbody>');
+      model.rows.forEach(function(r) {
+        var pc = r.percent >= 100 ? '#059669' : (r.percent >= 50 ? '#d97706' : '#e11d48');
+        h.push('<tr><td style="' + td + 'font-weight:800;color:#6366f1;">#' + r.rank + '</td><td style="' + td + 'font-weight:700;">' + e(r.name) + '</td><td style="' + td + 'color:#475569;">' + e(r.tiktok) + '</td><td style="' + td + '">' + e(r.team) + '</td><td style="' + td + num + '">' + r.liveDays + ' วัน</td><td style="' + td + num + '">' + f(r.target) + ' 💎</td><td style="' + td + num + 'font-weight:800;color:#059669;">' + f(r.amount) + ' 💎</td>' + (daily ? '<td style="' + td + num + '">' + f(r.cumulative) + ' 💎</td>' : '') + '<td style="' + td + num + 'font-weight:800;color:' + pc + ';">' + r.percent + '%</td></tr>');
+      });
+      if (!model.rows.length) h.push('<tr><td colspan="9" style="' + td + 'text-align:center;color:#94a3b8;">ไม่มีข้อมูล</td></tr>');
+      h.push('</tbody></table>');
+      // ลงนาม
+      h.push('<div class="ace-mgmt-sign" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px;">');
+      [['ผู้รายงานข้อมูล (Prepared By)', '#cbd5e1', '#0f172a'], ['ผู้ตรวจสอบ (Verified By)', '#cbd5e1', '#0f172a'], ['ผู้รับทราบ (Acknowledged By)', '#a855f7', '#7c3aed'], ['ผู้อนุมัติ (Approved By)', '#cbd5e1', '#0f172a']].forEach(function(s) {
+        h.push('<div style="border:1px solid ' + s[1] + ';border-radius:10px;padding:10px 8px;text-align:center;' + (s[1] === '#a855f7' ? 'background:#faf5ff;' : '') + '"><div style="font-size:9px;font-weight:800;color:' + s[2] + ';">' + s[0] + '</div><div style="margin-top:22px;font-size:9px;color:#94a3b8;">(...........................................)</div><div style="font-size:8px;color:#94a3b8;margin-top:4px;">วันที่ ......./......./.......</div></div>');
+      });
+      h.push('</div>');
+      h.push('<div style="display:flex;justify-content:space-between;font-size:8px;color:#94a3b8;margin-top:10px;border-top:1px solid #e2e8f0;padding-top:6px;"><span>ACE LIVE Tracking System © Official Management Report</span><span>เอกสารสำคัญใช้ภายในองค์กรเท่านั้น</span></div>');
+      h.push('</div>');
+      return h.join('');
+    }
+
+    // ---------- หน้าเว็บ ----------
+    function aceMgmtCurrentModel_() {
+      var data = typeof cachedAdminData !== 'undefined' && cachedAdminData ? cachedAdminData : null;
+      var list = data && Array.isArray(data.vjList) ? data.vjList : [];
+      var now = new Date();
+      var printedAt = String(now.getDate()).padStart(2, '0') + '/' + String(now.getMonth() + 1).padStart(2, '0') + '/' + now.getFullYear() + ' ' + String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0') + ' น.';
+      return aceMgmtBuildReport(list, { period: ACE_MGMT_.period, day: ACE_MGMT_.day, team: ACE_MGMT_.team, month: (data && data.month) || ((document.getElementById('monthSelect') || {}).value || ''), by: typeof currentAdminUser !== 'undefined' && currentAdminUser ? currentAdminUser : '-', printedAt: printedAt });
+    }
+    function renderAceMgmtReport() {
+      var host = document.getElementById('admMgmtPreview');
+      if (!host) return;
+      var data = typeof cachedAdminData !== 'undefined' && cachedAdminData ? cachedAdminData : null;
+      var list = data && Array.isArray(data.vjList) ? data.vjList : [];
+      var teamSel = document.getElementById('admMgmtTeam'), daySel = document.getElementById('admMgmtDay');
+      var teams = [];
+      list.forEach(function(v) { var t = String(v.team || 'ไม่ระบุทีม'); if (teams.indexOf(t) < 0) teams.push(t); });
+      teams.sort();
+      if (teamSel) {
+        var keep = ACE_MGMT_.team;
+        teamSel.replaceChildren();
+        var all = aceEl_('option', '', 'ทุกทีม'); all.value = ''; teamSel.appendChild(all);
+        teams.forEach(function(t) { var o = aceEl_('option', '', t); o.value = t; teamSel.appendChild(o); });
+        ACE_MGMT_.team = teams.indexOf(keep) >= 0 ? keep : '';
+        teamSel.value = ACE_MGMT_.team;
+      }
+      var lastDay = aceMgmtLastDataDay(list);
+      if (daySel) {
+        daySel.replaceChildren();
+        for (var d = 1; d <= 31; d++) { var o = aceEl_('option', '', 'วันที่ ' + d + (d === lastDay ? ' (ล่าสุด)' : '')); o.value = String(d); daySel.appendChild(o); }
+        if (!ACE_MGMT_.day) ACE_MGMT_.day = lastDay || 1;
+        daySel.value = String(ACE_MGMT_.day);
+        daySel.disabled = ACE_MGMT_.period !== 'daily';
+        daySel.parentNode.classList.toggle('opacity-50', ACE_MGMT_.period !== 'daily');
+      }
+      document.querySelectorAll('[data-mgmt-period]').forEach(function(b) {
+        var on = b.dataset.mgmtPeriod === ACE_MGMT_.period;
+        b.classList.toggle('bg-indigo-600', on); b.classList.toggle('text-white', on); b.classList.toggle('bg-white', !on); b.classList.toggle('text-slate-700', !on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      if (!list.length) { host.innerHTML = '<p class="p-6 text-center text-xs text-slate-400">ยังไม่มีข้อมูลเดือนนี้ หรือบัญชีนี้ไม่มีสิทธิ์ดูยอด VJ</p>'; return; }
+      host.innerHTML = aceMgmtReportHtml(aceMgmtCurrentModel_());
+    }
+    function setAceMgmtPeriod(period) { ACE_MGMT_.period = period === 'daily' ? 'daily' : 'monthly'; renderAceMgmtReport(); }
+    function setAceMgmtDay(day) { ACE_MGMT_.day = Number(day) || 1; renderAceMgmtReport(); }
+    function setAceMgmtTeam(team) { ACE_MGMT_.team = team || ''; renderAceMgmtReport(); }
+
+    function downloadAceMgmtPdf() {
+      var model = aceMgmtCurrentModel_();
+      if (!model.rows.length) { showCustomAlert('ยังไม่มีข้อมูลสำหรับออกรายงาน', 'ไม่มีข้อมูล'); return; }
+      aceSetText_('admMgmtStatus', 'กำลังสร้างไฟล์ PDF…');
+      var holder = document.createElement('div');
+      holder.style.cssText = 'position:fixed;left:-10000px;top:0;width:780px;background:#fff;';
+      holder.innerHTML = aceMgmtReportHtml(model);
+      document.body.appendChild(holder);
+      var fail = function(err) {
+        holder.remove();
+        aceSetText_('admMgmtStatus', 'สร้าง PDF ไม่สำเร็จ ลองกด "พิมพ์ / บันทึกเป็น PDF" แทน');
+        if (typeof aceReportError_ === 'function') aceReportError_('client', 'downloadAceMgmtPdf', err && err.message, '');
+      };
+      window.aceLoadLib('pdf').then(function(lib) {
+        return lib().set({
+          margin: [8, 8, 10, 8], filename: aceMgmtFileName(model, 'pdf'), image: { type: 'jpeg', quality: 0.95 },
+          html2canvas: { scale: 2, useCORS: true, backgroundColor: '#ffffff' },
+          jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' },
+          pagebreak: { mode: ['css', 'legacy'], avoid: ['tr', '.ace-mgmt-card', '.ace-mgmt-sign'] }
+        }).from(holder.firstChild).outputPdf('blob').then(function(blob) {
+          holder.remove();
+          saveExportFile(blob, aceMgmtFileName(model, 'pdf'));
+          aceSetText_('admMgmtStatus', 'ดาวน์โหลด PDF แล้ว');
+        });
+      }).catch(fail);
+    }
+
+    function printAceMgmtReport() {
+      var model = aceMgmtCurrentModel_();
+      var frame = document.createElement('iframe');
+      frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+      document.body.appendChild(frame);
+      var doc = frame.contentWindow.document;
+      doc.open();
+      doc.write('<!DOCTYPE html><html><head><meta charset="utf-8"><title>' + aceMgmtEsc_(aceMgmtFileName(model, 'pdf')) + '</title><link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;700;900&display=swap" rel="stylesheet"><style>@page{size:A4;margin:8mm}body{margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr,.ace-mgmt-card,.ace-mgmt-sign{break-inside:avoid}thead{display:table-header-group}</style></head><body>' + aceMgmtReportHtml(model) + '</body></html>');
+      doc.close();
+      setTimeout(function() { try { frame.contentWindow.focus(); frame.contentWindow.print(); } catch (err) { showCustomAlert('เบราว์เซอร์ไม่อนุญาตให้พิมพ์จากหน้านี้ กรุณาใช้ปุ่มดาวน์โหลด PDF', 'พิมพ์ไม่สำเร็จ'); } setTimeout(function() { frame.remove(); }, 60000); }, 700);
+    }
+
+    function aceMgmtSheetRows_(model) {
+      var daily = model.period === 'daily';
+      var head = ['#', 'ชื่อ VJ', 'TikTok ID', 'สังกัดทีม', daily ? 'LIVE ถึงวันนี้ (วัน)' : 'วัน LIVE', 'เป้า KPI (💎)', daily ? 'ยอดวันนี้ (💎)' : 'ยอด Diamond (💎)'].concat(daily ? ['ยอดสะสม (💎)'] : []).concat(['% สำเร็จ']);
+      return [head].concat(model.rows.map(function(r) {
+        return [r.rank, r.name, r.tiktok, r.team, r.liveDays, r.target, r.amount].concat(daily ? [r.cumulative] : []).concat([r.percent / 100]);
+      }));
+    }
+    function downloadAceMgmtExcel() {
+      var model = aceMgmtCurrentModel_();
+      if (!model.rows.length) { showCustomAlert('ยังไม่มีข้อมูลสำหรับออกรายงาน', 'ไม่มีข้อมูล'); return; }
+      aceMgmtWriteExcel_(model);
+    }
+    function aceMgmtWriteExcel_(model) {
+      var wb = XLSX.utils.book_new();
+      var title = [['ACE LIVE TRACKING · Official Management Report'], ['รายงานสรุปผลการปฏิบัติงาน และยอด Diamond ' + model.periodLabel + ' · ' + model.scopeLabel], ['ชีตข้อมูล: ' + model.month, '', 'วันที่พิมพ์: ' + model.printedAt, '', 'ผู้ออกรายงาน: ' + model.by], []];
+      var summary = title.concat([['สรุปภาพรวม'], model.cards.map(function(c) { return c.label; }), model.cards.map(function(c) { return c.text !== undefined ? c.text : c.value; }), [],
+        ['1. สรุปผลการดำเนินงานแยกตามทีม (TEAM PERFORMANCE SUMMARY)'], ['#', 'ทีม / ห้อง LIVE', 'จำนวน VJ', model.period === 'daily' ? 'ยอดวันนี้ (💎)' : 'ยอดรวม Diamond (💎)', 'เฉลี่ยต่อคน (💎)', 'สัดส่วน (%)']])
+        .concat(model.teams.map(function(t) { return [t.rank, t.team, t.count, t.total, t.avg, t.share.toFixed(1) + '%']; }))
+        .concat([[], ['2. อันดับ TOP 10 VJ (TOP 10 VJ LEADERBOARD)'], ['#', 'ชื่อ VJ', 'ทีม', 'TikTok ID', 'ยอด (💎)']])
+        .concat(model.top10.map(function(r) { return [r.rank, r.name, r.team, r.tiktok, r.amount]; }))
+        .concat([[], ['ผู้รายงานข้อมูล (Prepared By)', '', 'ผู้ตรวจสอบ (Verified By)', '', 'ผู้รับทราบ (Acknowledged By)', '', 'ผู้อนุมัติ (Approved By)'], ['(.............................)', '', '(.............................)', '', '(.............................)', '', '(.............................)']]);
+      var ws = XLSX.utils.aoa_to_sheet(summary);
+      ws['!cols'] = [{ wch: 26 }, { wch: 24 }, { wch: 24 }, { wch: 22 }, { wch: 26 }, { wch: 14 }, { wch: 26 }];
+      XLSX.utils.book_append_sheet(wb, ws, 'สรุป');
+      var detailRows = aceMgmtSheetRows_(model);
+      var detail = XLSX.utils.aoa_to_sheet(title.concat([['3. รายละเอียดผลงาน VJ รายบุคคล (DETAILED VJ PERFORMANCE)']]).concat(detailRows));
+      detail['!cols'] = [{ wch: 6 }, { wch: 18 }, { wch: 20 }, { wch: 14 }, { wch: 12 }, { wch: 14 }, { wch: 16 }, { wch: 14 }, { wch: 10 }];
+      aceMgmtFormatSheet_(detail, title.length + 2, detailRows.length - 1, detailRows[0].length);
+      XLSX.utils.book_append_sheet(wb, detail, 'รายละเอียด VJ');
+      if (!model.team) {
+        // ทุกทีม: แยกแต่ละทีมเป็นชีตของตัวเองด้วย
+        model.teams.forEach(function(t) {
+          var sub = Object.assign({}, model, { team: t.team, rows: model.rows.filter(function(r) { return r.team === t.team; }).map(function(r, i) { return Object.assign({}, r, { rank: i + 1 }); }) });
+          var rows = aceMgmtSheetRows_(sub);
+          var sheet = XLSX.utils.aoa_to_sheet([['ทีม ' + t.team + ' · ' + model.periodLabel], ['อันดับทีม #' + t.rank + ' · ' + t.count + ' คน · ยอดรวม ' + aceMgmtFmt_(t.total) + ' 💎 · สัดส่วน ' + t.share.toFixed(1) + '%'], []].concat(rows));
+          sheet['!cols'] = detail['!cols'];
+          aceMgmtFormatSheet_(sheet, 4, rows.length - 1, rows[0].length);
+          XLSX.utils.book_append_sheet(wb, sheet, String(t.team).replace(/[\\\/?*\[\]:]/g, ' ').slice(0, 31) || 'ทีม');
+        });
+      }
+      writeWorkbookForDevice(wb, aceMgmtFileName(model, 'xlsx'));
+      aceSetText_('admMgmtStatus', 'ดาวน์โหลด Excel แล้ว');
+    }
+    /** ใส่รูปแบบตัวเลข: คอมมาสำหรับยอด และ % สำหรับคอลัมน์สุดท้าย */
+    function aceMgmtFormatSheet_(sheet, firstDataRow, count, width) {
+      for (var r = 0; r < count; r++) {
+        for (var c = 4; c < width; c++) {
+          var cell = sheet[XLSX.utils.encode_cell({ r: firstDataRow - 1 + r, c: c })];
+          if (cell && typeof cell.v === 'number') cell.z = c === width - 1 ? '0%' : '#,##0';
+        }
+      }
+    }
+    ['aceMgmtWriteExcel_', 'aceMgmtFormatSheet_'].forEach(function(name){ if (typeof window[name] === 'function') window[name] = aceWithLib('xlsx', window[name]); });
+
+    (function() {
+      if (typeof switchAdminTab !== 'function') return;
+      var previous = switchAdminTab;
+      switchAdminTab = function(tab) {
+        var view = document.getElementById('admViewMgmtReport');
+        if (tab !== 'mgmtReport') { if (view) view.classList.add('hidden'); return previous.apply(this, arguments); }
+        hideAll('[id^="admView"]');
+        if (view) view.classList.remove('hidden');
+        if (typeof updateAceAdminNavigation === 'function') updateAceAdminNavigation(tab);
+        recordPortalModuleView(tab);
+        renderAceMgmtReport();
+        aceRoutePush_('admin', tab);
+        saveAceUserPreferences_();
+      };
+      if (typeof getAceMoreMenuItems === 'function') {
+        var previousMore = getAceMoreMenuItems;
+        getAceMoreMenuItems = function() {
+          var items = previousMore.apply(this, arguments);
+          if (currentAdminUser && !currentSessionVJ && aceMgmtAllowed_()) items.splice(Math.max(0, items.length - 3), 0, { icon: '🗂️', label: 'รายงานสรุปผู้บริหาร', view: 'mgmtReport' });
+          return items;
+        };
+      }
+      // เปลี่ยนเดือนแล้วข้อมูลใหม่มาถึง: วาดรายงานใหม่ถ้าเปิดหน้านี้อยู่
+      if (typeof renderAdminDashboard === 'function') {
+        var previousRender = renderAdminDashboard;
+        renderAdminDashboard = function() {
+          var out = previousRender.apply(this, arguments);
+          var view = document.getElementById('admViewMgmtReport');
+          if (view && !view.classList.contains('hidden')) { ACE_MGMT_.day = 0; renderAceMgmtReport(); }
+          return out;
+        };
+      }
+    })();
+    function aceMgmtAllowed_() {
+      if (typeof currentAdminRole !== 'undefined' && currentAdminRole === 'SUPER_ADMIN') return true;
+      var views = (typeof currentAdminAllowedViews !== 'undefined' && currentAdminAllowedViews) || [];
+      return ['overall', 'team', 'individual', 'staffReport', 'kpiReport'].some(function(v) { return views.indexOf(v) >= 0; });
+    }
+  </script>

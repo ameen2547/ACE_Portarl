@@ -8,7 +8,8 @@
     (function () {
       var LIBS = {
         chart: { src: 'https://cdn.jsdelivr.net/npm/chart.js@4.6.3/dist/chart.umd.min.js', global: 'Chart' },
-        xlsx: { src: 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js', global: 'XLSX' }
+        xlsx: { src: 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js', global: 'XLSX' },
+        pdf: { src: 'https://cdn.jsdelivr.net/npm/html2pdf.js@0.14.0/dist/html2pdf.bundle.min.js', global: 'html2pdf' }
       };
       var pending = {};
       window.aceLoadLib = function (name) {

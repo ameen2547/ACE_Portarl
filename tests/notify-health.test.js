@@ -300,3 +300,38 @@ test('calendar page shows holidays in day cells, admin form, and reminder timing
   assert.match(frontendSource, /เพิ่มวันหยุด \/ การแจ้งเตือน/);
   assert.match(frontendSource, /aceScheduleEventReminders_\(aceNotify_\.items/);
 });
+
+// ---------- Management report ----------
+test('management report: monthly and daily totals, team share, team filter, file names', () => {
+  const src = ['aceMgmtNum_', 'aceMgmtLastDataDay', 'aceMgmtBuildReport', 'aceMgmtFileName', 'aceMgmtEsc_', 'aceMgmtFmt_', 'aceMgmtReportHtml']
+    .map(n => frontendSource.match(new RegExp('function ' + n + '\\([\\s\\S]*?\\n    }\\n'))[0]).join('\n');
+  const box = {};
+  vm.runInNewContext(src + ';this.build=aceMgmtBuildReport;this.file=aceMgmtFileName;this.html=aceMgmtReportHtml;', box);
+  const day = (vals) => vals.concat(Array(31 - vals.length).fill('-'));
+  const list = [
+    { vjName: 'A', team: 'T1', tiktokId: '@a', targetDiamond: 1000, currentDiamond: '600', dailyEarnings: day(['100', '-', '500']) },
+    { vjName: 'B', team: 'T2', tiktokId: 'b', targetDiamond: 1000, currentDiamond: 300, dailyEarnings: day(['300', '-', '-']) },
+    { vjName: 'C<script>', team: 'T1', tiktokId: '', targetDiamond: 0, currentDiamond: 0, dailyEarnings: day(['-', '-', '1,000']) }
+  ];
+  const m = box.build(list, { month: 'DECEMBER 2026', by: 'Meen', printedAt: 'x' });
+  assert.equal(m.total, 1900, 'falls back to daily sum when the month column is empty');
+  assert.equal(m.lastDataDay, 3);
+  assert.deepEqual(Array.from(m.teams.map(t => [t.team, t.total, t.count])), [['T1', 1600, 2], ['T2', 300, 1]]);
+  assert.equal(m.rows[0].name, 'C<script>');
+  assert.equal(m.rows[1].liveDays, 2);
+  assert.equal(m.rows[1].percent, 60);
+  assert.equal(m.cards[1].text, 'T1');
+  assert.equal(m.cards[3].value, Math.round(1900 / 3));
+  const d = box.build(list, { period: 'daily', day: 3, team: 'T1', month: 'DECEMBER 2026' });
+  assert.equal(d.total, 1500);
+  assert.deepEqual(Array.from(d.rows.map(r => [r.name, r.amount, r.cumulative])), [['C<script>', 1000, 1000], ['A', 500, 600]]);
+  assert.equal(d.teams.length, 1);
+  assert.equal(d.cards[1].text, '#1 จาก 2 ทีม');
+  assert.equal(box.file(d, 'pdf'), 'ACE_Report_DECEMBER_2026_D03_T1.pdf');
+  assert.equal(box.file(m, 'xlsx'), 'ACE_Report_DECEMBER_2026_Monthly_ALL.xlsx');
+  const html = box.html(m);
+  assert.ok(html.includes('C&lt;script&gt;') && !html.includes('C<script>'), 'names are escaped');
+  assert.match(html, /Prepared By/);
+  assert.match(frontendSource, /id="admViewMgmtReport"/);
+  assert.match(frontendSource, /html2pdf\.js@0\.14\.0/);
+});

@@ -273,6 +273,27 @@
       <div id="admRankingBody" class="space-y-4"><p class="text-xs text-slate-400">กำลังโหลด...</p></div>
     </section>
 
+    <section id="admViewMgmtReport" class="hidden space-y-4" aria-labelledby="admMgmtTitle">
+      <header class="flex flex-col gap-3 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm">
+        <div><h3 id="admMgmtTitle" class="text-base font-extrabold text-slate-800">🗂️ รายงานสรุปผู้บริหาร (Official Management Report)</h3><p class="mt-1 text-xs text-slate-500">ใช้ข้อมูลของเดือนที่เลือกด้านบน · เลือกรายเดือน/รายวัน และทุกทีม/เฉพาะทีม แล้วดาวน์โหลดเป็น PDF หรือ Excel</p></div>
+        <div class="flex flex-wrap items-end gap-2">
+          <div class="inline-flex overflow-hidden rounded-xl border border-slate-200" role="group" aria-label="ช่วงเวลาของรายงาน">
+            <button type="button" data-mgmt-period="monthly" onclick="setAceMgmtPeriod('monthly')" class="min-h-10 bg-indigo-600 px-4 text-xs font-bold text-white">📆 รายเดือน</button>
+            <button type="button" data-mgmt-period="daily" onclick="setAceMgmtPeriod('daily')" class="min-h-10 bg-white px-4 text-xs font-bold text-slate-700">🗓️ รายวัน</button>
+          </div>
+          <label class="flex flex-col gap-1 text-[11px] font-bold text-slate-600">วันที่<select id="admMgmtDay" onchange="setAceMgmtDay(this.value)" class="min-h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold"></select></label>
+          <label class="flex flex-col gap-1 text-[11px] font-bold text-slate-600">ทีม<select id="admMgmtTeam" onchange="setAceMgmtTeam(this.value)" class="min-h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold"></select></label>
+          <div class="flex flex-wrap gap-2 sm:ml-auto">
+            <button type="button" onclick="downloadAceMgmtPdf()" class="min-h-10 rounded-xl bg-rose-600 px-4 text-xs font-bold text-white hover:bg-rose-700">📄 ดาวน์โหลด PDF</button>
+            <button type="button" onclick="downloadAceMgmtExcel()" class="min-h-10 rounded-xl bg-emerald-600 px-4 text-xs font-bold text-white hover:bg-emerald-700">📊 ดาวน์โหลด Excel</button>
+            <button type="button" onclick="printAceMgmtReport()" class="min-h-10 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700">🖨️ พิมพ์ / บันทึกเป็น PDF</button>
+          </div>
+        </div>
+        <p id="admMgmtStatus" class="text-xs text-slate-500" role="status"></p>
+      </header>
+      <div class="overflow-x-auto rounded-3xl border border-slate-200/80 bg-white p-4 shadow-sm"><div id="admMgmtPreview"><p class="text-xs text-slate-400">กำลังโหลด...</p></div></div>
+    </section>
+
     <section id="admViewShiftCalendar" class="hidden space-y-4" aria-labelledby="admShiftTitle">
       <header class="flex flex-col gap-3 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
         <div><h3 id="admShiftTitle" class="text-base font-extrabold text-slate-800">📅 ปฏิทินกะงานรายเดือน</h3><p class="mt-1 text-xs text-slate-500">ทุกคนเห็นปฏิทินนี้ · แก้กะรายวันได้ที่ชีต <b>Shift_Calendar</b> (Date, Stage_Name, Shift, Note · ใส่ Shift = OFF สำหรับวันหยุด)</p></div>
