@@ -1,6 +1,7 @@
 // ACE Content Portal desktop app: one window that opens the deployed web app.
 // Change PORTAL_URL below if the /exec link changes (ACE_PORTAL_URL env var overrides it for testing).
 const { app, BrowserWindow, shell, Menu } = require('electron');
+const updater = require('./updater');
 
 const PORTAL_URL = process.env.ACE_PORTAL_URL ||
   'https://script.google.com/macros/s/AKfycbykXi_svLi7BmHsHn4p8gUjuMp6qF5ZPfv0kdpTzV_YpHpg9IxuwPrzEAf-B3fNqY1C/exec';
@@ -33,9 +34,14 @@ function createWindow() {
 if (!app.requestSingleInstanceLock()) app.quit();
 app.on('second-instance', () => { const w = BrowserWindow.getAllWindows()[0]; if (w) { if (w.isMinimized()) w.restore(); w.focus(); } });
 app.whenReady().then(() => {
-  if (process.platform === 'darwin') Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'viewMenu' }, { role: 'windowMenu' }]));
-  else Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'editMenu' }, { role: 'viewMenu' }]));
+  const help = { label: 'ช่วยเหลือ', submenu: [
+    { label: 'ตรวจหาอัปเดต…', click: () => updater.check(true) },
+    { label: 'เวอร์ชัน ' + app.getVersion(), enabled: false }
+  ] };
+  if (process.platform === 'darwin') Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'viewMenu' }, { role: 'windowMenu' }, help]));
+  else Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'editMenu' }, { role: 'viewMenu' }, help]));
   createWindow();
+  updater.start();
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });

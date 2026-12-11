@@ -7,15 +7,16 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "dist:win": "electron-builder --win nsis --x64 --publish never",
-    "dist:mac": "electron-builder --mac dmg --universal --publish never"
+    "dist:win": "electron-builder --win portable --x64 --publish never",
+    "dist:mac": "electron-builder --mac dmg --arm64 --publish never && electron-builder --mac dmg --x64 --publish never -c.dmg.artifactName=ACE-Portal-Mac-Intel.dmg"
   },
   "build": {
     "appId": "th.ac.isma.ace.portal",
     "productName": "ACE Content Portal",
     "artifactName": "ACE-Portal-Setup.${ext}",
-    "files": ["main.js", "package.json"],
-    "win": { "target": "nsis" },
+    "files": ["main.js", "updater.js", "package.json"],
+    "win": { "target": "portable" },
+    "portable": { "artifactName": "ACE-Portal-Setup.exe" },
     "nsis": { "oneClick": true, "perMachine": false, "createDesktopShortcut": true, "shortcutName": "ACE Content Portal" },
     "mac": { "target": "dmg", "category": "public.app-category.productivity", "identity": null },
     "dmg": { "artifactName": "ACE-Portal.${ext}" }
