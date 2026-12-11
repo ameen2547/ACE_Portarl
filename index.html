@@ -14519,7 +14519,7 @@ function deleteUserMapRow(rowIndex) {
     }
     function aceCentralModulesForSidebar_() {
       return aceCentralModules.filter(function(m){ return m.id !== 'content'; }).map(function(m){
-        return [m.icon || '🧩', m.title + (m.status === 'ready' ? '' : ' · กำลังย้าย'), 'central:' + m.id];
+        return [m.icon || '🧩', m.title + (m.status === 'ready' ? '' : (m.status === 'beta' ? ' · ทดสอบ' : ' · กำลังย้าย')), 'central:' + m.id];
       });
     }
     function openAceCentralModule(moduleId) {

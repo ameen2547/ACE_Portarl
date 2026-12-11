@@ -87,6 +87,8 @@ test('router serves placeholder for planned modules and module pages for ready o
   const { context, templates } = loadCentral();
   context.aceCentralRenderModule_({ parameter: { module: 'live' } });
   assert.equal(templates[0].name, 'core/module_placeholder');
+  context.aceCentralRenderModule_({ parameter: { module: 'tiktok' } });
+  assert.equal(templates.pop().name, 'modules/tiktok/index');
   assert.equal(templates[0].moduleId, 'live');
   context.ACE_CENTRAL_MODULES_.forEach(m => { if (m.id === 'live') m.status = 'ready'; });
   context.aceCentralRenderModule_({ parameter: { module: 'live', page: '../x<script>' } });

@@ -34,7 +34,7 @@ ACE CENTRAL คือการรวมระบบ ACE ทั้งหมดไ
 - ฟังก์ชันฝั่งเซิร์ฟเวอร์ของโมดูลต้องเรียก `aceCentralRequireModule_(token, moduleId)` ก่อนอ่าน/เขียนข้อมูลทุกครั้ง
 - สิทธิ์ Admin ต่อโมดูลกำหนดในหน้า "สิทธิ์ผู้ดูแล" เดิม ด้วย VIEW key: `modTiktok`, `modAttendance`, `modLive`, `modTracking`
 - Admin ที่ไม่ได้ตั้งสิทธิ์แบบกำหนดเองจะเข้าได้ทุกโมดูลที่พร้อมใช้งาน (เหมือนเมนูเดิม)
-- โมดูลสถานะ `planned` เห็นเฉพาะ Super Admin เพื่อทดสอบ
+- สถานะโมดูล: `ready` ใช้งานจริงตามสิทธิ์, `beta` ย้ายแล้วแต่เปิดเฉพาะ Super Admin เพื่อทดสอบบน `/dev`, `planned` ยังไม่ย้าย (Super Admin เห็นหน้าชั่วคราว)
 
 ## วิธีย้ายระบบเข้ามาเป็นโมดูล
 
@@ -47,8 +47,16 @@ ACE CENTRAL คือการรวมระบบ ACE ทั้งหมดไ
 ## ลำดับการย้าย
 
 1. ✅ Core: router, login กลาง, ทะเบียนสเปรดชีตและโมดูล
-2. TikTok User Management (`tiktok-vj-management` เลิกใช้ เพราะเป็นเวอร์ชันเก่าของระบบนี้)
+2. ✅ TikTok User Management (`modules/tiktok`, สถานะ `beta`) — `tiktok-vj-management` เลิกใช้ เพราะเป็นเวอร์ชันเก่าของระบบนี้
 3. ACE Attendance (`ACE-ATD_PORTRAL`)
 4. ACE LIVE MC (`ace-live-tracking-mc`)
 5. ACE Tracking (`ace-tracking-system`)
 6. รวมบัญชี `Admin_Users` เข้าชีต `Admins` และปิดลิงก์ระบบเก่า
+
+## โมดูล tiktok
+
+- สร้างจาก `tiktok-user-management` ด้วย `python3 scripts/port/port_tiktok.py <โฟลเดอร์ repo เดิม> modules/tiktok` (รันซ้ำได้ถ้าระบบเดิมมีการแก้ไขก่อนปิด)
+- ฟังก์ชันทั้งหมดใส่ prefix `tk` / `TK_`, ลบ `doGet` และ `checkLogin` (ไม่มีหน้า login แยก และไม่มีบัญชี admin/admin1234 เริ่มต้นอีก)
+- หน้าเว็บเรียกเซิร์ฟเวอร์ผ่าน `tiktokCall(token, ชื่อฟังก์ชัน, args)` เท่านั้น ซึ่งตรวจ login กลางก่อนทุกครั้ง และใส่ชื่อผู้ใช้จาก session ลง log/การอัปโหลดแทนค่าที่ส่งมาจาก browser
+- ข้อมูลยังอยู่ในสเปรดชีต `userMapping` เดิม (User_Mapping, Gift_Details, Game_Sessions, Game_Rounds, Logs)
+- เมื่อทดสอบบน `/dev` ผ่านแล้ว เปลี่ยน `status` ของ `tiktok` ใน `core/central.gs` เป็น `ready` แล้วกำหนดสิทธิ์ `modTiktok` ให้ Admin ที่ต้องใช้
