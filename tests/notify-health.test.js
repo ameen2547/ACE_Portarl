@@ -215,3 +215,15 @@ test('login page warm-up fills the cache so the first login skips most sheet rea
   nextRequest(sim);
   c.warmPortalCache('=IMPORTRANGE("x")');
 });
+
+test('profile edits only change email and bio; name, phone, LINE and picture stay as they were', () => {
+  const { sim, c, vjToken } = portal();
+  sim.addSheet('VJ_Profiles', [c.ACE_PROFILE_HEADERS_.slice(), ['', 'E0005', 'VJ5', 'Echo', 'Nick', 'Full Name', '0811111111', '', 'line.id', 'https://img.example/a.png', '', '']]);
+  sim.sheets.VJ_Profiles.rows[1][0] = c.aceProfileKey_('E0005', 'VJ5', sim.sheets['vj mc all'].rows[5][2]);
+  nextRequest(sim);
+  const res = c.saveMyProfile({ nickname: 'Hacked', phone: '0999999999', avatarUrl: 'https://evil.example/x.png', bio: 'สวัสดี' }, '', vjToken, IP, 'test');
+  assert.equal(res.success, true, res.message);
+  const row = sim.sheets.VJ_Profiles.rows[1];
+  assert.deepEqual([row[4], row[6], row[8], row[9], row[10]], ['Nick', '0811111111', 'line.id', 'https://img.example/a.png', 'สวัสดี']);
+  ['vjProfileNickname', 'vjProfileDisplayName', 'vjProfilePhone', 'vjProfileLineId', 'vjProfileAvatarUrl'].forEach(id => assert.ok(!frontendSource.includes('id="' + id + '"'), id));
+});

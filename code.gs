@@ -8143,6 +8143,9 @@ function exportReportDocument(spec, format, sessionToken, ipAddress) {
 var ACE_PROFILE_SHEET_NAME_ = 'VJ_Profiles';
 var ACE_PROFILE_HEADERS_ = ['Account_Key', 'Employee_ID', 'Stage_Name', 'Team', 'Nickname', 'Display_Name', 'Phone', 'Email', 'Line_ID', 'Avatar_URL', 'Bio', 'Updated_At'];
 var ACE_PROFILE_FIELDS_ = { nickname: 4, displayName: 5, phone: 6, email: 7, lineId: 8, avatarUrl: 9, bio: 10 };
+// VJ แก้เองได้เฉพาะอีเมล (ใช้รีเซ็ตรหัส/แจ้งเตือน) และแนะนำตัว: ชื่อ/เบอร์/LINE/รูป ไม่ให้แก้แล้ว
+// รูปโปรไฟล์ใช้รูปจาก TikTok ID เสมอ
+var ACE_PROFILE_EDITABLE_ = ['email', 'bio'];
 var ACE_PROFILE_LIMITS_ = { nickname: 40, displayName: 80, phone: 20, email: 120, lineId: 40, avatarUrl: 500, bio: 300 };
 var ACE_SHIFT_SHEET_NAME_ = 'Shift_Calendar';
 var ACE_SHIFT_HEADERS_ = ['Date', 'Stage_Name', 'Shift', 'Note'];
@@ -8242,7 +8245,7 @@ function aceMaskEmail_(email) {
 
 // =====================================================================
 // 👤 โปรไฟล์ของฉัน (เก็บในชีต VJ_Profiles แยกจากชีตบัญชีหลัก)
-// แก้ได้: ชื่อเล่น ชื่อที่แสดง เบอร์โทร อีเมล LINE รูปโปรไฟล์ แนะนำตัว
+// แก้ได้: อีเมล และแนะนำตัว (รูปโปรไฟล์ใช้รูปจาก TikTok ID)
 // แก้ไม่ได้: Stage Name, Employee ID, ทีม, ตำแหน่ง, กะ, TikTok และรหัสผ่าน (แอดมินจัดการ)
 // =====================================================================
 function aceGetProfileSheet_(createIfMissing) {
@@ -8365,7 +8368,8 @@ function saveMyProfile(payload, currentPin, sessionToken, ipAddress, deviceInfo)
       }
       var row = entry ? entry.row.slice() : new Array(ACE_PROFILE_HEADERS_.length).fill('');
       row[0] = key; row[1] = account.employeeId; row[2] = account.stageName; row[3] = account.team;
-      Object.keys(ACE_PROFILE_FIELDS_).forEach(function(field) { row[ACE_PROFILE_FIELDS_[field]] = checked.values[field]; });
+      // เขียนเฉพาะช่องที่แก้ได้ ช่องอื่นคงค่าเดิมในชีต
+      ACE_PROFILE_EDITABLE_.forEach(function(field) { row[ACE_PROFILE_FIELDS_[field]] = checked.values[field]; });
       row[11] = new Date();
       var target = sheet.getRange(entry ? entry.rowNumber : sheet.getLastRow() + 1, 1, 1, row.length);
       // เก็บเป็นข้อความล้วน เพื่อให้เบอร์ +66... ไม่ถูกตีความเป็นสูตร/ตัวเลข

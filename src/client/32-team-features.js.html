@@ -223,7 +223,7 @@
     }
 
     // ---------------- 👤 โปรไฟล์ของฉัน ----------------
-    var ACE_PROFILE_INPUTS_ = { nickname: 'vjProfileNickname', displayName: 'vjProfileDisplayName', phone: 'vjProfilePhone', email: 'vjProfileEmail', lineId: 'vjProfileLineId', avatarUrl: 'vjProfileAvatarUrl', bio: 'vjProfileBio' };
+    var ACE_PROFILE_INPUTS_ = { email: 'vjProfileEmail', bio: 'vjProfileBio' };
     function loadAceProfile() {
       aceCall_('getMyProfile', [currentSessionToken, clientIpAddress], renderAceProfile, 'vjProfileStatus', 'กำลังโหลด...');
     }
@@ -257,14 +257,9 @@
       var pin = (document.getElementById('vjProfileCurrentPin') || {}).value || '';
       aceCall_('saveMyProfile', [payload, pin, currentSessionToken, clientIpAddress, clientDeviceInfo], renderAceProfile, 'vjProfileStatus', 'กำลังบันทึก...');
     }
-    function aceApplyProfileOverlay_(profile) {
-      if (!profile) return;
-      if (/^https:\/\//i.test(profile.avatarUrl || '')) {
-        ['myAvatar', 'aceSidebarAvatar'].forEach(function(id) { var img = document.getElementById(id); if (img) img.src = profile.avatarUrl; });
-      }
-      var full = document.getElementById('myFullName');
-      if (full && (profile.displayName || profile.nickname)) full.textContent = (profile.displayName || full.textContent) + (profile.nickname ? ' · ชื่อเล่น ' + profile.nickname : '');
-    }
+    // รูปและชื่อบนแดชบอร์ดใช้ข้อมูลจากระบบ (รูปจาก TikTok ID) ไม่ใช้ค่าจากโปรไฟล์อีกต่อไป
+    function aceApplyProfileOverlay_(profile) { return profile; }
+
 
     // ---------------- 🔑 ลืมรหัสผ่าน ----------------
     function aceResetSelectedAccount_() {
