@@ -1,8 +1,12 @@
 #!/usr/bin/env node
 // Builds the three files Apps Script runs from the smaller source parts:
 //   src/server/*.gs    -> code.gs     (joined in file-name order)
-//   src/client/*.html  -> index.html  (joined in file-name order, then minified:
-//                                      scripts/minify-client.mjs)
+//   src/client/*.html  -> index.html  (joined in file-name order; NOT minified.
+//                                      The minified page parsed fine locally but
+//                                      threw "Invalid or unexpected token" once
+//                                      served by Apps Script, so the web app never
+//                                      loaded its data. Set ACE_MINIFY=1 to try
+//                                      scripts/minify-client.mjs again.)
 // Apps Script still receives one code.gs and one index.html, so copy-paste
 // deploys and the clasp workflow stay the same. Edit the parts, then run:
 //   npm run build            regenerate code.gs and index.html
@@ -17,7 +21,7 @@ const checkOnly = process.argv.includes('--check');
 
 export const TARGETS = [
   { dir: 'src/server', ext: '.gs', out: 'code.gs' },
-  { dir: 'src/client', ext: '.html', out: 'index.html', minify: true }
+  { dir: 'src/client', ext: '.html', out: 'index.html', minify: process.env.ACE_MINIFY === '1' }
 ];
 
 export async function assemble(target) {

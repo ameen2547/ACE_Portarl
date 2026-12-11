@@ -19,16 +19,17 @@ test('code.gs matches src/server parts', () => {
   assert.ok(assemble('src/server', '.gs') === fs.readFileSync(path.join(root, 'code.gs'), 'utf8'), 'run npm run build (edit src/server/*.gs, not code.gs)');
 });
 
-test('index.html is the minified build of src/client parts', () => {
-  const built = execFileSync(process.execPath, ['--input-type=module', '-e',
-    "import { minifyClient } from './scripts/minify-client.mjs'; import fs from 'node:fs'; process.stdout.write(minifyClient(fs.readFileSync(0, 'utf8')));"],
-  { cwd: root, input: assemble('src/client', '.html'), maxBuffer: 64 * 1024 * 1024 }).toString('utf8');
-  assert.ok(built === fs.readFileSync(path.join(root, 'index.html'), 'utf8'), 'run npm run build (edit src/client/*.html, not index.html)');
+test('index.html is the plain (unminified) build of src/client parts', () => {
+  // Apps Script broke the minified page ("Invalid or unexpected token"), so the
+  // served page is the parts joined as-is, like the last version that worked.
+  assert.ok(assemble('src/client', '.html') === fs.readFileSync(path.join(root, 'index.html'), 'utf8'), 'run npm run build (edit src/client/*.html, not index.html)');
 });
 
-test('minified index.html keeps every top-level function name and parses', () => {
+test('minifier (opt-in: ACE_MINIFY=1) keeps every top-level function name and parses', () => {
   const source = assemble('src/client', '.html');
-  const minified = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+  const minified = execFileSync(process.execPath, ['--input-type=module', '-e',
+    "import { minifyClient } from './scripts/minify-client.mjs'; import fs from 'node:fs'; process.stdout.write(minifyClient(fs.readFileSync(0, 'utf8')));"],
+  { cwd: root, input: source, maxBuffer: 64 * 1024 * 1024 }).toString('utf8');
   const scripts = html => [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)].filter(m => !/\bsrc=/.test(m[1])).map(m => m[2]);
   assert.equal(scripts(minified).length, scripts(source).length);
   scripts(minified).forEach(code => { new vm.Script(code); });
