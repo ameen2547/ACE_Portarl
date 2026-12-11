@@ -306,7 +306,7 @@ test('management report: monthly and daily totals, team share, team filter, file
   const src = ['aceMgmtNum_', 'aceMgmtLastDataDay', 'aceMgmtBuildReport', 'aceMgmtFileName', 'aceMgmtEsc_', 'aceMgmtFmt_', 'aceMgmtReportHtml']
     .map(n => frontendSource.match(new RegExp('function ' + n + '\\([\\s\\S]*?\\n    }\\n'))[0]).join('\n');
   const box = {};
-  vm.runInNewContext(src + ';this.build=aceMgmtBuildReport;this.file=aceMgmtFileName;this.html=aceMgmtReportHtml;', box);
+  vm.runInNewContext("var ACE_MGMT_LOGO_URL_ = 'logo.png';" + src + ';this.build=aceMgmtBuildReport;this.file=aceMgmtFileName;this.html=aceMgmtReportHtml;', box);
   const day = (vals) => vals.concat(Array(31 - vals.length).fill('-'));
   const list = [
     { vjName: 'A', team: 'T1', tiktokId: '@a', targetDiamond: 1000, currentDiamond: '600', dailyEarnings: day(['100', '-', '500']) },
@@ -334,6 +334,8 @@ test('management report: monthly and daily totals, team share, team filter, file
   assert.match(html, /Prepared By/);
   assert.match(frontendSource, /id="admViewMgmtReport"/);
   assert.match(frontendSource, /html2pdf\.js@0\.14\.0/);
+  assert.match(frontendSource, /exceljs@4\.4\.0/);
+  assert.match(html, /<img src="logo.png"/);
 });
 
 test('management report tab only uses page-wide helpers (hideAll is private to the team module)', () => {
