@@ -1,0 +1,860 @@
+<script>
+(function () {
+  const SESSION_KEY = 'ACE_ADMIN_SESSION_TOKEN';
+  // The tab keeps only the opaque token; the authoritative session and expiry
+  // are stored and checked in Apps Script CacheService.
+  try { localStorage.removeItem(SESSION_KEY); } catch (error) {}
+  let authenticated = false;
+  let validationStarted = false;
+  let currentToken = '';
+  let currentRole = 'GUEST';
+  let currentUserProfile_ = null;
+  let gateElement = null;
+  let statusElement = null;
+  let usernameElement = null;
+  let passcodeElement = null;
+  let submitElement = null;
+  const waitingCallbacks = [];
+  let sharedSidebar = null;
+  let mobileInstallPrompt_ = null;
+  const installNoticeDismissedKey_ = 'ACE_MOBILE_INSTALL_NOTICE_DISMISSED_V1';
+
+  window.addEventListener('beforeinstallprompt', event => {
+    event.preventDefault();
+    mobileInstallPrompt_ = event;
+  });
+
+  function makeTablesMobileFriendly_(root) {
+    if (!root || !root.querySelectorAll) return;
+    const tables = [];
+    if (root.nodeType === Node.ELEMENT_NODE && root.matches('table')) tables.push(root);
+    root.querySelectorAll('table').forEach(table => tables.push(table));
+    tables.forEach(table => {
+      if (table.closest('.ace-responsive-table')) return;
+      if (table.querySelectorAll('th').length > 6) table.classList.add('ace-wide-table');
+      const wrapper = document.createElement('div');
+      wrapper.className = 'ace-responsive-table';
+      wrapper.setAttribute('role', 'region');
+      wrapper.setAttribute('aria-label', 'ตาราง เลื่อนด้านข้างเพื่อดูข้อมูลทั้งหมด');
+      wrapper.setAttribute('tabindex', '0');
+      table.parentNode.insertBefore(wrapper, table);
+      wrapper.appendChild(table);
+    });
+  }
+
+  function showMobileInstallNotice_(forceOpen) {
+    try { if (!forceOpen && localStorage.getItem(installNoticeDismissedKey_) === '1') return; } catch (error) {}
+    if (document.getElementById('ace-mobile-install-notice') || !document.body) return;
+    const overlay = document.createElement('div');
+    overlay.id = 'ace-mobile-install-notice';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-labelledby', 'ace-mobile-install-title');
+    overlay.innerHTML = '<section class="ace-install-card"><button type="button" class="ace-install-close" aria-label="ปิด">×</button><div class="ace-install-icon">📲</div><h2 id="ace-mobile-install-title">เพิ่ม ACE Tracking ไว้บนมือถือ</h2><p>เพิ่มทางลัดไว้ที่หน้าจอหลัก เพื่อเปิดเว็บระบบได้สะดวกเหมือนแอป (ระบบนี้ยังไม่มีไฟล์ APK)</p><div class="ace-install-help"><strong>วิธีติดตั้ง</strong><span>Android: เปิดเมนู Chrome แล้วเลือก “ติดตั้งแอป” หรือ “เพิ่มลงในหน้าจอหลัก”</span><span>iPhone: เปิดด้วย Safari กดแชร์ แล้วเลือก “เพิ่มไปยังหน้าจอโฮม”</span></div><button type="button" class="ace-install-action">ปิด</button></section>';
+    const dismiss = () => {
+      try { localStorage.setItem(installNoticeDismissedKey_, '1'); } catch (error) {}
+      overlay.remove();
+    };
+    overlay.querySelector('.ace-install-close').addEventListener('click', dismiss);
+    overlay.querySelector('.ace-install-action').addEventListener('click', async () => {
+      if (mobileInstallPrompt_) {
+        try { await mobileInstallPrompt_.prompt(); } catch (error) {}
+        mobileInstallPrompt_ = null;
+      }
+      dismiss();
+    });
+    overlay.addEventListener('click', event => { if (event.target === overlay) dismiss(); });
+    document.body.appendChild(overlay);
+  }
+  window.showACEMobileInstallNotice_ = () => showMobileInstallNotice_(true);
+
+  const aceReportPrintCss_ = `
+    @page{size:A4;margin:8mm}.ace-report-document{box-sizing:border-box;width:100%;max-width:100%;padding:10mm;background:#fff;color:#172033;font-family:Prompt,Arial,sans-serif;font-size:10pt;line-height:1.45;overflow-wrap:anywhere;word-break:normal}
+    .ace-report-document *{box-sizing:border-box;min-width:0;max-width:100%}.ace-report-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 0 12px;border-bottom:2px solid #8b45ff;margin-bottom:14px;flex-wrap:wrap}
+    .ace-report-brand{display:flex;align-items:center;gap:11px;flex:1 1 55%;min-width:0}.ace-report-logo{display:grid;place-items:center;flex:0 0 42px;width:42px;height:42px;border-radius:9px;background:#080d1c;color:#fff;font-size:11px;font-weight:900;box-shadow:0 2px 8px #94a3b8}
+    .ace-report-brand strong{display:block;color:#111827;font-size:16px;letter-spacing:.02em}.ace-report-brand span{display:block;margin-top:4px;color:#64748b;font-size:8pt}
+    .ace-report-meta{text-align:right;color:#64748b;font-size:8pt}.ace-report-title{margin:0 0 3px;color:#172033;font-size:18pt;font-weight:800}.ace-report-subtitle{margin:0 0 13px;color:#64748b;font-size:9pt}
+    .ace-report-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0 18px}.ace-report-kpi-card{padding:10px;border:1px solid #cbd5e1;border-top:3px solid #10b981;border-radius:9px;background:#fff;break-inside:avoid;page-break-inside:avoid}.ace-report-kpi-card:nth-child(2){border-top-color:#8b45ff}.ace-report-kpi-card:nth-child(3){border-top-color:#f59e0b}.ace-report-kpi-card:nth-child(4){border-top-color:#3b82f6}.ace-report-kpi-label{display:block;color:#64748b;font-size:8pt;font-weight:700}.ace-report-kpi-value{display:block;margin-top:4px;color:#111827;font-size:14pt;font-weight:900;overflow-wrap:anywhere}
+    .ace-report-section{margin:14px 0 16px;break-inside:auto;page-break-inside:auto}.ace-report-section h2{margin:0 0 7px;padding-bottom:6px;border-bottom:1.5px solid #4338ca;color:#172033;font-size:11pt;font-weight:800;break-after:avoid;page-break-after:avoid}.ace-report-section h2.ace-report-purple{border-color:#8b45ff}.ace-report-section h2.ace-report-orange{border-color:#f59e0b}
+    .ace-report-table{width:100%;max-width:100%;table-layout:fixed;border-collapse:collapse;font-size:8pt}.ace-report-table th,.ace-report-table td{border:1px solid #cbd5e1;padding:5px 6px;text-align:left;vertical-align:top;overflow-wrap:anywhere;word-break:normal;white-space:normal}.ace-report-table thead{display:table-header-group}.ace-report-table th{background:#f1f5f9;color:#475569;font-weight:800}.ace-report-table tbody tr{break-inside:avoid;page-break-inside:avoid}.ace-report-num{text-align:right!important;font-weight:700}.ace-report-rank{color:#7c3aed;font-weight:800}.ace-report-top-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.ace-report-top-card{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;break-inside:avoid;page-break-inside:avoid}.ace-report-top-card strong{font-size:9pt;overflow-wrap:anywhere}.ace-report-top-card small{display:block;margin-top:3px;color:#64748b;font-size:7pt;overflow-wrap:anywhere}.ace-report-top-score{color:#b45309;font-weight:900;white-space:normal;text-align:right;overflow-wrap:anywhere}.ace-report-signatures{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:24px;break-inside:avoid;page-break-inside:avoid}.ace-report-signature{min-height:74px;padding:9px;border:1px solid #cbd5e1;border-radius:8px;text-align:center;font-size:7pt;overflow-wrap:anywhere}.ace-report-signature strong{display:block;color:#475569}.ace-report-signature span{display:block;margin-top:25px;border-bottom:1px dashed #94a3b8}.ace-report-footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:10px;padding-top:6px;border-top:1px solid #cbd5e1;color:#64748b;font-size:7pt;overflow-wrap:anywhere}
+    .ace-report-preview{position:fixed;inset:0;z-index:2147483200;display:flex;flex-direction:column;background:rgba(2,6,23,.82);backdrop-filter:blur(5px);font-family:Arial,sans-serif}.ace-report-preview-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;background:#0f172a;color:#fff}.ace-report-preview-actions{display:flex;flex-wrap:wrap;gap:7px}.ace-report-preview-actions button{border:0;border-radius:9px;padding:10px 12px;color:#fff;font-weight:700;cursor:pointer}.ace-report-preview-actions [data-format="excel"]{background:#059669}.ace-report-preview-actions [data-format="pdf"]{background:#e11d48}.ace-report-preview-actions [data-format="word"]{background:#2563eb}.ace-report-preview-close{width:38px;height:38px;border:0;border-radius:10px;background:#273449;color:#fff;font-size:22px;cursor:pointer}.ace-report-preview-scroll{flex:1;overflow:auto;padding:22px;background:#cbd5e1}.ace-report-preview .ace-report-document{max-width:210mm;min-height:297mm;margin:0 auto;box-shadow:0 12px 40px rgba(0,0,0,.22)}.ace-report-preview.ace-report-landscape .ace-report-document{max-width:297mm;min-height:210mm}
+    .ace-report-document.ace-report-export{min-height:0!important;max-width:none!important;width:194mm!important;margin:0!important;padding:10mm!important;box-shadow:none!important;overflow:visible!important}
+    .ace-report-document.ace-report-export.ace-report-landscape-export{width:281mm!important}
+    .ace-pdf-a4-export{box-sizing:border-box!important;max-width:none!important;margin:0!important;overflow:visible!important;overflow-wrap:anywhere!important;word-break:normal!important}
+    .ace-pdf-a4-export table{width:100%!important;max-width:100%!important;table-layout:fixed!important;border-collapse:collapse!important}
+    .ace-pdf-a4-export th,.ace-pdf-a4-export td{white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important;vertical-align:top!important}
+    @media(max-width:640px){.ace-report-preview-bar{align-items:flex-start;flex-wrap:wrap}.ace-report-preview-actions{order:3;width:100%}.ace-report-preview-actions button{flex:1}.ace-report-preview-scroll{padding:10px}.ace-report-preview .ace-report-document{width:210mm;min-height:297mm;margin:0 auto;transform-origin:top left}.ace-report-preview.ace-report-landscape .ace-report-document{width:297mm;min-height:210mm}}
+    @media print{.ace-report-document{padding:10mm}.ace-report-preview-bar{display:none}}
+  `;
+  const aceReportStyleElement_ = document.createElement('style');
+  aceReportStyleElement_.textContent = aceReportPrintCss_;
+  document.head.appendChild(aceReportStyleElement_);
+  window.ACEReportPrintCss_ = aceReportPrintCss_;
+  window.openACEReportPreview_ = function (options) {
+    const config = options || {};
+    const overlay = document.createElement('div');
+    overlay.className = 'ace-report-preview' + (config.orientation === 'landscape' ? ' ace-report-landscape' : '');
+    overlay.setAttribute('role', 'dialog'); overlay.setAttribute('aria-modal', 'true'); overlay.setAttribute('aria-label', 'ตัวอย่างรายงาน');
+    const bar = document.createElement('div'); bar.className = 'ace-report-preview-bar';
+    const title = document.createElement('strong'); title.textContent = config.title || 'ตัวอย่างรายงาน';
+    const actions = document.createElement('div'); actions.className = 'ace-report-preview-actions';
+    const actionLabels = window.ACE_CURRENT_LANG === 'zh'
+      ? { excel:'下载 Excel', pdf:'下载 PDF', word:'下载 Word' }
+      : window.ACE_CURRENT_LANG === 'en'
+        ? { excel:'Download Excel', pdf:'Download PDF', word:'Download Word' }
+        : { excel:'ดาวน์โหลด Excel', pdf:'ดาวน์โหลด PDF', word:'ดาวน์โหลด Word' };
+    [['excel','Excel'],['pdf','PDF'],['word','Word']].forEach(([format,label]) => {
+      const button = document.createElement('button'); button.type='button'; button.dataset.format=format; button.textContent=actionLabels[format] || ('Download ' + label);
+      button.addEventListener('click', () => { if (typeof config.onExport === 'function') config.onExport(format, paper); });
+      actions.appendChild(button);
+    });
+    const close = document.createElement('button'); close.type='button'; close.className='ace-report-preview-close'; close.setAttribute('aria-label','ปิดตัวอย่าง'); close.textContent='×'; close.addEventListener('click', () => overlay.remove());
+    bar.append(title, actions, close);
+    const scroll = document.createElement('div'); scroll.className='ace-report-preview-scroll';
+    const paper = document.createElement('article'); paper.className='ace-report-document'; paper.innerHTML=String(config.html || '');
+    scroll.appendChild(paper); overlay.append(bar, scroll);
+    overlay.addEventListener('click', event => { if (event.target === overlay) overlay.remove(); });
+    overlay.addEventListener('keydown', event => { if (event.key === 'Escape') overlay.remove(); });
+    document.body.appendChild(overlay); close.focus();
+    return { overlay, paper, close: () => overlay.remove() };
+  };
+  window.exportACEReportDocument_ = function (options) {
+    const config = options || {};
+    const paper = config.paper;
+    const format = String(config.format || '').toLowerCase();
+    const base = String(config.filename || 'ACE_Management_Report').replace(/[^\w-]+/g, '_');
+    if (!paper || (format !== 'pdf' && format !== 'word')) return;
+    if (format === 'word') {
+      const wordCss = config.orientation === 'landscape'
+        ? aceReportPrintCss_.replace('@page{size:A4;margin:8mm}', '@page{size:A4 landscape;margin:8mm}')
+        : aceReportPrintCss_;
+      const html = `<html><head><meta charset="utf-8"><style>${wordCss}</style></head><body><article class="ace-report-document">${paper.innerHTML}</article></body></html>`;
+      const blob = new Blob(['\ufeff', html], { type: 'application/msword;charset=utf-8' });
+      const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = base + '.doc'; link.click();
+      window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+      return;
+    }
+    if (!window.html2pdf) { window.alert('ไม่สามารถเตรียมไฟล์ PDF ได้ กรุณาลองใหม่'); return; }
+    const landscape = config.orientation === 'landscape';
+    paper.classList.add('ace-report-export');
+    paper.classList.toggle('ace-report-landscape-export', landscape);
+    window.html2pdf().set({
+      margin: 8,
+      filename: base + '.pdf',
+      image: { type: 'jpeg', quality: .98 },
+      html2canvas: { scale: 2, useCORS: true, scrollY: 0, windowWidth: Math.ceil(paper.getBoundingClientRect().width) },
+      jsPDF: { unit: 'mm', format: 'a4', orientation: landscape ? 'landscape' : 'portrait' },
+      pagebreak: { mode: ['css', 'legacy'], avoid: ['.ace-report-kpi-card', '.ace-report-top-card', '.ace-report-signature', 'tr'] }
+    }).from(paper).save().then(() => {
+      paper.classList.remove('ace-report-export', 'ace-report-landscape-export');
+    }).catch(error => {
+      paper.classList.remove('ace-report-export', 'ace-report-landscape-export');
+      window.alert('สร้าง PDF ไม่สำเร็จ: ' + (error && error.message ? error.message : 'กรุณาลองใหม่'));
+    });
+  };
+  window.exportACEElementPdf_ = function (element, filename, orientation) {
+    if (!element || !window.html2pdf) { window.alert('ไม่สามารถเตรียมไฟล์ PDF ได้ กรุณาลองใหม่'); return; }
+    const landscape = orientation === 'landscape';
+    const contentWidthMm = landscape ? 281 : 194;
+    const exportClass = 'ace-pdf-a4-export';
+    const oldWidth = element.style.width;
+    element.classList.add(exportClass);
+    element.style.setProperty('width', contentWidthMm + 'mm', 'important');
+    const restore = () => {
+      element.classList.remove(exportClass);
+      if (oldWidth) element.style.setProperty('width', oldWidth);
+      else element.style.removeProperty('width');
+    };
+    try {
+      const job = window.html2pdf().set({
+        margin: 8,
+        filename: String(filename || 'ACE_Report').replace(/[^\w-]+/g, '_') + '.pdf',
+        image: { type: 'jpeg', quality: .98 },
+        html2canvas: { scale: 2, useCORS: true, scrollY: 0, windowWidth: Math.ceil(contentWidthMm * 96 / 25.4) },
+        jsPDF: { unit: 'mm', format: 'a4', orientation: landscape ? 'landscape' : 'portrait' },
+        pagebreak: { mode: ['css', 'legacy'], avoid: ['tr'] }
+      }).from(element).save();
+      if (job && typeof job.then === 'function') job.then(restore, error => { restore(); window.alert('สร้าง PDF ไม่สำเร็จ: ' + (error && error.message ? error.message : 'กรุณาลองใหม่')); });
+      else restore();
+    } catch (error) {
+      restore();
+      window.alert('สร้าง PDF ไม่สำเร็จ: ' + (error && error.message ? error.message : 'กรุณาลองใหม่'));
+    }
+  };
+  window.openACEReportTablePreview_ = function (options) {
+    const config = options || {};
+    const esc = window.aceEscapeHtml_;
+    const sections = (config.sections || []).map(section => {
+      let table = typeof section.table === 'string' ? document.querySelector(section.table) : section.table;
+      if (table && !table.matches('table')) table = table.closest('table');
+      if (!table) return null;
+      const sourceRows = Array.from(table.querySelectorAll('tr'));
+      if (!sourceRows.length) return null;
+      const matrix = sourceRows.map(row => Array.from(row.querySelectorAll('th,td')).map(cell => String(cell.textContent || '').trim()));
+      const header = matrix[0] || [];
+      const body = matrix.slice(1);
+      const tableHtml = `<table class="ace-report-table"><thead><tr>${header.map(value => `<th>${esc(value)}</th>`).join('')}</tr></thead><tbody>${body.map(row => `<tr>${row.map(value => `<td>${esc(value)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+      return { title: String(section.title || 'สรุปรายงาน'), matrix, tableHtml };
+    }).filter(Boolean);
+    const now = new Intl.DateTimeFormat('th-TH', { timeZone:'Asia/Bangkok', dateStyle:'medium', timeStyle:'short' }).format(new Date());
+    const period = String(config.period || '');
+    const summaryCards = (config.summaryCards || []).slice(0, 4);
+    const cardsHtml = summaryCards.length ? `<section class="ace-report-kpis">${summaryCards.map((item,index) => `<div class="ace-report-kpi-card"><span class="ace-report-kpi-label">${esc(item.label || '')}</span><strong class="ace-report-kpi-value">${esc(item.value || '-')}</strong>${item.detail ? `<small class="ace-report-kpi-label">${esc(item.detail)}</small>` : ''}</div>`).join('')}</section>` : '';
+    const sectionsHtml = sections.map((section,index) => `<section class="ace-report-section"><h2 class="${index===0?'ace-report-purple':''}">${esc(section.title)}</h2>${section.tableHtml}</section>`).join('');
+    const html = `<header class="ace-report-header"><div class="ace-report-brand"><div class="ace-report-logo">ACE</div><div><strong>ACE LIVE TRACKING</strong><span>${esc(config.reportType || 'Official Management Report')}</span></div></div><div class="ace-report-meta">ช่วงรายงาน: ${esc(period || '-')}<br>จัดทำ: ${esc(now)}<br>ผู้จัดทำ: ${esc(document.getElementById('ace-dashboard-current-user-name')?.textContent || document.getElementById('ace-current-user-name')?.textContent || 'ACE Tracking')}</div></header><h1 class="ace-report-title">${esc(config.title || 'รายงานสรุปผลงาน')}</h1><p class="ace-report-subtitle">${esc(config.subtitle || `รายงาน ${period}`)}</p>${cardsHtml}${sectionsHtml || '<p>ไม่มีข้อมูลในตารางรายงาน</p>'}<section class="ace-report-signatures"><div class="ace-report-signature"><strong>ผู้จัดทำ (Prepared By)</strong><span></span>วันที่ ____ / ____ / ____</div><div class="ace-report-signature"><strong>ผู้ตรวจสอบ (Verified By)</strong><span></span>วันที่ ____ / ____ / ____</div><div class="ace-report-signature"><strong>ผู้รับทราบ (Acknowledged By)</strong><span></span>วันที่ ____ / ____ / ____</div><div class="ace-report-signature"><strong>ผู้อนุมัติ (Approved By)</strong><span></span>วันที่ ____ / ____ / ____</div></section><footer class="ace-report-footer"><span>ACE LIVE Tracking System © Official Management Report</span><span>เอกสารสำหรับใช้ภายในองค์กร</span></footer>`;
+    const filename = String(config.filename || 'ACE_Report').replace(/[^\w-]+/g, '_');
+    return window.openACEReportPreview_({
+      title: config.previewTitle || 'พรีวิวรายงาน',
+      orientation: config.orientation || 'landscape',
+      html,
+      onExport: (format, paper) => {
+        if (format !== 'excel') {
+          window.exportACEReportDocument_({ format, paper, filename, orientation: config.orientation || 'landscape' });
+          return;
+        }
+        const writeWorkbook = () => {
+          const workbook = window.XLSX.utils.book_new();
+          sections.forEach((section,index) => {
+            const sheetName = String(section.title || `Report ${index+1}`).replace(/[\\/?*\[\]:]/g, ' ').slice(0,31) || `Report ${index+1}`;
+            window.XLSX.utils.book_append_sheet(workbook, window.XLSX.utils.aoa_to_sheet(section.matrix), sheetName);
+          });
+          window.XLSX.writeFile(workbook, filename + '.xlsx');
+        };
+        if (window.XLSX) { writeWorkbook(); return; }
+        let loader = document.getElementById('ace-xlsx-export-loader');
+        if (loader && loader.dataset.loading === '1') { loader.addEventListener('load', writeWorkbook, { once:true }); return; }
+        if (loader) loader.remove();
+        loader = document.createElement('script'); loader.id='ace-xlsx-export-loader'; loader.dataset.loading='1'; loader.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
+        loader.onload = () => { loader.dataset.loading='0'; writeWorkbook(); };
+        loader.onerror = () => { loader.dataset.loading='0'; window.alert('โหลดเครื่องมือ Excel ไม่สำเร็จ กรุณาลองใหม่'); };
+        document.head.appendChild(loader);
+      }
+    });
+  };
+
+  function ensureSidebar_() {
+    if (window.ACE_STATUS_ONLY_) return;
+    if (!document.body || sharedSidebar) return;
+    document.body.classList.add('ace-sidebar-active');
+    const backdrop = document.createElement('div');
+    backdrop.id = 'ace-sidebar-backdrop';
+    backdrop.addEventListener('click', () => toggleSidebar_(false));
+    document.body.appendChild(backdrop);
+
+    const menuButton = document.createElement('button');
+    menuButton.id = 'ace-menu-mobile-button';
+    menuButton.type = 'button';
+    menuButton.setAttribute('aria-label', 'เปิดเมนู');
+    menuButton.textContent = '☰ เมนู';
+    menuButton.addEventListener('click', () => toggleSidebar_());
+    document.body.appendChild(menuButton);
+
+    sharedSidebar = document.createElement('aside');
+    sharedSidebar.id = 'ace-shared-sidebar';
+    sharedSidebar.setAttribute('aria-label', 'เมนูหลัก ACE Tracking');
+    sharedSidebar.innerHTML = '<div class="ace-sidebar-brand">ACE TRACKING<span>เมนูระบบ</span><button type="button" aria-label="ย่อหรือขยายเมนู" title="ย่อหรือขยายเมนู" onclick="window.toggleACESidebar_()">‹</button></div>' +
+      '<button type="button" class="ace-current-user" aria-label="ดูรายละเอียดโปรไฟล์ผู้ใช้" onclick="window.openACEUserProfile_()"><img id="ace-current-user-avatar" alt="Avatar ผู้ใช้"><div class="ace-current-user-copy"><strong id="ace-current-user-name">ยังไม่ได้เข้าสู่ระบบ</strong><span id="ace-current-user-role">GUEST</span></div><span class="ace-profile-chevron" aria-hidden="true">›</span></button>' +
+      '<div class="ace-system-clock"><span class="ace-system-clock-icon">◷</span><div><strong id="ace-current-clock-time">--:--:--</strong><span id="ace-current-clock-date">กำลังโหลดเวลา</span></div></div>' +
+      '<div class="ace-menu-group">หน้าหลัก</div>' +
+      '<a class="ace-menu-link" data-ace-page="" href="#" target="_top">🏠 Main Dashboard</a>' +
+      '<a class="ace-menu-link" data-ace-page="tv" href="#" target="_top">📺 TV Leaderboard</a>' +
+      '<div class="ace-menu-group">รายงาน</div>' +
+      '<a class="ace-menu-link" data-ace-page="daily_summary" href="#" target="_top">📅 สรุปรายวัน</a>' +
+      '<a class="ace-menu-link" data-ace-page="weekly" href="#" target="_top">🗓️ สรุปรายสัปดาห์</a>' +
+      '<a class="ace-menu-link" data-ace-page="kpi" href="#" target="_top">⚡ KPI Dashboard</a>' +
+      '<a class="ace-menu-link" data-ace-page="kpi_vj" href="#" target="_top">📊 KPI VJ / Team</a>' +
+      '<a class="ace-menu-link" data-ace-page="vjbonus" href="#" target="_top">💎 Bonus VJ</a>' +
+      '<a class="ace-menu-link" data-ace-page="mc_w" href="#" target="_top">🎤 ตารางงาน / Bonus MC</a>' +
+      '<button class="ace-menu-link" type="button" onclick="window.showACEMobileInstallNotice_()">📲 วิธีติดตั้งบนมือถือ</button>' +
+      '<button class="ace-menu-link ace-back-link" type="button" onclick="window.goBackACEPage_()">↩ ย้อนกลับ</button>' +
+      '<button id="ace-shared-logout" class="ace-menu-link ace-shared-logout is-hidden" type="button" onclick="window.logoutACEAdminSession_()">🏠 กลับหน้าหลัก ACE CENTRAL</button>';
+    document.body.appendChild(sharedSidebar);
+    const routeRunner = runWith_(url => {
+      if (!url) return;
+      window.ACE_WEB_APP_URL = String(url).split('?')[0];
+      sharedSidebar.querySelectorAll('a[data-ace-page]').forEach(link => {
+        const page = link.getAttribute('data-ace-page');
+        link.href = window.ACE_WEB_APP_URL + '?module=tracking' + (page ? '&page=' + encodeURIComponent(page) : '');
+      });
+    }, () => {});
+    if (routeRunner) routeRunner.getACEWebAppUrl();
+  }
+
+  function toggleSidebar_(forceOpen) {
+    if (!sharedSidebar) return;
+    if (window.matchMedia('(min-width: 1024px)').matches) {
+      if (typeof forceOpen === 'boolean') return;
+      document.body.classList.toggle('ace-sidebar-collapsed');
+      const toggle = sharedSidebar.querySelector('.ace-sidebar-brand button');
+      if (toggle) toggle.textContent = document.body.classList.contains('ace-sidebar-collapsed') ? '›' : '‹';
+      return;
+    }
+    const backdrop = document.getElementById('ace-sidebar-backdrop');
+    const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : !sharedSidebar.classList.contains('is-open');
+    sharedSidebar.classList.toggle('is-open', shouldOpen);
+    if (backdrop) backdrop.classList.toggle('is-open', shouldOpen);
+  }
+  window.toggleACESidebar_ = function () { toggleSidebar_(); };
+  window.goBackACEPage_ = function () {
+    try {
+      const previousUrl = document.referrer ? new URL(document.referrer) : null;
+      if (window.history.length > 1 && previousUrl && previousUrl.origin === window.location.origin) {
+        window.history.back();
+        return;
+      }
+    } catch (error) {}
+    const base = String(window.ACE_WEB_APP_URL || '').split('?')[0];
+    if (base) window.location.assign(base);
+    else {
+      const dashboardLink = document.querySelector('#ace-shared-sidebar a[data-ace-page=""]');
+      if (dashboardLink && dashboardLink.href && dashboardLink.href !== window.location.href) window.location.assign(dashboardLink.href);
+      else window.location.reload();
+    }
+  };
+
+  const style = document.createElement('style');
+  style.textContent = `
+    body.ace-auth-pending > :not(#ace-auth-gate) { visibility: hidden !important; }
+    body.ace-sidebar-active { padding-left: 16rem !important; transition:padding-left .2s ease; }
+    #ace-shared-sidebar { position: fixed; inset: 0 auto 0 0; z-index: 70; width: 16rem; overflow-y: auto; background: rgba(2,6,23,.97); color: #e2e8f0; border-right: 1px solid rgba(51,65,85,.8); box-shadow: 0 20px 50px rgba(0,0,0,.35); font-family: Arial,sans-serif; transition: transform .2s ease; }
+    .ace-sidebar-brand { display:flex; align-items:center; gap:8px; padding:22px 16px; border-bottom:1px solid #1e293b; color:#fff; font-size:16px; font-weight:800; }
+    .ace-sidebar-brand span { display:block; margin-top:4px; color:#64748b; font-size:10px; font-weight:500; }
+    .ace-sidebar-brand button { margin-left:auto; border:0; border-radius:8px; background:#1e293b; color:#fff; padding:7px 10px; cursor:pointer; }
+    #ace-shared-sidebar .ace-menu-link { display:flex; align-items:center; gap:12px; margin:4px 12px; padding:11px 12px; border-radius:11px; color:#cbd5e1; text-decoration:none; font-size:13px; font-weight:600; }
+    #ace-shared-sidebar .ace-menu-link:hover { background:#1e293b; color:#fff; }
+    #ace-shared-sidebar .ace-current-user { display:flex; align-items:center; gap:11px; margin:12px; padding:11px; border:1px solid #1e293b; border-radius:13px; background:#0f172a; }
+    #ace-shared-sidebar button.ace-current-user { width:calc(100% - 24px); color:inherit; text-align:left; font:inherit; cursor:pointer; transition:transform .18s ease,border-color .18s ease,background .18s ease; }
+    #ace-shared-sidebar button.ace-current-user:hover { transform:translateY(-1px); border-color:#6366f1; background:linear-gradient(120deg,#111b35,#151436); }
+    #ace-shared-sidebar .ace-current-user img { width:42px; height:42px; flex:none; border-radius:50%; object-fit:cover; background:#334155; }
+    #ace-shared-sidebar .ace-current-user-copy { min-width:0; }
+    #ace-shared-sidebar .ace-current-user strong,#ace-shared-sidebar .ace-current-user span { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    #ace-shared-sidebar .ace-current-user strong { color:#f8fafc; font-size:12px; }
+    #ace-shared-sidebar .ace-current-user span { margin-top:4px; color:#94a3b8; font-size:10px; }
+    #ace-shared-sidebar .ace-system-clock { display:flex; align-items:center; gap:10px; margin:0 12px 12px; padding:10px 12px; border-radius:12px; background:linear-gradient(120deg,rgba(79,70,229,.16),rgba(14,165,233,.08)); border:1px solid rgba(99,102,241,.2); }
+    #ace-shared-sidebar .ace-system-clock-icon { color:#a5b4fc; font-size:21px; line-height:1; }
+    #ace-shared-sidebar .ace-system-clock strong,#ace-shared-sidebar .ace-system-clock div span { display:block; }
+    #ace-shared-sidebar .ace-system-clock strong { color:#f8fafc; font:700 15px ui-monospace,SFMono-Regular,Consolas,monospace; letter-spacing:.04em; }
+    #ace-shared-sidebar .ace-system-clock div span { margin-top:3px; color:#94a3b8; font-size:10px; }
+    body.ace-sidebar-collapsed #ace-shared-sidebar .ace-system-clock { justify-content:center; padding:10px 4px; }
+    body.ace-sidebar-collapsed #ace-shared-sidebar .ace-system-clock div { display:none; }
+    body.ace-sidebar-collapsed #ace-shared-sidebar .ace-current-user { justify-content:center; padding:6px; }
+    body.ace-sidebar-collapsed #ace-shared-sidebar .ace-current-user-copy { display:none; }
+    #ace-shared-sidebar button.ace-menu-link { width:calc(100% - 24px); border:0; background:transparent; text-align:left; cursor:pointer; font-family:inherit; }
+    #ace-shared-sidebar .ace-shared-logout { width:calc(100% - 24px); margin-top:18px; border:1px solid #334155; background:transparent; text-align:left; cursor:pointer; font-family:inherit; }
+    #ace-shared-sidebar .is-hidden { display:none !important; }
+    #ace-shared-sidebar .ace-menu-group { padding:18px 24px 5px; color:#64748b; font-size:10px; text-transform:uppercase; letter-spacing:.16em; font-weight:bold; }
+    #ace-menu-mobile-button { display:none; }
+    #ace-sidebar-backdrop { display:none; }
+    body.ace-sidebar-active.ace-sidebar-collapsed { padding-left:4.5rem !important; }
+    body.ace-sidebar-collapsed #ace-shared-sidebar { width:4.5rem; overflow-x:hidden; }
+    body.ace-sidebar-collapsed #ace-shared-sidebar .ace-sidebar-brand { padding:14px 8px; justify-content:center; font-size:0; }
+    body.ace-sidebar-collapsed #ace-shared-sidebar .ace-sidebar-brand span,
+    body.ace-sidebar-collapsed #ace-shared-sidebar .ace-menu-group { display:none; }
+    body.ace-sidebar-collapsed #ace-shared-sidebar .ace-sidebar-brand button { margin:0; }
+    body.ace-sidebar-collapsed #ace-shared-sidebar .ace-menu-link { justify-content:center; margin:4px 6px; padding:12px 4px; overflow:hidden; font-size:0; white-space:nowrap; }
+    body.ace-sidebar-collapsed #ace-shared-sidebar .ace-menu-link::first-letter { font-size:19px; }
+    @media (max-width: 1023px) {
+      body.ace-sidebar-active { padding-left:0 !important; }
+      body.ace-sidebar-active.ace-sidebar-collapsed { padding-left:0 !important; }
+      body.ace-sidebar-collapsed #ace-shared-sidebar { width:16rem; }
+      body.ace-sidebar-collapsed #ace-shared-sidebar .ace-sidebar-brand { justify-content:flex-start; padding:22px 16px; font-size:16px; }
+      body.ace-sidebar-collapsed #ace-shared-sidebar .ace-sidebar-brand span,
+      body.ace-sidebar-collapsed #ace-shared-sidebar .ace-menu-group { display:block; }
+      body.ace-sidebar-collapsed #ace-shared-sidebar .ace-menu-link { justify-content:flex-start; margin:4px 12px; padding:11px 12px; font-size:13px; white-space:normal; }
+      #ace-shared-sidebar { transform:translateX(-100%); }
+      #ace-shared-sidebar.is-open { transform:translateX(0); }
+      #ace-menu-mobile-button { display:flex; align-items:center; gap:9px; position:fixed; top:12px; left:12px; z-index:55; min-height:48px; border:1px solid rgba(255,255,255,.22); border-radius:16px; background:linear-gradient(135deg,#4f46e5,#7c3aed 55%,#2563eb); color:#fff; padding:0 16px; font-weight:700; box-shadow:0 12px 28px rgba(49,46,129,.45),inset 0 1px rgba(255,255,255,.2); cursor:pointer; -webkit-tap-highlight-color:transparent; transition:transform .16s ease,box-shadow .16s ease; }
+      #ace-menu-mobile-button:active { transform:scale(.96); box-shadow:0 6px 18px rgba(49,46,129,.42); }
+      #ace-shared-sidebar { width:min(86vw,320px); padding-bottom:calc(18px + env(safe-area-inset-bottom)); border-radius:0 24px 24px 0; }
+      #ace-shared-sidebar .ace-menu-link { min-height:46px; font-size:14px; }
+      #ace-shared-sidebar .ace-sidebar-brand { padding-top:calc(18px + env(safe-area-inset-top)); }
+      #ace-sidebar-backdrop.is-open { display:block; position:fixed; inset:0; z-index:60; background:rgba(2,6,23,.68); }
+    }
+    #ace-auth-gate { position: fixed; inset: 0; z-index: 2147483000; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(15, 23, 42, .88); backdrop-filter: blur(8px); font-family: Arial, sans-serif; }
+    #ace-auth-gate .ace-auth-card { box-sizing: border-box; width: min(100%, 400px); padding: 30px; border-radius: 22px; background: #fff; box-shadow: 0 24px 80px rgba(0,0,0,.35); color: #0f172a; }
+    #ace-auth-gate h1 { margin: 0 0 8px; font-size: 22px; text-align: center; }
+    #ace-auth-gate p { margin: 0 0 20px; color: #64748b; font-size: 13px; text-align: center; }
+    #ace-auth-gate input { box-sizing: border-box; display: block; width: 100%; margin: 10px 0; padding: 13px 14px; border: 1px solid #cbd5e1; border-radius: 11px; font-size: 15px; }
+    #ace-auth-gate input:focus { outline: 2px solid #6366f1; border-color: transparent; }
+    #ace-auth-gate button { width: 100%; margin-top: 8px; padding: 13px; border: 0; border-radius: 11px; background: #4f46e5; color: white; font-size: 15px; font-weight: 700; cursor: pointer; }
+    #ace-auth-gate button:disabled { opacity: .6; cursor: wait; }
+    #ace-auth-gate .ace-auth-error { min-height: 18px; margin: 8px 0; color: #b91c1c; font-size: 12px; text-align: center; }
+    .ace-responsive-table { display:block; width:100%; max-width:100%; overflow-x:auto; overscroll-behavior-x:contain; -webkit-overflow-scrolling:touch; scrollbar-width:thin; }
+    .ace-responsive-table:focus { outline:2px solid #818cf8; outline-offset:2px; }
+    .ace-responsive-table table { min-width:680px; }
+    .ace-responsive-table table.ace-wide-table { min-width:820px; }
+    @media(max-width:640px) { .ace-responsive-table table { min-width:640px; } .ace-responsive-table table.ace-wide-table { min-width:820px; } .ace-responsive-table td,.ace-responsive-table th { padding-left:.55rem!important; padding-right:.55rem!important; font-size:.72rem; } }
+    .ace-user-profile-modal { position:fixed; inset:0; z-index:2147483000; display:grid; place-items:center; padding:18px; background:rgba(2,6,23,.72); backdrop-filter:blur(5px); font-family:Arial,sans-serif; }
+    .ace-user-profile-card { position:relative; box-sizing:border-box; width:min(100%,390px); padding:28px 24px 24px; border:1px solid #334155; border-radius:24px; background:linear-gradient(150deg,#111827,#1e1b4b); color:#f8fafc; text-align:center; box-shadow:0 28px 80px rgba(0,0,0,.5); }
+    .ace-profile-close { position:absolute; top:10px; right:12px; width:38px; height:38px; border:0; border-radius:50%; background:#263248; color:#fff; font-size:25px; cursor:pointer; }
+    .ace-profile-avatar { width:92px; height:92px; margin:5px auto 14px; border:3px solid #818cf8; border-radius:50%; object-fit:cover; background:#334155; }
+    .ace-user-profile-card h2 { margin:0; font-size:21px; font-weight:800; }
+    .ace-profile-role { margin:5px 0 18px; color:#a5b4fc; font-size:12px; font-weight:700; }
+    .ace-user-profile-card dl { margin:0; padding:0; text-align:left; }
+    .ace-user-profile-card dl div { display:flex; justify-content:space-between; gap:14px; padding:11px 0; border-top:1px solid #334155; font-size:13px; }
+    .ace-user-profile-card dt { color:#94a3b8; }
+    .ace-user-profile-card dd { margin:0; overflow-wrap:anywhere; font-weight:700; }
+    .ace-profile-tiktok { display:block; margin-top:18px; padding:12px; border-radius:13px; background:#4f46e5; color:#fff; text-decoration:none; font-size:13px; font-weight:700; }
+    #ace-mobile-install-notice { position:fixed; inset:0; z-index:2147483100; display:flex; align-items:center; justify-content:center; padding:18px; background:rgba(2,6,23,.72); backdrop-filter:blur(5px); font-family:Arial,sans-serif; }
+    #ace-mobile-install-notice .ace-install-card { position:relative; box-sizing:border-box; width:min(100%,430px); padding:28px 24px 22px; border:1px solid #c7d2fe; border-radius:22px; background:#fff; color:#0f172a; box-shadow:0 24px 80px rgba(0,0,0,.4); }
+    #ace-mobile-install-notice .ace-install-close { position:absolute; top:10px; right:12px; width:36px; height:36px; border:0; border-radius:50%; background:#eef2ff; color:#334155; font-size:25px; cursor:pointer; }
+    #ace-mobile-install-notice .ace-install-icon { font-size:34px; }
+    #ace-mobile-install-notice h2 { margin:8px 36px 7px 0; font-size:20px; font-weight:800; }
+    #ace-mobile-install-notice p { margin:0 0 16px; color:#475569; font-size:14px; line-height:1.5; }
+    #ace-mobile-install-notice .ace-install-help { display:grid; gap:8px; padding:13px; border-radius:13px; background:#f1f5f9; color:#334155; font-size:12px; line-height:1.5; }
+    #ace-mobile-install-notice .ace-install-help strong { color:#4338ca; font-size:13px; }
+    #ace-mobile-install-notice .ace-install-action { width:100%; margin-top:16px; padding:12px 16px; border:0; border-radius:12px; background:#4f46e5; color:#fff; font-size:14px; font-weight:700; cursor:pointer; }
+  `;
+  document.head.appendChild(style);
+
+  function createGate_() {
+    if (gateElement) return;
+    if (!document.body) {
+      document.addEventListener('DOMContentLoaded', createGate_, { once: true });
+      return;
+    }
+    gateElement = document.createElement('div');
+    gateElement.id = 'ace-auth-gate';
+    gateElement.innerHTML = '<form class="ace-auth-card"><h1>ACE Tracking · ACE CENTRAL</h1><p>ใช้บัญชีเดียวกับหน้าหลัก ACE CENTRAL</p><input name="username" type="hidden"><input name="passcode" type="hidden"><div class="ace-auth-error" role="alert">กำลังตรวจสอบการเข้าสู่ระบบ...</div><button type="submit">ไปหน้าเข้าสู่ระบบ ACE CENTRAL</button></form>';
+    document.body.appendChild(gateElement);
+    statusElement = gateElement.querySelector('.ace-auth-error');
+    usernameElement = gateElement.querySelector('[name="username"]');
+    passcodeElement = gateElement.querySelector('[name="passcode"]');
+    submitElement = gateElement.querySelector('button[type="submit"]');
+    gateElement.querySelector('form').addEventListener('submit', submitLogin_);
+  }
+
+  function runWith_(success, failure) {
+    if (!(typeof google !== 'undefined' && google.script && google.script.run)) {
+      failure(new Error('ต้องเปิดหน้านี้จาก Apps Script Web App'));
+      return null;
+    }
+    return google.script.run.withSuccessHandler(success).withFailureHandler(failure);
+  }
+
+  function setStatus_(message) {
+    createGate_();
+    statusElement.textContent = message || '';
+  }
+
+  function renderCurrentUser_(user) {
+    const data = user || {};
+    currentUserProfile_ = data;
+    const name = String(data.displayName || data.username || 'Admin');
+    const role = String(data.role || currentRole || 'ADMIN').toUpperCase();
+    const fallback = 'https://ui-avatars.com/api/?name=' + encodeURIComponent(name) + '&background=4f46e5&color=fff&bold=true';
+    const avatarUrl = String(data.profilePic || '').trim() || fallback;
+    ['ace-current-user-avatar', 'ace-dashboard-current-user-avatar'].forEach(id => {
+      const img = document.getElementById(id);
+      if (img) { img.onerror = function () { this.onerror = null; this.src = fallback; }; img.src = avatarUrl; img.alt = 'รูปโปรไฟล์ ' + name; }
+    });
+    ['ace-current-user-name', 'ace-dashboard-current-user-name'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = name; });
+    const identity = role + (data.tiktokId ? ' · @' + String(data.tiktokId).replace(/^@/, '') : '');
+    ['ace-current-user-role', 'ace-dashboard-current-user-role'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = identity; });
+  }
+
+  window.openACEUserProfile_ = function () {
+    const data = currentUserProfile_ || {};
+    const name = String(data.displayName || data.username || 'ผู้ใช้');
+    const username = String(data.username || '');
+    const role = String(data.role || currentRole || 'ADMIN').toUpperCase();
+    const tiktokId = String(data.tiktokId || '').replace(/^@/, '').trim();
+    const fallback = 'https://ui-avatars.com/api/?name=' + encodeURIComponent(name) + '&background=4f46e5&color=fff&bold=true';
+    const avatar = String(data.profilePic || '').trim() || fallback;
+    const esc = value => String(value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+    let modal = document.getElementById('ace-user-profile-modal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'ace-user-profile-modal';
+      modal.className = 'ace-user-profile-modal';
+      modal.setAttribute('role', 'dialog');
+      modal.setAttribute('aria-modal', 'true');
+      modal.setAttribute('aria-labelledby', 'ace-user-profile-title');
+      modal.addEventListener('click', event => { if (event.target === modal) modal.remove(); });
+      document.body.appendChild(modal);
+    }
+    modal.innerHTML = '<section class="ace-user-profile-card"><button type="button" class="ace-profile-close" aria-label="ปิด" onclick="document.getElementById(\'ace-user-profile-modal\').remove()">×</button><img class="ace-profile-avatar" src="' + esc(avatar) + '" alt="รูปโปรไฟล์"><h2 id="ace-user-profile-title">' + esc(name) + '</h2><p class="ace-profile-role">' + esc(role) + '</p><dl><div><dt>ชื่อผู้ใช้</dt><dd>' + esc(username || '-') + '</dd></div><div><dt>TikTok ID</dt><dd>' + (tiktokId ? '@' + esc(tiktokId) : 'ไม่มีข้อมูล') + '</dd></div><div><dt>สิทธิ์ระบบ</dt><dd>' + esc(role) + '</dd></div></dl>' + (tiktokId ? '<a class="ace-profile-tiktok" href="https://www.tiktok.com/@' + encodeURIComponent(tiktokId) + '" target="_blank" rel="noopener noreferrer">เปิดโปรไฟล์ TikTok ↗</a>' : '') + '</section>';
+    const image = modal.querySelector('.ace-profile-avatar');
+    image.onerror = function () { this.onerror = null; this.src = fallback; };
+    modal.addEventListener('keydown', event => { if (event.key === 'Escape') modal.remove(); }, { once: true });
+  };
+
+  const clockFormatters_ = Object.create(null);
+  function updateSystemClock_() {
+    const lang = String(window.ACE_CURRENT_LANG || 'th').toLowerCase();
+    const locale = lang === 'zh' ? 'zh-CN' : lang === 'en' ? 'en-GB' : 'th-TH';
+    const now = new Date();
+    if (!clockFormatters_[locale]) clockFormatters_[locale] = {
+      time: new Intl.DateTimeFormat(locale, { timeZone: 'Asia/Bangkok', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }),
+      date: new Intl.DateTimeFormat(locale, { timeZone: 'Asia/Bangkok', weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })
+    };
+    const time = clockFormatters_[locale].time.format(now);
+    const date = clockFormatters_[locale].date.format(now);
+    ['ace-current-clock-time', 'ace-dashboard-clock-time'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = time; });
+    ['ace-current-clock-date', 'ace-dashboard-clock-date'].forEach(id => { const el = document.getElementById(id); if (el) el.textContent = date + ' · Bangkok'; });
+  }
+  let clockTimer_ = null;
+  function startSystemClock_() {
+    updateSystemClock_();
+    if (clockTimer_) window.clearInterval(clockTimer_);
+    clockTimer_ = window.setInterval(updateSystemClock_, 1000);
+  }
+
+  function loadCurrentUser_(token) {
+    const runner = runWith_(user => { if (user && user.success) { currentRole = String(user.role || currentRole).toUpperCase(); renderCurrentUser_(user); } }, () => {});
+    if (runner) runner.getACECurrentUserProfile(token);
+  }
+
+  let vjIdentityMap_ = null;
+  let vjIdentityObserver_ = null;
+  let vjIdentityStyleAdded_ = false;
+  function normalizeVJIdentityName_(value) {
+    return String(value || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+  }
+  function addVJIdentityBadgeStyle_() {
+    if (vjIdentityStyleAdded_ || !document.head) return;
+    const style = document.createElement('style');
+    style.textContent = '.ace-vj-tiktok-id{display:inline-block;margin-left:.35em;padding:0;border:0;background:transparent;color:#38bdf8!important;font:inherit;font-size:.82em;font-weight:600;text-decoration:none;white-space:nowrap;cursor:pointer}.ace-vj-tiktok-id:hover{text-decoration:underline;color:#7dd3fc!important}.ace-vj-profile-image{cursor:pointer}.ace-vj-profile-image:focus{outline:2px solid #818cf8;outline-offset:2px}';
+    document.head.appendChild(style);
+    vjIdentityStyleAdded_ = true;
+  }
+  function decorateVJIdentityText_(root) {
+    if (!vjIdentityMap_ || !root) return;
+    const ownerDocument = root.ownerDocument || document;
+    const walker = ownerDocument.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    let node;
+    while ((node = walker.nextNode())) nodes.push(node);
+    nodes.forEach(textNode => {
+      const parent = textNode.parentElement;
+      if (!parent || !textNode.nodeValue.trim() || parent.closest('a,button,select,option,input,textarea,script,style,[contenteditable="true"],[data-ace-vj-identity]')) return;
+      const profile = vjIdentityMap_[normalizeVJIdentityName_(textNode.nodeValue)];
+      if (!profile || !profile.tiktokId) return;
+      parent.setAttribute('data-ace-vj-identity', 'true');
+      const link = ownerDocument.createElement('button');
+      link.type = 'button';
+      link.className = 'ace-vj-tiktok-id';
+      link.setAttribute('aria-label', 'TikTok ID @' + profile.tiktokId);
+      link.textContent = '@' + profile.tiktokId;
+      link.addEventListener('click', () => showVJIdentityProfile_(profile));
+      textNode.parentNode.insertBefore(link, textNode.nextSibling);
+    });
+    const imageRoot = root.nodeType === Node.ELEMENT_NODE ? root : root.parentElement;
+    if (imageRoot && imageRoot.querySelectorAll) {
+      imageRoot.querySelectorAll('img[alt],img[title],img[data-vj-name],img[data-profile-name]').forEach(img => {
+        if (img.dataset.aceTikTokProfileApplied === 'true') return;
+        const name = img.getAttribute('data-vj-name') || img.getAttribute('data-profile-name') || img.getAttribute('alt') || img.getAttribute('title') || '';
+        const profile = vjIdentityMap_[normalizeVJIdentityName_(name)];
+        if (!profile || !profile.tiktokId) return;
+        img.dataset.aceTikTokProfileApplied = 'true';
+        img.dataset.tiktokId = profile.tiktokId;
+        img.classList.add('ace-vj-profile-image');
+        img.tabIndex = 0;
+        img.setAttribute('role', 'button');
+        img.setAttribute('aria-label', 'ดูโปรไฟล์ ' + name);
+        img.addEventListener('click', () => showVJIdentityProfile_(profile));
+        img.addEventListener('keydown', event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); showVJIdentityProfile_(profile); } });
+        if (profile.profilePic) {
+          const fallback = 'https://ui-avatars.com/api/?name=' + encodeURIComponent(name || 'VJ') + '&background=4f46e5&color=fff&bold=true';
+          img.onerror = function () { this.onerror = null; this.src = fallback; };
+          img.src = profile.profilePic;
+        }
+      });
+    }
+  }
+  function showVJIdentityProfile_(profile) {
+    const data = profile || {};
+    const name = String(data.name || 'VJ');
+    const id = String(data.tiktokId || '').replace(/^@/, '').trim();
+    const fallback = 'https://ui-avatars.com/api/?name=' + encodeURIComponent(name) + '&background=4f46e5&color=fff&bold=true';
+    const modal = document.createElement('div');
+    modal.className = 'ace-user-profile-modal';
+    modal.setAttribute('role', 'dialog');
+    modal.setAttribute('aria-modal', 'true');
+    modal.setAttribute('aria-label', 'โปรไฟล์ VJ ' + name);
+    const card = document.createElement('section');
+    card.className = 'ace-user-profile-card';
+    const close = document.createElement('button');
+    close.type = 'button'; close.className = 'ace-profile-close'; close.textContent = '×'; close.setAttribute('aria-label', 'ปิด');
+    close.addEventListener('click', () => modal.remove());
+    const img = document.createElement('img'); img.className = 'ace-profile-avatar'; img.alt = 'รูปโปรไฟล์ ' + name;
+    img.src = String(data.profilePic || '') || fallback;
+    img.onerror = function () { this.onerror = null; this.src = fallback; };
+    const title = document.createElement('h2'); title.textContent = name;
+    const role = document.createElement('p'); role.className = 'ace-profile-role'; role.textContent = 'VJ Profile';
+    const detail = document.createElement('dl');
+    detail.innerHTML = '<div><dt>TikTok ID</dt><dd></dd></div><div><dt>บัญชี</dt><dd>VJ</dd></div>';
+    detail.querySelector('dd').textContent = id ? '@' + id : 'ไม่มีข้อมูล';
+    card.append(close, img, title, role, detail);
+    if (id) {
+      const link = document.createElement('a'); link.className = 'ace-profile-tiktok'; link.href = 'https://www.tiktok.com/@' + encodeURIComponent(id); link.target = '_blank'; link.rel = 'noopener noreferrer'; link.textContent = 'เปิดโปรไฟล์ TikTok ↗'; card.appendChild(link);
+    }
+    modal.appendChild(card);
+    modal.addEventListener('click', event => { if (event.target === modal) modal.remove(); });
+    document.body.appendChild(modal);
+  }
+  function startVJIdentityDecoration_(token) {
+    if (!(window.google && google.script && google.script.run)) return;
+    const runner = runWith_(result => {
+      if (!result || !result.success || !Array.isArray(result.profiles)) return;
+      vjIdentityMap_ = Object.create(null);
+      result.profiles.forEach(profile => {
+        const key = normalizeVJIdentityName_(profile && profile.name);
+        const tiktokId = String(profile && profile.tiktokId || '').replace(/^@/, '').trim();
+        if (key && tiktokId) vjIdentityMap_[key] = { name: String(profile.name || ''), tiktokId: tiktokId, profilePic: String(profile.profilePic || '') };
+      });
+      addVJIdentityBadgeStyle_();
+      if (!document.body) return;
+      decorateVJIdentityText_(document.body);
+      if (vjIdentityObserver_) vjIdentityObserver_.disconnect();
+      vjIdentityObserver_ = new MutationObserver(records => {
+        records.forEach(record => record.addedNodes.forEach(added => {
+          if (added.nodeType === Node.ELEMENT_NODE) decorateVJIdentityText_(added);
+          else if (added.nodeType === Node.TEXT_NODE && added.parentElement) decorateVJIdentityText_(added.parentElement);
+        }));
+      });
+      vjIdentityObserver_.observe(document.body, { childList: true, subtree: true });
+    }, () => {});
+    if (runner) runner.getACEVJIdentityMap(token);
+  }
+
+  function completeLogin_(token, role, user, isFreshLogin) {
+    currentToken = token;
+    try { sessionStorage.setItem(SESSION_KEY, token); } catch (error) {}
+    currentRole = String(role || 'ADMIN').toUpperCase();
+    renderCurrentUser_(Object.assign({}, user || {}, { role: currentRole }));
+    loadCurrentUser_(token);
+    startVJIdentityDecoration_(token);
+    authenticated = true;
+    const logoutButton = document.getElementById('ace-shared-logout');
+    if (logoutButton) logoutButton.classList.remove('is-hidden');
+    document.body.classList.remove('ace-auth-pending');
+    if (gateElement) gateElement.remove();
+    if (isFreshLogin) window.setTimeout(showMobileInstallNotice_, 250);
+    const callbacks = waitingCallbacks.splice(0, waitingCallbacks.length);
+    callbacks.forEach(item => {
+      try { item.onReady(token); } catch (error) { item.onError(error.message || String(error)); }
+    });
+  }
+
+  function validateStoredSession_() {
+    if (validationStarted) return;
+    validationStarted = true;
+    createGate_();
+    let cachedToken = '';
+    cachedToken = (window.AceCentral && AceCentral.token()) || '';
+    if (!cachedToken) {
+      currentToken = '';
+      setStatus_('ยังไม่ได้เข้าสู่ระบบ ACE CENTRAL');
+      return;
+    }
+    setStatus_('กำลังตรวจสอบเซสชันที่บันทึกไว้...');
+    const runner = runWith_(result => {
+      if (result && result.success) {
+        completeLogin_(cachedToken, result.role, result);
+      } else {
+        try { sessionStorage.removeItem(SESSION_KEY); } catch (error) {}
+        currentToken = '';
+        setStatus_('เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่');
+        passcodeElement.value = '';
+      }
+    }, error => {
+      try { sessionStorage.removeItem(SESSION_KEY); } catch (storageError) {}
+      currentToken = '';
+      setStatus_('ตรวจสอบเซสชันไม่ได้ กรุณาเข้าสู่ระบบใหม่');
+    });
+    if (runner) runner.validateAdminSession(cachedToken);
+  }
+
+  function submitLogin_(event) {
+    event.preventDefault();
+    if (window.AceCentral) AceCentral.goToPortal();
+  }
+
+  window.requireACELoginOnStartup_ = function (onReady, onError) {
+    const callback = { onReady: typeof onReady === 'function' ? onReady : function () {}, onError: typeof onError === 'function' ? onError : function (message) { console.error(message); } };
+    if (authenticated && currentToken) {
+      callback.onReady(currentToken);
+      return;
+    }
+    waitingCallbacks.push(callback);
+    validateStoredSession_();
+  };
+  window.withACEAdminSession_ = window.requireACELoginOnStartup_;
+  window.getACEUserRole_ = function () { return authenticated ? currentRole : 'GUEST'; };
+  window.logoutACEAdminSession_ = function () {
+    if (window.AceCentral) AceCentral.goToPortal();
+  };
+  window.setACECurrentLanguage_ = function (language) {
+    window.ACE_CURRENT_LANG = String(language || 'th').toLowerCase();
+    document.documentElement.lang = window.ACE_CURRENT_LANG === 'zh' ? 'zh-CN' : window.ACE_CURRENT_LANG;
+    if (sharedSidebar) {
+      const zh = window.ACE_CURRENT_LANG === 'zh';
+      const names = zh ? ['🏠 主仪表板','📺 TV 排行榜','📅 每日汇总','🗓️ 每周汇总','⚡ KPI 仪表板','📊 VJ / 团队 KPI','💎 VJ 奖金','🎤 MC 排班 / 奖金','↩ 返回'] : ['🏠 Main Dashboard','📺 TV Leaderboard','📅 สรุปรายวัน','🗓️ สรุปรายสัปดาห์','⚡ KPI Dashboard','📊 KPI VJ / Team','💎 Bonus VJ','🎤 ตารางงาน / Bonus MC','↩ ย้อนกลับ'];
+      sharedSidebar.querySelectorAll('.ace-menu-link:not(.ace-shared-logout)').forEach((link,index)=>{if(names[index])link.textContent=names[index];});
+      const logoutButton = document.getElementById('ace-shared-logout');
+      if (logoutButton) logoutButton.textContent = zh ? '🔒 退出登录' : '🔒 ออกจากระบบ';
+      sharedSidebar.querySelectorAll('.ace-menu-group').forEach((group,index)=>{group.textContent=zh?(index===0?'首页':'报表'): (index===0?'หน้าหลัก':'รายงาน');});
+      const brand = sharedSidebar.querySelector('.ace-sidebar-brand');
+      if (brand && brand.querySelector('span')) brand.querySelector('span').textContent = zh ? '系统菜单' : 'เมนูระบบ';
+    }
+  };
+
+  window.aceEscapeHtml_ = function (value) {
+    return String(value == null ? '' : value).replace(/[&<>"']/g, function (ch) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch];
+    });
+  };
+  let statusModal_ = null;
+  let pendingRpcCount_ = 0;
+  const statusCallCounts_ = Object.create(null);
+  function getStatusLanguage_() {
+    const pageSelect = document.getElementById('lang-select') || document.getElementById('langSelect');
+    return String(window.ACE_CURRENT_LANG || (pageSelect && pageSelect.value) || 'th').toLowerCase();
+  }
+  function ensureStatusModal_() {
+    if (statusModal_ || !document.body) return;
+    statusModal_ = document.createElement('div');
+    statusModal_.id = 'ace-operation-status';
+    statusModal_.setAttribute('role', 'status');
+    statusModal_.setAttribute('aria-live', 'polite');
+    statusModal_.innerHTML = '<div class="ace-operation-card"><span class="ace-operation-spinner"></span><div><strong class="ace-operation-title"></strong><span class="ace-operation-subtitle"></span></div></div>';
+    document.body.appendChild(statusModal_);
+    const css = document.createElement('style');
+    css.textContent = '#ace-operation-status{position:fixed;inset:0;z-index:2147482000;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(2,6,23,.38);backdrop-filter:blur(2px)}#ace-operation-status.is-visible{display:flex}.ace-operation-card{box-sizing:border-box;display:flex;align-items:center;gap:15px;min-width:min(320px,92vw);max-width:460px;padding:20px 24px;border:1px solid #c7d2fe;border-radius:18px;background:#fff;color:#0f172a;box-shadow:0 24px 70px rgba(15,23,42,.3);font-family:Arial,sans-serif}.ace-operation-spinner{width:27px;height:27px;flex:none;border:3px solid #e0e7ff;border-top-color:#4f46e5;border-radius:50%;animation:ace-operation-spin .8s linear infinite}.ace-operation-title{display:block;font-size:14px;font-weight:800}.ace-operation-subtitle{display:block;margin-top:4px;color:#64748b;font-size:12px}@keyframes ace-operation-spin{to{transform:rotate(360deg)}}';
+    document.head.appendChild(css);
+  }
+  function operationText_(method) {
+    const lang = getStatusLanguage_();
+    const chinese = lang === 'zh' || lang === 'zh-cn';
+    const english = lang === 'en';
+    const name = String(method || '');
+    let key = /save|add|update|delete|create|sync|write|record/i.test(name) ? 'save' : /export|pdf|excel|download|report/i.test(name) ? 'export' : /login|auth|session/i.test(name) ? 'auth' : 'load';
+    const labels = {
+      th: { save: 'กำลังบันทึกข้อมูล', export: 'กำลังเตรียมไฟล์ส่งออก', auth: 'กำลังตรวจสอบสิทธิ์', load: 'กำลังโหลดข้อมูล' },
+      en: { save: 'Saving data', export: 'Preparing export', auth: 'Verifying access', load: 'Loading data' },
+      zh: { save: '正在保存数据', export: '正在准备导出文件', auth: '正在验证访问权限', load: '正在加载数据' }
+    };
+    let title = (labels[chinese ? 'zh' : english ? 'en' : 'th'])[key];
+    if (chinese) {
+      if (/KPI/i.test(name)) title += ' · KPI';
+      else if (/MC/i.test(name)) title += ' · MC';
+      else if (/VJ/i.test(name)) title += ' · VJ';
+    } else if (english) {
+      if (/KPI/i.test(name)) title += ' · KPI';
+      else if (/MC/i.test(name)) title += ' · MC';
+      else if (/VJ/i.test(name)) title += ' · VJ';
+    }
+    return { title, subtitle: chinese ? '请稍候，系统正在处理您的请求。' : english ? 'Please wait while the system processes your request.' : 'โปรดรอสักครู่ ระบบกำลังดำเนินการตามคำขอ' };
+  }
+  function showOperationStatus_(method) {
+    const name = String(method || '');
+    statusCallCounts_[name] = (statusCallCounts_[name] || 0) + 1;
+    // TV data refreshes automatically every 15 seconds. Show the modal for the
+    // first page load only; subsequent polling should not interrupt the board.
+    if (name === 'getTVDashboardData' && statusCallCounts_[name] > 1) return;
+    ensureStatusModal_();
+    if (!statusModal_) return;
+    const text = operationText_(method);
+    statusModal_.querySelector('.ace-operation-title').textContent = text.title;
+    statusModal_.querySelector('.ace-operation-subtitle').textContent = text.subtitle;
+    statusModal_.classList.add('is-visible');
+  }
+  function finishOperationStatus_() {
+    pendingRpcCount_ = Math.max(0, pendingRpcCount_ - 1);
+    if (!pendingRpcCount_ && statusModal_) window.setTimeout(() => {
+      if (!pendingRpcCount_ && statusModal_) statusModal_.classList.remove('is-visible');
+    }, 180);
+  }
+  function installOperationStatusBridge_() {
+    if (!(window.google && google.script && google.script.run) || google.script.run.__aceStatusBridge) return false;
+    try {
+      const scriptApi = google.script;
+      const originalRunner = scriptApi.run;
+      const baseRunner = originalRunner
+        .withSuccessHandler(function () { finishOperationStatus_(); })
+        .withFailureHandler(function () { finishOperationStatus_(); });
+      function wrapRunner_(runner) {
+        return new Proxy(runner, { get(target, property) {
+          if (property === '__aceStatusBridge') return true;
+          if (property === 'withSuccessHandler') return callback => wrapRunner_(target.withSuccessHandler(function () {
+            try { if (typeof callback === 'function') return callback.apply(this, arguments); }
+            finally { finishOperationStatus_(); }
+          }));
+          if (property === 'withFailureHandler') return callback => wrapRunner_(target.withFailureHandler(function () {
+            try { if (typeof callback === 'function') return callback.apply(this, arguments); }
+            finally { finishOperationStatus_(); }
+          }));
+          if (property === 'withUserObject') return userObject => wrapRunner_(target.withUserObject(userObject));
+          const value = Reflect.get(target, property, target);
+          if (typeof value !== 'function') return value;
+          return function () {
+            pendingRpcCount_++;
+            const methodName = String(property);
+            showOperationStatus_(methodName);
+            try {
+              const args = Array.prototype.slice.call(arguments);
+              const tokenRequired = /^(getSheetList|getDataFromSheet|getDailySummaryData|getDailyStatsSummary|getWeeklyStatsSummary|getACETrackingMonthlyStatsSummary|getMultiMonthComparisonData|getVJMultiMonthComparison|getMCSchedules|getMCBonusSummary|getMCBonusReport|getWeeklyMCBonusSummary|getMonthlyMCBonusSummary|getMonthlyMCBonusFromTeamData|getMCModalDataOptions|getVJBonusPayload|getVJAndTeamKPIData|getIndividualKPISetupData|getVJListForIndividualKPI|distributeKPI|getSheetData|getDashboardData|getMonthlyStatsSummary|getMonthlyComparisonData|getKPITargetsMapForAdmin|getMonthlySheetNames|getVJAvatarMap|getVJProfilesMap|getTeamDataSchedules|getStatusOverrides|translateText)$/.test(methodName);
+              if (tokenRequired && currentToken && args[args.length - 1] !== currentToken) args.push(currentToken);
+              return value.apply(target, args);
+            } catch (error) { finishOperationStatus_(); throw error; }
+          };
+        }});
+      }
+      const proxy = wrapRunner_(baseRunner);
+      try { scriptApi.run = proxy; } catch (error) {}
+      if (scriptApi.run !== proxy) {
+        const descriptor = Object.getOwnPropertyDescriptor(scriptApi, 'run');
+        if (!descriptor || descriptor.configurable) Object.defineProperty(scriptApi, 'run', { configurable: true, get: () => proxy });
+      }
+      return !!scriptApi.run.__aceStatusBridge;
+    } catch (error) {
+      console.warn('ACE operation status bridge unavailable', error);
+      return false;
+    }
+  }
+
+  window.addEventListener('pageshow', function (event) {
+    if (event.persisted) window.location.reload();
+  });
+
+  function startGate_() {
+    if (!document.body) return;
+    startSystemClock_();
+    ensureStatusModal_();
+    if (window.ACE_STATUS_ONLY_) return;
+    ensureSidebar_();
+    if (window.ACE_CURRENT_LANG) window.setACECurrentLanguage_(window.ACE_CURRENT_LANG);
+    if (authenticated) {
+      document.body.classList.remove('ace-auth-pending');
+      return;
+    }
+    document.body.classList.add('ace-auth-pending');
+    validateStoredSession_();
+    if (!authenticated) createGate_();
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', startGate_, { once: true });
+  else startGate_();
+  const initializeResponsiveTables_ = () => {
+    makeTablesMobileFriendly_(document.body);
+    if (window.MutationObserver && document.body) {
+      const tableObserver = new MutationObserver(records => records.forEach(record => {
+        record.addedNodes.forEach(node => {
+          if (node.nodeType === Node.ELEMENT_NODE) makeTablesMobileFriendly_(node);
+        });
+      }));
+      tableObserver.observe(document.body, { childList: true, subtree: true });
+    }
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initializeResponsiveTables_, { once: true });
+  else initializeResponsiveTables_();
+  if (!installOperationStatusBridge_()) {
+    let bridgeAttempts = 0;
+    const bridgeTimer = window.setInterval(() => {
+      bridgeAttempts++;
+      if (installOperationStatusBridge_() || bridgeAttempts >= 30) window.clearInterval(bridgeTimer);
+    }, 250);
+  }
+})();
+</script>

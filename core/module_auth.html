@@ -1,0 +1,83 @@
+<script>
+  /**
+   * ACE CENTRAL shared login for module pages.
+   * Reuses the Content Portal session saved as "ace_session" (sessionStorage on
+   * desktop, localStorage on mobile) and validates it on the server.
+   *
+   * Usage in a module page:
+   *   AceCentral.ready(function(user, token) { ...load data with token... });
+   *   google.script.run.someModuleFn(AceCentral.token(), ...);
+   */
+  (function(global) {
+    var config = global.ACE_CENTRAL_PAGE || {};
+    var state = { token: '', user: null, callbacks: [], failed: '' };
+
+    function readStoredSession() {
+      var stores = [];
+      try { stores.push(global.sessionStorage); } catch (ignore) {}
+      try { stores.push(global.localStorage); } catch (ignore) {}
+      for (var i = 0; i < stores.length; i++) {
+        try {
+          var record = JSON.parse((stores[i] && stores[i].getItem('ace_session')) || 'null');
+          if (record && record.token) return record;
+        } catch (ignore) {}
+      }
+      return null;
+    }
+
+    function portalUrl() { return config.appUrl || ''; }
+
+    function goToPortal() {
+      var url = portalUrl();
+      if (url) global.open(url, '_top');
+    }
+
+    function showMessage(text) {
+      var box = document.getElementById('aceCentralAuthMessage');
+      if (box) { box.textContent = text; box.classList.remove('hidden'); }
+    }
+
+    function finish(user) {
+      state.user = user;
+      var callbacks = state.callbacks.splice(0);
+      callbacks.forEach(function(cb) { try { cb(user, state.token); } catch (err) { console.error(err); } });
+    }
+
+    function start() {
+      var record = readStoredSession();
+      if (!record) {
+        state.failed = 'ยังไม่ได้เข้าสู่ระบบ กรุณาเข้าสู่ระบบที่หน้า ACE CENTRAL ก่อน';
+        showMessage(state.failed);
+        return;
+      }
+      state.token = record.token;
+      if (typeof google === 'undefined' || !google.script || !google.script.run) {
+        state.failed = 'หน้านี้ต้องเปิดผ่าน Google Apps Script';
+        showMessage(state.failed);
+        return;
+      }
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (res && res.success) { finish(res.user); return; }
+          state.failed = (res && res.message) || 'ไม่สามารถยืนยันการเข้าสู่ระบบได้';
+          showMessage(state.failed);
+        })
+        .withFailureHandler(function(err) {
+          state.failed = 'ตรวจสอบการเข้าสู่ระบบไม่สำเร็จ: ' + (err && err.message ? err.message : err);
+          showMessage(state.failed);
+        })
+        .aceCentralValidateSession(state.token, config.moduleId, '');
+    }
+
+    global.AceCentral = {
+      token: function() { return state.token; },
+      user: function() { return state.user; },
+      ready: function(cb) { if (state.user) cb(state.user, state.token); else state.callbacks.push(cb); },
+      goToPortal: goToPortal,
+      portalUrl: portalUrl
+    };
+
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+    else start();
+  })(window);
+</script>

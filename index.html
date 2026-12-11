@@ -7,7 +7,7 @@
   <meta name="theme-color" content="#0d1527">
   <link rel="icon" type="image/png" href="https://i.postimg.cc/brCBjNLY/424dd7460a4a5bc4c2f6af9bf82404f6.png">
   <link rel="apple-touch-icon" href="https://i.postimg.cc/brCBjNLY/424dd7460a4a5bc4c2f6af9bf82404f6.png">
-  <title>ACE Tracking - VJ Rank, KPI Target, Admin Portal, Access Control & Device Tracking</title>
+  <title>ACE CENTRAL - VJ Rank, KPI Target, Admin Portal, Access Control & Device Tracking</title>
   <style id="ace-tailwind-static">
 *, ::before, ::after {
   --tw-border-spacing-x: 0;
@@ -4556,7 +4556,7 @@ video {
   <div id="aceSidebarBackdrop" onclick="toggleAceSidebar(false)"></div>
   <aside id="aceSidebar" aria-label="เมนูหลัก">
     <div class="ace-brand-row px-5 pt-5 pb-4 border-b border-white/10 flex items-center justify-between gap-3">
-      <div class="ace-sidebar-brand-block flex items-center gap-3 min-w-0"><img src="https://i.postimg.cc/brCBjNLY/424dd7460a4a5bc4c2f6af9bf82404f6.png" alt="ACE" class="ace-brand-logo w-10 h-10 object-contain flex-none"><div class="ace-brand-label min-w-0"><div class="font-extrabold text-white whitespace-nowrap">ACE Content</div><div class="text-[10px] text-slate-400">CONTENT PORTAL</div></div></div>
+      <div class="ace-sidebar-brand-block flex items-center gap-3 min-w-0"><img src="https://i.postimg.cc/brCBjNLY/424dd7460a4a5bc4c2f6af9bf82404f6.png" alt="ACE" class="ace-brand-logo w-10 h-10 object-contain flex-none"><div class="ace-brand-label min-w-0"><div class="font-extrabold text-white whitespace-nowrap">ACE CENTRAL</div><div class="text-[10px] text-slate-400">ACE CONTENT · ALL SYSTEMS</div></div></div>
       <button type="button" class="ace-drawer-close h-10 w-10 flex-none place-items-center rounded-xl border border-white/10 bg-white/5 text-lg font-bold text-white hover:bg-white/10" onclick="toggleAceSidebar(false)" aria-label="ปิดเมนู" title="ปิดเมนู">×</button>
       <button id="aceSidebarToggle" type="button" onclick="toggleAceSidebar()" aria-label="ยุบหรือขยายเมนู" title="ยุบหรือขยายเมนู">«</button>
     </div>
@@ -8936,7 +8936,7 @@ video {
     }
 
     var adminPermissionViewLabels = {
-      overall:'ภาพรวม',team:'รายทีม',teamSummary:'สรุปทีม',individual:'รายบุคคล',kpiCompare:'เปรียบเทียบ KPI',dailyReview:'ตรวจยอดรายวัน · สรุปและรายการ',opSummary:'สรุปงาน OP รายทีม',kpiReport:'สรุปและรายงาน KPI',staffReport:'รายงาน VJ',version:'ตั้งค่าเวอร์ชัน',portalContent:'ข้อความและแอนิเมชัน',accessControl:'ล็อก ID / IP',loginTracker:'ติดตาม Login & คุมสิทธิ์',password:'ค้นประวัติและรหัสผ่าน',attendance:'บันทึกเวลา',summary:'สรุปเข้างาน',annCreate:'สร้างประกาศ',annStats:'สถิติประกาศ',logs:'ประวัติ Log',userMap:'User Mapping',assistantSummary:'สรุปข้อมูลผู้ช่วย',employeeHistory:'ประวัติพนักงาน',accountSound:'จัดการ Account Sound',tiktokLive:'TikTok LIVE · VJ Dance',legacyCompetition:'ACE STAR LEGACY · Season 5'
+      overall:'ภาพรวม',team:'รายทีม',teamSummary:'สรุปทีม',individual:'รายบุคคล',kpiCompare:'เปรียบเทียบ KPI',dailyReview:'ตรวจยอดรายวัน · สรุปและรายการ',opSummary:'สรุปงาน OP รายทีม',kpiReport:'สรุปและรายงาน KPI',staffReport:'รายงาน VJ',version:'ตั้งค่าเวอร์ชัน',portalContent:'ข้อความและแอนิเมชัน',accessControl:'ล็อก ID / IP',loginTracker:'ติดตาม Login & คุมสิทธิ์',password:'ค้นประวัติและรหัสผ่าน',attendance:'บันทึกเวลา',summary:'สรุปเข้างาน',annCreate:'สร้างประกาศ',annStats:'สถิติประกาศ',logs:'ประวัติ Log',userMap:'User Mapping',assistantSummary:'สรุปข้อมูลผู้ช่วย',employeeHistory:'ประวัติพนักงาน',accountSound:'จัดการ Account Sound',tiktokLive:'TikTok LIVE · VJ Dance',legacyCompetition:'ACE STAR LEGACY · Season 5',modTiktok:'ACE CENTRAL · TikTok User Management',modAttendance:'ACE CENTRAL · ACE Attendance',modLive:'ACE CENTRAL · ACE LIVE MC',modTracking:'ACE CENTRAL · ACE Tracking'
     };
 
     function applyAdminPermissionVisibility() {
@@ -14501,6 +14501,32 @@ function deleteUserMapRow(rowIndex) {
       saveAceUserPreferences_();
     }
 
+    // ACE CENTRAL: other merged systems open as ?module=<id> pages that share this login.
+    var aceCentralModules = [], aceCentralAppUrl = '', aceCentralModulesToken = '';
+    function loadAceCentralModules_(token) {
+      if (!token || token === aceCentralModulesToken) return;
+      if (typeof google === 'undefined' || !google.script || !google.script.run || typeof google.script.run.getAceCentralModules !== 'function') return;
+      aceCentralModulesToken = token;
+      google.script.run.withSuccessHandler(function(res) {
+        if (token !== aceCentralModulesToken) return;
+        aceCentralModules = res && res.success ? (res.modules || []) : [];
+        aceCentralAppUrl = res && res.appUrl ? res.appUrl : '';
+        renderAceSidebar();
+      }).withFailureHandler(function(err) {
+        console.warn('ACE CENTRAL: load modules failed', err);
+        if (token === aceCentralModulesToken) aceCentralModulesToken = '';
+      }).getAceCentralModules(token, typeof clientIpAddress !== 'undefined' ? clientIpAddress : '');
+    }
+    function aceCentralModulesForSidebar_() {
+      return aceCentralModules.filter(function(m){ return m.id !== 'content'; }).map(function(m){
+        return [m.icon || '🧩', m.title + (m.status === 'ready' ? '' : (m.status === 'beta' ? ' · ทดสอบ' : ' · กำลังย้าย')), 'central:' + m.id];
+      });
+    }
+    function openAceCentralModule(moduleId) {
+      if (!aceCentralAppUrl) { showPortalToast('ACE CENTRAL', 'ยังไม่พบลิงก์ของระบบ กรุณาลองใหม่อีกครั้ง', 'error'); return; }
+      window.open(aceCentralAppUrl + (aceCentralAppUrl.indexOf('?') >= 0 ? '&' : '?') + 'module=' + encodeURIComponent(moduleId), '_top');
+    }
+
     function renderAceSidebar() {
       var nav = document.getElementById('aceSidebarNav');
       if (!nav) return;
@@ -14538,6 +14564,11 @@ function deleteUserMapRow(rowIndex) {
         if (currentAdminRole === 'SUPER_ADMIN') Object.keys(adminPermissionViewLabels).forEach(function(key){allowedAdminViews.add(key);});
         groups.forEach(function(group){group.items=group.items.filter(function(item){return allowedAdminViews.has(item[2]) && !((item[2]==='password'||item[2]==='portalContent'||item[2]==='loginTracker')&&currentAdminRole!=='SUPER_ADMIN');});});
       }
+      if (admin || vj) {
+        loadAceCentralModules_(admin ? currentAdminToken : currentSessionToken);
+        var centralItems = aceCentralModulesForSidebar_();
+        if (centralItems.length) groups.push({ title:'ACE CENTRAL · ระบบอื่น', items: centralItems });
+      }
       var logoutButton=document.getElementById('aceSidebarLogout'); if(logoutButton) logoutButton.classList.toggle('hidden', !(admin || vj));
       nav.innerHTML = '';
       groups.forEach(function(group) {
@@ -14550,6 +14581,7 @@ function deleteUserMapRow(rowIndex) {
           if(item[2]==='loginTracker'&&loginTrackingAlertCount_){var navBadge=document.createElement('span');navBadge.dataset.loginTrackerBadge='1';navBadge.className='ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-extrabold leading-4 text-white';navBadge.textContent=loginTrackingAlertCount_>99?'99+':String(loginTrackingAlertCount_);b.appendChild(navBadge);}
           b.onclick = function() {
             if (item[2] === 'legacyCompetition') { openAceStarLegacy(); toggleAceSidebar(false); return; }
+            if (item[2].indexOf('central:') === 0) { openAceCentralModule(item[2].slice(8)); toggleAceSidebar(false); return; }
             if (admin) switchAdminTab(item[2]); else switchVJTab(item[2]);
             Array.prototype.forEach.call(nav.querySelectorAll('.ace-nav-btn'),function(btn){btn.classList.toggle('active',btn===b);btn.setAttribute('aria-current',btn===b?'page':'false');});
             toggleAceSidebar(false);

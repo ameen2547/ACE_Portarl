@@ -5,10 +5,14 @@
 
 function doGet(e) {
   try {
+    // ACE CENTRAL: ?module=<id> serves another system's page (core/central.gs).
+    var moduleId = e && e.parameter ? String(e.parameter.module || '').trim() : '';
+    if (moduleId && moduleId !== 'content') return aceCentralRenderModule_(e);
+
     // The HTML page contains no Apps Script template tags; serve it as plain HTML
     // to avoid unnecessary template evaluation inside the sandboxed iframe.
     return HtmlService.createHtmlOutputFromFile('index')
-      .setTitle('ACE Content - ระบบตรวจสอบข้อมูล VJ/MC & Admin')
+      .setTitle('ACE CENTRAL - ระบบตรวจสอบข้อมูล VJ/MC & Admin')
       .addMetaTag('viewport', 'width=device-width, initial-scale=1.0');
   } catch (error) {
     Logger.log('Web app rendering failed: ' + error.toString());
@@ -215,7 +219,7 @@ var ACE_DATA_FILTER_SETTINGS_MEMO_ = null;
 // Team_Status in the reporting workbook is the authoritative source for
 // dissolved/active team overrides. Team Data remains the current roster/profile
 // source and is used as a safe fallback if this status sheet is unavailable.
-var ACE_TEAM_STATUS_DATABASE_ID_ = '1V1RN0Vk9j_cSNVjenbidmY22x8V5SyXGSVvylW0yGic';
+// Spreadsheet IDs are resolved by aceCentralSheetId_('tracking') in core/central.gs.
 var ACE_TEAM_STATUS_SHEET_NAME_ = 'Team_Status';
 
 function getCurrentDataFilterSettings_() {
@@ -264,10 +268,9 @@ function saveDataFilterSettingsForAdmin(input, sessionToken, ipAddress, deviceIn
 // Account Sound is a separate source workbook. Password values are deliberately
 // never included in list/search responses; they are read only by the targeted,
 // Super Admin re-authenticated reveal endpoint below.
-var ACE_ACCOUNT_SOUND_DATABASE_ID_ = '1V1RN0Vk9j_cSNVjenbidmY22x8V5SyXGSVvylW0yGic';
 var ACE_ACCOUNT_SOUND_SHEET_NAME_ = 'Acount Sound';
 function getAccountSoundSheet_() {
-  var ss = SpreadsheetApp.openById(ACE_ACCOUNT_SOUND_DATABASE_ID_);
+  var ss = aceCentralOpen_('tracking');
   var sheet = ss.getSheetByName(ACE_ACCOUNT_SOUND_SHEET_NAME_);
   if (!sheet) throw new Error('ไม่พบชีต Acount Sound');
   return sheet;
@@ -427,7 +430,7 @@ function getCurrentTeamNameMap_(spreadsheet, forceRead) {
 
 function getTeamStatusOverrides_() {
   try {
-    var ss = SpreadsheetApp.openById(ACE_TEAM_STATUS_DATABASE_ID_);
+    var ss = aceCentralOpen_('tracking');
     var sheet = ss.getSheetByName(ACE_TEAM_STATUS_SHEET_NAME_);
     if (!sheet || sheet.getLastRow() < 2) return null;
     var rows = getCachedSheetValues_(sheet, 'team_status_overrides', 4, 30, true) || [];
@@ -2028,7 +2031,7 @@ function requireSuperAdminSession_(sessionToken, ipAddress) {
 // Admins and business data schemas remain unchanged. No permission rows means
 // legacy access (all modules/teams); explicit CUSTOM mode is deny-by-default.
 var ACE_ADMIN_PERMISSION_HEADERS_ = ['Admin_Username', 'Rule_Type', 'Rule_Key', 'Allowed', 'Updated_By', 'Updated_At'];
-var ACE_ADMIN_VIEW_KEYS_ = ['overall','team','teamSummary','individual','kpiCompare','kpiReport','dailyReview','opSummary','staffReport','version','portalContent','accessControl','password','attendance','summary','annCreate','annStats','logs','userMap','assistantSummary','employeeHistory','accountSound','tiktokLive','legacyCompetition'];
+var ACE_ADMIN_VIEW_KEYS_ = ['overall','team','teamSummary','individual','kpiCompare','kpiReport','dailyReview','opSummary','staffReport','version','portalContent','accessControl','password','attendance','summary','annCreate','annStats','logs','userMap','assistantSummary','employeeHistory','accountSound','tiktokLive','legacyCompetition','modTracking','modAttendance','modLive','modTiktok'];
 var ACE_ADMIN_SUBVIEW_KEYS_ = ['userMap.overview','userMap.accounts','userMap.teams','userMap.history','userMap.gifts','userMap.manage','logs.records','attendance.records','attendance.manage','summary.attendance','dailyReview.records','opSummary.teams','kpiReport.summary','staffReport.summary','annCreate.create','annStats.analytics','team.profiles','team.manage','team.summary','overall.kpi','overall.rankings','individual.profiles','accountSound.records','tiktokLive.report'];
 
 function normalizeAdminPermissionKey_(value) {
@@ -2867,7 +2870,7 @@ function getAllMonthData_(selectedMonth, sharedContext) {
 // Monthly operational reports read from the explicitly configured source
 // workbook. Existing workbook schemas are read-only; no rows or columns are
 // created or modified by these report endpoints.
-var ACE_OPERATIONAL_REPORT_SOURCE_ID_ = '1V1RN0Vk9j_cSNVjenbidmY22x8V5SyXGSVvylW0yGic';
+// Source workbook: aceCentralOpen_('tracking') (core/central.gs).
 
 function getOperationalOpRosterByTeam_(spreadsheet, policy) {
   var result = Object.create(null);
@@ -2956,7 +2959,7 @@ function getAdminOperationalReportData(reportType, selectedMonth, selectedDay, t
   if (!auth.success) return auth;
 
   try {
-    var source = SpreadsheetApp.openById(ACE_OPERATIONAL_REPORT_SOURCE_ID_);
+    var source = aceCentralOpen_('tracking');
     var months = getAvailableMonths_(source);
     var month = cleanStr_(selectedMonth);
     if (months.indexOf(month) < 0) month = months.length ? months[0] : '';
@@ -3903,7 +3906,7 @@ function formatDateStandard_(dateInput) {
   return str;
 }
 
-var ATTENDANCE_SOURCE_SPREADSHEET_ID = '1xiQFVwPXFG9wK91vh78DYj3gaeSvJBSGmg90adatfDc';
+// Attendance workbook: aceCentralOpen_('attendance') (core/central.gs).
 
 function formatAttendanceTime_(value) {
   if (value === null || value === undefined || value === '') return '';
@@ -3925,7 +3928,7 @@ function attendanceMonthFromDate_(dateText) {
 }
 
 function getAttendanceSourceSpreadsheet_() {
-  return SpreadsheetApp.openById(ATTENDANCE_SOURCE_SPREADSHEET_ID);
+  return aceCentralOpen_('attendance');
 }
 
 function getVJShiftMap_(selectedMonth, attendanceSpreadsheet) {
@@ -4131,7 +4134,7 @@ function getAttendanceRecords_(selectedMonth, targetVJName) {
         }
       }
     } catch (sourceErr) {
-      sourceWarning = 'อ่านข้อมูลจาก Attendance_Logs ใน Spreadsheet ที่เชื่อมต่อไม่สำเร็จ: ' + sourceErr.toString() + ' โปรดตรวจสิทธิ์บัญชีเจ้าของ Web App สำหรับ Spreadsheet ID ' + ATTENDANCE_SOURCE_SPREADSHEET_ID;
+      sourceWarning = 'อ่านข้อมูลจาก Attendance_Logs ใน Spreadsheet ที่เชื่อมต่อไม่สำเร็จ: ' + sourceErr.toString() + ' โปรดตรวจสิทธิ์บัญชีเจ้าของ Web App สำหรับ Spreadsheet ID ' + aceCentralSheetId_('attendance');
       Logger.log(sourceWarning);
     }
 
@@ -5339,12 +5342,12 @@ function getVjPasswordForAdmin(accountDescriptor, superAdminPassword, sessionTok
  * ฟังก์ชันสร้าง/ตรวจสอบชีต User_Mapping
  */
 
-var USER_MAPPING_DATABASE_ID = '12Y62ZJ1iGAYl55u3hcp26PATNAadHf0Kf0bRdFxFl9Y';
+// User Mapping workbook: aceCentralOpen_('userMapping') (core/central.gs).
 var USER_MAPPING_HISTORY_SHEET = 'User_Mapping_History';
 var USER_MAPPING_HISTORY_HEADERS = ['Snapshot Date', 'ID TikTok', 'User Name', 'TikTok URL', 'Assigned VJ', 'Team', 'เหรียญวันนี้', 'เหรียญเดือนนี้', 'Last Updated', 'Uploaded By', 'Total Days'];
 
 function getUserMappingDatabase_() {
-  return SpreadsheetApp.openById(USER_MAPPING_DATABASE_ID);
+  return aceCentralOpen_('userMapping');
 }
 
 function getOrCreateUserMappingSheet_(spreadsheet) {
