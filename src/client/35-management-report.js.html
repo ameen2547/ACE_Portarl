@@ -302,7 +302,7 @@
       switchAdminTab = function(tab) {
         var view = document.getElementById('admViewMgmtReport');
         if (tab !== 'mgmtReport') { if (view) view.classList.add('hidden'); return previous.apply(this, arguments); }
-        hideAll('[id^="admView"]');
+        document.querySelectorAll('[id^="admView"]').forEach(function(el) { el.classList.add('hidden'); });
         if (view) view.classList.remove('hidden');
         if (typeof updateAceAdminNavigation === 'function') updateAceAdminNavigation(tab);
         recordPortalModuleView(tab);

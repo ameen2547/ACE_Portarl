@@ -335,3 +335,9 @@ test('management report: monthly and daily totals, team share, team filter, file
   assert.match(frontendSource, /id="admViewMgmtReport"/);
   assert.match(frontendSource, /html2pdf\.js@0\.14\.0/);
 });
+
+test('management report tab only uses page-wide helpers (hideAll is private to the team module)', () => {
+  const block = frontendSource.slice(frontendSource.indexOf('รายงานสรุปผู้บริหาร (Official Management Report)'));
+  const mine = block.slice(0, block.indexOf('</script>'));
+  assert.doesNotMatch(mine, /\bhideAll\(/);
+});
