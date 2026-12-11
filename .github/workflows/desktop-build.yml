@@ -19,6 +19,8 @@ on:
         default: 'ปรับปรุงการทำงานและแก้ไขข้อผิดพลาด'
   push:
     tags: ['desktop-v*']
+    branches: ['claude/project-thread-djs88b']
+    paths: ['desktop/**', '.github/workflows/desktop-build.yml']
 
 permissions:
   contents: write
@@ -50,7 +52,8 @@ jobs:
         shell: bash
         run: |
           V="${{ github.event.inputs.version }}"
-          if [ -z "$V" ]; then V="${GITHUB_REF_NAME#desktop-v}"; fi
+          if [ -z "$V" ] && [ "${GITHUB_REF_TYPE}" = tag ]; then V="${GITHUB_REF_NAME#desktop-v}"; fi
+          if [ -z "$V" ]; then V=$(node -p "require('./package.json').version"); fi
           npm version "$V" --no-git-tag-version --allow-same-version
       - run: npm run ${{ matrix.script }}
         env:
@@ -64,6 +67,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           path: out
@@ -74,7 +78,8 @@ jobs:
           RAW_NOTES: ${{ github.event.inputs.notes }}
         run: |
           V="${{ github.event.inputs.version }}"
-          if [ -z "$V" ]; then V="${GITHUB_REF_NAME#desktop-v}"; fi
+          if [ -z "$V" ] && [ "${GITHUB_REF_TYPE}" = tag ]; then V="${GITHUB_REF_NAME#desktop-v}"; fi
+          if [ -z "$V" ]; then V=$(node -p "require('./desktop/package.json').version"); fi
           NOTES=$(printf '%s' "$RAW_NOTES" | tr ';' '\n' | sed 's/^ *//; /^$/d; s/^/- /')
           [ -n "$NOTES" ] || NOTES="- ปรับปรุงการทำงานและแก้ไขข้อผิดพลาด"
           gh release create "desktop-v$V" out/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
