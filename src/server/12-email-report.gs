@@ -6,7 +6,7 @@ var ACE_REPORT_TRIGGER_HANDLER_ = 'runAceScheduledReport';
 var ACE_REPORT_MAX_RECIPIENTS_ = 20;
 
 function aceDefaultReportSettings_() {
-  return { enabled: false, frequency: 'weekly', weekday: 1, dayOfMonth: 1, hour: 8, recipients: [], sections: { kpi: true, gifts: true, attendance: true, leave: true, errors: true }, attachExcel: true, lastSentAt: '', lastSentKey: '', lastStatus: '', lastMessage: '' };
+  return { enabled: false, frequency: 'weekly', weekday: 1, dayOfMonth: 1, hour: 8, recipients: [], sections: { kpi: true, gifts: true, attendance: true, leave: true, errors: true, usage: true }, attachExcel: true, lastSentAt: '', lastSentKey: '', lastStatus: '', lastMessage: '' };
 }
 
 function aceIsEmail_(value) {
@@ -26,7 +26,7 @@ function aceReadReportSettings_() {
   settings.hour = Math.max(0, Math.min(23, Math.floor(Number(settings.hour) || 0)));
   settings.recipients = (Array.isArray(settings.recipients) ? settings.recipients : []).filter(aceIsEmail_).slice(0, ACE_REPORT_MAX_RECIPIENTS_);
   var sections = settings.sections && typeof settings.sections === 'object' ? settings.sections : {};
-  settings.sections = { kpi: sections.kpi !== false, gifts: sections.gifts !== false, attendance: sections.attendance !== false, leave: sections.leave !== false, errors: sections.errors !== false };
+  settings.sections = { kpi: sections.kpi !== false, gifts: sections.gifts !== false, attendance: sections.attendance !== false, leave: sections.leave !== false, errors: sections.errors !== false, usage: sections.usage !== false };
   settings.attachExcel = settings.attachExcel !== false;
   return settings;
 }
@@ -212,6 +212,7 @@ function aceBuildReportData_(settings, todayKey) {
   run('attendance', aceBuildAttendanceSection_);
   run('leave', aceBuildLeaveSection_);
   run('errors', aceBuildErrorSection_);
+  run('usage', aceBuildUsageSection_);
   return data;
 }
 
@@ -260,6 +261,14 @@ function aceRenderReportHtml_(data) {
   if (data.errors) {
     var e = data.errors;
     html += section('⚠️ Error ของระบบ', e.available ? '<p style="font-size:12px">' + e.distinct + ' รายการ เกิดรวม ' + e.occurrences + ' ครั้ง</p>' + (e.top.length ? table(['ตำแหน่ง', 'ข้อความ', 'ครั้ง'], e.top.map(function(x) { return [x.where, String(x.message).slice(0, 120), x.count]; })) : '') : note(e));
+  }
+  if (data.usage) {
+    var u = data.usage;
+    var typeText = Object.keys(u.byType || {}).map(function(t) { return t + ' ' + u.byType[t]; }).join(' · ');
+    html += section('📈 การใช้งานระบบ', u.available ? '<table style="width:100%;border-spacing:6px"><tr>' + card('ผู้ใช้ที่ใช้งาน', u.activeUsers) + card('เฉลี่ยต่อวัน', u.avgDailyUsers) + card('เข้าสู่ระบบสำเร็จ', aceNum_(u.logins)) + card('เข้าสู่ระบบไม่สำเร็จ', aceNum_(u.failedLogins)) + '</tr></table>' +
+      '<p style="font-size:12px">' + aceHtml_(typeText) + (u.peakHour !== null ? ' · ช่วงที่ใช้มากที่สุด ' + u.peakHour + ':00–' + u.peakHour + ':59 น.' : '') + (u.truncated ? ' · (นับจาก Log ล่าสุด ' + aceNum_(ACE_USAGE_MAX_ROWS_) + ' แถว)' : '') + '</p>' +
+      (u.topPages.length ? table(['หน้า/เมนูที่ใช้บ่อย', 'ครั้ง'], u.topPages.map(function(x) { return [x.name, aceNum_(x.count)]; })) : '') +
+      (u.topUsers.length ? table(['ผู้ใช้ที่ใช้งานมากสุด', 'ประเภท', 'ครั้ง'], u.topUsers.slice(0, 5).map(function(x) { return [x.name, x.type, aceNum_(x.count)]; })) : '') : note(u));
   }
   html += '<p style="margin-top:24px;font-size:11px;color:#94a3b8">สร้างอัตโนมัติเมื่อ ' + aceHtml_(data.generatedAt) + ' · ตั้งค่าหรือยกเลิกได้ที่เมนู เครื่องมือระบบ ใน ACE Content Portal</p></div>';
   return html;
@@ -379,7 +388,7 @@ function saveReportScheduleForAdmin(payload, sessionToken, ipAddress, deviceInfo
   settings.frequency = payload.frequency;
   settings.hour = hour; settings.weekday = Math.floor(weekday); settings.dayOfMonth = Math.floor(dom);
   settings.recipients = recipients;
-  settings.sections = { kpi: sections.kpi === true, gifts: sections.gifts === true, attendance: sections.attendance === true, leave: sections.leave === true, errors: sections.errors === true };
+  settings.sections = { kpi: sections.kpi === true, gifts: sections.gifts === true, attendance: sections.attendance === true, leave: sections.leave === true, errors: sections.errors === true, usage: sections.usage === true };
   if (!Object.keys(settings.sections).some(function(k) { return settings.sections[k]; })) return { success: false, message: 'เลือกหัวข้อในรายงานอย่างน้อย 1 หัวข้อ' };
   settings.attachExcel = payload.attachExcel === true;
   try {

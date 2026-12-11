@@ -176,6 +176,79 @@
     // ---------------- 🩺 ตรวจสุขภาพระบบ ----------------
     function loadSystemHealth() {
       aceCall_('getSystemHealthForAdmin', [currentAdminToken, clientIpAddress], renderSystemHealth, 'sysHealthStatus', 'กำลังตรวจ… (อาจใช้เวลา 5–10 วินาที)');
+      loadUsageStats(window.aceUsageDays || 7);
+    }
+
+    // 📈 สรุปการใช้งาน (จากชีต Logs)
+    function loadUsageStats(days) {
+      window.aceUsageDays = days;
+      var box = document.getElementById('sysUsageStats');
+      if (!box) return;
+      box.replaceChildren(aceEl_('p', 'text-[11px] text-slate-400', 'กำลังสรุปการใช้งาน…'));
+      aceCall_('getUsageStatsForAdmin', [days, currentAdminToken, clientIpAddress], function(res, failed) {
+        if (failed) { box.replaceChildren(aceEl_('p', 'text-[11px] text-rose-500', (res && res.message) || 'สรุปการใช้งานไม่สำเร็จ')); return; }
+        renderUsageStats(res);
+      });
+    }
+
+    function renderUsageStats(res) {
+      var box = document.getElementById('sysUsageStats');
+      if (!box) return;
+      box.replaceChildren();
+      var head = aceEl_('div', 'flex flex-wrap items-center justify-between gap-2 pb-1');
+      head.appendChild(aceEl_('p', 'text-[11px] font-extrabold text-slate-500', '📈 การใช้งานระบบ (' + res.start + ' ถึง ' + res.end + ')'));
+      var pick = aceEl_('div', 'flex gap-1');
+      [1, 7, 30].forEach(function(d) {
+        var b = aceEl_('button', 'rounded-lg px-2 py-0.5 text-[10px] font-bold ' + (res.rangeDays === d ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-600'), d === 1 ? 'วันนี้' : d + ' วัน');
+        b.type = 'button';
+        b.addEventListener('click', function() { loadUsageStats(d); });
+        pick.appendChild(b);
+      });
+      head.appendChild(pick);
+      box.appendChild(head);
+      var cards = aceEl_('div', 'grid grid-cols-2 gap-2 sm:grid-cols-4');
+      var types = Object.keys(res.byType || {}).map(function(t) { return t + ' ' + res.byType[t]; }).join(' · ');
+      [['ผู้ใช้ที่ใช้งาน', aceFmt_(res.activeUsers), types], ['เฉลี่ยต่อวัน', String(res.avgDailyUsers), 'คน/วัน'], ['เข้าสู่ระบบสำเร็จ', aceFmt_(res.logins), 'ไม่สำเร็จ ' + aceFmt_(res.failedLogins)], ['ช่วงที่ใช้มากสุด', res.peakHour === null ? '-' : res.peakHour + ':00 น.', aceFmt_(res.events) + ' เหตุการณ์']].forEach(function(c) {
+        var card = aceEl_('div', 'rounded-2xl bg-indigo-50 px-3 py-2');
+        card.appendChild(aceEl_('p', 'text-[10px] font-bold text-indigo-500', c[0]));
+        card.appendChild(aceEl_('p', 'text-lg font-extrabold text-indigo-900', c[1]));
+        if (c[2]) card.appendChild(aceEl_('p', 'truncate text-[10px] text-indigo-400', c[2]));
+        cards.appendChild(card);
+      });
+      box.appendChild(cards);
+      // กราฟแท่งรายชั่วโมง (CSS ล้วน ไม่ต้องโหลด Chart.js)
+      var max = Math.max.apply(null, (res.hours || [0]).concat([1]));
+      var bars = aceEl_('div', 'mt-2 flex h-16 items-end gap-[2px] rounded-xl bg-slate-50 p-2');
+      (res.hours || []).forEach(function(v, h) {
+        var bar = aceEl_('div', 'flex-1 rounded-t bg-indigo-400');
+        bar.style.height = Math.max(2, Math.round(v / max * 100)) + '%';
+        bar.title = h + ':00 น. · ' + v + ' ครั้ง';
+        bars.appendChild(bar);
+      });
+      box.appendChild(bars);
+      box.appendChild(aceEl_('p', 'text-[10px] text-slate-400', 'การใช้งานตามชั่วโมง (0–23 น.)'));
+      var list = function(title, rows, label) {
+        if (!rows || !rows.length) return;
+        var wrap = aceEl_('div', 'mt-2 rounded-xl bg-slate-50 p-3 text-[11px]');
+        wrap.appendChild(aceEl_('p', 'pb-1 font-bold text-slate-500', title));
+        rows.forEach(function(r) {
+          var line = aceEl_('div', 'flex justify-between gap-3');
+          line.appendChild(aceEl_('span', 'truncate text-slate-700', label(r)));
+          line.appendChild(aceEl_('span', 'font-bold text-slate-600', aceFmt_(r.count)));
+          wrap.appendChild(line);
+        });
+        box.appendChild(wrap);
+      };
+      var grid = aceEl_('div', 'grid gap-0 sm:grid-cols-2 sm:gap-2');
+      box.appendChild(grid);
+      var keep = box;
+      box = grid;
+      list('🧭 หน้า/เมนูที่ใช้บ่อย', res.topPages, function(r) { return r.name; });
+      list('👤 ผู้ใช้ที่ใช้งานมากสุด', res.topUsers, function(r) { return r.name + ' (' + r.type + ')'; });
+      list('📱 อุปกรณ์ที่เข้าสู่ระบบ', res.devices, function(r) { return r.name; });
+      list('⚙️ การกระทำที่เกิดบ่อย', res.topActions, function(r) { return r.name; });
+      box = keep;
+      if (res.truncated) box.appendChild(aceEl_('p', 'mt-1 text-[10px] text-amber-600', 'นับจาก Log ล่าสุด 20,000 แถว ช่วงที่เก่ากว่านั้นอาจไม่ครบ'));
     }
 
     function renderSystemHealth(res) {
