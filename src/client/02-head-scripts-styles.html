@@ -63,7 +63,7 @@
         }
       };
       // Background calls that should not flash the bar.
-      var QUIET_CALLS = { touchSession: 1, translatePortalUiBatch: 1, recordAnnouncementRead: 1, warmPortalCache: 1 };
+      var QUIET_CALLS = { touchSession: 1, translatePortalUiBatch: 1, recordAnnouncementRead: 1, warmPortalCache: 1, recordModuleUsage: 1, recordUserActivity: 1, recordInterfaceActivity: 1 };
       var TRANSIENT_RETRY_DELAYS = [800, 2000, 4000];
       var isTransientServerError = function (error) {
         var text = String(error && error.message ? error.message : error || '');

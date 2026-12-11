@@ -7766,7 +7766,8 @@ function getMyLeaveRequestsImpl_(sessionToken, ipAddress) {
 function aceValidateLeavePayload_(payload, todayKey) {
   if (!payload || typeof payload !== 'object') return 'ข้อมูลคำขอไม่ถูกต้อง';
   var type = cleanStr_(payload.type).toUpperCase();
-  if (type !== 'LEAVE' && type !== 'SWAP') return 'เลือกประเภทคำขอ';
+  if (type === 'SWAP') return 'ปิดการขอสลับกะแล้ว ยื่นได้เฉพาะคำขอลางาน';
+  if (type !== 'LEAVE') return 'เลือกประเภทคำขอ';
   var start = cleanStr_(payload.startDate), end = type === 'SWAP' ? start : cleanStr_(payload.endDate || payload.startDate);
   if (!aceParseDateKey_(start) || !aceParseDateKey_(end)) return 'กรุณาเลือกวันที่ให้ถูกต้อง';
   if (end < start) return 'วันสิ้นสุดต้องไม่ก่อนวันเริ่ม';

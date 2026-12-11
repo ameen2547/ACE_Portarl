@@ -227,3 +227,22 @@ test('profile edits only change email and bio; name, phone, LINE and picture sta
   assert.deepEqual([row[4], row[6], row[8], row[9], row[10]], ['Nick', '0811111111', 'line.id', 'https://img.example/a.png', 'สวัสดี']);
   ['vjProfileNickname', 'vjProfileDisplayName', 'vjProfilePhone', 'vjProfileLineId', 'vjProfileAvatarUrl'].forEach(id => assert.ok(!frontendSource.includes('id="' + id + '"'), id));
 });
+
+test('shift swap requests are closed; background stats calls go through a quiet queue', () => {
+  const { c, vjToken } = portal();
+  const res = c.submitLeaveRequest({ type: 'SWAP', startDate: dayKey(3), swapWith: 'VJ6', reason: 'x' }, vjToken, IP, 'test');
+  assert.equal(res.success, false);
+  assert.match(res.message, /ปิดการขอสลับกะ/);
+  assert.ok(!/value="SWAP"/.test(frontendSource), 'no swap radio in the leave form');
+  assert.match(frontendSource, /function aceBgCall_\(/);
+  assert.match(frontendSource, /aceBgCall_\('recordInterfaceActivity'/);
+});
+
+test('ranking list is split into pages of 20 with first, last and nearby page numbers', () => {
+  const box = {};
+  vm.runInNewContext(frontendSource.match(/function aceRankPageList_\([\s\S]*?\n    }\n/)[0] + ';this.f=aceRankPageList_;', box);
+  assert.deepEqual(Array.from(box.f(0, 1)), [0]);
+  assert.deepEqual(Array.from(box.f(0, 3)), [0, 1, 2]);
+  assert.deepEqual(Array.from(box.f(5, 10)), [0, -1, 4, 5, 6, -1, 9]);
+  assert.match(frontendSource, /ACE_RANK_PAGE_SIZE_ = 20/);
+});

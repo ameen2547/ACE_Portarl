@@ -329,6 +329,9 @@
     }
     window.aceReportServerFailure = function(fnName, error) {
       if (fnName === 'reportClientError') return;
+      if (/^(recordModuleUsage|recordUserActivity|recordInterfaceActivity|touchSession|warmPortalCache|recordPortalModuleView)$/.test(String(fnName || ''))) return;
+      var aceFailMsg_ = String(error && error.message ? error.message : error || '');
+      if (/NetworkError|HTTP\s*-?\d|Failed to fetch|timed?\s*out|ERR_CONNECTION|ERR_HTTP2/i.test(aceFailMsg_)) return;
       aceReportError_('server-call', fnName, error && error.message ? error.message : error, '');
     };
     window.addEventListener('error', function(event) {
@@ -660,11 +663,11 @@
         if (admin) {
           var allowed = superOnly() || (currentAdminAllowedViews || []).indexOf('leaveRequests') >= 0;
           var add = [];
-          if (allowed) add.push({ icon: '📝', label: 'คำขอลา / สลับกะ', view: 'leaveRequests' });
+          if (allowed) add.push({ icon: '📝', label: 'คำขอลางาน', view: 'leaveRequests' });
           if (superOnly()) add.push({ icon: '🧰', label: 'เครื่องมือระบบ', view: 'systemTools' });
           items.splice.apply(items, [at, 0].concat(add));
         } else if (currentSessionVJ) {
-          items.splice(at, 0, { icon: '📝', label: 'ลางาน / สลับกะ', view: 'leave' });
+          items.splice(at, 0, { icon: '📝', label: 'ลางาน', view: 'leave' });
         }
         items.splice(items.length - 1, 0, { icon: '🌓', label: 'เปลี่ยนธีม สว่าง / มืด', action: 'theme' });
         return items;

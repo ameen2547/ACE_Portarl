@@ -39,7 +39,7 @@
       <!-- <button id="vjTabAtt" onclick="switchVJTab('att')" class="flex-1 min-w-[140px] py-2.5 rounded-xl font-bold text-xs text-slate-600 hover:bg-slate-100">
         ⏱️ ประวัติเข้า-ออกงาน
       </button> -->
-      <button id="vjTabLeave" onclick="switchVJTab('leave')" class="flex-1 min-w-[130px] py-2.5 rounded-xl font-bold text-xs text-slate-600 hover:bg-slate-100">📝 ลางาน / สลับกะ</button>
+      <button id="vjTabLeave" onclick="switchVJTab('leave')" class="flex-1 min-w-[130px] py-2.5 rounded-xl font-bold text-xs text-slate-600 hover:bg-slate-100">📝 ลางาน</button>
       <button id="vjTabAnn" onclick="switchVJTab('ann')" class="flex-1 min-w-[130px] py-2.5 rounded-xl font-bold text-xs text-slate-600 hover:bg-slate-100 flex items-center justify-center gap-1">
         📢 ประกาศข่าวสาร <span id="vjAnnBadge" class="hidden bg-rose-500 text-white text-[10px] px-1.5 py-0.2 rounded-full">NEW</span>
       </button>
@@ -269,13 +269,9 @@
 
     <section id="vjViewLeave" class="hidden space-y-4" aria-labelledby="vjLeaveTitle">
       <div class="rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm">
-        <h3 id="vjLeaveTitle" class="text-base font-extrabold text-slate-800">📝 ยื่นลางาน / ขอสลับกะ</h3>
+        <h3 id="vjLeaveTitle" class="text-base font-extrabold text-slate-800">📝 ยื่นลางาน</h3>
         <p class="mt-1 text-xs text-slate-500">ส่งคำขอให้แอดมินอนุมัติ เมื่ออนุมัติแล้วจะแสดงในประวัติเวลาเข้า–ออกงาน</p>
         <form class="mt-4 space-y-3" onsubmit="event.preventDefault(); submitVjLeaveRequest();">
-          <div class="flex flex-wrap gap-2" role="radiogroup" aria-label="ประเภทคำขอ">
-            <label class="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold"><input type="radio" name="vjLeaveType" value="LEAVE" checked onchange="updateVjLeaveForm()"> 🏖️ ลางาน</label>
-            <label class="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-xs font-bold"><input type="radio" name="vjLeaveType" value="SWAP" onchange="updateVjLeaveForm()"> 🔁 สลับกะกับเพื่อน</label>
-          </div>
           <div class="grid gap-3 sm:grid-cols-3">
             <label id="vjLeaveKindWrap" class="text-xs font-bold text-slate-700">ประเภทการลา
               <select id="vjLeaveKind" class="mt-1.5 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3"></select>

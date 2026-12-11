@@ -2124,19 +2124,49 @@
       saveAceUserPreferences_();
     }
 
+    // ---------- งานบันทึกสถิติเบื้องหลัง ----------
+    // เดิมทุกคลิกส่งคำขอบันทึกสถิติพร้อมกันหลายตัว แย่งการเชื่อมต่อกับคำขอข้อมูลหลัก
+    // จน Chrome ปิดการเชื่อมต่อ (ERR_CONNECTION_CLOSED / ERR_HTTP2_PROTOCOL_ERROR -> NetworkError)
+    // ตอนนี้: ส่งทีละรายการ หน่วงให้คำขอหลักไปก่อน ลองใหม่เงียบ ๆ เมื่อเน็ตสะดุด และไม่แสดงคำเตือนใน Console
+    var aceBgQueue_ = [], aceBgBusy_ = false;
+    function aceBgCall_(fn, args, onSuccess) {
+      if (!hasAppsScriptBridge()) return;
+      if (aceBgQueue_.length >= 30) aceBgQueue_.shift();
+      aceBgQueue_.push({ fn: fn, args: args, onSuccess: onSuccess, attempt: 0 });
+      if (!aceBgBusy_) window.setTimeout(aceBgNext_, 600);
+    }
+    function aceBgNext_() {
+      if (aceBgBusy_) return;
+      var job = aceBgQueue_.shift();
+      if (!job) return;
+      aceBgBusy_ = true;
+      var done = function() { aceBgBusy_ = false; window.setTimeout(aceBgNext_, 150); };
+      try {
+        google.script.run.withSuccessHandler(function(res) { done(); try { if (job.onSuccess) job.onSuccess(res); } catch (ignore) {} })
+          .withFailureHandler(function(error) {
+            var message = String(error && error.message || error || '');
+            if (job.attempt < 2 && /NetworkError|HTTP\s*-?\d|timed?\s*out|DEADLINE|Failed to fetch|reading from storage/i.test(message)) {
+              job.attempt++;
+              aceBgBusy_ = false;
+              window.setTimeout(function() { aceBgQueue_.unshift(job); aceBgNext_(); }, 1500 * job.attempt);
+              return;
+            }
+            if (window.console && console.debug) console.debug('ข้ามการบันทึกสถิติ', job.fn, message);
+            done();
+          })[job.fn].apply(null, job.args);
+      } catch (err) { done(); }
+    }
+
     function recordPortalModuleView(moduleKey) {
       var token = currentAdminUser && !currentSessionVJ ? currentAdminToken : currentSessionToken;
       if (!token || !hasAppsScriptBridge() || !moduleKey) return;
-      google.script.run.withSuccessHandler(function(){ if(moduleKey==='logs'&&currentAdminUser)loadAdminLogs(); })
-        .withFailureHandler(function(error){ console.warn('บันทึกสถิติการใช้เมนูไม่สำเร็จ', error); })
-        .recordModuleUsage(token, clientIpAddress, moduleKey, clientDeviceInfo);
+      aceBgCall_('recordModuleUsage', [token, clientIpAddress, moduleKey, clientDeviceInfo], function(){ if(moduleKey==='logs'&&currentAdminUser)loadAdminLogs(); });
     }
 
     function recordPortalUserActivity(activityKey, targetLabel) {
       var token = currentAdminUser && !currentSessionVJ ? currentAdminToken : currentSessionToken;
       if (!token || !hasAppsScriptBridge() || !activityKey) return;
-      google.script.run.withFailureHandler(function(error){ console.warn('บันทึกกิจกรรมผู้ใช้ไม่สำเร็จ', error); })
-        .recordUserActivity(token, clientIpAddress, activityKey, String(targetLabel || ''), clientDeviceInfo);
+      aceBgCall_('recordUserActivity', [token, clientIpAddress, activityKey, String(targetLabel || ''), clientDeviceInfo]);
     }
 
     var systemActivityLoggingStarted_ = false;
@@ -2169,8 +2199,7 @@
         var now = Date.now();
         if (systemActivityCooldowns_[key] && now - systemActivityCooldowns_[key] < 5000) return;
         systemActivityCooldowns_[key] = now;
-        google.script.run.withFailureHandler(function(error) { console.warn('บันทึกกิจกรรมระบบไม่สำเร็จ', error); })
-          .recordInterfaceActivity(token, clientIpAddress, page, eventType, label, clientDeviceInfo);
+        aceBgCall_('recordInterfaceActivity', [token, clientIpAddress, page, eventType, label, clientDeviceInfo]);
       }
       document.addEventListener('click', function(event) {
         var target = event.target && event.target.closest ? event.target.closest('button, a, [role="button"], [role="tab"], summary') : null;

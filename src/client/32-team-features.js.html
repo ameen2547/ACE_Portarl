@@ -117,14 +117,48 @@
       (res.teams || []).forEach(function(t) { var o = aceEl_('option', '', t); o.value = t; team.appendChild(o); });
       tools.appendChild(search); tools.appendChild(team); head.appendChild(tools); all.appendChild(head);
       var list = aceEl_('ol', 'mt-3 space-y-1.5'); all.appendChild(list);
+      var pager = aceEl_('nav', 'mt-3 flex flex-wrap items-center justify-center gap-1.5'); pager.setAttribute('aria-label', 'เปลี่ยนหน้าอันดับ'); all.appendChild(pager);
+      var page = 0, perPage = ACE_RANK_PAGE_SIZE_;
+      var meIdx = rows.findIndex(function(r) { return r.isMe; });
+      if (meIdx > 0) page = Math.floor(meIdx / perPage);
+      function pageBtn(label, target, active, disabled, aria) {
+        var b = aceEl_('button', 'min-h-9 min-w-9 rounded-xl border px-2.5 text-xs font-bold ' + (active ? 'border-indigo-500 bg-indigo-600 text-white' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50') + (disabled ? ' opacity-40' : ''), label);
+        b.type = 'button'; b.disabled = !!disabled; if (aria) b.setAttribute('aria-label', aria); if (active) b.setAttribute('aria-current', 'page');
+        b.onclick = function() { page = target; draw(); all.scrollIntoView({ block: 'start', behavior: 'smooth' }); };
+        return b;
+      }
       function draw() {
         var q = search.value.trim().toLowerCase(), t = team.value;
+        var shown = rows.filter(function(r) { return (!t || r.team === t) && (!q || (r.stageName + ' ' + r.team).toLowerCase().indexOf(q) >= 0); });
+        var pages = Math.max(1, Math.ceil(shown.length / perPage));
+        if (page >= pages) page = pages - 1;
+        if (page < 0) page = 0;
         list.replaceChildren();
-        rows.filter(function(r) { return (!t || r.team === t) && (!q || (r.stageName + ' ' + r.team).toLowerCase().indexOf(q) >= 0); }).slice(0, 300).forEach(function(r) { list.appendChild(aceRankRow_(r, false)); });
+        shown.slice(page * perPage, page * perPage + perPage).forEach(function(r) { list.appendChild(aceRankRow_(r, false)); });
         if (!list.children.length) list.appendChild(aceEl_('li', 'text-xs text-slate-400', 'ไม่พบรายชื่อ'));
+        pager.replaceChildren();
+        if (pages > 1) {
+          pager.appendChild(pageBtn('‹', page - 1, false, page === 0, 'หน้าก่อนหน้า'));
+          aceRankPageList_(page, pages).forEach(function(n) {
+            if (n < 0) pager.appendChild(aceEl_('span', 'px-1 text-xs text-slate-400', '…'));
+            else pager.appendChild(pageBtn(String(n + 1), n, n === page, false, 'หน้า ' + (n + 1)));
+          });
+          pager.appendChild(pageBtn('›', page + 1, false, page >= pages - 1, 'หน้าถัดไป'));
+        }
+        pager.appendChild(aceEl_('span', 'w-full text-center text-[11px] text-slate-500', shown.length ? ('อันดับ ' + (page * perPage + 1) + '–' + Math.min(shown.length, (page + 1) * perPage) + ' จาก ' + shown.length + ' คน') : ''));
       }
-      search.oninput = draw; team.onchange = draw; draw();
+      search.oninput = function() { page = 0; draw(); }; team.onchange = function() { page = 0; draw(); };
+      draw();
       body.appendChild(all);
+    }
+    var ACE_RANK_PAGE_SIZE_ = 20;
+    // Page numbers to show: first, last, and up to 2 around the current page; -1 marks a gap.
+    function aceRankPageList_(page, pages) {
+      var out = [], last = -1;
+      for (var i = 0; i < pages; i++) {
+        if (i === 0 || i === pages - 1 || Math.abs(i - page) <= 1) { if (i - last > 1) out.push(-1); out.push(i); last = i; }
+      }
+      return out;
     }
     function aceRankRow_(r, teamMode) {
       var li = aceEl_('li', 'flex items-center gap-3 rounded-2xl px-3 py-2 ' + (r.isMe ? 'bg-indigo-50 ring-1 ring-indigo-200' : 'bg-slate-50'));

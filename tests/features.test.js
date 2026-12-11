@@ -286,8 +286,8 @@ test('leave requests are validated', () => {
   assert.match(context.aceValidateLeavePayload_({ ...ok, endDate: '2027-02-01' }, today), /ไม่เกิน 31 วัน/);
   assert.match(context.aceValidateLeavePayload_({ ...ok, leaveType: 'อื่น' }, today), /ประเภทการลา/);
   assert.match(context.aceValidateLeavePayload_({ ...ok, reason: 'x' }, today), /เหตุผล/);
-  assert.match(context.aceValidateLeavePayload_({ type: 'SWAP', startDate: '2026-12-11', reason: 'ติดธุระ' }, today), /สลับกะ/);
-  assert.equal(context.aceValidateLeavePayload_({ type: 'SWAP', startDate: '2026-12-11', swapWith: 'Ploy', reason: 'ติดธุระ' }, today), '');
+  // ปิดการขอสลับกะแล้ว: คำขอใหม่แบบ SWAP ถูกปฏิเสธเสมอ
+  assert.match(context.aceValidateLeavePayload_({ type: 'SWAP', startDate: '2026-12-11', swapWith: 'Ploy', reason: 'ติดธุระ' }, today), /ปิดการขอสลับกะ/);
 });
 
 test('approved leave and shift swaps show up in attendance records', () => {
