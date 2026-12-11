@@ -1,6 +1,6 @@
   <script>
     // =====================================================================
-    // 🔔 กระดิ่งแจ้งเตือน · 🔐 เปลี่ยนรหัสผ่านเอง · 🩺 ตรวจสุขภาพระบบ
+    // 🔔 กระดิ่งแจ้งเตือน · 🩺 ตรวจสุขภาพระบบ
     // 🛡️ กันกดซ้ำ: คำขอเดียวกันที่ยังรอผลอยู่จะไม่ถูกส่งซ้ำ
     // =====================================================================
     // ACE_NOTIFY_PURE_START
@@ -32,16 +32,6 @@
       return out.slice(0, ACE_NOTIFY_SEEN_MAX_);
     }
 
-    /** ตรวจรหัสผ่านใหม่ฝั่งหน้าเว็บ (ตรงกับ aceValidateNewPin_ ฝั่ง server) */
-    function aceCheckNewPin(pin, confirm) {
-      pin = String(pin == null ? '' : pin);
-      if (!pin) return '';
-      if (pin.length < 4 || pin.length > 32) return 'รหัสผ่านต้องยาว 4–32 ตัวอักษร';
-      if (/\s/.test(pin)) return 'รหัสผ่านต้องไม่มีช่องว่าง';
-      if (/^[=+@-]/.test(pin)) return 'รหัสผ่านต้องไม่ขึ้นต้นด้วย = + - @';
-      if (confirm !== undefined && confirm !== null && String(confirm) && pin !== String(confirm)) return 'รหัสผ่านใหม่ทั้งสองช่องไม่ตรงกัน';
-      return '';
-    }
     // ACE_NOTIFY_PURE_END
 
     // ---------------- 🛡️ กันกดซ้ำ / รวมคำขอที่ซ้ำกัน ----------------
@@ -180,30 +170,6 @@
       if (wrap) wrap.classList.add('hidden');
       var panel = document.getElementById('aceNotifyPanel');
       if (panel) panel.classList.add('hidden');
-    }
-
-    // ---------------- 🔐 เปลี่ยนรหัสผ่านเอง ----------------
-    function updateAcePinHint() {
-      var pin = (document.getElementById('vjPinNew') || {}).value || '';
-      var confirm = (document.getElementById('vjPinConfirm') || {}).value || '';
-      aceSetText_('vjPinStatus', aceCheckNewPin(pin, confirm));
-    }
-
-    function submitAceChangePin() {
-      var current = (document.getElementById('vjPinCurrent') || {}).value || '';
-      var pin = (document.getElementById('vjPinNew') || {}).value || '';
-      var confirm = (document.getElementById('vjPinConfirm') || {}).value || '';
-      if (!current) { aceSetText_('vjPinStatus', 'กรุณากรอกรหัสผ่านปัจจุบัน'); return; }
-      var problem = aceCheckNewPin(pin, confirm) || (!pin ? 'กรุณาตั้งรหัสผ่านใหม่' : '') || (pin !== confirm ? 'รหัสผ่านใหม่ทั้งสองช่องไม่ตรงกัน' : '');
-      if (problem) { aceSetText_('vjPinStatus', problem); return; }
-      var button = document.getElementById('vjPinSubmit');
-      if (button) button.disabled = true;
-      aceCall_('changeMyPin', [current, pin, confirm, currentSessionToken, clientIpAddress, clientDeviceInfo], function(res, failed) {
-        if (button) button.disabled = false;
-        if (failed) return;
-        ['vjPinCurrent', 'vjPinNew', 'vjPinConfirm'].forEach(function(id) { var el = document.getElementById(id); if (el) el.value = ''; });
-        aceSetText_('vjPinStatus', '✅ ' + (res.message || 'เปลี่ยนรหัสผ่านแล้ว'));
-      }, 'vjPinStatus', 'กำลังเปลี่ยนรหัสผ่าน…');
     }
 
     // ---------------- 🩺 ตรวจสุขภาพระบบ ----------------

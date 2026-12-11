@@ -232,7 +232,7 @@
       var locked = document.getElementById('vjProfileLocked');
       if (locked) {
         locked.replaceChildren();
-        [['Stage Name', res.locked.stageName], ['Employee ID', res.locked.employeeId], ['ทีม', res.locked.team], ['ตำแหน่ง', res.locked.role], ['กะ', res.locked.shift], ['ชื่อในระบบ', res.locked.fullName], ['TikTok', res.locked.tiktok || '-'], ['รหัสผ่าน', 'เปลี่ยนได้ด้านล่าง']].forEach(function(pair) {
+        [['Stage Name', res.locked.stageName], ['Employee ID', res.locked.employeeId], ['ทีม', res.locked.team], ['ตำแหน่ง', res.locked.role], ['กะ', res.locked.shift], ['ชื่อในระบบ', res.locked.fullName], ['TikTok', res.locked.tiktok || '-'], ['รหัสผ่าน', '🔒 แก้ไม่ได้ที่นี่']].forEach(function(pair) {
           var box = aceEl_('div', 'rounded-xl bg-slate-50 p-2');
           box.appendChild(aceEl_('dt', 'text-[10px] text-slate-500', '🔒 ' + pair[0]));
           box.appendChild(aceEl_('dd', 'truncate font-bold text-slate-800', pair[1] || '-'));

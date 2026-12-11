@@ -113,30 +113,12 @@ test('VJ notification builder: shift changes ahead, unread announcements and loc
   assert.deepEqual(ids, ['ann:A1', 'lock:2026-12-10', 'shift:2026-12-11:OFF', 'swap:LV1']);
 });
 
-// ---------- Self PIN change ----------
-test('VJ can change their own PIN with the current one, and only then', () => {
-  const { sim, c, vjToken } = portal();
-  nextRequest(sim);
-  const wrong = c.changeMyPin('0000', 'abcd12', 'abcd12', vjToken, IP, 'test');
-  assert.equal(wrong.success, false);
-  assert.equal(wrong.code, 'WRONG_PIN');
-  assert.equal(c.changeMyPin('1005', 'ab', 'ab', vjToken, IP, 'test').success, false, 'too short');
-  assert.equal(c.changeMyPin('1005', 'abcd12', 'abcd13', vjToken, IP, 'test').success, false, 'confirm mismatch');
-  assert.equal(c.changeMyPin('1005', '1005', '1005', vjToken, IP, 'test').success, false, 'same as old');
-  nextRequest(sim);
-  const ok = c.changeMyPin('1005', 'abcd12', 'abcd12', vjToken, IP, 'test');
-  assert.equal(ok.success, true, ok.message);
-  assert.equal(sim.sheets['vj mc all'].rows[5][9], 'abcd12');
-  nextRequest(sim);
-  assert.equal(c.verifyAndGetPersonalData('VJ5', '1005', 'DECEMBER 2026', IP, 'test', '', 'desktop', 'E0005').success, false, 'old PIN no longer works');
-  nextRequest(sim);
-  assert.equal(c.verifyAndGetPersonalData('VJ5', 'abcd12', 'DECEMBER 2026', IP, 'test', '', 'desktop', 'E0005').success, true, 'new PIN works');
-});
-
-test('PIN change needs a VJ session', () => {
-  const { c, adminToken } = portal();
-  assert.equal(c.changeMyPin('9999', 'abcd12', 'abcd12', adminToken, IP, 'test').success, false);
-  assert.equal(c.changeMyPin('1005', 'abcd12', 'abcd12', 'bad-token', IP, 'test').success, false);
+// ---------- Password changes stay with admins ----------
+test('VJs cannot change their own password from the portal', () => {
+  const { c } = portal();
+  assert.equal(typeof c.changeMyPin, 'undefined');
+  assert.ok(!frontendSource.includes('submitAceChangePin'));
+  assert.ok(!frontendSource.includes('id="vjPinCurrent"'));
 });
 
 // ---------- System health ----------
@@ -187,17 +169,8 @@ test('client: unread notifications and the remembered read list', () => {
   assert.equal(many[0], 'new');
 });
 
-test('client: new PIN check matches the server rules', () => {
-  const f = loadNotifyLogic();
-  const { c } = portal();
-  ['abc', 'abcd', 'ab cd', '=1234', 'x'.repeat(33), 'good1234'].forEach(pin => {
-    assert.equal(f.aceCheckNewPin(pin, pin) === '', c.aceValidateNewPin_(pin, pin) === '', pin);
-  });
-  assert.notEqual(f.aceCheckNewPin('abcd', 'abce'), '');
-});
-
-test('notification bell, PIN form and health panel are in the page', () => {
-  ['id="aceNotifyWrap"', 'id="aceNotifyBadge"', 'id="vjPinCurrent"', 'onsubmit="event.preventDefault(); submitAceChangePin();"', 'data-systool-tab="health"', 'id="sysToolPanelHealth"'].forEach(marker => {
+test('notification bell and health panel are in the page', () => {
+  ['id="aceNotifyWrap"', 'id="aceNotifyBadge"', 'data-systool-tab="health"', 'id="sysToolPanelHealth"'].forEach(marker => {
     assert.ok(frontendSource.includes(marker), marker);
   });
 });

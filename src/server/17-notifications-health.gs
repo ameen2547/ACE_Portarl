@@ -1,5 +1,5 @@
 // =====================================================================
-// 🔔 ศูนย์แจ้งเตือน · 🔐 เปลี่ยนรหัสผ่านด้วยตัวเอง · 🩺 ตรวจสุขภาพระบบ
+// 🔔 ศูนย์แจ้งเตือน · 🩺 ตรวจสุขภาพระบบ
 // - แจ้งเตือนคำนวณจากข้อมูลที่มีอยู่แล้ว (คำขอลา ประกาศ ปฏิทินกะ สถานะบัญชี)
 //   ผ่านแคชของชีต จึงไม่ต้องสร้างชีตใหม่และไม่เขียนอะไรลงชีต
 //   หน้าเว็บจำว่า "อ่านแล้ว" ไว้ในเครื่องเอง
@@ -132,46 +132,6 @@ function getMyNotifications(sessionToken, ipAddress) {
     }
     items.sort(function(a, b) { return (b.at || 0) - (a.at || 0); });
     return { success: true, items: items.slice(0, ACE_NOTIFY_MAX_ITEMS_), serverTime: now.getTime(), userType: auth.type };
-  });
-}
-
-// =====================================================================
-// 🔐 VJ เปลี่ยนรหัสผ่านเองหลังเข้าสู่ระบบ (ต้องกรอกรหัสปัจจุบัน)
-// =====================================================================
-function changeMyPin(currentPin, newPin, confirmPin, sessionToken, ipAddress, deviceInfo) {
-  return aceSafeEndpoint_('เปลี่ยนรหัสผ่าน', function() {
-    var auth = requireSession_(sessionToken, 'VJ', ipAddress);
-    if (!auth.success) return auth;
-    var pinError = aceValidateNewPin_(newPin, confirmPin);
-    if (pinError) return { success: false, message: pinError };
-    if (String(newPin) === String(currentPin == null ? '' : currentPin)) return { success: false, message: 'รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสเดิม' };
-    var limiterKey = (cleanStr_(auth.session.userName) + '|' + cleanStr_(auth.session.employeeId)).toLowerCase();
-    if (isLoginRateLimited_('CHANGE_PIN', limiterKey)) return { success: false, message: 'กรอกรหัสเดิมผิดหลายครั้ง กรุณารอ 15 นาทีแล้วลองใหม่' };
-    var lock = aceTryScriptLock_(10000);
-    if (!lock) return { success: false, code: 'BUSY', message: ACE_BUSY_MESSAGE_ };
-    var account;
-    try {
-      account = aceSessionAccount_(auth.session);
-      if (!account || account.passIdx < 0) return { success: false, message: 'ไม่พบบัญชีหรือคอลัมน์รหัสผ่าน กรุณาติดต่อแอดมิน' };
-      if (account.passwordIsHash || isStoredPasswordHash_(account.pin, false)) return { success: false, message: 'บัญชีนี้เก็บรหัสผ่านแบบเข้ารหัส ต้องให้แอดมินตั้งใหม่' };
-      if (!account.pin || cleanStr_(currentPin) !== account.pin) {
-        recordLoginFailure_('CHANGE_PIN', limiterKey);
-        return { success: false, code: 'WRONG_PIN', message: 'รหัสผ่านปัจจุบันไม่ถูกต้อง' };
-      }
-      clearLoginFailures_('CHANGE_PIN', limiterKey);
-      var cell = account.sheet.getRange(account.rowNumber, account.passIdx + 1);
-      if (cell.setNumberFormat) cell.setNumberFormat('@');
-      cell.setValue(String(newPin));
-      aceTouchSheet_(account.sheet);
-    } finally { lock.releaseLock(); }
-    writeLog_('VJ', account.stageName, 'PASSWORD_CHANGED_SELF', 'เปลี่ยนรหัสผ่านด้วยตัวเอง', ipAddress, deviceInfo);
-    var email = aceAccountEmail_(account);
-    if (email) {
-      try {
-        aceSendMail_(email, 'ACE Portal: รหัสผ่านถูกเปลี่ยน', aceMailShell_('รหัสผ่านถูกเปลี่ยน', '<p>รหัสผ่านของบัญชี <b>' + aceHtml_(account.stageName) + '</b> ถูกเปลี่ยนเมื่อ ' + Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm') + ' น.</p><p>ถ้าคุณไม่ได้เป็นคนเปลี่ยน กรุณาแจ้งแอดมินทันที</p>'));
-      } catch (mailErr) { aceRecordError_('SERVER', 'changeMyPin.notify', mailErr, account.stageName); }
-    }
-    return { success: true, message: 'เปลี่ยนรหัสผ่านแล้ว ครั้งหน้าเข้าสู่ระบบด้วยรหัสใหม่' };
   });
 }
 
