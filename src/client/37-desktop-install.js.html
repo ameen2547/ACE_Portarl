@@ -1,0 +1,105 @@
+  <script>
+    // =====================================================================
+    // 💻 ติดตั้งบน PC / Mac
+    // Apps Script ไม่อนุญาตให้มี manifest / service worker จึงทำปุ่ม "ติดตั้งแอป" แบบ PWA จริงไม่ได้
+    // ทางที่ใช้ได้: ให้เบราว์เซอร์สร้างทางลัดแบบเปิดเป็นหน้าต่างแอป (Chrome / Edge / Safari)
+    // หรือดาวน์โหลดไฟล์ทางลัด (.url สำหรับ Windows, .webloc สำหรับ Mac) ไปวางบนเดสก์ท็อป
+    // =====================================================================
+    function aceDesktopOs_() {
+      var ua = navigator.userAgent || '';
+      return /Mac/i.test(navigator.platform || '') || /Macintosh/i.test(ua) ? 'mac' : 'win';
+    }
+    function aceDesktopShortcutFile_(os) {
+      var url = ACE_MOBILE_APP_URL;
+      if (os === 'mac') {
+        var esc = url.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+        return { name: 'ACE Content Portal.webloc', type: 'application/x-apple-plist', body: '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0">\n<dict>\n\t<key>URL</key>\n\t<string>' + esc + '</string>\n</dict>\n</plist>\n' };
+      }
+      return { name: 'ACE Content Portal.url', type: 'application/internet-shortcut', body: '[InternetShortcut]\r\nURL=' + url + '\r\nIconIndex=0\r\n' };
+    }
+    function downloadAceDesktopShortcut(os) {
+      var f = aceDesktopShortcutFile_(os);
+      saveExportFile(new Blob([f.body], { type: f.type }), f.name);
+      aceSetText_('aceDesktopInstallStatus', 'ดาวน์โหลด "' + f.name + '" แล้ว ลากไฟล์ไปวางบน' + (os === 'mac' ? ' Dock หรือเดสก์ท็อป' : 'เดสก์ท็อป') + ' ดับเบิลคลิกเพื่อเปิดพอร์ทัล');
+    }
+    function copyAceDesktopLink() {
+      var done = function() { aceSetText_('aceDesktopInstallStatus', 'คัดลอกลิงก์แล้ว'); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(ACE_MOBILE_APP_URL).then(done, function() { window.prompt('คัดลอกลิงก์นี้', ACE_MOBILE_APP_URL); });
+      else window.prompt('คัดลอกลิงก์นี้', ACE_MOBILE_APP_URL);
+    }
+    var ACE_DESKTOP_STEPS_ = {
+      win: [
+        ['🌐 Google Chrome', ['เปิดพอร์ทัลด้วยลิงก์ด้านล่างใน Chrome', 'กดปุ่ม ⋮ มุมขวาบน › "แคสต์ บันทึก และแชร์" › "ติดตั้งหน้าเป็นแอป…" (หรือ "สร้างทางลัด…" แล้วติ๊ก "เปิดเป็นหน้าต่าง")', 'ตั้งชื่อ ACE Content Portal แล้วกด "ติดตั้ง" ไอคอนจะอยู่ในเมนู Start และเดสก์ท็อป']],
+        ['🟦 Microsoft Edge', ['เปิดพอร์ทัลใน Edge', 'กดปุ่ม ⋯ มุมขวาบน › "แอป" › "ติดตั้งไซต์นี้เป็นแอป"', 'กด "ติดตั้ง" แล้วเลือกปักหมุดที่ Taskbar / Start ได้']]
+      ],
+      mac: [
+        ['🧭 Safari (macOS Sonoma ขึ้นไป)', ['เปิดพอร์ทัลใน Safari', 'เมนู "ไฟล์" (File) › "เพิ่มไปยัง Dock" (Add to Dock)', 'กด "เพิ่ม" แอปจะอยู่ใน Dock และโฟลเดอร์ Applications']],
+        ['🌐 Google Chrome', ['เปิดพอร์ทัลใน Chrome', 'กด ⋮ › "แคสต์ บันทึก และแชร์" › "ติดตั้งหน้าเป็นแอป…"', 'กด "ติดตั้ง" แอปจะอยู่ใน Launchpad / Applications › Chrome Apps']]
+      ]
+    };
+    function openAceDesktopInstall(os) {
+      os = os || aceDesktopOs_();
+      var modal = document.getElementById('aceDesktopInstallModal');
+      if (!modal) {
+        modal = aceEl_('div', 'fixed inset-0 z-[120] flex items-center justify-center bg-slate-900/50 p-3');
+        modal.id = 'aceDesktopInstallModal'; modal.setAttribute('role', 'dialog'); modal.setAttribute('aria-modal', 'true'); modal.setAttribute('aria-labelledby', 'aceDesktopInstallTitle');
+        modal.onclick = function(ev) { if (ev.target === modal) closeAceDesktopInstall(); };
+        document.body.appendChild(modal);
+      }
+      modal.replaceChildren();
+      modal.classList.remove('hidden');
+      var card = aceEl_('div', 'max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-3xl bg-white p-5 shadow-2xl');
+      var head = aceEl_('div', 'flex items-start gap-3');
+      var title = aceEl_('div', 'flex-1');
+      var h = aceEl_('h3', 'text-base font-extrabold text-slate-800', '💻 ติดตั้งบน PC / Mac'); h.id = 'aceDesktopInstallTitle';
+      title.appendChild(h);
+      title.appendChild(aceEl_('p', 'mt-1 text-xs text-slate-500', 'เปิดพอร์ทัลเป็นหน้าต่างแอปของตัวเอง มีไอคอนบนเดสก์ท็อป / Dock ไม่ต้องเปิดเบราว์เซอร์หาลิงก์ทุกครั้ง'));
+      head.appendChild(title);
+      var x = aceEl_('button', 'min-h-9 min-w-9 rounded-xl bg-slate-100 text-slate-600', '✕'); x.type = 'button'; x.setAttribute('aria-label', 'ปิด'); x.onclick = closeAceDesktopInstall;
+      head.appendChild(x); card.appendChild(head);
+      var tabs = aceEl_('div', 'mt-4 grid grid-cols-2 gap-1 rounded-2xl bg-slate-100 p-1'); tabs.setAttribute('role', 'tablist');
+      [['win', '🪟 Windows PC'], ['mac', '🍎 Mac']].forEach(function(t) {
+        var b = aceEl_('button', 'min-h-10 rounded-xl text-xs font-bold ' + (t[0] === os ? 'bg-white text-indigo-700 shadow' : 'text-slate-600'), t[1]);
+        b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', t[0] === os ? 'true' : 'false');
+        b.onclick = function() { openAceDesktopInstall(t[0]); };
+        tabs.appendChild(b);
+      });
+      card.appendChild(tabs);
+      var quick = aceEl_('section', 'mt-4 rounded-2xl border border-indigo-100 bg-indigo-50/60 p-3');
+      quick.appendChild(aceEl_('p', 'text-xs font-extrabold text-indigo-800', '⚡ วิธีเร็วที่สุด: ดาวน์โหลดไฟล์ทางลัด'));
+      quick.appendChild(aceEl_('p', 'mt-0.5 text-[11px] text-slate-600', os === 'mac' ? 'ได้ไฟล์ .webloc ลากไปวางที่เดสก์ท็อปหรือ Dock ดับเบิลคลิกแล้วเปิดพอร์ทัลทันที' : 'ได้ไฟล์ .url วางบนเดสก์ท็อป ดับเบิลคลิกแล้วเปิดพอร์ทัลทันที (คลิกขวา › ปักหมุดที่ Start ได้)'));
+      var dl = aceEl_('button', 'mt-2 min-h-10 w-full rounded-xl bg-indigo-600 px-4 text-xs font-bold text-white hover:bg-indigo-700', '⬇️ ดาวน์โหลดทางลัดสำหรับ ' + (os === 'mac' ? 'Mac' : 'Windows'));
+      dl.type = 'button'; dl.onclick = function() { downloadAceDesktopShortcut(os); };
+      quick.appendChild(dl); card.appendChild(quick);
+      card.appendChild(aceEl_('p', 'mt-4 text-xs font-extrabold text-slate-700', '🪄 ติดตั้งเป็นหน้าต่างแอป (แนะนำ)'));
+      ACE_DESKTOP_STEPS_[os].forEach(function(b) {
+        var box = aceEl_('div', 'mt-2 rounded-2xl border border-slate-200 p-3');
+        box.appendChild(aceEl_('p', 'text-xs font-bold text-slate-800', b[0]));
+        var ol = aceEl_('ol', 'mt-1 list-decimal space-y-0.5 pl-5 text-[11px] text-slate-600');
+        b[1].forEach(function(s) { ol.appendChild(aceEl_('li', '', s)); });
+        box.appendChild(ol); card.appendChild(box);
+      });
+      var link = aceEl_('div', 'mt-4 flex flex-col gap-2 sm:flex-row');
+      var open = aceEl_('a', 'flex min-h-10 flex-1 items-center justify-center rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700', '🔗 เปิดพอร์ทัลในแท็บใหม่');
+      open.href = ACE_MOBILE_APP_URL; open.target = '_blank'; open.rel = 'noopener noreferrer';
+      var copy = aceEl_('button', 'min-h-10 flex-1 rounded-xl border border-slate-200 px-3 text-xs font-bold text-slate-700', '📋 คัดลอกลิงก์'); copy.type = 'button'; copy.onclick = copyAceDesktopLink;
+      link.appendChild(open); link.appendChild(copy); card.appendChild(link);
+      card.appendChild(aceEl_('p', 'mt-3 text-[10px] text-slate-400', 'หมายเหตุ: ระบบทำงานบน Google Apps Script จึงไม่มีปุ่ม "ติดตั้ง" อัตโนมัติแบบแอปทั่วไป ต้องติดตั้งผ่านเมนูของเบราว์เซอร์ตามขั้นตอนด้านบน และต้องเข้าสู่ระบบบัญชี Google ขององค์กรในเบราว์เซอร์นั้นก่อน'));
+      var st = aceEl_('p', 'mt-2 text-xs text-emerald-700'); st.id = 'aceDesktopInstallStatus'; st.setAttribute('role', 'status'); card.appendChild(st);
+      modal.appendChild(card);
+      if (window.innerWidth < 768 && typeof toggleAceSidebar === 'function') toggleAceSidebar(false);
+    }
+    function closeAceDesktopInstall() { var m = document.getElementById('aceDesktopInstallModal'); if (m) m.classList.add('hidden'); }
+    document.addEventListener('keydown', function(ev) { if (ev.key === 'Escape') closeAceDesktopInstall(); });
+    (function() {
+      ['switchAdminTab', 'switchVJTab'].forEach(function(name) {
+        if (typeof window[name] !== 'function') return;
+        var prev = window[name];
+        window[name] = function(tab) { if (tab === 'desktopInstall') { openAceDesktopInstall(); return; } return prev.apply(this, arguments); };
+      });
+      if (typeof getAceMoreMenuItems === 'function') {
+        var prevMore = getAceMoreMenuItems;
+        getAceMoreMenuItems = function() { var items = prevMore.apply(this, arguments); if (window.innerWidth >= 768) items.push({ icon: '💻', label: 'ติดตั้งบน PC / Mac', view: 'desktopInstall' }); return items; };
+      }
+    })();
+  </script>

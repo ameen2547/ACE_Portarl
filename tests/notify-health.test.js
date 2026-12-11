@@ -385,3 +385,12 @@ test('phone layout: compact toolbar and admin summary only on the overview', () 
   assert.match(frontendSource, /classList\.toggle\('ace-adm-subview'/);
   assert.match(frontendSource, /data-no-mobile-table/);
 });
+
+test('desktop install: shortcut files for Windows and Mac point at the portal', () => {
+  const box = { navigator: { userAgent: 'Macintosh', platform: 'MacIntel' } };
+  vm.runInNewContext("var ACE_MOBILE_APP_URL='https://script.google.com/x/exec?a=1&b=2';" + frontendSource.match(/function aceDesktopOs_\([\s\S]*?\n    }\n/)[0] + frontendSource.match(/function aceDesktopShortcutFile_\([\s\S]*?\n    }\n/)[0] + ';this.os=aceDesktopOs_();this.f=aceDesktopShortcutFile_;', box);
+  assert.equal(box.os, 'mac');
+  assert.match(box.f('win').body, /^\[InternetShortcut\]\r\nURL=https:\/\/script\.google\.com\/x\/exec\?a=1&b=2\r\n/);
+  assert.match(box.f('mac').body, /<string>https:\/\/script\.google\.com\/x\/exec\?a=1&amp;b=2<\/string>/);
+  assert.match(frontendSource, /'💻','ติดตั้งบน PC \/ Mac','desktopInstall'/);
+});
