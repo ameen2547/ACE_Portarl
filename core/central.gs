@@ -57,7 +57,7 @@ var ACE_CENTRAL_MODULES_ = [
   { id: 'content', title: 'ACE Content', subtitle: 'KPI, User Mapping, ประกาศ, เวลาเข้างาน', icon: '🏠', status: 'ready', viewKey: null, audience: ['ADMIN', 'VJ'], source: 'ACE_Portarl' },
   { id: 'tiktok', title: 'TikTok User Management', subtitle: 'นำเข้า/คัดกรอง User TikTok และรายงานเกม MCA', icon: '🎵', status: 'beta', viewKey: 'modTiktok', audience: ['ADMIN'], source: 'tiktok-user-management' },
   { id: 'attendance', title: 'ACE Attendance', subtitle: 'นำเข้าสแกนนิ้ว, OT, กะงาน, รายงานเข้างาน', icon: '⏱️', status: 'planned', viewKey: 'modAttendance', audience: ['ADMIN'], source: 'ACE-ATD_PORTRAL' },
-  { id: 'live', title: 'ACE LIVE MC', subtitle: 'MC บันทึกยอด Diamond รายวันตามทีม', icon: '💎', status: 'planned', viewKey: 'modLive', audience: ['ADMIN'], source: 'ace-live-tracking-mc' },
+  { id: 'live', title: 'ACE LIVE MC', subtitle: 'MC บันทึกยอด Diamond รายวันตามทีม', icon: '💎', status: 'beta', viewKey: 'modLive', audience: ['ADMIN'], source: 'ace-live-tracking-mc' },
   { id: 'tracking', title: 'ACE Tracking', subtitle: 'Dashboard, TV, รายสัปดาห์, Bonus, MC, KPI', icon: '📊', status: 'planned', viewKey: 'modTracking', audience: ['ADMIN'], source: 'ace-tracking-system' }
 ];
 

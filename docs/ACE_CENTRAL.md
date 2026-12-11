@@ -49,7 +49,7 @@ ACE CENTRAL คือการรวมระบบ ACE ทั้งหมดไ
 1. ✅ Core: router, login กลาง, ทะเบียนสเปรดชีตและโมดูล
 2. ✅ TikTok User Management (`modules/tiktok`, สถานะ `beta`) — `tiktok-vj-management` เลิกใช้ เพราะเป็นเวอร์ชันเก่าของระบบนี้
 3. ACE Attendance (`ACE-ATD_PORTRAL`)
-4. ACE LIVE MC (`ace-live-tracking-mc`)
+4. ✅ ACE LIVE MC (`modules/live`, สถานะ `beta`)
 5. ACE Tracking (`ace-tracking-system`)
 6. รวมบัญชี `Admin_Users` เข้าชีต `Admins` และปิดลิงก์ระบบเก่า
 
@@ -60,3 +60,11 @@ ACE CENTRAL คือการรวมระบบ ACE ทั้งหมดไ
 - หน้าเว็บเรียกเซิร์ฟเวอร์ผ่าน `tiktokCall(token, ชื่อฟังก์ชัน, args)` เท่านั้น ซึ่งตรวจ login กลางก่อนทุกครั้ง และใส่ชื่อผู้ใช้จาก session ลง log/การอัปโหลดแทนค่าที่ส่งมาจาก browser
 - ข้อมูลยังอยู่ในสเปรดชีต `userMapping` เดิม (User_Mapping, Gift_Details, Game_Sessions, Game_Rounds, Logs)
 - เมื่อทดสอบบน `/dev` ผ่านแล้ว เปลี่ยน `status` ของ `tiktok` ใน `core/central.gs` เป็น `ready` แล้วกำหนดสิทธิ์ `modTiktok` ให้ Admin ที่ต้องใช้
+
+## โมดูล live
+
+- สร้างจาก `ace-live-tracking-mc` ด้วย `python3 scripts/port/port_live.py <โฟลเดอร์ repo เดิม> modules/live` (ใช้ `scripts/port/portlib.py` ร่วมกัน)
+- ลบหน้า login ของชีต `Admin_Users` ใช้ login กลางแทน และปุ่มออกจากระบบพากลับหน้าหลัก
+- ชื่อผู้แก้ KPI / ผู้สร้างรายงาน Google Docs มาจาก session; การลบ KPI ตรวจ Role จาก session (เฉพาะ Super Admin ตามกติกาเดิม ซึ่งระบบเดิมไม่ได้ตรวจจริง)
+- แก้ข้อผิดพลาดไวยากรณ์ในซอร์สเดิม (ขึ้นบรรทัดใหม่กลางข้อความในส่วนสร้าง Google Docs)
+- ข้อมูลอยู่ในสเปรดชีต `tracking` เดิม

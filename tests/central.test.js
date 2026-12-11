@@ -83,19 +83,20 @@ test('ready modules respect custom Admin_Permissions views', () => {
   assert.equal(context.aceCentralRequireModule_('a', 'tracking', ''), null);
 });
 
-test('router serves placeholder for planned modules and module pages for ready ones', () => {
+test('router serves placeholder for planned modules and module pages for ready/beta ones', () => {
   const { context, templates } = loadCentral();
-  context.aceCentralRenderModule_({ parameter: { module: 'live' } });
+  const planned = context.ACE_CENTRAL_MODULES_.find(m => m.status === 'planned');
+  assert.ok(planned, 'expects at least one planned module');
+  context.aceCentralRenderModule_({ parameter: { module: planned.id } });
   assert.equal(templates[0].name, 'core/module_placeholder');
+  assert.equal(templates[0].moduleId, planned.id);
   context.aceCentralRenderModule_({ parameter: { module: 'tiktok' } });
-  assert.equal(templates.pop().name, 'modules/tiktok/index');
-  assert.equal(templates[0].moduleId, 'live');
-  context.ACE_CENTRAL_MODULES_.forEach(m => { if (m.id === 'live') m.status = 'ready'; });
+  assert.equal(templates[1].name, 'modules/tiktok/index');
   context.aceCentralRenderModule_({ parameter: { module: 'live', page: '../x<script>' } });
-  assert.equal(templates[1].name, 'modules/live/xscript');
+  assert.equal(templates[2].name, 'modules/live/xscript');
   context.aceCentralRenderModule_({ parameter: { module: 'unknown' } });
-  assert.equal(templates[2].name, 'core/module_placeholder');
-  assert.equal(templates[2].moduleId, '');
+  assert.equal(templates[3].name, 'core/module_placeholder');
+  assert.equal(templates[3].moduleId, '');
 });
 
 test('module view keys are registered in backend permissions and frontend labels', () => {
