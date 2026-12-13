@@ -1,0 +1,338 @@
+  <script>
+    // =====================================================================
+    // ⚔️ ระบบแข่ง PK · ACE STAR LEGACY SEASON 6
+    // หน้าต่างเดียว มีแท็บ ภาพรวม / กติกา / ตารางแข่ง / ผู้เข้าแข่ง / อันดับ / รายละเอียดอื่น
+    // แอดมินที่มีสิทธิ์กด "แก้ไข" เพื่อจัดการทุกอย่าง แล้วกดบันทึกครั้งเดียว
+    // VJ ดูได้อย่างเดียว (ชื่อตัวเองถูกไฮไลต์)
+    // =====================================================================
+    var ACE_PK_TABS_ = [['overview', '🏠 ภาพรวม'], ['rules', '📜 กติกา'], ['schedule', '📅 ตารางแข่ง'], ['players', '👥 ผู้เข้าแข่ง'], ['standings', '🏆 อันดับ'], ['details', 'ℹ️ รายละเอียดอื่น']];
+    var ACE_PK_STATUS_ = { upcoming: 'ยังไม่แข่ง', live: 'กำลังแข่ง', done: 'จบแล้ว', cancelled: 'ยกเลิก' };
+    var ACE_PK_STATUS_CLS_ = { upcoming: 'bg-slate-100 text-slate-600', live: 'bg-rose-600 text-white', done: 'bg-emerald-100 text-emerald-700', cancelled: 'bg-slate-200 text-slate-400 line-through' };
+    var ACE_PK_SEASON_STATUS_ = { draft: 'ร่าง (VJ ยังมองไม่เห็น)', open: 'เปิดรับสมัคร / ประกาศ', running: 'กำลังแข่งขัน', finished: 'จบซีซันแล้ว' };
+    var ACE_PK_TIEBREAK_ = { diamonds: 'ยอดเพชรรวม', diff: 'ผลต่างเพชร', wins: 'จำนวนครั้งที่ชนะ' };
+    var acePk_ = { tab: 'overview', data: null, edit: false, draft: null, busy: false };
+
+    function acePkToken_() {
+      if (typeof currentSessionVJ !== 'undefined' && currentSessionVJ && typeof currentSessionToken !== 'undefined' && currentSessionToken) return currentSessionToken;
+      if (typeof currentAdminToken !== 'undefined' && currentAdminToken) return currentAdminToken;
+      return typeof currentSessionToken !== 'undefined' ? currentSessionToken : '';
+    }
+    function acePkClone_(o) { return JSON.parse(JSON.stringify(o)); }
+    function acePkFmt_(n) { return n === null || n === undefined || n === '' ? '-' : (Number(n) || 0).toLocaleString(); }
+    function acePkName_(season, id) { var p = (season.participants || []).filter(function(x) { return x.id === id; })[0]; return p ? p.name : '?'; }
+    function acePkIsMe_(name) { var me = String((acePk_.data && acePk_.data.me) || '').toLowerCase(); return !!me && String(name || '').toLowerCase() === me; }
+    function acePkSeason_() { return acePk_.edit ? acePk_.draft : (acePk_.data && acePk_.data.season) || {}; }
+
+    function openAcePkSeason(tab) {
+      var modal = document.getElementById('acePkModal');
+      if (!modal) {
+        modal = aceEl_('div', 'fixed inset-0 z-[120] flex items-end justify-center bg-slate-900/60 p-0 sm:items-center sm:p-3');
+        modal.id = 'acePkModal'; modal.setAttribute('role', 'dialog'); modal.setAttribute('aria-modal', 'true'); modal.setAttribute('aria-labelledby', 'acePkTitle');
+        modal.onclick = function(ev) { if (ev.target === modal) closeAcePkSeason(); };
+        document.body.appendChild(modal);
+      }
+      if (tab) acePk_.tab = tab;
+      modal.classList.remove('hidden');
+      document.body.classList.add('overflow-hidden');
+      renderAcePk_();
+      acePkLoad_();
+    }
+    function closeAcePkSeason() {
+      if (acePk_.edit && !window.confirm('ยังไม่ได้บันทึกการแก้ไข ต้องการปิดหรือไม่?')) return;
+      acePk_.edit = false;
+      var modal = document.getElementById('acePkModal'); if (modal) modal.classList.add('hidden');
+      document.body.classList.remove('overflow-hidden');
+    }
+    function acePkLoad_() {
+      var token = acePkToken_();
+      if (!token) { acePk_.error = 'กรุณาเข้าสู่ระบบก่อน'; renderAcePk_(); return; }
+      acePk_.busy = true;
+      aceCall_('getPkSeason', [token, clientIpAddress], function(res, failed) {
+        acePk_.busy = false;
+        if (failed || !res || !res.success) { acePk_.error = (res && res.message) || 'โหลดข้อมูลไม่สำเร็จ'; renderAcePk_(); return; }
+        acePk_.error = '';
+        if (!acePk_.edit) acePk_.data = res;
+        renderAcePk_();
+      }, 'acePkStatus', 'กำลังโหลด…');
+    }
+    function acePkSave_() {
+      aceCall_('savePkSeason', [acePk_.draft, acePkToken_(), clientIpAddress, clientDeviceInfo], function(res, failed) {
+        if (failed || !res || !res.success) return;
+        acePk_.data = Object.assign({}, acePk_.data || {}, res);
+        acePk_.edit = false; acePk_.draft = null;
+        renderAcePk_();
+        aceSetText_('acePkStatus', '✓ บันทึกแล้ว');
+      }, 'acePkStatus', 'กำลังบันทึก…');
+    }
+
+    // ---------- ตัวช่วยสร้างฟอร์ม ----------
+    function acePkInput_(value, label, onInput, opts) {
+      opts = opts || {};
+      var el = aceEl_(opts.textarea ? 'textarea' : 'input', 'w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs ' + (opts.cls || ''));
+      if (!opts.textarea) el.type = opts.type || 'text';
+      if (opts.textarea) el.rows = opts.rows || 3;
+      el.value = value === null || value === undefined ? '' : String(value);
+      el.placeholder = label; el.setAttribute('aria-label', label);
+      if (opts.max) el.maxLength = opts.max;
+      el.oninput = function() { onInput(el.value); };
+      return el;
+    }
+    function acePkSelect_(value, options, label, onChange) {
+      var el = aceEl_('select', 'w-full rounded-xl border border-slate-200 bg-white px-2 py-2 text-xs');
+      el.setAttribute('aria-label', label);
+      options.forEach(function(o) { var op = aceEl_('option', '', o[1]); op.value = o[0]; el.appendChild(op); });
+      el.value = value || '';
+      el.onchange = function() { onChange(el.value); };
+      return el;
+    }
+    function acePkField_(label, control) { var w = aceEl_('label', 'block space-y-1'); w.appendChild(aceEl_('span', 'text-[11px] font-bold text-slate-600', label)); w.appendChild(control); return w; }
+    function acePkBtn_(text, cls, onClick) { var b = aceEl_('button', 'min-h-9 rounded-xl px-3 text-xs font-bold ' + cls, text); b.type = 'button'; b.onclick = onClick; return b; }
+    function acePkEmpty_(text) { return aceEl_('p', 'rounded-2xl border border-dashed border-slate-300 bg-white px-4 py-8 text-center text-sm text-slate-500', text); }
+    function acePkMove_(list, i, d) { var j = i + d; if (j < 0 || j >= list.length) return; var t = list[i]; list[i] = list[j]; list[j] = t; renderAcePk_(); }
+
+    // ---------- หน้าหลัก ----------
+    function renderAcePk_() {
+      var modal = document.getElementById('acePkModal');
+      if (!modal || modal.classList.contains('hidden')) return;
+      var s = acePkSeason_();
+      var canEdit = !!(acePk_.data && acePk_.data.canEdit);
+      modal.replaceChildren();
+      var card = aceEl_('div', 'flex max-h-[94vh] w-full max-w-5xl flex-col overflow-hidden rounded-t-3xl bg-slate-50 shadow-2xl sm:rounded-3xl');
+      var head = aceEl_('div', 'bg-gradient-to-r from-purple-700 via-fuchsia-600 to-amber-500 px-5 py-4 text-white');
+      var row = aceEl_('div', 'flex items-start gap-3');
+      var t = aceEl_('div', 'min-w-0 flex-1');
+      t.appendChild(aceEl_('p', 'text-[11px] font-bold uppercase tracking-widest opacity-80', '⚔️ PK Company'));
+      var h = aceEl_('h3', 'truncate text-lg font-extrabold', s.title || 'ACE STAR LEGACY SEASON 6'); h.id = 'acePkTitle'; t.appendChild(h);
+      var sub = [s.subtitle, (s.startDate || s.endDate) ? ((s.startDate || '?') + ' → ' + (s.endDate || '?')) : ''].filter(Boolean).join(' · ');
+      if (sub) t.appendChild(aceEl_('p', 'mt-0.5 text-xs opacity-90', sub));
+      row.appendChild(t);
+      if (canEdit && !acePk_.edit) row.appendChild(acePkBtn_('✏️ แก้ไข', 'bg-white/20 text-white hover:bg-white/30', function() { acePk_.draft = acePkClone_(acePk_.data.season); acePk_.edit = true; renderAcePk_(); }));
+      var x = acePkBtn_('✕', 'min-w-9 bg-white/20 text-white hover:bg-white/30', closeAcePkSeason); x.setAttribute('aria-label', 'ปิด'); row.appendChild(x);
+      head.appendChild(row);
+      card.appendChild(head);
+
+      var tabs = aceEl_('div', 'flex gap-1 overflow-x-auto border-b border-slate-200 bg-white px-3 py-2'); tabs.setAttribute('role', 'tablist');
+      ACE_PK_TABS_.forEach(function(tb) {
+        var b = acePkBtn_(tb[1], 'whitespace-nowrap ' + (acePk_.tab === tb[0] ? 'bg-purple-600 text-white' : 'text-slate-600 hover:bg-slate-100'), function() { acePk_.tab = tb[0]; renderAcePk_(); });
+        b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', acePk_.tab === tb[0] ? 'true' : 'false');
+        tabs.appendChild(b);
+      });
+      card.appendChild(tabs);
+
+      var body = aceEl_('div', 'flex-1 space-y-3 overflow-y-auto p-4');
+      if (acePk_.error) body.appendChild(aceEl_('p', 'rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700', acePk_.error));
+      if (!acePk_.data) body.appendChild(acePkEmpty_('กำลังโหลด…'));
+      else if (acePk_.data.hidden) body.appendChild(acePkEmpty_('🔒 ยังไม่เปิดให้ดูรายละเอียด รอประกาศจากแอดมิน'));
+      else ({ overview: acePkOverview_, rules: acePkRules_, schedule: acePkSchedule_, players: acePkPlayers_, standings: acePkStandingsView_, details: acePkDetails_ })[acePk_.tab](body, s);
+      card.appendChild(body);
+
+      var foot = aceEl_('div', 'flex flex-wrap items-center gap-2 border-t border-slate-200 bg-white px-4 py-3');
+      var st = aceEl_('p', 'mr-auto text-xs text-slate-500'); st.id = 'acePkStatus'; st.setAttribute('role', 'status');
+      if (s.updatedAt && canEdit) st.textContent = 'แก้ไขล่าสุด ' + s.updatedAt + (s.updatedBy ? ' · ' + s.updatedBy : '');
+      foot.appendChild(st);
+      if (acePk_.edit) {
+        foot.appendChild(acePkBtn_('ยกเลิก', 'border border-slate-200 bg-white text-slate-700', function() { acePk_.edit = false; acePk_.draft = null; renderAcePk_(); }));
+        foot.appendChild(acePkBtn_('💾 บันทึกทั้งหมด', 'bg-purple-600 px-4 text-white hover:bg-purple-700', acePkSave_));
+      } else foot.appendChild(acePkBtn_('🔄 รีเฟรช', 'border border-slate-200 bg-white text-slate-700', acePkLoad_));
+      card.appendChild(foot);
+      modal.appendChild(card);
+    }
+
+    function acePkOverview_(body, s) {
+      if (acePk_.edit) {
+        var f = aceEl_('div', 'grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 md:grid-cols-2');
+        f.appendChild(acePkField_('ชื่อการแข่งขัน', acePkInput_(s.title, 'ชื่อการแข่งขัน', function(v) { s.title = v; }, { max: 120 })));
+        f.appendChild(acePkField_('คำโปรย / ธีม', acePkInput_(s.subtitle, 'คำโปรย', function(v) { s.subtitle = v; }, { max: 200 })));
+        f.appendChild(acePkField_('วันเริ่ม', acePkInput_(s.startDate, 'วันเริ่ม', function(v) { s.startDate = v; }, { type: 'date' })));
+        f.appendChild(acePkField_('วันจบ', acePkInput_(s.endDate, 'วันจบ', function(v) { s.endDate = v; }, { type: 'date' })));
+        f.appendChild(acePkField_('สถานะซีซัน', acePkSelect_(s.status, Object.keys(ACE_PK_SEASON_STATUS_).map(function(k) { return [k, ACE_PK_SEASON_STATUS_[k]]; }), 'สถานะซีซัน', function(v) { s.status = v; })));
+        f.appendChild(acePkField_('ตัดสินเมื่อคะแนนเท่ากัน', acePkSelect_(s.scoring.tiebreak, Object.keys(ACE_PK_TIEBREAK_).map(function(k) { return [k, ACE_PK_TIEBREAK_[k]]; }), 'ตัดสินเมื่อคะแนนเท่ากัน', function(v) { s.scoring.tiebreak = v; })));
+        var sc = aceEl_('div', 'grid grid-cols-3 gap-2 md:col-span-2');
+        [['win', 'คะแนนเมื่อชนะ'], ['draw', 'คะแนนเมื่อเสมอ'], ['loss', 'คะแนนเมื่อแพ้']].forEach(function(k) { sc.appendChild(acePkField_(k[1], acePkInput_(s.scoring[k[0]], k[1], function(v) { s.scoring[k[0]] = v; }, { type: 'number' }))); });
+        f.appendChild(sc);
+        var d = acePkField_('คำอธิบายการแข่งขัน', acePkInput_(s.description, 'คำอธิบาย', function(v) { s.description = v; }, { textarea: true, rows: 5, max: 3000 })); d.className += ' md:col-span-2';
+        f.appendChild(d);
+        body.appendChild(f);
+        body.appendChild(aceEl_('p', 'text-[11px] text-slate-500', 'สถานะ "ร่าง" = VJ ยังมองไม่เห็นข้อมูล เปลี่ยนเป็น "เปิดรับสมัคร / ประกาศ" เมื่อพร้อมประกาศ'));
+        return;
+      }
+      var stats = aceEl_('div', 'grid grid-cols-2 gap-3 md:grid-cols-4');
+      var done = (s.matches || []).filter(function(m) { return m.status === 'done'; }).length;
+      [['สถานะ', ACE_PK_SEASON_STATUS_[s.status] || '-'], ['ผู้เข้าแข่ง', (s.participants || []).length + ' คน'], ['แมตช์', done + ' / ' + (s.matches || []).length + ' จบแล้ว'], ['ชนะ/เสมอ/แพ้', s.scoring.win + ' / ' + s.scoring.draw + ' / ' + s.scoring.loss + ' แต้ม']].forEach(function(x) {
+        var b = aceEl_('div', 'rounded-2xl border border-slate-200 bg-white p-3 text-center');
+        b.appendChild(aceEl_('p', 'text-[10px] font-bold text-slate-500', x[0])); b.appendChild(aceEl_('p', 'mt-1 text-sm font-extrabold text-slate-800', x[1]));
+        stats.appendChild(b);
+      });
+      body.appendChild(stats);
+      if (s.description) body.appendChild(aceEl_('p', 'whitespace-pre-line rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-700', s.description));
+      var next = (s.matches || []).filter(function(m) { return m.status === 'live' || m.status === 'upcoming'; }).slice(0, 5);
+      if (next.length) {
+        body.appendChild(aceEl_('h4', 'pt-1 text-sm font-extrabold text-slate-800', '⏭️ แมตช์ถัดไป'));
+        next.forEach(function(m) { body.appendChild(acePkMatchCard_(s, m)); });
+      }
+      var top = ((acePk_.data && acePk_.data.standings) || []).slice(0, 3);
+      if (top.length && done) {
+        body.appendChild(aceEl_('h4', 'pt-1 text-sm font-extrabold text-slate-800', '🏆 อันดับ 1-3'));
+        var podium = aceEl_('div', 'grid gap-2 sm:grid-cols-3');
+        top.forEach(function(r, i) { var c = aceEl_('div', 'rounded-2xl border p-3 text-center ' + ['border-amber-300 bg-amber-50', 'border-slate-300 bg-slate-100', 'border-orange-300 bg-orange-50'][i]); c.appendChild(aceEl_('p', 'text-2xl', ['🥇', '🥈', '🥉'][i])); c.appendChild(aceEl_('p', 'text-sm font-extrabold text-slate-800', r.name)); c.appendChild(aceEl_('p', 'text-[11px] text-slate-500', r.points + ' แต้ม · ' + acePkFmt_(r.diamonds) + ' เพชร')); podium.appendChild(c); });
+        body.appendChild(podium);
+      }
+    }
+
+    function acePkTextList_(body, s, key, emptyText, numbered) {
+      var list = s[key] || (s[key] = []);
+      if (acePk_.edit) {
+        list.forEach(function(r, i) {
+          var c = aceEl_('div', 'space-y-2 rounded-2xl border border-slate-200 bg-white p-3');
+          var top = aceEl_('div', 'flex gap-2');
+          top.appendChild(acePkInput_(r.title, 'หัวข้อ', function(v) { r.title = v; }, { max: 150, cls: 'font-bold' }));
+          top.appendChild(acePkBtn_('↑', 'border border-slate-200 bg-white', function() { acePkMove_(list, i, -1); }));
+          top.appendChild(acePkBtn_('↓', 'border border-slate-200 bg-white', function() { acePkMove_(list, i, 1); }));
+          top.appendChild(acePkBtn_('ลบ', 'border border-rose-200 bg-white text-rose-600', function() { list.splice(i, 1); renderAcePk_(); }));
+          c.appendChild(top);
+          c.appendChild(acePkInput_(r.detail, 'รายละเอียด', function(v) { r.detail = v; }, { textarea: true, rows: 3, max: 3000 }));
+          body.appendChild(c);
+        });
+        body.appendChild(acePkBtn_('+ เพิ่ม', 'border border-dashed border-purple-300 bg-white text-purple-700', function() { list.push({ id: '', title: '', detail: '' }); renderAcePk_(); }));
+        return;
+      }
+      if (!list.length) { body.appendChild(acePkEmpty_(emptyText)); return; }
+      list.forEach(function(r, i) {
+        var c = aceEl_('article', 'rounded-2xl border border-slate-200 bg-white p-4');
+        c.appendChild(aceEl_('h4', 'text-sm font-extrabold text-slate-800', (numbered ? (i + 1) + '. ' : '') + r.title));
+        if (r.detail) c.appendChild(aceEl_('p', 'mt-1 whitespace-pre-line text-xs text-slate-600', r.detail));
+        body.appendChild(c);
+      });
+    }
+    function acePkRules_(body, s) { acePkTextList_(body, s, 'rules', 'ยังไม่มีกติกา', true); }
+    function acePkDetails_(body, s) { acePkTextList_(body, s, 'details', 'ยังไม่มีรายละเอียดเพิ่มเติม (เช่น รางวัล สถานที่ ช่องทางติดต่อ)', false); }
+
+    function acePkPlayers_(body, s) {
+      var list = s.participants || (s.participants = []);
+      if (acePk_.edit) {
+        list.forEach(function(p, i) {
+          var r = aceEl_('div', 'grid gap-2 rounded-2xl border border-slate-200 bg-white p-2 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_6rem_minmax(0,1fr)_auto]');
+          r.appendChild(acePkInput_(p.name, 'ชื่อ VJ (Stage Name)', function(v) { p.name = v; }, { max: 80 }));
+          r.appendChild(acePkInput_(p.team, 'ทีม', function(v) { p.team = v; }, { max: 60 }));
+          r.appendChild(acePkInput_(p.group, 'กลุ่ม/สาย', function(v) { p.group = v; }, { max: 30 }));
+          r.appendChild(acePkInput_(p.note, 'หมายเหตุ', function(v) { p.note = v; }, { max: 200 }));
+          r.appendChild(acePkBtn_('ลบ', 'border border-rose-200 bg-white text-rose-600', function() {
+            var used = (s.matches || []).some(function(m) { return m.a === p.id || m.b === p.id; });
+            if (used && !window.confirm('ผู้แข่งคนนี้มีในตารางแข่ง ลบแล้วแมตช์ที่เกี่ยวข้องจะถูกลบด้วย ต่อหรือไม่?')) return;
+            s.matches = (s.matches || []).filter(function(m) { return m.a !== p.id && m.b !== p.id; });
+            list.splice(i, 1); renderAcePk_();
+          }));
+          body.appendChild(r);
+        });
+        var actions = aceEl_('div', 'flex flex-wrap gap-2');
+        actions.appendChild(acePkBtn_('+ เพิ่มผู้แข่ง', 'border border-dashed border-purple-300 bg-white text-purple-700', function() { list.push({ id: 'p' + Date.now().toString(36), name: '', team: '', group: '', note: '' }); renderAcePk_(); }));
+        actions.appendChild(acePkBtn_('📋 วางรายชื่อหลายคน', 'border border-slate-200 bg-white text-slate-700', function() {
+          var text = window.prompt('วางรายชื่อ บรรทัดละ 1 คน (ใส่ทีมหลังเครื่องหมาย , ได้ เช่น "Mint, ทีม A")');
+          if (!text) return;
+          text.split(/\r?\n/).forEach(function(line, k) { var parts = line.split(/[,\t]/); var name = (parts[0] || '').trim(); if (!name || list.some(function(x) { return x.name.toLowerCase() === name.toLowerCase(); })) return; list.push({ id: 'p' + Date.now().toString(36) + k, name: name, team: (parts[1] || '').trim(), group: (parts[2] || '').trim(), note: '' }); });
+          renderAcePk_();
+        }));
+        body.appendChild(actions);
+        return;
+      }
+      if (!list.length) { body.appendChild(acePkEmpty_('ยังไม่มีรายชื่อผู้เข้าแข่ง')); return; }
+      var grid = aceEl_('div', 'grid gap-2 sm:grid-cols-2 md:grid-cols-3');
+      list.forEach(function(p) {
+        var c = aceEl_('div', 'rounded-2xl border p-3 ' + (acePkIsMe_(p.name) ? 'border-purple-400 bg-purple-50' : 'border-slate-200 bg-white'));
+        c.appendChild(aceEl_('p', 'text-sm font-extrabold text-slate-800', p.name + (acePkIsMe_(p.name) ? ' (ฉัน)' : '')));
+        var meta = [p.team && ('ทีม ' + p.team), p.group && ('กลุ่ม ' + p.group), p.note].filter(Boolean).join(' · ');
+        if (meta) c.appendChild(aceEl_('p', 'text-[11px] text-slate-500', meta));
+        grid.appendChild(c);
+      });
+      body.appendChild(grid);
+    }
+
+    function acePkMatchCard_(s, m) {
+      var mine = acePkIsMe_(acePkName_(s, m.a)) || acePkIsMe_(acePkName_(s, m.b));
+      var c = aceEl_('div', 'rounded-2xl border p-3 ' + (mine ? 'border-purple-400 bg-purple-50' : 'border-slate-200 bg-white'));
+      var top = aceEl_('div', 'flex flex-wrap items-center gap-2 text-[11px] text-slate-500');
+      top.appendChild(aceEl_('span', 'font-bold', [m.date, m.time].filter(Boolean).join(' ') || 'ยังไม่กำหนดวัน'));
+      if (m.round) top.appendChild(aceEl_('span', 'rounded-full bg-slate-100 px-2 py-0.5 font-bold text-slate-600', m.round));
+      top.appendChild(aceEl_('span', 'ml-auto rounded-full px-2 py-0.5 font-bold ' + ACE_PK_STATUS_CLS_[m.status], ACE_PK_STATUS_[m.status]));
+      c.appendChild(top);
+      var vs = aceEl_('div', 'mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-center');
+      var showScore = m.status === 'done' || m.status === 'live';
+      var win = m.status === 'done' ? (Number(m.scoreA) > Number(m.scoreB) ? 'a' : Number(m.scoreB) > Number(m.scoreA) ? 'b' : '') : '';
+      vs.appendChild(aceEl_('p', 'truncate text-sm font-extrabold ' + (win === 'a' ? 'text-emerald-700' : 'text-slate-800'), (win === 'a' ? '👑 ' : '') + acePkName_(s, m.a)));
+      vs.appendChild(aceEl_('p', 'rounded-xl bg-slate-900 px-3 py-1 text-xs font-extrabold text-white', showScore ? acePkFmt_(m.scoreA) + ' : ' + acePkFmt_(m.scoreB) : 'VS'));
+      vs.appendChild(aceEl_('p', 'truncate text-sm font-extrabold ' + (win === 'b' ? 'text-emerald-700' : 'text-slate-800'), (win === 'b' ? '👑 ' : '') + acePkName_(s, m.b)));
+      c.appendChild(vs);
+      if (m.note) c.appendChild(aceEl_('p', 'mt-1 text-[11px] text-slate-500', m.note));
+      return c;
+    }
+
+    function acePkSchedule_(body, s) {
+      var list = s.matches || (s.matches = []);
+      if (acePk_.edit) {
+        if (!(s.participants || []).length) { body.appendChild(acePkEmpty_('เพิ่มผู้เข้าแข่งในแท็บ "ผู้เข้าแข่ง" ก่อน แล้วจึงจัดตารางแข่ง')); return; }
+        var opts = [['', '— เลือก —']].concat(s.participants.map(function(p) { return [p.id, p.name]; }));
+        list.forEach(function(m, i) {
+          var c = aceEl_('div', 'space-y-2 rounded-2xl border border-slate-200 bg-white p-3');
+          var r1 = aceEl_('div', 'grid grid-cols-2 gap-2 sm:grid-cols-4');
+          r1.appendChild(acePkInput_(m.date, 'วันที่', function(v) { m.date = v; }, { type: 'date' }));
+          r1.appendChild(acePkInput_(m.time, 'เวลา', function(v) { m.time = v; }, { type: 'time' }));
+          r1.appendChild(acePkInput_(m.round, 'รอบ (เช่น รอบแบ่งกลุ่ม)', function(v) { m.round = v; }, { max: 60 }));
+          r1.appendChild(acePkSelect_(m.status, Object.keys(ACE_PK_STATUS_).map(function(k) { return [k, ACE_PK_STATUS_[k]]; }), 'สถานะ', function(v) { m.status = v; }));
+          c.appendChild(r1);
+          var r2 = aceEl_('div', 'grid grid-cols-[1fr_5.5rem_auto_5.5rem_1fr] items-center gap-2');
+          r2.appendChild(acePkSelect_(m.a, opts, 'ฝั่ง A', function(v) { m.a = v; }));
+          r2.appendChild(acePkInput_(m.scoreA, 'คะแนน A', function(v) { m.scoreA = v; }, { type: 'number' }));
+          r2.appendChild(aceEl_('span', 'text-xs font-extrabold text-slate-500', 'VS'));
+          r2.appendChild(acePkInput_(m.scoreB, 'คะแนน B', function(v) { m.scoreB = v; }, { type: 'number' }));
+          r2.appendChild(acePkSelect_(m.b, opts, 'ฝั่ง B', function(v) { m.b = v; }));
+          c.appendChild(r2);
+          var r3 = aceEl_('div', 'flex gap-2');
+          r3.appendChild(acePkInput_(m.note, 'หมายเหตุ', function(v) { m.note = v; }, { max: 300 }));
+          r3.appendChild(acePkBtn_('ลบ', 'border border-rose-200 bg-white text-rose-600', function() { list.splice(i, 1); renderAcePk_(); }));
+          c.appendChild(r3);
+          body.appendChild(c);
+        });
+        var actions = aceEl_('div', 'flex flex-wrap gap-2');
+        actions.appendChild(acePkBtn_('+ เพิ่มแมตช์', 'border border-dashed border-purple-300 bg-white text-purple-700', function() { var last = list[list.length - 1] || {}; list.push({ id: '', date: last.date || s.startDate || '', time: last.time || '', round: last.round || '', a: '', b: '', scoreA: null, scoreB: null, status: 'upcoming', note: '' }); renderAcePk_(); }));
+        actions.appendChild(acePkBtn_('🎲 สุ่มจับคู่ทุกคน 1 รอบ', 'border border-slate-200 bg-white text-slate-700', function() {
+          var ids = s.participants.map(function(p) { return p.id; });
+          for (var k = ids.length - 1; k > 0; k--) { var j = Math.floor(Math.random() * (k + 1)); var t = ids[k]; ids[k] = ids[j]; ids[j] = t; }
+          var round = window.prompt('ชื่อรอบ', 'รอบที่ ' + (new Set(list.map(function(m) { return m.round; })).size + 1));
+          if (round === null) return;
+          for (var x = 0; x + 1 < ids.length; x += 2) list.push({ id: '', date: s.startDate || '', time: '', round: round, a: ids[x], b: ids[x + 1], scoreA: null, scoreB: null, status: 'upcoming', note: '' });
+          if (ids.length % 2) showCustomAlert('จำนวนผู้แข่งเป็นเลขคี่ ' + acePkName_(s, ids[ids.length - 1]) + ' ได้บายรอบนี้', 'สุ่มจับคู่');
+          renderAcePk_();
+        }));
+        body.appendChild(actions);
+        body.appendChild(aceEl_('p', 'text-[11px] text-slate-500', 'คะแนน = ยอดเพชรของแต่ละฝั่งในแมตช์ · ตั้งสถานะ "จบแล้ว" เพื่อนับแต้มในตารางอันดับ'));
+        return;
+      }
+      if (!list.length) { body.appendChild(acePkEmpty_('ยังไม่มีตารางแข่ง')); return; }
+      var lastDate = null;
+      list.forEach(function(m) {
+        if (m.date !== lastDate) { lastDate = m.date; body.appendChild(aceEl_('h4', 'pt-1 text-xs font-extrabold text-slate-500', '📅 ' + (m.date || 'ยังไม่กำหนดวัน'))); }
+        body.appendChild(acePkMatchCard_(s, m));
+      });
+    }
+
+    function acePkStandingsView_(body, s) {
+      if (acePk_.edit) { body.appendChild(acePkEmpty_('ตารางอันดับคำนวณอัตโนมัติจากแมตช์ที่ "จบแล้ว" · บันทึกแล้วจะอัปเดตทันที')); return; }
+      var rows = (acePk_.data && acePk_.data.standings) || [];
+      if (!rows.length) { body.appendChild(acePkEmpty_('ยังไม่มีผู้เข้าแข่ง')); return; }
+      var wrap = aceEl_('div', 'overflow-x-auto rounded-2xl border border-slate-200 bg-white');
+      var table = aceEl_('table', 'w-full min-w-[560px] text-xs');
+      var thead = aceEl_('thead', 'bg-slate-100 text-slate-600'); var hr = aceEl_('tr');
+      ['#', 'ชื่อ', 'ทีม', 'แข่ง', 'ชนะ', 'เสมอ', 'แพ้', 'เพชรรวม', '+/-', 'แต้ม'].forEach(function(x, i) { hr.appendChild(aceEl_('th', 'px-2 py-2 font-bold ' + (i < 3 ? 'text-left' : 'text-right'), x)); });
+      thead.appendChild(hr); table.appendChild(thead);
+      var tb = aceEl_('tbody');
+      rows.forEach(function(r) {
+        var tr = aceEl_('tr', 'border-t border-slate-100 ' + (acePkIsMe_(r.name) ? 'bg-purple-50 font-bold' : ''));
+        [r.rank <= 3 ? ['🥇', '🥈', '🥉'][r.rank - 1] : r.rank, r.name, r.team || '-', r.played, r.win, r.draw, r.loss, acePkFmt_(r.diamonds), (r.diff > 0 ? '+' : '') + acePkFmt_(r.diff), r.points].forEach(function(v, i) { tr.appendChild(aceEl_('td', 'px-2 py-2 ' + (i < 3 ? 'text-left' : 'text-right') + (i === 9 ? ' font-extrabold text-purple-700' : ''), String(v))); });
+        tb.appendChild(tr);
+      });
+      table.appendChild(tb); wrap.appendChild(table); body.appendChild(wrap);
+      body.appendChild(aceEl_('p', 'text-[11px] text-slate-500', 'ชนะ ' + s.scoring.win + ' · เสมอ ' + s.scoring.draw + ' · แพ้ ' + s.scoring.loss + ' แต้ม · คะแนนเท่ากันตัดสินด้วย' + (ACE_PK_TIEBREAK_[s.scoring.tiebreak] || '')));
+    }
+
+    document.addEventListener('keydown', function(ev) { var m = document.getElementById('acePkModal'); if (ev.key === 'Escape' && m && !m.classList.contains('hidden')) closeAcePkSeason(); });
+  </script>

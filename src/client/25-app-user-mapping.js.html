@@ -1899,12 +1899,12 @@ function deleteUserMapRow(rowIndex) {
       if (portalContentTab) portalContentTab.classList.toggle('hidden', !admin || currentAdminRole !== 'SUPER_ADMIN');
       var groups = admin ? [
         { title:'ภาพรวมและรายงาน', items:[['📊','ยอดทั้งหมด','overall'],['👥','รายทีม','team'],['👤','รายบุคคล','individual'],['📈','เปรียบเทียบ KPI','kpiCompare'],['🎯','สรุปและรายงาน KPI','kpiReport'],['📑','รายงาน VJ','staffReport'],['🧾','ตรวจยอดรายวัน','dailyReview'],['🧑‍💼','สรุปงาน OP รายทีม','opSummary'],['🎥','TikTok LIVE · VJ','tiktokLive'],['🤖','สรุปข้อมูลผู้ช่วย','assistantSummary'],['🏅','อันดับ VJ ประจำเดือน','vjRanking'],['📅','ปฏิทินกะงาน','shiftCalendar'],['🗂️','รายงานสรุปผู้บริหาร','mgmtReport']] },
-        { title:'ระบบแข่งขัน', items:[['🏆','ACE STAR LEGACY · Season 5','legacyCompetition']] },
+        { title:'ระบบแข่งขัน', items:[['⚔️','แข่ง PK · ACE STAR LEGACY S6','pkSeason'],['🏆','ACE STAR LEGACY · Season 5','legacyCompetition']] },
         { title:'จัดการข้อมูล', items:(currentAdminRole === 'SUPER_ADMIN' ? [['🔑','รหัสผ่านและประวัติ','password']] : []).concat([['🗂️','ประวัติพนักงาน','employeeHistory'],['🎵','Account Sound','accountSound'],['📱','User Mapping','userMap'],['⏱️','บันทึกเวลา','attendance'],['📝','คำขอลางาน','leaveRequests'],['📈','สรุปเข้างาน','summary']]) },
         { title:'ประกาศข่าวสาร', items:[['📢','สร้างประกาศ','annCreate'],['📊','สถิติประกาศ','annStats']] },
         { title:'ระบบและความปลอดภัย', items:[['🔐','จัดการบัญชี','myAccount'],['🔒','ล็อก ID / IP','accessControl']].concat(currentAdminRole === 'SUPER_ADMIN' ? [['🛡️','ติดตาม Login & คุมสิทธิ์','loginTracker']] : []).concat([['⚙️','ตั้งค่าเวอร์ชัน','version']]).concat(currentAdminRole === 'SUPER_ADMIN' ? [['🎨','ข้อความและแอนิเมชัน','portalContent']] : []).concat([['📜','ประวัติ Log','logs']]).concat(currentAdminRole === 'SUPER_ADMIN' ? [['🧰','เครื่องมือระบบ','systemTools']] : []) }
       ] : (vj ? [
-        { title:'ภาพรวม', items:[['📊','ยอด Target KPI','perf'],['🏅','อันดับ VJ ประจำเดือน','ranking'],['📅','ปฏิทินกะงาน','shifts']] },
+        { title:'ภาพรวม', items:[['📊','ยอด Target KPI','perf'],['🏅','อันดับ VJ ประจำเดือน','ranking'],['📅','ปฏิทินกะงาน','shifts'],['⚔️','แข่ง PK · S6','pkSeason']] },
         { title:'ข้อมูลของฉัน', items:[['👤','โปรไฟล์ของฉัน','profile'],['🔐','จัดการบัญชี','myAccount'],['📱','User Mapping','userMap'],['⏱️','เวลาเข้าออก','att'],['📝','ลางาน','leave'],['📢','ประกาศข่าวสาร','ann'],['🤖','สรุปข้อมูลผู้ช่วย','assistantSummary']] }
       ] : []);
       if ((admin || vj) && groups.length) groups[groups.length - 1].items = groups[groups.length - 1].items.concat([['💻','ติดตั้งบน PC / Mac','desktopInstall'],['🔖','ตรวจสอบเวอร์ชัน','versionCheck']]);
@@ -1925,6 +1925,7 @@ function deleteUserMapRow(rowIndex) {
           if(item[2]==='loginTracker'&&loginTrackingAlertCount_){var navBadge=document.createElement('span');navBadge.dataset.loginTrackerBadge='1';navBadge.className='ml-auto inline-flex min-w-5 items-center justify-center rounded-full bg-rose-600 px-1.5 py-0.5 text-[10px] font-extrabold leading-4 text-white';navBadge.textContent=loginTrackingAlertCount_>99?'99+':String(loginTrackingAlertCount_);b.appendChild(navBadge);}
           b.onclick = function() {
             if (item[2] === 'legacyCompetition') { openAceStarLegacy(); toggleAceSidebar(false); return; }
+            if (item[2] === 'pkSeason') { openAcePkSeason(); toggleAceSidebar(false); return; }
             if (item[2] === 'desktopInstall') { openAceDesktopInstall(); toggleAceSidebar(false); return; }
             if (item[2] === 'versionCheck') { openAceVersionCheck(); toggleAceSidebar(false); return; }
             if (admin) switchAdminTab(item[2]); else switchVJTab(item[2]);
