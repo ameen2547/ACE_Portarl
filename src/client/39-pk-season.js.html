@@ -146,7 +146,14 @@
       if (acePk_.edit) {
         foot.appendChild(acePkBtn_('ยกเลิก', 'border border-slate-200 bg-white text-slate-700', function() { acePk_.edit = false; acePk_.draft = null; renderAcePk_(); }));
         var sv = acePkBtn_('💾 บันทึกทั้งหมด', 'px-4 text-white', acePkSave_); sv.style.background = th0.primary; foot.appendChild(sv);
-      } else foot.appendChild(acePkBtn_('🔄 รีเฟรช', 'border border-slate-200 bg-white text-slate-700', acePkLoad_));
+      } else {
+        if (acePk_.data && !acePk_.data.hidden) {
+          foot.appendChild(acePkBtn_('📊 Excel ทั้งหมด', 'border border-emerald-200 bg-emerald-50 text-emerald-700', function() { acePkExportExcel_(); }));
+          foot.appendChild(acePkBtn_('🖨️ PDF แท็บนี้', 'border border-rose-200 bg-rose-50 text-rose-700', function() { acePkExportPdf_(acePk_.tab); }));
+          foot.appendChild(acePkBtn_('🖨️ PDF ทั้งหมด', 'border border-rose-200 bg-rose-50 text-rose-700', function() { acePkExportPdf_(''); }));
+        }
+        foot.appendChild(acePkBtn_('🔄 รีเฟรช', 'border border-slate-200 bg-white text-slate-700', acePkLoad_));
+      }
       card.appendChild(foot);
       modal.appendChild(card);
     }
@@ -483,6 +490,51 @@
       if (!w) { showCustomAlert('เบราว์เซอร์บล็อกหน้าต่างใหม่ กรุณาอนุญาตป๊อปอัป', 'ส่งออก PDF'); return; }
       w.document.open(); w.document.write(html); w.document.close();
     }
+
+    // ---------- ⬇️ ส่งออก (Excel / PDF) ----------
+    function acePkSheets_(s) {
+      var name = function(id) { return acePkName_(s, id); };
+      var standings = (acePk_.data && acePk_.data.standings) || [];
+      var sheets = [
+        { key: 'overview', name: 'ภาพรวม', header: ['หัวข้อ', 'ข้อมูล'], rows: [['ชื่อการแข่งขัน', s.title], ['คำโปรย', s.subtitle || ''], ['สถานะ', ACE_PK_SEASON_STATUS_[s.status] || ''], ['วันเริ่ม', s.startDate || ''], ['วันจบ', s.endDate || ''], ['แต้ม ชนะ/เสมอ/แพ้', s.scoring.win + ' / ' + s.scoring.draw + ' / ' + s.scoring.loss], ['ตัดสินเมื่อแต้มเท่ากัน', ACE_PK_TIEBREAK_[s.scoring.tiebreak] || ''], ['คำอธิบาย', s.description || '']] },
+        { key: 'rules', name: 'กติกา', header: ['ข้อ', 'หัวข้อ', 'รายละเอียด'], rows: (s.rules || []).map(function(r, i) { return [i + 1, r.title, r.detail]; }) },
+        { key: 'players', name: 'ผู้เข้าแข่ง', header: ['#', 'ชื่อ', 'ทีม', 'กลุ่ม/สาย', 'หมายเหตุ'], rows: (s.participants || []).map(function(p, i) { return [i + 1, p.name, p.team, p.group, p.note]; }) },
+        { key: 'schedule', name: 'ตารางแข่ง', header: ['วันที่', 'เวลา', 'รอบ', 'ฝั่ง A', 'คะแนน A', 'คะแนน B', 'ฝั่ง B', 'ผู้ชนะ', 'สถานะ', 'หมายเหตุ'], rows: (s.matches || []).map(function(m) { var w = m.status === 'done' ? (Number(m.scoreA) > Number(m.scoreB) ? name(m.a) : Number(m.scoreB) > Number(m.scoreA) ? name(m.b) : 'เสมอ') : ''; return [m.date, m.time, m.round, name(m.a), m.scoreA === null ? '' : m.scoreA, m.scoreB === null ? '' : m.scoreB, name(m.b), w, ACE_PK_STATUS_[m.status], m.note]; }) },
+        { key: 'standings', name: 'อันดับ', header: ['อันดับ', 'ชื่อ', 'ทีม', 'แข่ง', 'ชนะ', 'เสมอ', 'แพ้', 'เพชรรวม', '+/-', 'แต้ม'], rows: standings.map(function(r) { return [r.rank, r.name, r.team, r.played, r.win, r.draw, r.loss, r.diamonds, r.diff, r.points]; }) },
+        { key: 'details', name: 'รายละเอียดอื่น', header: ['หัวข้อ', 'รายละเอียด'], rows: (s.details || []).map(function(r) { return [r.title, r.detail]; }) }
+      ];
+      if ((s.ops || []).length) sheets.push({ key: 'ops', name: 'ศูนย์ปฏิบัติการ', header: ['วันที่', 'เวลา', 'หมวดงาน', 'สาย', 'งาน', 'รายละเอียด', 'ผู้รับผิดชอบ', 'สถานะ', 'ลิงก์'], rows: s.ops.map(function(it) { return [it.date, it.time, ACE_PK_OPS_CAT_[it.category], it.line === 'sub' ? 'สายรอง' : 'สายหลัก', it.title, it.detail, it.owner, ACE_PK_OPS_STATUS_[it.status], it.link]; }) });
+      return sheets;
+    }
+    function acePkFileBase_(s) { return String(s.title || 'PK').replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, '_') + '_' + new Date().toISOString().slice(0, 10); }
+    function acePkExportExcel_() {
+      var s = acePkSeason_();
+      if (typeof XLSX === 'undefined') { showCustomAlert('โหลดเครื่องมือสร้าง Excel ไม่สำเร็จ กรุณาลองใหม่', 'ส่งออก Excel'); return; }
+      var wb = XLSX.utils.book_new();
+      acePkSheets_(s).forEach(function(sh) {
+        var ws = XLSX.utils.aoa_to_sheet([sh.header].concat(sh.rows.map(function(r) { return r.map(function(v) { return v === null || v === undefined ? '' : v; }); })));
+        ws['!cols'] = sh.header.map(function(h, i) { var w = String(h).length; sh.rows.forEach(function(r) { w = Math.max(w, Math.min(60, String(r[i] === null || r[i] === undefined ? '' : r[i]).length)); }); return { wch: w + 2 }; });
+        XLSX.utils.book_append_sheet(wb, ws, sh.name.slice(0, 31));
+      });
+      if (typeof writeWorkbookForDevice === 'function') writeWorkbookForDevice(wb, acePkFileBase_(s) + '.xlsx');
+      else XLSX.writeFile(wb, acePkFileBase_(s) + '.xlsx');
+    }
+    function acePkExportPdf_(onlyTab) {
+      var s = acePkSeason_();
+      if (onlyTab === 'ops') { acePkOpsPdf_(s); return; }
+      var esc = function(v) { return String(v === undefined || v === null ? '' : v).replace(/[&<>"']/g, function(ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]; }); };
+      var th = acePkTheme_(s);
+      var sheets = acePkSheets_(s).filter(function(sh) { return !onlyTab || sh.key === onlyTab; });
+      var body = sheets.map(function(sh) { return '<h2>' + esc(sh.name) + '</h2><table><thead><tr>' + sh.header.map(function(h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr></thead><tbody>' + (sh.rows.length ? sh.rows.map(function(r) { return '<tr>' + r.map(function(v) { return '<td>' + esc(typeof v === 'number' ? v.toLocaleString() : v) + '</td>'; }).join('') + '</tr>'; }).join('') : '<tr><td colspan="' + sh.header.length + '">ไม่มีข้อมูล</td></tr>') + '</tbody></table>'; }).join('');
+      var html = '<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>' + esc(acePkFileBase_(s)) + '</title><style>body{font-family:Sarabun,Tahoma,sans-serif;margin:24px;color:#0f172a}h1{margin:0;font-size:20px}h2{font-size:15px;margin:18px 0 6px;color:' + th.primary + '}.bar{height:8px;border-radius:8px;margin:8px 0 8px;background:linear-gradient(90deg,' + th.primary + ',' + th.secondary + ',' + th.accent + ')}table{width:100%;border-collapse:collapse;font-size:12px;page-break-inside:auto}tr{page-break-inside:avoid}th,td{border:1px solid #cbd5e1;padding:5px;vertical-align:top;text-align:left;white-space:pre-line}th{background:' + th.primary + ';color:#fff}@media print{button{display:none}}</style></head><body><button onclick="print()">🖨️ พิมพ์ / บันทึกเป็น PDF</button><h1>' + esc(s.title) + '</h1><p>' + esc(s.subtitle || '') + ' · ส่งออกเมื่อ ' + esc(new Date().toLocaleString('th-TH')) + '</p><div class="bar"></div>' + body + '</body></html>';
+      var w = window.open('', '_blank');
+      if (!w) { showCustomAlert('เบราว์เซอร์บล็อกหน้าต่างใหม่ กรุณาอนุญาตป๊อปอัป', 'ส่งออก PDF'); return; }
+      w.document.open(); w.document.write(html); w.document.close();
+    }
+    // Excel ต้องรอ SheetJS (โหลดเมื่อใช้)
+    ['acePkExportExcel_'].forEach(function(name){
+      if (typeof window[name] === 'function') window[name] = aceWithLib('xlsx', window[name]);
+    });
 
     document.addEventListener('keydown', function(ev) { var m = document.getElementById('acePkModal'); if (ev.key === 'Escape' && m && !m.classList.contains('hidden')) closeAcePkSeason(); });
   </script>
