@@ -106,7 +106,7 @@ function reservePortalUiTranslationQuota_(cache) {
 }
 
 
-/** หน้ากั้นบนคอม (ต้องใช้แอป) ตั้งค่าโดย Super Admin: { gateOff: ปิดหน้ากั้นทั้งระบบ, code: รหัสผ่านทางเว็บ } */
+/** หน้ากั้นบนคอม (ต้องใช้แอป) ตั้งค่าโดยแอดมิน: { gateOff: ปิดหน้ากั้นทั้งระบบ, code: รหัสผ่านทางเว็บ } */
 var ACE_WEB_ACCESS_PROPERTY_ = 'ACE_WEB_ACCESS_V1';
 function aceReadWebAccess_() {
   try {
@@ -129,14 +129,14 @@ function aceGetDeploymentMode(webCode) {
 }
 
 function getWebAccessSettings(sessionToken, ipAddress) {
-  var auth = requireSuperAdminSession_(sessionToken, ipAddress);
+  var auth = requireSession_(sessionToken, 'ADMIN', ipAddress);
   if (!auth.success) return auth;
   var cfg = aceReadWebAccess_();
   return { success: true, gateOff: cfg.gateOff, code: cfg.code };
 }
 
 function saveWebAccessSettings(payload, sessionToken, ipAddress) {
-  var auth = requireSuperAdminSession_(sessionToken, ipAddress);
+  var auth = requireSession_(sessionToken, 'ADMIN', ipAddress);
   if (!auth.success) return auth;
   payload = payload || {};
   var code = String(payload.code || '').trim();
