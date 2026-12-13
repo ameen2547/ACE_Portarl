@@ -1,0 +1,48 @@
+  <!-- 📱 Mobile redesign (≤767px): compact header, tighter cards, login form above the fold. CSS only. -->
+  <style id="ace-mobile-redesign">
+    @media (max-width: 767px) {
+      /* Top bar: one compact brand row + a 2-column control grid instead of 4 stacked cards */
+      #aceTopbar { gap: .5rem !important; margin-bottom: .75rem !important; }
+      #aceTopbar > div:first-child { padding: .55rem .8rem !important; border-radius: 1rem !important; }
+      #aceTopbar > div:first-child img { height: 1.6rem !important; }
+      #aceTopbar > div:first-child h1 { font-size: .95rem !important; }
+      #aceTopbar > div:first-child p { display: none !important; }
+      html body:not(.x) #aceTopbar > div:nth-child(2) { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: .45rem !important; }
+      #aceTopbar > div:nth-child(2) > * { min-width: 0 !important; width: 100% !important; margin: 0 !important; }
+      #aceTopbar > div:nth-child(2) > *:not(.hidden) { border-radius: .9rem !important; box-shadow: none !important; }
+      #aceTopbar > div:nth-child(2) > div, #aceTopbar > div:nth-child(2) > label { padding: .35rem .6rem !important; min-height: 2.6rem !important; }
+      #aceTopbar > div:nth-child(2) > a, #aceTopbar > div:nth-child(2) > div > a { grid-column: 1 / -1; min-height: 2.75rem !important; padding: .55rem .8rem !important; border-radius: .9rem !important; font-size: .85rem !important; }
+      html body:not(.x) #aceTopbar > div:nth-child(2) > label { grid-column: 1 !important; order: 0 !important; display: flex !important; }
+      html body:not(.x) #aceTopbar #monthSelectorControls { grid-column: 2 !important; order: 1 !important; padding: .35rem .5rem !important; }
+      html body:not(.x) #aceTopbar #monthSelectorControls label { display: none !important; }
+      html body:not(.x) #aceTopbar #monthSelectorControls select { flex: 1 1 auto; }
+      html body:not(.x) #aceTopbar #attendancePortalLink { grid-column: 1 / -1 !important; order: 2 !important; padding: 0 !important; border: 0 !important; background: transparent !important; justify-self: stretch !important; }
+      html body:not(.x) #aceTopbar #attendancePortalLink a { width: 100% !important; justify-content: center !important; min-height: 2.6rem !important; border-radius: .9rem !important; font-size: .8rem !important; }
+      #aceTopbar select { min-width: 0 !important; width: 100% !important; padding-top: .25rem !important; padding-bottom: .25rem !important; }
+
+      /* VJ dashboard: denser rhythm */
+      #personalDashboardSection > :not([hidden]) ~ :not([hidden]) { margin-top: .9rem !important; }
+      #personalDashboardSection .rounded-3xl { border-radius: 1.25rem !important; }
+      #personalDashboardSection .p-6 { padding: 1rem !important; }
+      #personalDashboardSection .p-5 { padding: .85rem 1rem !important; }
+      #personalDashboardSection .gap-4 { gap: .65rem !important; }
+      #personalDashboardSection .space-y-6 > :not([hidden]) ~ :not([hidden]) { margin-top: .9rem !important; }
+
+      .ace-vj-profile-card { flex-direction: row !important; align-items: center !important; gap: .75rem !important; position: relative; }
+      .ace-vj-profile-card > div:first-child { gap: .75rem !important; min-width: 0; }
+      .ace-vj-profile-card #myAvatar { width: 3.25rem !important; height: 3.25rem !important; flex: none; }
+      .ace-vj-profile-card #myStageName { font-size: 1.05rem !important; }
+      .ace-vj-profile-card p { font-size: .7rem !important; margin-top: .1rem !important; }
+      .ace-vj-profile-card > button { position: absolute; top: .6rem; right: .6rem; padding: .3rem .55rem !important; font-size: .65rem !important; border-radius: .7rem !important; }
+
+      /* Desktop tab strip → slim scrollable pills (bottom nav is the main switcher) */
+      #vjNavigationTabs { padding: .3rem !important; gap: .3rem !important; border-radius: 1rem !important; scroll-snap-type: x proximity; }
+      #vjNavigationTabs > button { flex: 0 0 auto !important; min-width: 0 !important; padding: .45rem .75rem !important; border-radius: .75rem !important; font-size: .7rem !important; scroll-snap-align: start; }
+
+      /* Login: shrink the hero so the form is visible on first screen */
+      #loginSection .ace-login-intro { padding: 1rem 1.1rem !important; min-height: 0 !important; }
+      #loginSection #portalLoginWelcome, #loginSection #portalLoginBadge, #loginSection #portalLoginDescription, #loginSection .ace-login-intro-footer { display: none !important; }
+      #loginSection .ace-login-intro-copy { margin-top: .6rem !important; }
+      #loginSection #portalLoginHeading { font-size: 1.15rem !important; line-height: 1.35 !important; }
+    }
+  </style>
