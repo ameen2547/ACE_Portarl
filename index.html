@@ -19193,6 +19193,65 @@ function deleteUserMapRow(rowIndex) {
       };
     })();
   </script>
+  <!-- 🖥️ บนคอมพิวเตอร์ เปิดใช้งานได้ผ่านแอปเดสก์ท็อปเท่านั้น (มือถือ/แท็บเล็ตใช้เบราว์เซอร์ได้ปกติ) -->
+  <style>
+    #aceAppGate{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:24px;
+      background:radial-gradient(ellipse at 30% 10%,#4c1d95 0%,#1e0b3a 45%,#0b0614 100%);font-family:inherit;color:#f5f3ff;overflow:auto}
+    #aceAppGate .g-card{width:100%;max-width:450px;text-align:center;padding:32px 28px;border-radius:24px;background:rgba(30,16,56,.72);
+      border:1px solid rgba(196,181,253,.28);box-shadow:0 30px 80px rgba(0,0,0,.45);backdrop-filter:blur(10px)}
+    #aceAppGate img{display:block;margin:0 auto;width:92px;height:92px;border-radius:22px;border:3px solid rgba(167,139,250,.7);box-shadow:0 0 30px rgba(139,92,246,.55);background:#000;object-fit:cover}
+    #aceAppGate h1{margin:18px 0 10px;font-size:21px;font-weight:800}
+    #aceAppGate p{margin:0;font-size:14px;line-height:1.6;color:#ddd6fe}
+    #aceAppGate .g-open{display:block;margin:22px 0 10px;padding:14px;border-radius:14px;font-weight:800;font-size:16px;color:#fff;text-decoration:none;
+      background:linear-gradient(90deg,#7c3aed,#a855f7);box-shadow:0 10px 30px rgba(124,58,237,.45)}
+    #aceAppGate .g-row{display:flex;gap:10px;margin:12px 0}
+    #aceAppGate .g-dl{flex:1;padding:14px 10px;border-radius:14px;font-weight:700;font-size:14px;color:#fff;text-decoration:none;
+      background:rgba(255,255,255,.06);border:1px solid rgba(196,181,253,.3)}
+    #aceAppGate .g-dl:hover,#aceAppGate .g-open:hover{filter:brightness(1.12)}
+    #aceAppGate small{display:block;font-size:12px;color:#c4b5fd;line-height:1.6}
+    #aceAppGate small a{color:#e9d5ff}
+  </style>
+  <script>
+    (function() {
+      var ua = navigator.userAgent || '';
+      var isApp = /ACEPortalDesktop\//.test(ua);
+      var isMobile = /Android|iPhone|iPad|iPod|Mobile|Silk|Kindle|IEMobile|Opera Mini/i.test(ua) ||
+        (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1); // iPad ที่แสดงตัวเป็น Mac
+      window.ACE_IS_DESKTOP_APP = isApp;
+      if (isApp || isMobile) return;
+
+      var dl = 'https://github.com/ameen2547/ACE_Portarl/releases/latest/download/';
+      var gate = document.createElement('div');
+      gate.id = 'aceAppGate';
+      gate.setAttribute('role', 'dialog');
+      gate.innerHTML =
+        '<div class="g-card">' +
+          '<img src="https://i.postimg.cc/brCBjNLY/424dd7460a4a5bc4c2f6af9bf82404f6.png" alt="ACE">' +
+          '<h1 id="aceAppGateTitle">กำลังเปิดแอป ACE Content Portal...</h1>' +
+          '<p>บนคอมพิวเตอร์ ระบบเปิดใช้งานผ่านแอปเดสก์ท็อปเท่านั้น (บนมือถือยังใช้ผ่านเบราว์เซอร์ได้ตามปกติ)</p>' +
+          '<a class="g-open" href="aceportal://open" target="_top">เปิดแอป</a>' +
+          '<small>ถ้าแอปไม่เปิด แสดงว่ายังไม่ได้ติดตั้ง (หรือยังเป็นเวอร์ชันเก่า) ดาวน์โหลดด้านล่าง</small>' +
+          '<div class="g-row">' +
+            '<a class="g-dl" href="' + dl + 'ACE-Portal-Setup.exe" target="_blank" rel="noopener">ดาวน์โหลดสำหรับ Windows</a>' +
+            '<a class="g-dl" href="' + dl + 'ACE-Portal.dmg" target="_blank" rel="noopener">ดาวน์โหลดสำหรับ Mac</a>' +
+          '</div>' +
+          '<small>Mac: ถ้าเปิดไม่ได้ ให้คลิกขวาที่แอป แล้วเลือก "เปิด" · Mac รุ่น Intel <a href="' + dl + 'ACE-Portal-Mac-Intel.dmg" target="_blank" rel="noopener">ดาวน์โหลดที่นี่</a></small>' +
+        '</div>';
+      document.body.appendChild(gate);
+      document.documentElement.style.overflow = 'hidden';
+
+      // แอปเวอร์ชันเก่าที่ยังไม่ส่ง UA ใหม่ แต่เปิดด้วย ?aceapp=desktop ก็ให้ผ่าน
+      try {
+        google.script.url.getLocation(function(loc) {
+          if (loc && loc.parameter && loc.parameter.aceapp === 'desktop') {
+            window.ACE_IS_DESKTOP_APP = true;
+            gate.remove();
+            document.documentElement.style.overflow = '';
+          }
+        });
+      } catch (e) {}
+    })();
+  </script>
   <div id="acePasswordResetModal" class="fixed inset-0 z-[130] hidden items-center justify-center bg-slate-950/50 p-3 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="acePasswordResetTitle" onclick="if(event.target===this)closeAcePasswordReset()">
     <section class="w-full max-w-md rounded-3xl bg-white p-5 shadow-2xl">
       <div class="flex items-start justify-between gap-3"><div><h2 id="acePasswordResetTitle" class="text-lg font-extrabold text-slate-900">🔑 ลืมรหัสผ่าน</h2><p class="mt-1 text-xs text-slate-500">ระบบจะส่งลิงก์ตั้งรหัสใหม่ไปที่อีเมลในโปรไฟล์ของคุณ ไม่มีการส่งรหัสเดิมทางอีเมล</p></div><button type="button" onclick="closeAcePasswordReset()" aria-label="ปิด" class="min-h-10 min-w-10 rounded-xl bg-slate-100 text-lg font-bold text-slate-600">×</button></div>

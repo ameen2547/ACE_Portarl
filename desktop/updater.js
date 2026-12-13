@@ -57,7 +57,12 @@ async function download(url, dest, win) {
 async function install(file) {
   if (process.platform === 'win32') {
     const current = process.env.PORTABLE_EXECUTABLE_FILE;
-    if (!current) { shell.openPath(file); app.quit(); return; }
+    if (!current) {
+      // Installed app: run the new installer silently, then it starts the app again.
+      spawn(file, ['/S', '--force-run'], { detached: true, stdio: 'ignore' }).unref();
+      app.quit();
+      return;
+    }
     // Replace the running .exe after it exits, then start the new one.
     const script = path.join(app.getPath('temp'), 'ace-portal-update.cmd');
     fs.writeFileSync(script, [
