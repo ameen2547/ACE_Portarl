@@ -1,0 +1,93 @@
+  <script>
+    // Personal bottom bar on mobile: the first button and "เพิ่มเติม" stay fixed, the 3 middle buttons
+    // become the pages this person opens most often (counted per user on this device).
+    // The bar is rebuilt only at login/sidebar render, so buttons never jump around while in use.
+    (function() {
+      var SHORT = {
+        perf: ['📊', 'KPI'], userMap: ['👥', 'Mapping'], att: ['⏱️', 'เวลา'], ann: ['📢', 'ข่าวสาร'], leave: ['📝', 'ลางาน'],
+        ranking: ['🏅', 'อันดับ'], shifts: ['📅', 'กะงาน'], profile: ['👤', 'โปรไฟล์'], assistantSummary: ['🤖', 'ผู้ช่วย'],
+        myAccount: ['🔐', 'บัญชี'], dailyTarget: ['🎯', 'เป้ารายวัน'],
+        overall: ['📊', 'ภาพรวม'], team: ['👥', 'รายทีม'], individual: ['👤', 'รายบุคคล'], logs: ['📜', 'Log'],
+        kpiCompare: ['📈', 'เทียบ KPI'], kpiReport: ['🎯', 'KPI'], staffReport: ['📑', 'รายงาน VJ'], dailyReview: ['🧾', 'ตรวจยอด'],
+        opSummary: ['🧑‍💼', 'OP ทีม'], tiktokLive: ['🎥', 'LIVE'], vjRanking: ['🏅', 'อันดับ'], shiftCalendar: ['📅', 'กะงาน'],
+        mgmtReport: ['🗂️', 'ผู้บริหาร'], attendance: ['⏱️', 'เวลา'], leaveRequests: ['📝', 'ลางาน'], summary: ['📈', 'เข้างาน'],
+        employeeHistory: ['🗂️', 'พนักงาน'], accountSound: ['🎵', 'Sound'], annCreate: ['📢', 'ประกาศ'], annStats: ['📊', 'สถิติ'],
+        accessControl: ['🔒', 'ล็อก ID'], loginTracker: ['🛡️', 'Login'], version: ['⚙️', 'เวอร์ชัน'], systemTools: ['🧰', 'เครื่องมือ']
+      };
+      var DEFAULTS = { vj: ['userMap', 'att', 'ann'], admin: ['team', 'userMap', 'logs'] };
+      var FIXED = { vj: 'perf', admin: 'overall' };
+
+      function role_() { return currentSessionVJ ? 'vj' : (currentAdminUser ? 'admin' : ''); }
+      function who_() { return currentSessionVJ || currentAdminUser || ''; }
+      function key_(role) { return 'ace_nav_usage_v1_' + role + '_' + who_(); }
+      function readUsage_(role) { try { return JSON.parse(localStorage.getItem(key_(role)) || '{}') || {}; } catch (e) { return {}; } }
+      function count_(role, view) {
+        if (!role || !view || !SHORT[view] || view === FIXED[role]) return;
+        var usage = readUsage_(role); usage[view] = (usage[view] || 0) + 1;
+        try { localStorage.setItem(key_(role), JSON.stringify(usage)); } catch (e) {}
+      }
+      window.aceNavUsageTop_ = function(role, allowed) {
+        var usage = readUsage_(role);
+        var picks = Object.keys(usage).filter(function(v) { return usage[v] >= 2 && allowed(v); })
+          .sort(function(a, b) { return usage[b] - usage[a]; });
+        DEFAULTS[role].forEach(function(v) { if (picks.indexOf(v) < 0 && allowed(v)) picks.push(v); });
+        return picks.slice(0, 3);
+      };
+
+      function rebuild_() {
+        var role = role_(); if (!role) return;
+        var nav = document.getElementById(role === 'vj' ? 'aceMobileUserNav' : 'aceMobileAdminNav');
+        var sidebar = document.getElementById('aceSidebarNav');
+        if (!nav || !sidebar) return;
+        var attr = role === 'vj' ? 'data-view' : 'data-admin-view';
+        var available = Object.create(null);
+        Array.prototype.forEach.call(sidebar.querySelectorAll('.ace-nav-btn[data-view]'), function(b) { available[b.dataset.view] = true; });
+        var top = window.aceNavUsageTop_(role, function(v) { return !!SHORT[v] && v !== FIXED[role] && (available[v] || DEFAULTS[role].indexOf(v) >= 0); });
+        var buttons = Array.prototype.slice.call(nav.querySelectorAll('.ace-mobile-nav-button[' + attr + ']')).filter(function(b) { return b.getAttribute(attr) !== 'more' && b.getAttribute(attr) !== FIXED[role]; });
+        buttons.forEach(function(b, i) {
+          var view = top[i]; if (!view) return;
+          var meta = SHORT[view];
+          b.setAttribute(attr, view);
+          b.setAttribute('aria-label', meta[1]);
+          b.removeAttribute('onclick');
+          b.onclick = function() { if (role === 'vj') switchVJTab(view); else switchAdminTab(view); };
+          var spans = b.querySelectorAll('span');
+          if (spans[0]) spans[0].textContent = meta[0];
+          if (spans[1]) spans[1].textContent = meta[1];
+        });
+      }
+
+      if (typeof switchVJTab === 'function') {
+        var prevVJ = switchVJTab;
+        switchVJTab = function(tab) { count_('vj', tab); return prevVJ.apply(this, arguments); };
+      }
+      if (typeof switchAdminTab === 'function') {
+        var prevAdmin = switchAdminTab;
+        switchAdminTab = function(tab) { if (currentAdminUser && !currentSessionVJ) count_('admin', tab); return prevAdmin.apply(this, arguments); };
+      }
+      if (typeof renderAceSidebar === 'function') {
+        var prevSidebar = renderAceSidebar;
+        var builtFor = '';
+        renderAceSidebar = function() {
+          var result = prevSidebar.apply(this, arguments);
+          var id = role_() + ':' + who_();
+          if (role_() && builtFor !== id) { builtFor = id; try { rebuild_(); } catch (e) { console.warn('adaptive nav', e); } }
+          return result;
+        };
+      }
+
+      // Warm the User Mapping tab in the background after a VJ logs in, so tapping it opens instantly.
+      var warmedFor = '';
+      setInterval(function() {
+        if (!currentSessionVJ || warmedFor === currentSessionVJ || typeof loadUserMappingForVJ !== 'function') return;
+        var state = userMapReportState && userMapReportState.VJ;
+        warmedFor = currentSessionVJ;
+        if (state && state.summary) return;
+        setTimeout(function() {
+          if (!currentSessionVJ || (state && state.summary)) return;
+          window.aceUserMapSilentLoad_ = true;
+          try { loadUserMappingForVJ(); } finally { window.aceUserMapSilentLoad_ = false; }
+        }, 4000);
+      }, 2000);
+    })();
+  </script>

@@ -6117,7 +6117,20 @@
       ["ประกาศข่าวสาร","Announcements","公告"],
       ["ระบบและความปลอดภัย","System & security","系统与安全"],
       ["บัญชีและแอป","Account & app","账号与应用"],
-      ["อื่นๆ","Other","其他"]
+      ["อื่นๆ","Other","其他"],
+      ["อันดับ","Ranking","排名"],
+      ["กะงาน","Shifts","排班"],
+      ["เป้ารายวัน","Daily target","每日目标"],
+      ["เทียบ KPI","KPI compare","KPI 对比"],
+      ["ตรวจยอด","Daily check","每日核对"],
+      ["OP ทีม","OP team","OP 团队"],
+      ["ผู้บริหาร","Executive","管理层"],
+      ["เข้างาน","Attendance","出勤"],
+      ["ล็อก ID","ID lock","ID 锁定"],
+      ["เวอร์ชัน","Version","版本"],
+      ["เครื่องมือ","Tools","工具"],
+      ["รายงาน VJ","VJ report","VJ 报告"],
+      ["กำลังอัปเดตข้อมูลล่าสุด...","Updating latest data...","正在更新最新数据..."]
     ];
   </script>
   <script>
@@ -7474,7 +7487,7 @@
     function updateAceAdminNavigation(activeView) {
       var nav = document.getElementById('aceMobileAdminNav');
       if (!nav) return;
-      var primary = ['overall','team','userMap','logs'];
+      var primary = Array.prototype.map.call(nav.querySelectorAll('[data-admin-view]'), function(b){ return b.getAttribute('data-admin-view'); }).filter(function(v){ return v !== 'more'; });
       var selected = primary.indexOf(activeView) !== -1 ? activeView : 'more';
       Array.prototype.forEach.call(nav.querySelectorAll('[data-admin-view]'), function(button) {
         var active = button.getAttribute('data-admin-view') === selected;
@@ -13479,12 +13492,29 @@ function updateUserMapReport(userType) {
   var to = document.getElementById(prefix + 'UserMapDateTo');
   var requestId = ++state.requestId;
   var isFirstLoad = !state.summary;
-  if (isFirstLoad) showLoading('กำลังดึงข้อมูล User Mapping ที่จำเป็น...');
+  // Cache-first: the default view (page 1, no filters) is kept per user so the tab opens instantly
+  // while fresh data loads in the background.
+  var isDefaultQuery = !(search && search.value) && !(team && team.value) && !(from && from.value) && !(to && to.value) && (userMapCurrentPage[userType] || 1) === 1 && !isAdmin;
+  var cacheKey = 'ace_um_cache_v1_' + userType + '_' + userName;
+  var cachedRes = null;
+  if (isFirstLoad && isDefaultQuery) { try { cachedRes = JSON.parse(localStorage.getItem(cacheKey) || 'null'); } catch (e) { cachedRes = null; } }
+  var silent = !!cachedRes || window.aceUserMapSilentLoad_ === true;
+  if (isFirstLoad && !silent) showLoading('กำลังดึงข้อมูล User Mapping ที่จำเป็น...');
   var pageText = document.getElementById(prefix + 'UserMapPageText');
   if (pageText) pageText.textContent = 'กำลังโหลดข้อมูล...';
+  if (cachedRes && cachedRes.res) { try { handleUserMapResponse(cachedRes.res, true); } catch (e) {} }
   google.script.run.withSuccessHandler(function(res) {
     if (requestId !== state.requestId) return;
-    if (isFirstLoad) hideLoading();
+    if (isFirstLoad && !silent) hideLoading();
+    if (res && res.success && isDefaultQuery) { try { localStorage.setItem(cacheKey, JSON.stringify({ at: Date.now(), res: res })); } catch (e) {} }
+    handleUserMapResponse(res, false);
+  }).withFailureHandler(function(error) {
+    if (requestId !== state.requestId) return;
+    if (isFirstLoad && !silent) hideLoading();
+    if (pageText) pageText.textContent = 'โหลดข้อมูลไม่สำเร็จ: ' + ((error && error.message) || 'กรุณาลองอีกครั้ง');
+    console.error('โหลดรายงาน User Mapping ไม่สำเร็จ:', error);
+  }).getUserMappingData(userName, userType, token, clientIpAddress, 0, userMapRequestOptions());
+  function handleUserMapResponse(res, fromCache) {
     if (!res || !res.success) {
       if (pageText) pageText.textContent = (res && res.message) || 'โหลดข้อมูลไม่สำเร็จ';
       return;
@@ -13518,13 +13548,11 @@ function updateUserMapReport(userType) {
       setMetric('vjUmMetricToday', res.todayUpdatedCount);
       setMetric('vjUmMetricHistory', cachedUserMapHistory.length);
     }
+    if (fromCache) { if (pageText) pageText.textContent = 'กำลังอัปเดตข้อมูลล่าสุด...'; return; }
+    state.loadedAt = Date.now(); state.loadedFor = userName;
     markUserMapReportLoaded(userType);
-  }).withFailureHandler(function(error) {
-    if (requestId !== state.requestId) return;
-    if (isFirstLoad) hideLoading();
-    if (pageText) pageText.textContent = 'โหลดข้อมูลไม่สำเร็จ: ' + ((error && error.message) || 'กรุณาลองอีกครั้ง');
-    console.error('โหลดรายงาน User Mapping ไม่สำเร็จ:', error);
-  }).getUserMappingData(userName, userType, token, clientIpAddress, 0, {
+  }
+  function userMapRequestOptions() { return {
     reportMode: true,
     subview: (function(){var active=document.querySelector('#admViewUserMap .ace-um-section-tab.active');var id=active&&active.id||'';return id.indexOf('Current')>=0?'userMap.accounts':id.indexOf('VjTeams')>=0?'userMap.teams':id.indexOf('History')>=0?'userMap.history':id.indexOf('Gifts')>=0?'userMap.gifts':'userMap.overview';})(),
     page: userMapCurrentPage[userType] || 1,
@@ -13536,7 +13564,7 @@ function updateUserMapReport(userType) {
     team: team && team.value || '',
     dateFrom: from && from.value || '',
     dateTo: to && to.value || ''
-  });
+  }; }
 }
 
 function scheduleUserMapReport(userType) {
@@ -13672,6 +13700,9 @@ function loadUserMappingForVJ() {
     showCustomAlert('ไม่พบการเชื่อมต่อ Apps Script กรุณาเปิดระบบผ่านลิงก์ Web App แล้วลองอีกครั้ง', 'เชื่อมต่อระบบไม่ได้');
     return;
   }
+  // Coming back to the tab within 2 minutes keeps what is already on screen instead of reloading.
+  var vjState = userMapReportState.VJ;
+  if (vjState.summary && vjState.loadedFor === currentSessionVJ && vjState.loadedAt && Date.now() - vjState.loadedAt < 120000) return;
   cachedUserMapData = [];
   cachedUserMapHistory = [];
   cachedUserMapHistoryOffset = 0;
@@ -18399,6 +18430,99 @@ function deleteUserMapRow(rowIndex) {
     #aceSidebar .ace-group-title { letter-spacing:.02em; font-size:.68rem; }
     html.ace-dark .ace-more-menu-group-title { color:#a9b7ce; }
   </style>
+  <script>
+    // Personal bottom bar on mobile: the first button and "เพิ่มเติม" stay fixed, the 3 middle buttons
+    // become the pages this person opens most often (counted per user on this device).
+    // The bar is rebuilt only at login/sidebar render, so buttons never jump around while in use.
+    (function() {
+      var SHORT = {
+        perf: ['📊', 'KPI'], userMap: ['👥', 'Mapping'], att: ['⏱️', 'เวลา'], ann: ['📢', 'ข่าวสาร'], leave: ['📝', 'ลางาน'],
+        ranking: ['🏅', 'อันดับ'], shifts: ['📅', 'กะงาน'], profile: ['👤', 'โปรไฟล์'], assistantSummary: ['🤖', 'ผู้ช่วย'],
+        myAccount: ['🔐', 'บัญชี'], dailyTarget: ['🎯', 'เป้ารายวัน'],
+        overall: ['📊', 'ภาพรวม'], team: ['👥', 'รายทีม'], individual: ['👤', 'รายบุคคล'], logs: ['📜', 'Log'],
+        kpiCompare: ['📈', 'เทียบ KPI'], kpiReport: ['🎯', 'KPI'], staffReport: ['📑', 'รายงาน VJ'], dailyReview: ['🧾', 'ตรวจยอด'],
+        opSummary: ['🧑‍💼', 'OP ทีม'], tiktokLive: ['🎥', 'LIVE'], vjRanking: ['🏅', 'อันดับ'], shiftCalendar: ['📅', 'กะงาน'],
+        mgmtReport: ['🗂️', 'ผู้บริหาร'], attendance: ['⏱️', 'เวลา'], leaveRequests: ['📝', 'ลางาน'], summary: ['📈', 'เข้างาน'],
+        employeeHistory: ['🗂️', 'พนักงาน'], accountSound: ['🎵', 'Sound'], annCreate: ['📢', 'ประกาศ'], annStats: ['📊', 'สถิติ'],
+        accessControl: ['🔒', 'ล็อก ID'], loginTracker: ['🛡️', 'Login'], version: ['⚙️', 'เวอร์ชัน'], systemTools: ['🧰', 'เครื่องมือ']
+      };
+      var DEFAULTS = { vj: ['userMap', 'att', 'ann'], admin: ['team', 'userMap', 'logs'] };
+      var FIXED = { vj: 'perf', admin: 'overall' };
+
+      function role_() { return currentSessionVJ ? 'vj' : (currentAdminUser ? 'admin' : ''); }
+      function who_() { return currentSessionVJ || currentAdminUser || ''; }
+      function key_(role) { return 'ace_nav_usage_v1_' + role + '_' + who_(); }
+      function readUsage_(role) { try { return JSON.parse(localStorage.getItem(key_(role)) || '{}') || {}; } catch (e) { return {}; } }
+      function count_(role, view) {
+        if (!role || !view || !SHORT[view] || view === FIXED[role]) return;
+        var usage = readUsage_(role); usage[view] = (usage[view] || 0) + 1;
+        try { localStorage.setItem(key_(role), JSON.stringify(usage)); } catch (e) {}
+      }
+      window.aceNavUsageTop_ = function(role, allowed) {
+        var usage = readUsage_(role);
+        var picks = Object.keys(usage).filter(function(v) { return usage[v] >= 2 && allowed(v); })
+          .sort(function(a, b) { return usage[b] - usage[a]; });
+        DEFAULTS[role].forEach(function(v) { if (picks.indexOf(v) < 0 && allowed(v)) picks.push(v); });
+        return picks.slice(0, 3);
+      };
+
+      function rebuild_() {
+        var role = role_(); if (!role) return;
+        var nav = document.getElementById(role === 'vj' ? 'aceMobileUserNav' : 'aceMobileAdminNav');
+        var sidebar = document.getElementById('aceSidebarNav');
+        if (!nav || !sidebar) return;
+        var attr = role === 'vj' ? 'data-view' : 'data-admin-view';
+        var available = Object.create(null);
+        Array.prototype.forEach.call(sidebar.querySelectorAll('.ace-nav-btn[data-view]'), function(b) { available[b.dataset.view] = true; });
+        var top = window.aceNavUsageTop_(role, function(v) { return !!SHORT[v] && v !== FIXED[role] && (available[v] || DEFAULTS[role].indexOf(v) >= 0); });
+        var buttons = Array.prototype.slice.call(nav.querySelectorAll('.ace-mobile-nav-button[' + attr + ']')).filter(function(b) { return b.getAttribute(attr) !== 'more' && b.getAttribute(attr) !== FIXED[role]; });
+        buttons.forEach(function(b, i) {
+          var view = top[i]; if (!view) return;
+          var meta = SHORT[view];
+          b.setAttribute(attr, view);
+          b.setAttribute('aria-label', meta[1]);
+          b.removeAttribute('onclick');
+          b.onclick = function() { if (role === 'vj') switchVJTab(view); else switchAdminTab(view); };
+          var spans = b.querySelectorAll('span');
+          if (spans[0]) spans[0].textContent = meta[0];
+          if (spans[1]) spans[1].textContent = meta[1];
+        });
+      }
+
+      if (typeof switchVJTab === 'function') {
+        var prevVJ = switchVJTab;
+        switchVJTab = function(tab) { count_('vj', tab); return prevVJ.apply(this, arguments); };
+      }
+      if (typeof switchAdminTab === 'function') {
+        var prevAdmin = switchAdminTab;
+        switchAdminTab = function(tab) { if (currentAdminUser && !currentSessionVJ) count_('admin', tab); return prevAdmin.apply(this, arguments); };
+      }
+      if (typeof renderAceSidebar === 'function') {
+        var prevSidebar = renderAceSidebar;
+        var builtFor = '';
+        renderAceSidebar = function() {
+          var result = prevSidebar.apply(this, arguments);
+          var id = role_() + ':' + who_();
+          if (role_() && builtFor !== id) { builtFor = id; try { rebuild_(); } catch (e) { console.warn('adaptive nav', e); } }
+          return result;
+        };
+      }
+
+      // Warm the User Mapping tab in the background after a VJ logs in, so tapping it opens instantly.
+      var warmedFor = '';
+      setInterval(function() {
+        if (!currentSessionVJ || warmedFor === currentSessionVJ || typeof loadUserMappingForVJ !== 'function') return;
+        var state = userMapReportState && userMapReportState.VJ;
+        warmedFor = currentSessionVJ;
+        if (state && state.summary) return;
+        setTimeout(function() {
+          if (!currentSessionVJ || (state && state.summary)) return;
+          window.aceUserMapSilentLoad_ = true;
+          try { loadUserMappingForVJ(); } finally { window.aceUserMapSilentLoad_ = false; }
+        }, 4000);
+      }, 2000);
+    })();
+  </script>
   <div id="acePasswordResetModal" class="fixed inset-0 z-[130] hidden items-center justify-center bg-slate-950/50 p-3 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="acePasswordResetTitle" onclick="if(event.target===this)closeAcePasswordReset()">
     <section class="w-full max-w-md rounded-3xl bg-white p-5 shadow-2xl">
       <div class="flex items-start justify-between gap-3"><div><h2 id="acePasswordResetTitle" class="text-lg font-extrabold text-slate-900">🔑 ลืมรหัสผ่าน</h2><p class="mt-1 text-xs text-slate-500">ระบบจะส่งลิงก์ตั้งรหัสใหม่ไปที่อีเมลในโปรไฟล์ของคุณ ไม่มีการส่งรหัสเดิมทางอีเมล</p></div><button type="button" onclick="closeAcePasswordReset()" aria-label="ปิด" class="min-h-10 min-w-10 rounded-xl bg-slate-100 text-lg font-bold text-slate-600">×</button></div>
