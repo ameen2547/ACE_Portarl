@@ -55,7 +55,7 @@
         if (failed) { body.replaceChildren(aceEl_('p', 'rounded-2xl bg-rose-50 p-4 text-xs text-rose-700', (res && res.message) || 'โหลดไม่สำเร็จ')); return; }
         renderAceMySessions(pre, res);
       }, null, '');
-      if (pre === 'adm') renderAceUserSessionsPanel_();
+      if (pre === 'adm') { renderAceUserSessionsPanel_(); if (aceCanManageUserSessions_()) { aceLoadAllSessions_(); aceAllSessionsAutoRefresh_(); } }
     }
     function renderAceMySessions(pre, res) {
       var body = document.getElementById(pre + 'MyAccountBody');
@@ -111,9 +111,92 @@
       form.appendChild(type); form.appendChild(name); form.appendChild(list); form.appendChild(go);
       card.appendChild(form);
       var result = aceEl_('div', 'mt-3'); result.id = 'admUserSessResult'; card.appendChild(result);
+      var liveHead = aceEl_('div', 'mt-5 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4');
+      liveHead.appendChild(aceEl_('h5', 'mr-auto text-sm font-extrabold text-slate-800', '🟢 ผู้ใช้ทั้งหมดที่เข้าสู่ระบบอยู่ และกำลังทำอะไร'));
+      var filter = aceEl_('input', 'min-h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs'); filter.id = 'admAllSessFilter'; filter.placeholder = 'ค้นหาชื่อ / ทีม / หน้า'; filter.setAttribute('aria-label', 'ค้นหาเซสชัน');
+      filter.oninput = function() { renderAceAllSessions_(aceAllSessionsData_); };
+      var reload = aceEl_('button', 'min-h-10 rounded-xl bg-slate-800 px-4 text-xs font-bold text-white hover:bg-slate-900', '↻ รีเฟรช'); reload.type = 'button';
+      reload.onclick = function() { aceLoadAllSessions_(); };
+      liveHead.appendChild(filter); liveHead.appendChild(reload);
+      card.appendChild(liveHead);
+      var allBox = aceEl_('div', 'mt-3'); allBox.id = 'admAllSessResult'; card.appendChild(allBox);
       var status = aceEl_('p', 'mt-2 text-xs text-slate-600'); status.id = 'admUserSessStatus'; status.setAttribute('role', 'status'); card.appendChild(status);
       panel.appendChild(card);
     }
+    var aceAllSessionsData_ = null, aceAllSessionsTimer_ = null;
+    function aceLoadAllSessions_() {
+      aceCall_('getAllActiveSessionsForAdmin', [currentAdminToken, clientIpAddress], function(res) { aceAllSessionsData_ = res; renderAceAllSessions_(res); }, 'admUserSessStatus', 'กำลังโหลดผู้ใช้ที่ออนไลน์...');
+    }
+    function aceClientLabel_(s) {
+      if (s.client === 'app') return '🖥️ แอป ACE Portal';
+      if (s.client === 'mobile' || s.deviceType === 'mobile') return '📱 มือถือ';
+      return '💻 เบราว์เซอร์';
+    }
+    function renderAceAllSessions_(res) {
+      var box = document.getElementById('admAllSessResult');
+      if (!box || !res) return;
+      box.replaceChildren();
+      var q = (((document.getElementById('admAllSessFilter') || {}).value) || '').trim().toLowerCase();
+      var rows = (res.sessions || []).filter(function(s) { return !q || [s.userName, s.team, s.viewLabel, s.view, s.device].join(' ').toLowerCase().indexOf(q) >= 0; });
+      box.appendChild(aceEl_('p', 'mb-2 text-xs font-bold text-slate-600', 'ออนไลน์ตอนนี้ ' + (res.onlineCount || 0) + ' · เซสชันทั้งหมด ' + (res.sessions || []).length + ' · อัปเดต ' + (res.generatedAt || '')));
+      if (!rows.length) { box.appendChild(aceEl_('p', 'rounded-2xl bg-slate-50 p-4 text-center text-xs text-slate-500', 'ไม่มีผู้ใช้ที่เข้าสู่ระบบอยู่')); return; }
+      var wrap = aceEl_('div', 'grid gap-2');
+      rows.forEach(function(s) {
+        var row = aceEl_('div', 'flex flex-wrap items-center gap-3 rounded-2xl border p-3 ' + (s.online ? 'border-emerald-200 bg-emerald-50/50' : 'border-slate-200 bg-white'));
+        var who = aceEl_('div', 'min-w-[160px] flex-1');
+        who.appendChild(aceEl_('p', 'text-sm font-extrabold text-slate-800', (s.online ? '🟢 ' : '⚪ ') + s.userName + (s.current ? ' (คุณ)' : '')));
+        who.appendChild(aceEl_('p', 'text-[11px] text-slate-500', (s.userType === 'ADMIN' ? 'แอดมิน' : 'VJ') + (s.team ? ' · ' + s.team : '') + ' · ' + aceClientLabel_(s)));
+        var doing = aceEl_('div', 'min-w-[180px] flex-1');
+        doing.appendChild(aceEl_('p', 'text-xs font-bold text-indigo-700', s.viewLabel || s.view ? '👉 ' + (s.viewLabel || s.view) : 'ยังไม่มีข้อมูลหน้าที่เปิด'));
+        doing.appendChild(aceEl_('p', 'text-[11px] text-slate-500', (s.online ? 'ใช้งานอยู่' : 'ไม่ได้ใช้งาน ' + s.idleMinutes + ' นาที') + (s.viewSince ? ' · เปิดหน้านี้ตั้งแต่ ' + s.viewSince.slice(11) : '')));
+        var meta = aceEl_('div', 'min-w-[140px] text-[11px] text-slate-500');
+        meta.appendChild(aceEl_('p', '', 'เข้าสู่ระบบ ' + (s.signedInAt || '-')));
+        meta.appendChild(aceEl_('p', '', 'IP ' + (s.ip || '-')));
+        row.appendChild(who); row.appendChild(doing); row.appendChild(meta);
+        if (!s.current) {
+          var out = aceEl_('button', 'min-h-9 rounded-xl border border-rose-200 px-3 text-xs font-bold text-rose-700 hover:bg-rose-50', 'บังคับออก'); out.type = 'button';
+          out.onclick = function() {
+            if (!window.confirm('บังคับให้ ' + s.userName + ' ออกจากระบบเครื่องนี้ใช่หรือไม่?')) return;
+            aceCall_('revokeUserSessionsForAdmin', [s.userType, s.userName, s.id, currentAdminToken, clientIpAddress, clientDeviceInfo], function() { aceLoadAllSessions_(); }, 'admUserSessStatus', 'กำลังบังคับออกจากระบบ...');
+          };
+          row.appendChild(out);
+        }
+        wrap.appendChild(row);
+      });
+      box.appendChild(wrap);
+    }
+    function aceAllSessionsAutoRefresh_() {
+      if (aceAllSessionsTimer_) return;
+      aceAllSessionsTimer_ = setInterval(function() {
+        var view = document.getElementById('admAllSessResult');
+        if (!view || !view.offsetParent || document.hidden) return;
+        aceLoadAllSessions_();
+      }, 30000);
+    }
+
+    // ---------- รายงานหน้าที่กำลังเปิด (heartbeat เบา ๆ ทุก 60 วินาที) ----------
+    var aceActivityView_ = '', aceActivityLabel_ = '';
+    function aceActivityToken_() { return currentSessionVJ ? currentSessionToken : (currentAdminUser ? currentAdminToken : ''); }
+    function aceActivityLabelFor_(tab) {
+      var label = '';
+      try {
+        var el = document.querySelector('[data-view="' + tab + '"], [onclick*="\'' + tab + '\'"]');
+        if (el) label = (el.getAttribute('aria-label') || el.textContent || '').replace(/\s+/g, ' ').trim();
+      } catch (ignore) {}
+      return label.slice(0, 80) || tab;
+    }
+    function aceReportActivity_(tab, force) {
+      var token = aceActivityToken_();
+      if (!token || !window.google || !google.script || !google.script.run) return;
+      if (tab) { aceActivityView_ = tab; aceActivityLabel_ = (currentSessionVJ ? 'VJ: ' : 'แอดมิน: ') + aceActivityLabelFor_(tab); }
+      if (!aceActivityView_) { aceActivityView_ = currentSessionVJ ? 'vjHome' : 'overall'; aceActivityLabel_ = currentSessionVJ ? 'VJ: หน้าแรก' : 'แอดมิน: ภาพรวม'; }
+      if (!force && document.hidden) return;
+      var label = aceActivityLabel_ + (document.hidden ? ' (พับหน้าจอไว้)' : '');
+      try { google.script.run.withFailureHandler(function() {}).reportAceActivity(aceActivityView_, label, token, !!window.ACE_IS_DESKTOP_APP, /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent || '') ? 'mobile' : 'desktop'); } catch (ignore) {}
+    }
+    setInterval(function() { aceReportActivity_('', false); }, 60000);
+    document.addEventListener('visibilitychange', function() { aceReportActivity_('', true); });
+
     function aceLoadUserSessions_() {
       var type = (document.getElementById('admUserSessType') || {}).value || 'VJ';
       var name = ((document.getElementById('admUserSessName') || {}).value || '').trim();
@@ -177,6 +260,18 @@
         switchAdminTab = function(tab) {
           var out = previousAdminOuter.apply(this, arguments);
           document.body.classList.toggle('ace-adm-subview', !!tab && tab !== 'overall');
+          return out;
+        };
+      }
+      if (typeof switchVJTab === 'function') {
+        var previousVJActivity = switchVJTab;
+        switchVJTab = function(tab) { var out = previousVJActivity.apply(this, arguments); setTimeout(function() { aceReportActivity_(tab, true); }, 0); return out; };
+      }
+      if (typeof switchAdminTab === 'function') {
+        var previousAdminActivity = switchAdminTab;
+        switchAdminTab = function(tab) {
+          var out = previousAdminActivity.apply(this, arguments);
+          setTimeout(function() { aceReportActivity_(tab, true); }, 0);
           return out;
         };
       }
