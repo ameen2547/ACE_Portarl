@@ -19,7 +19,7 @@ on:
         default: 'ปรับปรุงการทำงานและแก้ไขข้อผิดพลาด'
   push:
     tags: ['desktop-v*']
-    branches: ['claude/project-thread-djs88b']
+    branches: ['claude/project-thread-djs88b', 'claude/project-thread-q34sis']
     paths: ['desktop/**', '.github/workflows/desktop-build.yml']
 
 permissions:
