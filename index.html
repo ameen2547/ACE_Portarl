@@ -18817,7 +18817,10 @@ function deleteUserMapRow(rowIndex) {
     // แสดงเวอร์ชันพอร์ทัลที่กำลังใช้ สิ่งใหม่ในแต่ละเวอร์ชัน และเวอร์ชันล่าสุดของแอป PC / Mac
     // ทุกครั้งที่ deploy ขึ้น /exec ให้เพิ่มรายการใหม่ไว้บนสุดของ ACE_PORTAL_CHANGELOG_
     // =====================================================================
+    // date + time (เวลาไทย) ที่ deploy ขึ้น /exec
     var ACE_PORTAL_CHANGELOG_ = [
+      { version: '2026.12.14', date: '2026-12-14', time: '00:30', items: ['โลโก้บนหน้าเปิดแอป และแอปมีไอคอน ACE', 'แสดงวันและเวลาที่อัปเดต', 'ลิงก์ /dev เปิดในเบราว์เซอร์ได้ปกติ'] },
+      { version: '2026.12.13.4', date: '2026-12-13', time: '23:30', items: ['บนคอมพิวเตอร์ใช้งานผ่านแอปเดสก์ท็อปเท่านั้น (มือถือใช้ได้ปกติ)', 'แอนิเมชันใหม่ทั้งพอร์ทัล'] },
       { version: '2026.12.13.3', date: '2026-12-13', items: ['ระบบแข่ง PK · ACE STAR LEGACY SEASON 6 (กติกา ตารางแข่ง อันดับ ศูนย์ปฏิบัติการ ธีมงาน ส่งออก Excel/PDF)'] },
       { version: '2026.12.13.2', date: '2026-12-13', items: ['หน้าตรวจสอบเวอร์ชัน (ดูเวอร์ชันพอร์ทัล สิ่งใหม่ และแอป PC / Mac ล่าสุด)', 'ปรับดีไซน์บนมือถือใหม่ (หัวเว็บกระชับ การ์ด VJ แน่นขึ้น ฟอร์มล็อกอินเห็นทันที)'] },
       { version: '2026.12.13', date: '2026-12-13', items: ['สลับภาษา ไทย / English / 中文 ครบทั้งพอร์ทัล', 'คะแนนขั้นต่ำรายวัน (แดง/เขียว) และแท็บกิจกรรมเป้ารายวันของ VJ'] },
@@ -18825,6 +18828,15 @@ function deleteUserMapRow(rowIndex) {
       { version: '2026.12.11', date: '2026-12-11', items: ['แอป ACE Portal สำหรับ Windows และ Mac', 'เมนูติดตั้งบน PC / Mac'] }
     ];
     var ACE_PORTAL_VERSION = ACE_PORTAL_CHANGELOG_[0].version;
+    function aceUpdatedAtText_(entry) {
+      entry = entry || ACE_PORTAL_CHANGELOG_[0];
+      return entry.date + (entry.time ? ' เวลา ' + entry.time + ' น.' : '');
+    }
+    function aceBkkDateTime_(iso) {
+      var d = new Date(iso); if (isNaN(d)) return String(iso || '').slice(0, 10);
+      d = new Date(d.getTime() + 7 * 3600000);
+      return d.toISOString().slice(0, 10) + ' เวลา ' + d.toISOString().slice(11, 16) + ' น.';
+    }
     var ACE_DESKTOP_RELEASES_API_ = 'https://api.github.com/repos/ameen2547/ACE_Portarl/releases?per_page=20';
     function aceVersionNewer_(a, b) {
       var x = String(a).split('.'), y = String(b).split('.');
@@ -18839,7 +18851,7 @@ function deleteUserMapRow(rowIndex) {
       (releases || []).forEach(function(r) {
         if (!r || r.draft || r.prerelease || !/^desktop-v/.test(r.tag_name || '')) return;
         var v = r.tag_name.replace(/^desktop-v/, '');
-        if (!best || aceVersionNewer_(v, best.version)) best = { version: v, date: String(r.published_at || '').slice(0, 10), url: r.html_url, notes: r.body || '' };
+        if (!best || aceVersionNewer_(v, best.version)) best = { version: v, date: aceBkkDateTime_(r.published_at), url: r.html_url, notes: r.body || '' };
       });
       return best;
     }
@@ -18883,7 +18895,7 @@ function deleteUserMapRow(rowIndex) {
       var cur = aceEl_('section', 'mt-4 rounded-2xl border border-indigo-200 bg-indigo-50/70 p-3');
       cur.appendChild(aceEl_('p', 'text-xs font-extrabold text-indigo-800', '🌐 พอร์ทัล (เว็บ)'));
       cur.appendChild(aceEl_('p', 'mt-1 text-lg font-extrabold text-slate-800', 'เวอร์ชัน ' + ACE_PORTAL_VERSION));
-      cur.appendChild(aceEl_('p', 'text-[11px] text-slate-500', 'อัปเดตเมื่อ ' + ACE_PORTAL_CHANGELOG_[0].date + ' · เปิดพอร์ทัลใหม่ (รีเฟรช) เพื่อรับเวอร์ชันล่าสุดเสมอ'));
+      cur.appendChild(aceEl_('p', 'text-[11px] text-slate-500', 'อัปเดตเมื่อ ' + aceUpdatedAtText_() + ' · เปิดพอร์ทัลใหม่ (รีเฟรช) เพื่อรับเวอร์ชันล่าสุดเสมอ'));
       var reload = aceEl_('button', 'mt-2 min-h-10 w-full rounded-xl bg-indigo-600 px-4 text-xs font-bold text-white hover:bg-indigo-700', '🔄 โหลดหน้าใหม่'); reload.type = 'button';
       reload.onclick = function() { try { window.top.location.reload(); } catch (e) { window.location.reload(); } };
       cur.appendChild(reload);
@@ -19193,6 +19205,207 @@ function deleteUserMapRow(rowIndex) {
       };
     })();
   </script>
+  <!-- 🖥️ บนคอมพิวเตอร์ เปิดใช้งานได้ผ่านแอปเดสก์ท็อปเท่านั้น (มือถือ/แท็บเล็ตใช้เบราว์เซอร์ได้ปกติ) -->
+  <style>
+    #aceAppGate{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:24px;
+      background:radial-gradient(ellipse at 30% 10%,#4c1d95 0%,#1e0b3a 45%,#0b0614 100%);font-family:inherit;color:#f5f3ff;overflow:auto}
+    #aceAppGate .g-card{width:100%;max-width:450px;text-align:center;padding:32px 28px;border-radius:24px;background:rgba(30,16,56,.72);
+      border:1px solid rgba(196,181,253,.28);box-shadow:0 30px 80px rgba(0,0,0,.45);backdrop-filter:blur(10px)}
+    #aceAppGate img{display:block;margin:0 auto;width:92px;height:92px;border-radius:22px;border:3px solid rgba(167,139,250,.7);box-shadow:0 0 30px rgba(139,92,246,.55);background:#000;object-fit:cover}
+    #aceAppGate h1{margin:18px 0 10px;font-size:21px;font-weight:800}
+    #aceAppGate p{margin:0;font-size:14px;line-height:1.6;color:#ddd6fe}
+    #aceAppGate .g-open{display:block;margin:22px 0 10px;padding:14px;border-radius:14px;font-weight:800;font-size:16px;color:#fff;text-decoration:none;
+      background:linear-gradient(90deg,#7c3aed,#a855f7);box-shadow:0 10px 30px rgba(124,58,237,.45)}
+    #aceAppGate .g-row{display:flex;gap:10px;margin:12px 0}
+    #aceAppGate .g-dl{flex:1;padding:14px 10px;border-radius:14px;font-weight:700;font-size:14px;color:#fff;text-decoration:none;
+      background:rgba(255,255,255,.06);border:1px solid rgba(196,181,253,.3)}
+    #aceAppGate .g-dl:hover,#aceAppGate .g-open:hover{filter:brightness(1.12)}
+    #aceAppGate small{display:block;font-size:12px;color:#c4b5fd;line-height:1.6}
+    #aceAppGate small a{color:#e9d5ff}
+  </style>
+  <script>
+    (function() {
+      var ua = navigator.userAgent || '';
+      var isApp = /ACEPortalDesktop\//.test(ua);
+      var isMobile = /Android|iPhone|iPad|iPod|Mobile|Silk|Kindle|IEMobile|Opera Mini/i.test(ua) ||
+        (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1); // iPad ที่แสดงตัวเป็น Mac
+      window.ACE_IS_DESKTOP_APP = isApp;
+      if (isApp || isMobile) return;
+
+      var dl = 'https://github.com/ameen2547/ACE_Portarl/releases/latest/download/';
+      var gate = document.createElement('div');
+      gate.id = 'aceAppGate';
+      gate.setAttribute('role', 'dialog');
+      gate.innerHTML =
+        '<div class="g-card">' +
+          '<img src="data:image/jpeg;base64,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" alt="ACE">' +
+          '<h1 id="aceAppGateTitle">กำลังเปิดแอป ACE Content Portal...</h1>' +
+          '<p>บนคอมพิวเตอร์ ระบบเปิดใช้งานผ่านแอปเดสก์ท็อปเท่านั้น (บนมือถือยังใช้ผ่านเบราว์เซอร์ได้ตามปกติ)</p>' +
+          '<a class="g-open" href="aceportal://open" target="_top">เปิดแอป</a>' +
+          '<small>ถ้าแอปไม่เปิด แสดงว่ายังไม่ได้ติดตั้ง (หรือยังเป็นเวอร์ชันเก่า) ดาวน์โหลดด้านล่าง</small>' +
+          '<div class="g-row">' +
+            '<a class="g-dl" href="' + dl + 'ACE-Portal-Setup.exe" target="_blank" rel="noopener">ดาวน์โหลดสำหรับ Windows</a>' +
+            '<a class="g-dl" href="' + dl + 'ACE-Portal.dmg" target="_blank" rel="noopener">ดาวน์โหลดสำหรับ Mac</a>' +
+          '</div>' +
+          '<small>Mac: ถ้าเปิดไม่ได้ ให้คลิกขวาที่แอป แล้วเลือก "เปิด" · Mac รุ่น Intel <a href="' + dl + 'ACE-Portal-Mac-Intel.dmg" target="_blank" rel="noopener">ดาวน์โหลดที่นี่</a></small>' +
+          '<small style="margin-top:10px;opacity:.75">อัปเดตล่าสุด ' + (typeof aceUpdatedAtText_ === 'function' ? aceUpdatedAtText_() : '') + '</small>' +
+        '</div>';
+      document.body.appendChild(gate);
+      document.documentElement.style.overflow = 'hidden';
+
+      // แอปเวอร์ชันเก่าที่ยังไม่ส่ง UA ใหม่ แต่เปิดด้วย ?aceapp=desktop ก็ให้ผ่าน
+      function openGate() { if (gate.parentNode) gate.remove(); document.documentElement.style.overflow = ''; }
+      try {
+        google.script.url.getLocation(function(loc) {
+          var p = (loc && loc.parameter) || {};
+          if (p.aceapp === 'desktop') { window.ACE_IS_DESKTOP_APP = true; openGate(); }
+          if (p.mode === 'dev') openGate();
+        });
+      } catch (e) {}
+      // ลิงก์ /dev (ทดสอบ) เปิดในเบราว์เซอร์ได้ปกติ หน้ากั้นใช้กับ /exec เท่านั้น
+      try {
+        google.script.run.withSuccessHandler(function(r) { if (r && r.dev) openGate(); }).aceGetDeploymentMode();
+      } catch (e2) {}
+    })();
+  </script>
+<!-- ACE Motion: light micro-animations (press, ripple, fade-in, count-up, bar grow, toast, shake, success pop). Respects prefers-reduced-motion. -->
+<style id="ace-motion-style">
+  @keyframes aceFadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  @keyframes acePop { 0% { opacity: 0; transform: scale(.92); } 70% { opacity: 1; transform: scale(1.02); } 100% { transform: scale(1); } }
+  @keyframes aceShake { 0%,100% { transform: translateX(0); } 20%,60% { transform: translateX(-6px); } 40%,80% { transform: translateX(6px); } }
+  @keyframes aceRipple { to { transform: scale(4); opacity: 0; } }
+  @keyframes aceToastIn { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: none; } }
+  @keyframes aceBarGrow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  @keyframes aceBurst { 0% { transform: scale(1); } 40% { transform: scale(1.3); } 100% { transform: scale(1); } }
+  @keyframes aceShimmer { from { background-position: -200% 0; } to { background-position: 200% 0; } }
+
+  .ace-motion-in { animation: aceFadeUp .32s cubic-bezier(.2,.8,.2,1) both; }
+  .ace-motion-pop { animation: acePop .28s cubic-bezier(.2,.8,.2,1) both; }
+  .ace-motion-shake { animation: aceShake .4s ease both; }
+  .ace-motion-burst { animation: aceBurst .35s ease; }
+  .ace-portal-toast { animation: aceToastIn .26s cubic-bezier(.2,.8,.2,1) both; }
+
+  button, .btn, [role="button"], a.rounded-xl, a.rounded-lg {
+    transition: transform .12s ease, box-shadow .2s ease, background-color .2s ease, filter .2s ease;
+  }
+  button:active:not(:disabled), [role="button"]:active { transform: scale(.96); }
+  .ace-ripple-host { position: relative; overflow: hidden; }
+  .ace-ripple { position: absolute; border-radius: 50%; pointer-events: none; width: 40px; height: 40px; margin: -20px 0 0 -20px;
+    background: rgba(255,255,255,.35); transform: scale(0); animation: aceRipple .5s ease-out forwards; }
+
+  @media (hover: hover) {
+    .rounded-2xl.shadow-sm, .rounded-2xl.shadow, .rounded-xl.shadow-sm, .rounded-3xl.shadow-sm { transition: transform .18s ease, box-shadow .18s ease; }
+    .rounded-2xl.shadow-sm:hover, .rounded-2xl.shadow:hover, .rounded-xl.shadow-sm:hover, .rounded-3xl.shadow-sm:hover { transform: translateY(-2px); box-shadow: 0 10px 24px -12px rgba(15,23,42,.35); }
+  }
+
+  /* progress bars: smooth width changes */
+  [style*="width:"][class*="rounded-full"][class*="bg-"] { transition: width .7s cubic-bezier(.2,.8,.2,1); }
+  .ace-motion-bar { transform-origin: left center; animation: aceBarGrow .7s cubic-bezier(.2,.8,.2,1) both; }
+
+  input:focus, select:focus, textarea:focus { transition: box-shadow .2s ease, border-color .2s ease; }
+  #loadingOverlay:not(.hidden) { animation: aceFadeUp .2s ease both; }
+  .ace-skeleton { background: linear-gradient(90deg, rgba(148,163,184,.15) 25%, rgba(148,163,184,.3) 50%, rgba(148,163,184,.15) 75%);
+    background-size: 200% 100%; animation: aceShimmer 1.2s linear infinite; border-radius: .5rem; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ace-motion-in, .ace-motion-pop, .ace-motion-shake, .ace-motion-burst, .ace-motion-bar, .ace-portal-toast, .ace-skeleton, #loadingOverlay:not(.hidden) { animation: none !important; }
+    .ace-ripple { display: none; }
+    button:active, [role="button"]:active, .rounded-2xl.shadow-sm:hover, .rounded-xl.shadow-sm:hover { transform: none !important; }
+  }
+</style>
+<script>
+(function () {
+  if (window.__aceMotion) return; window.__aceMotion = true;
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce) return;
+
+  function replay(el, cls) {
+    if (!el || !el.classList) return;
+    el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls);
+    setTimeout(function () { el.classList.remove(cls); }, 800);
+  }
+  window.aceMotionShake = function (el) { replay(el, 'ace-motion-shake'); };
+  window.aceMotionPop = function (el) { replay(el, 'ace-motion-pop'); };
+
+  // Ripple on button press
+  document.addEventListener('pointerdown', function (e) {
+    var b = e.target && e.target.closest && e.target.closest('button, [role="button"]');
+    if (!b || b.disabled || b.offsetWidth < 28) return;
+    var r = b.getBoundingClientRect();
+    var cs = getComputedStyle(b); if (cs.position === 'static') b.classList.add('ace-ripple-host'); else b.style.overflow = b.style.overflow || 'hidden';
+    var s = document.createElement('span'); s.className = 'ace-ripple';
+    s.style.left = (e.clientX - r.left) + 'px'; s.style.top = (e.clientY - r.top) + 'px';
+    b.appendChild(s); setTimeout(function () { if (s.parentNode) s.parentNode.removeChild(s); }, 520);
+    if (/❤|👍|⭐/.test(b.textContent || '') && b.textContent.length < 12) replay(b, 'ace-motion-burst');
+  }, { passive: true });
+
+  // Count-up for big numbers
+  var NUM = /^\s*([^\d\-]{0,3})(-?[\d,]+(?:\.\d+)?)(\s*%?[^\d]{0,4})\s*$/;
+  function countUp(el) {
+    if (el.children.length || el.__aceShown === el.textContent) return;
+    var m = NUM.exec(el.textContent || ''); if (!m) return;
+    var raw = m[2].replace(/,/g, ''); var target = parseFloat(raw); if (!isFinite(target) || Math.abs(target) < 2) return;
+    var dec = (raw.split('.')[1] || '').length, comma = m[2].indexOf(',') >= 0, final = el.textContent, t0 = performance.now(), dur = 700;
+    var tok = el.__aceTok = {}; el.__aceShown = final;
+    function fmt(v) { var s = v.toFixed(dec); if (comma) { var p = s.split('.'); p[0] = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ','); s = p.join('.'); } return m[1] + s + m[3]; }
+    (function step(now) {
+      if (el.__aceTok !== tok) return;
+      var k = Math.min(1, (now - t0) / dur); k = 1 - Math.pow(1 - k, 3);
+      if (k >= 1) { el.textContent = final; el.__aceShown = final; return; }
+      el.textContent = fmt(target * k); el.__aceShown = el.textContent;
+      requestAnimationFrame(step);
+    })(t0);
+  }
+  var BIG = '.text-2xl, .text-3xl, .text-4xl, .text-5xl';
+
+  function enhance(root) {
+    if (!root || root.nodeType !== 1) return;
+    if (root.closest && root.closest('#acePortalToastStack')) return;
+    var cards = root.querySelectorAll ? root.querySelectorAll('.rounded-2xl, .rounded-3xl') : [];
+    var n = 0;
+    for (var i = 0; i < cards.length && n < 24; i++) {
+      var c = cards[i]; if (c.__aceIn || c.offsetParent === null) continue;
+      c.__aceIn = 1; c.style.animationDelay = (n * 35) + 'ms'; c.classList.add('ace-motion-in'); n++;
+    }
+    var nums = root.querySelectorAll ? root.querySelectorAll(BIG) : [];
+    for (var j = 0; j < nums.length && j < 40; j++) countUp(nums[j]);
+  }
+
+  var pending = [], scheduled = false;
+  function flush() { scheduled = false; var list = pending; pending = []; for (var i = 0; i < list.length; i++) enhance(list[i]); }
+  function queue(el) { pending.push(el); if (!scheduled) { scheduled = true; requestAnimationFrame(flush); } }
+
+  function start() {
+    var mo = new MutationObserver(function (muts) {
+      for (var i = 0; i < muts.length; i++) {
+        var m = muts[i];
+        if (m.type === 'childList') {
+          for (var k = 0; k < m.addedNodes.length; k++) if (m.addedNodes[k].nodeType === 1) queue(m.addedNodes[k]);
+        } else if (m.type === 'attributes' && m.target.classList && !m.target.classList.contains('hidden') && (m.oldValue || '').indexOf('hidden') >= 0) {
+          var t = m.target;
+          if (/modal/i.test(t.id || '')) { var box = t.firstElementChild && t.firstElementChild.firstElementChild || t.firstElementChild; replay(box || t, 'ace-motion-pop'); }
+          else { t.__aceIn = 0; queue(t); }
+        }
+      }
+    });
+    mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+    enhance(document.body);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+
+  // Shake alert icon on errors, pop on success
+  if (typeof window.showCustomAlert === 'function') {
+    var orig = window.showCustomAlert;
+    window.showCustomAlert = function (message, title) {
+      var r = orig.apply(this, arguments);
+      var bg = document.getElementById('customAlertIconBg');
+      var txt = String(title || '') + ' ' + String(message || '');
+      if (/ผิดพลาด|ไม่สำเร็จ|error|ล้มเหลว|ไม่ถูกต้อง/i.test(txt)) replay(bg, 'ace-motion-shake'); else replay(bg, 'ace-motion-pop');
+      return r;
+    };
+  }
+})();
+</script>
   <div id="acePasswordResetModal" class="fixed inset-0 z-[130] hidden items-center justify-center bg-slate-950/50 p-3 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="acePasswordResetTitle" onclick="if(event.target===this)closeAcePasswordReset()">
     <section class="w-full max-w-md rounded-3xl bg-white p-5 shadow-2xl">
       <div class="flex items-start justify-between gap-3"><div><h2 id="acePasswordResetTitle" class="text-lg font-extrabold text-slate-900">🔑 ลืมรหัสผ่าน</h2><p class="mt-1 text-xs text-slate-500">ระบบจะส่งลิงก์ตั้งรหัสใหม่ไปที่อีเมลในโปรไฟล์ของคุณ ไม่มีการส่งรหัสเดิมทางอีเมล</p></div><button type="button" onclick="closeAcePasswordReset()" aria-label="ปิด" class="min-h-10 min-w-10 rounded-xl bg-slate-100 text-lg font-bold text-slate-600">×</button></div>

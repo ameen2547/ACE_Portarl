@@ -105,6 +105,13 @@ function reservePortalUiTranslationQuota_(cache) {
   }
 }
 
+
+/** หน้ากั้นบนคอมใช้กับ /exec เท่านั้น: บอก client ว่ากำลังเปิดผ่าน /dev (ทดสอบ) หรือไม่ */
+function aceGetDeploymentMode() {
+  var url = '';
+  try { url = String(ScriptApp.getService().getUrl() || ''); } catch (e) {}
+  return { dev: /\/dev(\?|$)/.test(url) };
+}
 // ------------------------------------------
 // 🚀 DYNAMIC SYSTEM VERSION & UPDATE RELEASE INFO
 // ------------------------------------------
