@@ -17,6 +17,8 @@
       body.ace-vj-session main, body.ace-admin-session main#adminDashboardSection { padding-bottom:calc(6rem + env(safe-area-inset-bottom))!important; }
       .ace-more-menu-sheet { left:0!important; right:0!important; bottom:0!important; width:100%!important; transform:none!important; max-height:86dvh!important; border-radius:1.6rem 1.6rem 0 0!important; padding:.6rem 1rem calc(1rem + env(safe-area-inset-bottom))!important; z-index:80!important; }
     }
+    /* No bottom bar on the login screen. */
+    body:not(.ace-session) #aceMobileUserNav, body:not(.ace-session) #aceMobileAdminNav, body:has(#loginSection:not(.hidden)) #aceMobileUserNav, body:has(#loginSection:not(.hidden)) #aceMobileAdminNav { display:none!important; }
     .ace-more-menu-sheet { background:#faf8ff!important; }
     .ace-more-menu-handle { width:3.2rem; height:.32rem; border-radius:999px; background:#c4b5fd; margin:.15rem auto .7rem; }
     .ace-more-menu-title { color:#2e1065!important; font-size:1.15rem!important; }
