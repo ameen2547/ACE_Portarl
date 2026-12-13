@@ -1,0 +1,2140 @@
+0 คน	0 people	0 人
+0 วัน	0 days	0 天
+0 เพชร	0 diamonds	0 钻石
+1. สรุปผลการดำเนินงานแยกตามทีม (TEAM PERFORMANCE SUMMARY)	1. Team performance summary	1. 各团队业绩汇总
+1. เลือกบัญชี Admin	1. Select Admin account	1. 选择管理员账号
+100 แถว	100 rows	100 行
+25 แถว	25 rows	25 行
+2FA แอดมิน	Admin 2FA	管理员双重验证
+3. รายละเอียดผลงาน VJ รายบุคคล (DETAILED VJ PERFORMANCE)	3. Detailed VJ performance	3. VJ 个人业绩明细
+30 วัน	30 days	30 天
+50 รายการต่อหน้า	50 per page	每页 50 条
+50 แถว	50 rows	50 行
+7 วันก่อน	7 days ago	7 天前
+7 วันล่าสุด	Last 7 days	最近 7 天
+API key จัดเก็บใน Script Properties	API key is stored in Script Properties	API 密钥保存在 Script Properties 中
+Achievement รวม	Total achievement	总达成率
+Achievement เดือนนี้	This month's achievement	本月达成率
+หรือคลิกเพื่อเลือกไฟล์นำเข้าข้อมูล	or click to choose a file to import	或点击选择要导入的文件
+CSV มาวางที่นี่	Drop CSV here	将 CSV 拖到此处
+Dock หรือเดสก์ท็อป	Dock or desktop	程序坞或桌面
+Error ของระบบ	System errors	系统错误
+Fade เข้าแบบนุ่มนวล	Smooth fade-in	平滑淡入
+Gemini ไม่พร้อมใช้งาน	Gemini is unavailable	Gemini 不可用
+Gift_Details ที่จับคู่กับ User Mapping	Gift_Details matched to User Mapping	与 User Mapping 匹配的 Gift_Details
+ID พนักงาน	Employee ID	员工 ID
+IP ล่าสุด	Last IP	最近 IP
+กดอัปโหลดเพื่อบันทึก	click upload to save	点击上传以保存
+LINE ID ผู้รับ (ไม่เกิน 10)	Recipient LINE IDs (max 10)	接收者 LINE ID（最多 10 个）
+LINE ID หรือ URL	LINE ID or URL	LINE ID 或网址
+LIVE ถึงวันนี้ (วัน)	LIVE to date (days)	截至今日直播（天）
+LIVE ถึงวันนี้	LIVE to date	截至今日直播
+MC ที่ทำงานร่วมกัน	Co-working MC	合作 MC
+QR สำหรับแอป Authenticator	QR for Authenticator app	身份验证器应用二维码
+Safari (macOS Sonoma ขึ้นไป)	Safari (macOS Sonoma or later)	Safari（macOS Sonoma 或更高版本）
+Stage Name หรือชื่อแอดมิน	Stage name or admin name	艺名或管理员名称
+TikTok ID หรือ URL รูปทีม	TikTok ID or team image URL	TikTok ID 或团队图片网址
+USER ทั้งหมด (ไม่ซ้ำ)	All users (unique)	全部用户（去重）
+USER ที่ TikTok ID ซ้ำกับ VJ	Users whose TikTok ID matches a VJ	TikTok ID 与 VJ 重复的用户
+USER ที่ผูกกับคุณส่งข้อมูลมากวันที่สุดคือ	The user linked to you with the most submission days is	与您绑定且提交天数最多的用户是
+USER ที่ผูกกับคุณ	Users linked to you	与您绑定的用户
+USER ที่ผูก	Linked users	已绑定用户
+USER ส่งข้อมูลสะสมมากที่สุด	Users with most cumulative submissions	累计提交最多的用户
+USER ส่งวันนี้	Users submitting today	今日提交用户
+Uxxxxxxxx… (ผู้ใช้) หรือ Cxxxxxxxx… (กลุ่ม)	Uxxxxxxxx… (user) or Cxxxxxxxx… (group)	Uxxxxxxxx…（用户）或 Cxxxxxxxx…（群组）
+VJ MVP ประจำวัน	VJ MVP of the day	今日 VJ MVP
+VJ MVP ประจำเดือน	VJ MVP of the month	本月 VJ MVP
+VJ ที่ ID ซ้ำ	VJs with duplicate IDs	ID 重复的 VJ
+VJ ที่ดูแล USER มากที่สุด	VJ managing the most users	管理用户最多的 VJ
+VJ ที่ดูได้	Viewable VJs	可查看的 VJ
+VJ ที่พบ	VJs found	找到的 VJ
+VJ ที่มียอด	VJs with earnings	有业绩的 VJ
+VJ ที่ยอดยังต่ำกว่าเป้าหมายเดือนนี้	VJs below this month's target	本月未达目标的 VJ
+VJ ที่รับผิดชอบ	Assigned VJ	负责 VJ
+VJ ที่เติบโตสูงสุด	Fastest-growing VJ	增长最快的 VJ
+VJ ที่ไม่อยู่ใน roster ปัจจุบัน	VJs not in current roster	不在当前名册中的 VJ
+VJ ยอดรวมสูงสุดย้อนหลังคือ	The all-time top VJ is	历史总额最高的 VJ 是
+VJ ยอดสะสมสูงสุด	Top cumulative VJ	累计最高 VJ
+VJ ยอดสูงสุดคือ	The top VJ is	业绩最高的 VJ 是
+VJ ยอดสูงสุด	Top VJ	业绩最高 VJ
+VJ อื่น ๆ	Other VJs	其他 VJ
+VJ และ	VJs and	位 VJ 和
+VJ ในทีมและผลงานประจำเดือน	Team VJs and monthly performance	团队 VJ 与月度业绩
+VJ/MC รวมผู้ลาออก	VJ/MC incl. resigned	VJ/MC（含离职）
+VJ/MC ในขอบเขต	VJ/MC in scope	范围内的 VJ/MC
+dmg สำหรับ Mac	dmg for Mac	Mac 版 dmg
+exe สำหรับ Windows	exe for Windows	Windows 版 exe
+กด “โหลดข้อมูลใหม่” เพื่อเริ่มต้น	Click “Reload data” to start	点击“重新加载数据”开始
+กดชื่อ VJ หรือทีมเพื่อเปิดรายละเอียด	Click a VJ or team name for details	点击 VJ 或团队名称查看详情
+กดชื่อทีมเพื่อพับ/ขยาย	Click team name to collapse/expand	点击团队名称折叠/展开
+กดชื่อสมาชิกเพื่อเปิดรายละเอียด VJ	Click a member name for VJ details	点击成员名称查看 VJ 详情
+กดชื่อเพื่อดูรายวัน	Click a name to view daily data	点击名称查看每日数据
+กดชื่อเพื่อดูสมาชิกและยอดรายวัน	Click a name to view members and daily totals	点击名称查看成员与每日总额
+กดตรวจเป็นชุด	Check in batches	批量检查
+กดตำแหน่งเพื่อกรองรายชื่อ	Click a role to filter the list	点击职位筛选名单
+กดยืนยัน ระบบจะเพิ่มไอคอน ACE ไว้บนหน้าจอ	Confirm and the ACE icon will be added to your screen	确认后 ACE 图标将添加到屏幕
+กดรับทราบ	Acknowledge	确认已读
+กดเพื่อดูทีม	Click to view team	点击查看团队
+กดเพื่อดูรายการของขวัญนี้	Click to view this gift list	点击查看此礼物列表
+กดเพื่อโหลดข้อมูลล่าสุด	Click to load latest data	点击加载最新数据
+กดโหลดข้อมูลเพื่อแสดงทีม	Load data to show teams	加载数据以显示团队
+กดโหลดทะเบียนเพื่ออ่านรายชื่อ	Load the registry to read names	加载名册以读取名单
+กดโหลดประวัติเพื่อดูข้อความล่าสุด	Load history to see recent messages	加载历史以查看最新消息
+กรกฎาคม	July	七月
+กรอก/แก้ไข เวลาเข้า-ออกงาน	Enter/edit clock-in/out times	填写/编辑上下班时间
+กรอก/แก้ไขเวลา	Enter/edit time	填写/编辑时间
+กรอกชื่อรายการ	Enter item name	输入项目名称
+กรอกตัวเลขจำนวนเต็ม	Enter a whole number	输入整数
+กรอกรหัส 6 หลัก หรือรหัสสำรอง 8 หลัก	Enter 6-digit code or 8-digit backup code	输入 6 位验证码或 8 位备用码
+กรอกรหัส 6 หลักจากแอป Authenticator	Enter the 6-digit code from your Authenticator app	输入身份验证器应用中的 6 位验证码
+กรอกรหัส 6 หลักเพื่อยืนยันการปิด 2FA	Enter 6-digit code to confirm turning off 2FA	输入 6 位验证码以确认关闭双重验证
+กรอกรหัสผ่านปัจจุบัน	Enter current password	输入当前密码
+กรองตามชื่อ VJ	Filter by VJ name	按 VJ 名称筛选
+กรองตามทีม	Filter by team	按团队筛选
+กรองตามหมวดกิจกรรม	Filter by activity category	按活动类别筛选
+กรองตำแหน่ง	Filter role	筛选职位
+กรองทีม	Filter team	筛选团队
+กรองรายงาน Gift ตามทีม	Filter gift report by team	按团队筛选礼物报告
+กรองสถานะตรวจสอบ	Filter review status	筛选审核状态
+กรองสถานะพนักงาน	Filter employee status	筛选员工状态
+กรองสถานะ	Filter status	筛选状态
+กรองแหล่งที่มา	Filter source	筛选来源
+กรอง	Filter	筛选
+กราฟกิจกรรม Log ที่พบบ่อย	Common log activity chart	常见日志活动图
+กราฟกิจกรรมรายวันของผู้ใช้	User daily activity chart	用户每日活动图
+กราฟจำนวน Log รายวัน	Daily log count chart	每日日志数量图
+กราฟยอดเพชรสะสมรายเดือน	Monthly cumulative diamonds chart	月度累计钻石图
+กราฟสัดส่วนกิจกรรมตรวจสอบรหัสผ่าน	Password check activity share chart	密码查询活动占比图
+กราฟสัดส่วนเพชรตามทีม	Diamond share by team chart	各团队钻石占比图
+กราฟเมนูที่ผู้ใช้เปิด	Menus opened chart	用户打开菜单图
+กราฟเส้นยอดเพชรสะสมรายเดือน	Monthly cumulative diamonds line chart	月度累计钻石折线图
+กราฟแนวโน้มประวัติการตรวจสอบรหัสผ่าน	Password check history trend chart	密码查询历史趋势图
+กราฟและกล่องสรุปปรับตามคำค้นปัจจุบัน	Charts and summaries follow the current search	图表和摘要随当前搜索更新
+กราฟโดนัทสัดส่วนยอดเพชร VJ 10 อันดับ	Donut chart of top 10 VJ diamond share	前十 VJ 钻石占比环形图
+กราฟโดนัทสัดส่วนยอดเพชรแยกตามทีม	Donut chart of diamond share by team	各团队钻石占比环形图
+กรุณากรอก ID TikTok, User Name และเลือก Assigned VJ	Please enter TikTok ID, User Name and select Assigned VJ	请输入 TikTok ID、用户名并选择负责 VJ
+กรุณากรอกหัวข้อและเนื้อหาประกาศ	Please enter announcement title and content	请输入公告标题和内容
+กรุณากรอกเลขเวอร์ชันและหัวข้ออัปเดต	Please enter version number and update title	请输入版本号和更新标题
+กรุณาติดต่อผู้ดูแลระบบ (Admin) เพื่อขอปลดบล็อก	Please contact an Admin to be unblocked	请联系管理员解除封锁
+กรุณาปิดหน้าต่างนี้ แล้วเลือกชื่อ VJ ของคุณในหน้าเข้าสู่ระบบก่อน	Close this window and select your VJ name on the login page first	请关闭此窗口，先在登录页选择您的 VJ 名称
+กรุณารอให้พรีวิวรายงานโหลดเสร็จก่อน	Please wait for the report preview to load	请等待报告预览加载完成
+กรุณาระบุจำนวนเต็มระหว่าง 5–360 นาที	Enter a whole number between 5–360 minutes	请输入 5–360 分钟之间的整数
+กรุณาระบุเหตุผลการระงับบัญชี	Please give a reason for suspending the account	请填写停用账号的原因
+กรุณาระบุเหตุผลที่ไม่อนุมัติในช่องหมายเหตุ	Please give the rejection reason in the note	请在备注中填写拒绝原因
+กรุณาลองอีกครั้ง	Please try again	请重试
+กรุณาลองใหม่	Please try again	请重试
+กรุณาวาง Gemini API key ก่อน	Please paste a Gemini API key first	请先粘贴 Gemini API 密钥
+กรุณาวางลิงก์คลิป TikTok และเข้าสู่ระบบผู้ดูแล	Paste a TikTok clip link and sign in as admin	请粘贴 TikTok 视频链接并以管理员登录
+กรุณาเข้าสู่ระบบ Admin ผ่าน Google Apps Script เพื่อดูประวัติพนักงาน	Sign in as Admin via Google Apps Script to view staff history	请通过 Google Apps Script 以管理员登录查看员工记录
+กรุณาเข้าสู่ระบบผ่าน Google Apps Script ก่อนส่งออก	Sign in via Google Apps Script before exporting	导出前请通过 Google Apps Script 登录
+กรุณาเข้าสู่ระบบแอดมินก่อน	Please sign in as admin first	请先以管理员登录
+กรุณาเข้าสู่ระบบแอดมินเพื่อจัดการข้อมูลทีม	Sign in as admin to manage team data	请以管理员登录以管理团队数据
+กรุณาเปิดผ่าน Google Apps Script และเข้าสู่ระบบ Admin เพื่อดูรายงาน	Open via Google Apps Script and sign in as Admin to view reports	请通过 Google Apps Script 打开并以管理员登录查看报告
+กรุณาเลือกทีม	Please select a team	请选择团队
+กรุณาเลือกไฟล์ ใส่ URL หรือเปิดใช้การสร้างภาพอัตโนมัติ	Choose a file, enter a URL or enable auto image generation	请选择文件、输入网址或启用自动生成图片
+กรุณาโหลดสรุปงาน OP ก่อน	Please load the OP summary first	请先加载 OP 工作摘要
+กรุณาใส่ลิงก์รูปภาพ https:// ที่ถูกต้อง	Please enter a valid https:// image link	请输入有效的 https:// 图片链接
+กลับไปหน้าเข้าสู่ระบบ	Back to login	返回登录页
+กลับไปใช้พื้นหลังเดิม	Restore previous background	恢复原背景
+กลุ่ม	Group	群组
+กะปกติของทุกคน รวมวันลา/สลับกะที่อนุมัติแล้ว แตะวันที่เพื่อดูว่าใครเข้ากะไหน	Everyone's regular shifts incl. approved leave/swaps. Tap a date to see who works which shift	所有人的常规班次（含已批准的请假/换班），点击日期查看谁上哪个班
+กะปกติของคุณ	Your regular shift	您的常规班次
+กะของคุณ	Your shift	您的班次
+กะของ	Shift of	班次：
+กะ	Shift	班次
+กันยายน	September	九月
+การกระทำที่เกิดบ่อย	Frequent actions	常见操作
+การดำเนินการ	Actions	操作
+การตั้งค่า AI เปิดให้ Super Admin เท่านั้น	AI settings are for Super Admin only	AI 设置仅限超级管理员
+การตั้งค่านี้มีผลกับผู้ใช้ทุกคน และบันทึกประวัติผู้แก้ไขใน Logs	This setting affects all users; editors are recorded in Logs	此设置影响所有用户，修改记录保存在日志中
+การตั้งค่านี้เปิดให้ Super Admin เท่านั้น	This setting is for Super Admin only	此设置仅限超级管理员
+การทำรายการ	Transactions	操作记录
+การเข้างาน	Attendance	出勤
+การเข้าถึงของ	Access of	访问权限：
+การเข้าสู่ระบบไม่สำเร็จ	Login failed	登录失败
+การเชื่อมต่อสะดุด กำลังลองโหลดอีกครั้ง	Connection interrupted, retrying	连接中断，正在重试
+การเปลี่ยนกฎมีผลกับคำขอถัดไป และการปลดบล็อกรีเซ็ตตัวนับทันที	Rule changes apply to the next request; unblocking resets the counter immediately	规则更改对下一次请求生效，解除封锁会立即重置计数
+การแจ้งเตือน (ทุกคนในทีมที่เลือกจะเห็น)	Notification (visible to everyone in selected teams)	通知（所选团队所有人可见）
+การแจ้งเตือน	Notifications	通知
+การใช้งาน ผู้ใช้บ่อย สถานะคำตอบ และคะแนนประเมิน	Usage, frequent users, answer status and ratings	使用情况、常用用户、回答状态和评分
+การใช้งานตามชั่วโมง (0–23 น.)	Usage by hour (0–23)	按小时使用情况（0–23 时）
+การใช้งานระบบ	System usage	系统使用情况
+การ์ดบัญชี	Account card	账号卡片
+กำลัง LIVE	LIVE now	正在直播
+กำลังคำนวณข้อมูลย้อนหลังทั้งหมด	Recalculating all historical data	正在计算全部历史数据
+กำลังคำนวณข้อมูลย้อนหลังใหม่จากทุกเดือน	Recalculating history from all months	正在根据所有月份重新计算历史数据
+กำลังคืนค่าพื้นหลังเดิม	Restoring previous background	正在恢复原背景
+กำลังค้นข้อมูลที่คุณมีสิทธิ์และจัดทำคำตอบ	Searching data you can access and preparing an answer	正在搜索您有权限的数据并生成回答
+กำลังค้นข้อมูลและรอคำตอบจาก AI	Searching and waiting for AI answer	正在搜索并等待 AI 回答
+กำลังค้นหาประวัติ	Searching history	正在搜索记录
+กำลังค้นหารายชื่อบัญชี	Searching accounts	正在搜索账号
+กำลังจัดเตรียมไฟล์รายงาน	Preparing report file	正在准备报告文件
+กำลังดำเนินการรายการเดิมอยู่ กรุณารอสักครู่	Previous action still running, please wait	上一操作仍在进行，请稍候
+กำลังดึงข้อมูล User Mapping ที่จำเป็น	Fetching required User Mapping data	正在获取所需的 User Mapping 数据
+กำลังตรวจ LIVE	Checking LIVE	正在检查直播
+กำลังตรวจข้อมูลทะเบียนและสถานะ LIVE	Checking registry and LIVE status	正在检查名册和直播状态
+กำลังตรวจบัญชีชุดถัดไปจากทะเบียนที่คุณมีสิทธิ์ดู	Checking the next batch of accounts you can view	正在检查您可查看的下一批账号
+กำลังตรวจรหัส	Verifying code	正在验证代码
+กำลังตรวจสอบข้อมูล VJ	Checking VJ data	正在检查 VJ 数据
+กำลังตรวจสอบข้อมูลล่าสุด	Checking latest data	正在检查最新数据
+กำลังตรวจสอบตัวตน	Verifying identity	正在验证身份
+กำลังตรวจสอบลิงก์	Checking link	正在检查链接
+กำลังตรวจสอบและบันทึก	Checking and saving	正在检查并保存
+กำลังตรวจสอบ	Checking	正在检查
+กำลังตรวจสิทธิ์และยืนยันตัวตน Super Admin	Checking permission and verifying Super Admin	正在检查权限并验证超级管理员身份
+กำลังตรวจ… (อาจใช้เวลา 5–10 วินาที)	Checking… (may take 5–10 seconds)	正在检查…（可能需要 5–10 秒）
+กำลังติดตั้ง	Installing	正在安装
+กำลังทำงาน	Working	工作中
+กำลังบังคับออกจากระบบ	Forcing logout	正在强制退出
+กำลังบันทึก API key อย่างปลอดภัย	Saving API key securely	正在安全保存 API 密钥
+กำลังบันทึกการตั้งค่า	Saving settings	正在保存设置
+กำลังบันทึกการรับทราบ	Saving acknowledgement	正在保存确认
+กำลังบันทึกข้อมูล User Mapping	Saving User Mapping data	正在保存 User Mapping 数据
+กำลังบันทึกรหัสผ่านใหม่	Saving new password	正在保存新密码
+กำลังบันทึกสถานะทีม	Saving team status	正在保存团队状态
+กำลังบันทึกสถานะบัญชี	Saving account status	正在保存账号状态
+กำลังบันทึกสิทธิ์	Saving permissions	正在保存权限
+กำลังบันทึก	Saving	正在保存
+กำลังบันทึกสิทธิ์การใช้งาน	Saving access rights	正在保存使用权限
+กำลังบันทึกเวลาเข้างาน	Saving clock-in time	正在保存上班时间
+กำลังบันทึกและตั้งค่าเวอร์ชันระบบ	Saving and setting system version	正在保存并设置系统版本
+กำลังปลดบล็อก	Unblocking	正在解除封锁
+กำลังปิด	Closing	正在关闭
+กำลังยกเลิก	Cancelling	正在取消
+กำลังย่อและเตรียมภาพ	Resizing and preparing image	正在压缩并准备图片
+กำลังรวบรวมข้อมูล CSV	Collecting CSV data	正在汇总 CSV 数据
+กำลังรวบรวมและคำนวณข้อมูลใหม่กับข้อมูลย้อนหลังจากทุกเดือน	Combining new data with history from all months	正在汇总并结合所有月份历史数据重新计算
+กำลังรอข้อมูลรายงาน	Waiting for report data	正在等待报告数据
+กำลังรอโหลดข้อมูล	Waiting for data	正在等待加载数据
+กำลังรีเซ็ต	Resetting	正在重置
+กำลังลบข้อมูล	Deleting data	正在删除数据
+กำลังลบ	Deleting	正在删除
+กำลังล้าง	Clearing	正在清除
+กำลังสรุปการใช้งาน	Summarizing usage	正在汇总使用情况
+กำลังสร้างตัวอย่าง อาจใช้เวลาสักครู่	Generating preview, this may take a moment	正在生成预览，可能需要一点时间
+กำลังสร้างตัวอย่าง	Generating preview	正在生成预览
+กำลังสร้างรหัส	Generating code	正在生成代码
+กำลังสร้างไฟล์ Excel	Creating Excel file	正在生成 Excel 文件
+กำลังสร้างไฟล์ PDF	Creating PDF file	正在生成 PDF 文件
+กำลังสร้างไฟล์	Creating file	正在生成文件
+กำลังสร้าง	Creating	正在创建
+กำลังสำรองข้อมูล อาจใช้เวลาสักครู่	Backing up, this may take a moment	正在备份，可能需要一点时间
+กำลังส่งคำขอ	Sending request	正在发送请求
+กำลังส่ง	Sending	正在发送
+กำลังออกจากระบบ	Logging out	正在退出登录
+กำลังอัปเดตสิทธิ์การใช้งาน	Updating access rights	正在更新使用权限
+กำลังอัปเดต	Updating	正在更新
+กำลังอัปโหลดภาพ	Uploading image	正在上传图片
+กำลังอ่านข้อมูลคลิปจาก TikTok	Reading clip data from TikTok	正在从 TikTok 读取视频数据
+กำลังอ่านข้อมูลล่าสุดจากฐานข้อมูล	Reading latest data from database	正在从数据库读取最新数据
+กำลังอ่านทะเบียนจากชีต	Reading registry from sheet	正在从表格读取名册
+กำลังอ่านรายชื่อและคะแนนจากชีตสำหรับเดือนที่เลือก	Reading names and scores for the selected month	正在读取所选月份的名单和分数
+กำลังอ่านไฟล์สแกนนิ้ว Excel	Reading fingerprint scan Excel file	正在读取指纹打卡 Excel 文件
+กำลังเข้าสู่ระบบ Admin	Signing in as Admin	正在以管理员登录
+กำลังเตรียมไฟล์ CSV	Preparing CSV file	正在准备 CSV 文件
+กำลังแก้ไข	Editing	正在编辑
+กำลังแสดงข้อมูลที่บันทึกไว้	Showing saved data	正在显示已保存数据
+กำลังแสดงข้อมูลเดือน	Showing data for month	正在显示月份数据
+กำลังแสดง	Showing	正在显示
+กำลังโพสต์ประกาศข่าวสาร	Posting announcement	正在发布公告
+กำลังโหลด Log	Loading logs	正在加载日志
+กำลังโหลดการตั้งค่า	Loading settings	正在加载设置
+กำลังโหลดข้อมูล Gift_Details	Loading Gift_Details	正在加载 Gift_Details
+กำลังโหลดข้อมูล Login และรายชื่อจากชีต	Loading login data and names from sheet	正在从表格加载登录数据和名单
+กำลังโหลดข้อมูล User Mapping ของ VJ นี้	Loading this VJ's User Mapping	正在加载此 VJ 的 User Mapping
+กำลังโหลดข้อมูล VJ ของเดือนที่เลือก	Loading VJ data for selected month	正在加载所选月份的 VJ 数据
+กำลังโหลดข้อมูลจากชีตต้นทาง	Loading data from source sheet	正在从源表格加载数据
+กำลังโหลดข้อมูลสรุป	Loading summary	正在加载摘要
+กำลังโหลดข้อมูลเดือนที่เลือก	Loading selected month	正在加载所选月份数据
+กำลังโหลดค่าปัจจุบัน	Loading current values	正在加载当前值
+กำลังโหลดทะเบียน VJ/MC จากชีตองค์กร	Loading VJ/MC registry from company sheet	正在从公司表格加载 VJ/MC 名册
+กำลังโหลดบัญชี Admin ทีม และ VJ	Loading Admin accounts, teams and VJs	正在加载管理员账号、团队和 VJ
+กำลังโหลดปฏิทิน	Loading calendar	正在加载日历
+กำลังโหลดประวัติที่จำเป็น	Loading required history	正在加载所需记录
+กำลังโหลดประวัติแชท	Loading chat history	正在加载聊天记录
+กำลังโหลดรายการของขวัญ	Loading gifts	正在加载礼物列表
+กำลังโหลดรายการติดตาม	Loading follow-up list	正在加载跟进列表
+กำลังโหลดรายการบัญชี (ไม่ดึงรหัสผ่าน)	Loading accounts (passwords not fetched)	正在加载账号列表（不读取密码）
+กำลังโหลดรายชื่อ Admin	Loading Admin list	正在加载管理员名单
+กำลังโหลดรายชื่อ VJ	Loading VJ list	正在加载 VJ 名单
+กำลังโหลดรายชื่อบัญชีและข้อมูลเริ่มต้น	Loading accounts and initial data	正在加载账号名单和初始数据
+กำลังโหลดสถิติการใช้งาน	Loading usage statistics	正在加载使用统计
+กำลังโหลดสถิติ	Loading statistics	正在加载统计
+กำลังโหลดสรุป	Loading summary	正在加载摘要
+กำลังโหลดอันดับ	Loading ranking	正在加载排名
+กำลังโหลดเวลา	Loading time	正在加载时间
+กำลังโหลด	Loading	正在加载
+กำลังใช้ค่าเริ่มต้น	Using defaults	正在使用默认值
+กำหนดสิทธิ์ Admin รายบัญชี	Set Admin permissions per account	按账号设置管理员权限
+กำหนดสิทธิ์เฉพาะ	Custom permissions	自定义权限
+กำหนดเฉพาะ	Custom	自定义
+กำหนดเวลาเปิด	Opening schedule	开放时间设置
+กิจกรรมใน Log	Log activity	日志活动
+กุมภาพันธ์	February	二月
+ขณะนี้ฉันแสดงได้เฉพาะข้อมูลบัญชีของคุณ	I can currently show only your account data	目前我只能显示您的账号数据
+ขณะนี้อยู่นอกช่วงเวลาเปิดให้บริการ	Currently outside service hours	当前不在服务时间内
+ขณะนี้มี	There are currently	当前有
+ขนาดไฟล์ประมาณ	Approx. file size	文件大小约
+ขยันสม่ำเสมอ	Consistently diligent	持续勤奋
+ขยายหน้า Login เข้ามา	Zoom login page in	放大登录页
+ขยายหน้าต่างแชท	Expand chat window	展开聊天窗口
+ขยายหน้าแชทผู้ช่วย AI	Expand AI assistant chat	展开 AI 助手聊天
+ขยายเมนู	Expand menu	展开菜单
+ขยาย	Expand	展开
+ของขวัญที่ได้รับใน 7 วัน	Gifts received in 7 days	7 天内收到的礼物
+ของขวัญที่ได้รับ	Gifts received	收到的礼物
+ของขวัญประจำเดือน	Monthly gifts	本月礼物
+ของขวัญในขอบเขตบัญชีคุณ	Gifts within your account scope	您账号范围内的礼物
+ของขวัญในช่วงวันที่เลือก	Gifts in selected dates	所选日期内的礼物
+ของเป้า	of target	目标的
+ขอบคุณสำหรับการประเมิน	Thanks for your feedback	感谢您的评价
+ขอสลับกับคุณ	wants to swap with you	想与您换班
+ขาดงาน/ไม่ลงเวลา	Absent/no clock-in	缺勤/未打卡
+ขาด/ไม่ลงเวลา	Absent/no clock-in	缺勤/未打卡
+ขาดงาน	Absent	缺勤
+ขาดจากเป้า	Short of target	距离目标还差
+ข้อความต้อนรับ	Welcome message	欢迎语
+ข้อความท้ายแผง	Panel footer text	面板底部文字
+ข้อความแจ้งเตือนเมื่อถูกระงับ	Message shown when suspended	停用时的提示信息
+ข้อความ	Message	消息
+ข้อผิดพลาดระหว่างจัดเตรียม	Error while preparing	准备过程中出错
+ข้อผิดพลาดในการวาดหน้า	Page rendering error	页面渲染错误
+ข้อผิดพลาด	Error	错误
+ข้อมูล User Mapping ทั้งหมด	All User Mapping data	全部 User Mapping 数据
+ข้อมูล User Mapping	User Mapping data	User Mapping 数据
+ข้อมูลกำหนดการเข้าใช้งาน	Access schedule	访问时间安排
+ข้อมูลของขวัญในขอบเขตของคุณมี	Gift data within your scope contains	您范围内的礼物数据有
+ข้อมูลของฉัน	My data	我的数据
+ข้อมูลคลิปสาธารณะ	Public clip data	公开视频数据
+ข้อมูลจาก	Data from	数据来源：
+ข้อมูลจาก Log ตามตัวกรองปัจจุบัน	Log data for current filters	当前筛选下的日志数据
+ข้อมูลติดต่อ	Contact info	联系信息
+ข้อมูลต้นทางเป็นแบบอ่านอย่างเดียว	Source data is read-only	源数据为只读
+ข้อมูลทีมและรายงานสำคัญอยู่ที่นี่	Team data and key reports are here	团队数据和重要报告都在这里
+ข้อมูลผู้ใช้ที่ถูกมอบหมายให้คุณ พร้อมสถานะและประวัติแยกตามวัน	Users assigned to you with status and daily history	分配给您的用户及其状态和每日记录
+ข้อมูลสรุปมีการเปลี่ยนแปลงแล้ว นี่คือสิ่งที่พบล่าสุด	The summary has changed. Here is the latest	摘要已更新，以下是最新情况
+ข้อมูลสแกนนิ้วจริงเปรียบเทียบกับ Shift เวลาทำงาน	Actual fingerprint scans compared with shift times	实际指纹打卡与班次时间对比
+ข้อมูลเดือน	Month data	月份数据
+ข้อมูลในหน้านี้เป็น VJ เท่านั้น	This page shows VJs only	此页面仅显示 VJ
+ข้อมูลไม่ครบถ้วน	Incomplete data	数据不完整
+ข้อมูลไม่สมบูรณ์	Incomplete data	数据不完整
+ข้อมูล	Data	数据
+ข้ามการบันทึกสถิติ	Skip recording statistics	跳过统计记录
+ข้าม	Skip	跳过
+คงข้อมูลเดิมไว้ กรุณาลองอีกครั้ง	Kept previous data, please try again	已保留原数据，请重试
+คงข้อมูลเดือนเดิมไว้	Kept previous month's data	已保留原月份数据
+คงโครงสร้างชีต A–J	Keep sheet structure A–J	保持表格 A–J 结构
+คน LIVE	people LIVE	人直播
+คน/วัน	people/day	人/天
+คน	people	人
+ครบกำหนด	Due	到期
+ครั้ง	times	次
+คริสต์มาส	Christmas	圣诞节
+ครึ่งทางสู่เป้า	Halfway to target	已完成一半目标
+คลิกที่แถบเพื่อตั้ง/แก้เป้า	Click the bar to set/edit target	点击进度条设置/修改目标
+คลิกเพื่อตั้งเป้า	Click to set target	点击设置目标
+คลิป TikTok	TikTok clip	TikTok 视频
+ควรดู	Worth a look	建议查看
+ควรตรวจเทียบยอด	Totals should be reconciled	建议核对总额
+ควรตรวจสอบ	Should review	建议检查
+ควรตรวจ	Should check	建议检查
+ความคืบหน้าเทียบเป้าหมาย	Progress vs target	目标进度
+ความถี่	Frequency	频率
+ความปลอดภัยบัญชี	Account security	账号安全
+ความปลอดภัย	Security	安全
+ความเคลื่อนไหว User Mapping รายวัน	Daily User Mapping activity	每日 User Mapping 动态
+คะแนนช่วยได้	Helpful votes	有帮助评分
+คะแนนประวัติแยกต่างหาก	History score kept separately	历史分数单独计算
+คะแนนรวมเดือนที่เลือก	Total score for selected month	所选月份总分
+คะแนนรวม	Total score	总分
+คะแนนอ้างอิงเดือน	Reference month score	参考月份分数
+คะแนนเดือนนี้	This month's score	本月分数
+คะแนนเดือน	Monthly score	月度分数
+คัดลอกลิงก์ User Mapping แล้ว	User Mapping link copied	已复制 User Mapping 链接
+คัดลอกลิงก์นี้เพื่อเปิดบนมือถือ	Copy this link to open on mobile	复制此链接在手机上打开
+คัดลอกลิงก์นี้	Copy this link	复制此链接
+คัดลอกลิงก์ระบบ	Copy portal link	复制系统链接
+คัดลอกลิงก์หน้า TOP USER แล้ว	TOP USER page link copied	已复制 TOP USER 页面链接
+คัดลอกลิงก์หน้า TOP USER	Copy TOP USER page link	复制 TOP USER 页面链接
+คัดลอกลิงก์หน้านี้	Copy link to this page	复制此页面链接
+คัดลอกลิงก์แล้ว ส่งลิงก์นี้ไปเปิดบนมือถือได้	Link copied; you can open it on your phone	已复制链接，可在手机上打开
+คัดลอกลิงก์แล้ว	Link copied	已复制链接
+คัดลอกลิงก์	Copy link	复制链接
+คัดลอกแล้ว	Copied	已复制
+คัดลอกไม่สำเร็จ กรุณาคัดลอก URL จากแถบที่อยู่	Copy failed; please copy the URL from the address bar	复制失败，请从地址栏复制网址
+คัดลอก	Copy	复制
+คาดการณ์ KPI สิ้นเดือน	End-of-month KPI forecast	月末 KPI 预测
+คาดการณ์ยอด	Forecast	业绩预测
+คาดการณ์สิ้นเดือน	End-of-month forecast	月末预测
+คาดว่าสิ้นเดือนได้	Expected by month end	预计月末达到
+คำขอของฉัน	My requests	我的申请
+คำขอลางาน	Leave requests	请假申请
+คำขอลา	Leave request	请假申请
+คำตอบช่วยได้	Helpful answers	有帮助的回答
+คำตอบนี้ช่วยได้ไหม	Was this answer helpful?	这个回答有帮助吗？
+คำตอบไม่ตรงคำถาม	Answer didn't match question	回答与问题不符
+คำถามทั่วไป	General questions	常见问题
+คำถามทั้งหมด	All questions	全部问题
+คำนวณข้อมูลครบ	Calculation complete	计算完成
+คำนวณข้อมูลย้อนหลังไม่สำเร็จ กรุณาลองใหม่	History calculation failed, please try again	历史数据计算失败，请重试
+คำนวณข้อมูลย้อนหลังไม่สำเร็จ ระบบจะตอบจากข้อมูลเดือนที่เปิดอยู่	History calculation failed; answering from the open month	历史数据计算失败，将根据当前月份回答
+คำนวณข้อมูลใหม่	Recalculate	重新计算
+คำนวณประวัติของคุณครบ	Your history is fully calculated	您的历史数据已计算完成
+คำอธิบายระบบ	System description	系统说明
+คำอธิบายใต้ชื่อระบบ	Subtitle under system name	系统名称下方说明
+คิดจาก	Based on	依据
+คืนค่าพื้นหลังเดิมแล้ว	Previous background restored	已恢复原背景
+คืนค่าพื้นหลังไม่สำเร็จ	Failed to restore background	恢复背景失败
+คืนสิทธิ์เดิมตามบทบาทให้	Restore role-based permissions for	恢复按角色的默认权限：
+คุณกำลังอยู่ในเส้นทางสู่ KPI Target	You are on track to your KPI target	您正在朝 KPI 目标前进
+คุณคือนำอันดับ 1 ของบริษัท!	You are #1 in the company!	您是公司第一名！
+คุณต้องการออกจากระบบใช้งานใช่หรือไม่?	Do you want to log out?	确定要退出登录吗？
+คุณแน่ใจหรือไม่ว่าต้องการลบรายการนี้?	Are you sure you want to delete this item?	确定要删除此项吗？
+คุณทำได้	You achieved	您已达成
+ค่าเริ่มต้น: ไม่นับผู้ลาออกและทีมที่ยุบ	Default: excludes resigned staff and dissolved teams	默认：不含离职人员和已解散团队
+ค่าเริ่มต้น	Default	默认
+ค้นจาก	Search in	搜索范围
+ค้นชื่อ VJ	Search VJ name	搜索 VJ 名称
+ค้นประวัติและรหัสผ่าน	Search history and passwords	查询记录和密码
+ค้นหา Account หรือ User	Search account or user	搜索账号或用户
+ค้นหา ID TikTok, ชื่อผู้ใช้, VJ หรือทีม	Search TikTok ID, username, VJ or team	搜索 TikTok ID、用户名、VJ 或团队
+ค้นหา ID TikTok, ชื่อผู้ใช้ หรือทีม	Search TikTok ID, username or team	搜索 TikTok ID、用户名或团队
+ค้นหา USER ที่ TikTok ID ซ้ำกับ VJ	Search users whose TikTok ID matches a VJ	搜索 TikTok ID 与 VJ 重复的用户
+ค้นหา USER, TikTok ID, VJ หรือทีม	Search user, TikTok ID, VJ or team	搜索用户、TikTok ID、VJ 或团队
+ค้นหาข้อความ	Search text	搜索文字
+ค้นหาคำขอ	Search requests	搜索申请
+ค้นหาคำ	Search words	搜索词
+ค้นหาชื่อ VJ, ทีม หรือตำแหน่ง	Search VJ name, team or role	搜索 VJ 名称、团队或职位
+ค้นหาชื่อ VJ ทีม หรือตำแหน่ง	Search VJ name, team or role	搜索 VJ 名称、团队或职位
+ค้นหาชื่อ กิจกรรม รายละเอียด IP หรืออุปกรณ์	Search name, activity, details, IP or device	搜索名称、活动、详情、IP 或设备
+ค้นหาชื่อ ทีม เหตุผล	Search name, team, reason	搜索名称、团队、原因
+ค้นหาชื่อบัญชีหรือข้อความ	Search account name or text	搜索账号名或文字
+ค้นหาบัญชีไม่สำเร็จ	Account search failed	搜索账号失败
+ค้นหาประวัติแชท	Search chat history	搜索聊天记录
+ค้นหาประวัติไม่สำเร็จ	History search failed	搜索记录失败
+ค้นหาผู้ส่งหรือ TikTok ID	Search sender or TikTok ID	搜索送礼者或 TikTok ID
+ค้นหาพนักงาน	Search staff	搜索员工
+ค้นหารายชื่อ	Search names	搜索名单
+ค้นหาในอันดับ	Search ranking	在排名中搜索
+งานอัตโนมัติ (trigger)	Automated tasks (triggers)	自动任务（触发器）
+งานอัตโนมัติ	Automated tasks	自动任务
+จัดกลุ่มตามวันที่ → ทีม → VJ → บุคคล	Grouped by date → team → VJ → person	按日期 → 团队 → VJ → 个人分组
+จัดการ Account Sound	Manage Account Sound	管理 Account Sound
+จัดการข้อความและแอนิเมชันหน้าเข้าสู่ระบบ	Manage login page text and animation	管理登录页文字和动画
+จัดการทีม	Manage teams	管理团队
+จัดการบัญชี	Manage accounts	管理账号
+จัดการรายการได้เฉพาะ Super Admin	Only Super Admin can manage items	仅超级管理员可管理项目
+จัดการสิทธิ์บัญชี	Manage account permissions	管理账号权限
+จัดการเซสชันของผู้ใช้	Manage user sessions	管理用户会话
+จัดการโปรไฟล์ทีมจากชีต Team Data เท่านั้น	Team profiles are managed from the Team Data sheet only	团队资料仅从 Team Data 表管理
+จัดการได้เฉพาะ Super Admin	Super Admin only	仅超级管理员可管理
+จัดการ	Manage	管理
+จากยอดจริง	from actual totals	根据实际业绩
+จากเป้าหมาย	from target	相对目标
+จำนวนบุคลากรและสถานะในแต่ละตำแหน่ง	Headcount and status by role	各职位人数与状态
+จำนวนรายการที่อัปเดตในวันที่เลือก	Items updated on selected date	所选日期更新的条目数
+จำนวนวันต้องอยู่ระหว่าง 1–3,650 วัน	Days must be between 1–3,650	天数须在 1–3,650 之间
+จำนวนวันที่สาย	Late days	迟到天数
+จำนวนวันสูงสุด	Maximum days	最多天数
+จำนวนวัน	Days	天数
+จำนวนอันดับต่อหน้า	Ranks per page	每页排名数
+จำนวนแถวรายการ ID ซ้ำต่อหน้า	Duplicate-ID rows per page	每页重复 ID 行数
+จำนวนแถว	Rows	行数
+จำเป็นสำหรับรายการใหม่	required for new items	新项目必填
+ฉันสรุปสิ่งที่พบจากข้อมูลที่คุณเปิดดูได้ และตอบคำถามตามสิทธิ์ของคุณ	I summarize what I find in data you can view and answer within your permissions	我会根据您可查看的数据进行总结，并在您的权限范围内回答问题
+ชม.ไลฟ์	Live hrs	直播小时
+ชมพู	Pink	粉色
+ชั่วโมงไลฟ์แยกตามทีม	Live hours by team	各团队直播时长
+ชั่วโมงไลฟ์	Live hours	直播时长
+ชั่วโมง LIVE	LIVE hours	直播时长
+ชั่วโมงงาน	Work hours	工作时长
+ชั่วโมงทำงาน	Work hours	工作时长
+ชั่วโมง	hours	小时
+ชิ้น	items	件
+ชีตข้อมูล	Data sheet	数据表
+ชีตที่อ่านไม่ได้	Unreadable sheets	无法读取的表格
+ชีตที่ใช้พื้นที่มากที่สุด	Largest sheets	占用空间最大的表格
+ชีตที่ไม่พบข้อมูลรายเดือนที่อ่านได้	Sheets without readable monthly data	未找到可读月度数据的表格
+ชีต	Sheet	表格
+ชื่อ A–Z	Name A–Z	名称 A–Z
+ชื่อ VJ	VJ name	VJ 名称
+ชื่อการแสดง VJ	VJ stage name	VJ 艺名
+ชื่อจริง	Real name	真实姓名
+ชื่อบัญชี TikTok หรือ URL รูป HTTPS	TikTok account or HTTPS image URL	TikTok 账号或 HTTPS 图片网址
+ชื่อบัญชี เบอร์โทร อีเมล หรือลิงก์	Account name, phone, email or link	账号名、电话、邮箱或链接
+ชื่อระบบบนแผงแนะนำ	System name on intro panel	介绍面板上的系统名称
+ชื่อรายการ	Item name	项目名称
+ชื่อในระบบ	System name	系统内名称
+ชื่อ	Name	名称
+ช่วงที่ใช้มากสุด	Peak period	使用高峰时段
+ช่วงรายงาน	Report period	报告期间
+ช่วงวันที่	Date range	日期范围
+ช่วงสรุปของขวัญ	Gift summary period	礼物汇总期间
+ช่วงเวลาของรายงาน	Report period	报告期间
+ช่วงเวลาที่ต้องการ	Desired period	所需时间段
+ช่องทางติดต่อผู้ดูแล	Admin contact channels	管理员联系方式
+ซ่อนการแจ้งเตือนนี้เป็นเวลา 3 วัน	Hide this notice for 3 days	隐藏此通知 3 天
+ซ่อนรหัสผ่านแล้ว เลือกบัญชีและยืนยัน Super Admin ใหม่หากต้องการดูอีกครั้ง	Password hidden. Select the account and re-verify Super Admin to view again	密码已隐藏。如需再次查看，请选择账号并重新验证超级管理员
+ซ่อนอัตโนมัติใน 15 วินาที	Auto-hides in 15 seconds	15 秒后自动隐藏
+ซ่อน	Hide	隐藏
+ดับเบิลคลิกเพื่อเปิดพอร์ทัล	Double-click to open the portal	双击打开门户
+ดับเบิลคลิกไฟล์ .exe ติดตั้งเสร็จจะมีไอคอนบนเดสก์ท็อป	Double-click the .exe; after install an icon appears on the desktop	双击 .exe 文件，安装完成后桌面会出现图标
+ดาวน์โหลด Excel แล้ว	Excel downloaded	已下载 Excel
+ดาวน์โหลด Excel	Download Excel	下载 Excel
+ดาวน์โหลด PDF แล้ว	PDF downloaded	已下载 PDF
+ดาวน์โหลด PDF	Download PDF	下载 PDF
+ดาวน์โหลดทางลัดสำหรับ	Download shortcut for	下载快捷方式：
+ดาวน์โหลดแอป	Download app	下载应用
+ดาวน์โหลด	Download	下载
+ดำเนินการโดย	Performed by	操作人
+ดำเนินการไม่สำเร็จ	Action failed	操作失败
+ดำเนินการไม่ได้	Cannot perform action	无法执行操作
+ดูข้อมูลคลิป	View clip data	查看视频数据
+ดูข้อมูลทีม	View team data	查看团队数据
+ดูชั่วโมงไลฟ์ของ	View live hours of	查看直播时长：
+ดูตัวอย่าง Modal	Preview modal	预览弹窗
+ดูตัวอย่างตามที่เลือก	Preview selection	预览所选内容
+ดูตัวอย่างแบนเนอร์	Preview banner	预览横幅
+ดูตัวอย่าง	Preview	预览
+ดูทั้งหมด	View all	查看全部
+ดูประวัติพนักงาน	View staff history	查看员工记录
+ดูผู้ส่งและของขวัญ	View senders and gifts	查看送礼者和礼物
+ดูยอด แบ่งทีม ค้นหา กรอง และโปรไฟล์	View totals, teams, search, filter and profiles	查看业绩、团队、搜索、筛选和资料
+ดูรายการของขวัญ	View gifts	查看礼物
+ดูรายการของวันที่	View items for date	查看日期条目：
+ดูรายชื่อผู้ลาออกและคะแนน	View resigned staff and scores	查看离职人员及分数
+ดูรายละเอียดการใช้งานของ	View usage details of	查看使用详情：
+ดูรายละเอียดทีมและชั่วโมงไลฟ์	View team details and live hours	查看团队详情和直播时长
+ดูวิธีติดตั้ง	How to install	查看安装方法
+ดูอุปกรณ์	View devices	查看设备
+ดูและค้นหารายการ	View and search items	查看和搜索条目
+ดูโปรไฟล์และข้อมูลรายเดือนของ	View profile and monthly data of	查看资料和月度数据：
+ดูโปรไฟล์และข้อมูลของ	View profile and data of	查看资料和数据：
+ดูไม่ได้	Cannot view	无法查看
+ตกลง	OK	确定
+ตรงเวลา	On time	准时
+ตรวจ LIVE 8 บัญชีถัดไป	Check LIVE for next 8 accounts	检查接下来 8 个账号的直播
+ตรวจซ้ำที่ Backend เมื่อ Login และทุกครั้งที่ใช้ Session	Re-checked on the backend at login and on every session use	登录时和每次使用会话时都会在后端复查
+ตรวจตอนนี้	Check now	立即检查
+ตรวจล่าสุด	Last checked	上次检查
+ตรวจสถานะ LIVE แล้ว	LIVE status checked	已检查直播状态
+ตรวจสถานะ LIVE ไม่สำเร็จ	LIVE status check failed	检查直播状态失败
+ตรวจสอบ Employee ID และทีมในรายการก่อนเข้าสู่ระบบ เพื่อเลือกบัญชีให้ถูกต้อง	Check the Employee ID and team before logging in to pick the right account	登录前请核对员工 ID 和团队，确保选择正确的账号
+ตรวจสอบกับผู้ดูแลว่าเป็นการใช้งานตามสิทธิ์	Confirm with an admin that the use is authorized	请与管理员确认是否为授权使用
+ตรวจสอบบัญชี/รหัสผ่าน	Check account/password	检查账号/密码
+ตรวจสอบวันเวลา	Check date and time	检查日期时间
+ตรวจสอบสถานะการเชื่อมต่อ	Check connection status	检查连接状态
+ตรวจสอบสิทธิ์การตั้งค่า AI ไม่สำเร็จ	Failed to verify AI settings permission	验证 AI 设置权限失败
+ตรวจสอบสิทธิ์	Check permissions	检查权限
+ตรวจสอบไม่สำเร็จ กรุณาตรวจสิทธิ์หรือทดลองอีกครั้ง	Check failed; verify permissions or try again	检查失败，请确认权限或重试
+ตรวจสอบ	Check	检查
+ตรวจสุขภาพระบบ	System health check	系统健康检查
+ตรวจอีกครั้ง	Check again	再次检查
+ตรวจเทียบ TikTok ID ผู้ใช้กับคอลัมน์ H ของชีต vj mc all	Compare user TikTok IDs with column H of the vj mc all sheet	将用户 TikTok ID 与 vj mc all 表的 H 列比对
+ตรวจเมื่อ	Checked at	检查时间
+ตรวจแล้ว	Checked	已检查
+ตอบจากข้อมูลได้	Answerable from data	可根据数据回答
+ตัวกรองข้อมูลบุคลากรและทีม	Staff and team filters	员工和团队筛选
+ตัวกรอง	Filters	筛选
+ตัวอย่างของ	Preview of	预览：
+ตัวอย่างคลิป TikTok	TikTok clip preview	TikTok 视频预览
+ตัวอย่างจะเล่นทันที และเคารพการตั้งค่า Reduce Motion ของอุปกรณ์	Preview plays immediately and respects the device's Reduce Motion setting	预览将立即播放，并遵循设备的“减少动态效果”设置
+ตัวอย่างรายงานก่อนพิมพ์ PDF	Report preview before printing PDF	打印 PDF 前的报告预览
+ตัวอย่างรายงานช่วง	Report preview for period	报告预览期间
+ตัวอย่างรายงานอีเมล	Email report preview	邮件报告预览
+ตัวอย่างรายงาน	Report preview	报告预览
+ตั้งค่า AI แล้ว	AI configured	AI 已设置
+ตั้งค่า AI ไม่ได้	Cannot configure AI	无法设置 AI
+ตั้งค่ากฎการบล็อก	Configure block rules	设置封锁规则
+ตั้งค่ายืนยันตัวตน 2 ชั้น	Set up two-factor authentication	设置双重验证
+ตั้งค่าระบบ	System settings	系统设置
+ตั้งค่ารายงาน VJ	VJ report settings	VJ 报告设置
+ตั้งค่าสิทธิ์เรียบร้อย	Permissions set	权限设置完成
+ตั้งค่าเวอร์ชันระบบ	Set system version	设置系统版本
+ตั้งค่าเอง	Custom settings	自定义设置
+ตั้งรหัสผ่านใหม่สำหรับบัญชี	Set new password for account	为账号设置新密码
+ตั้งรหัสผ่านใหม่	Set new password	设置新密码
+ตั้งเป้ายอดเพชรเดือน	Set monthly diamond target	设置月度钻石目标
+ตั้งเป้าหมาย	Set target	设置目标
+ตั้งเวลาล้าง Log ไม่สำเร็จ	Failed to schedule log cleanup	设置日志清理计划失败
+ตั้งเวลา	Schedule	定时
+ตามสิทธิ์ของหน้า	per page permissions	按页面权限
+ตารางทะเบียน	Registry table	名册表
+ตารางสรุปสิทธิ์ Admin	Admin permissions summary table	管理员权限汇总表
+ตารางเปรียบเทียบรายทีม	Team comparison table	团队对比表
+ตารางในไฟล์	Tables in file	文件中的表格
+ตาราง	Table	表格
+ตำแหน่งแสดงเป็น IP ที่เบราว์เซอร์ส่งมา	Location shown as the IP sent by the browser	位置显示为浏览器发送的 IP
+ติด Top 3 บริษัท	In company Top 3	进入公司前三
+ติดตั้ง ACE Content Portal บนมือถือ	Install ACE Content Portal on mobile	在手机上安装 ACE Content Portal
+ติดตั้ง trigger ที่ขาด	Install missing triggers	安装缺失的触发器
+ติดตั้งบน PC	Install on PC	安装到电脑
+ติดตั้งเป็นหน้าต่างแอป (แนะนำ)	Install as app window (recommended)	安装为应用窗口（推荐）
+ติดตั้งแอป	Install app	安装应用
+ติดตั้งไว้บนหน้าจอมือถือ	Install on your phone's home screen	安装到手机主屏幕
+ติดตาม Login & คุมสิทธิ์	Login tracking & access control	登录追踪与权限控制
+ติดตาม Login และควบคุมสิทธิ์	Login tracking and access control	登录追踪与权限控制
+ติดตามการเข้าสู่ระบบและบล็อกอัตโนมัติ	Track logins and auto-block	追踪登录并自动封锁
+ติดตามข่าวสารและรายละเอียดเพิ่มเติมได้ที่ ACE Content Portal	Follow news and details on ACE Content Portal	更多消息和详情请关注 ACE Content Portal
+ติดต่อ	Contact	联系
+ตุลาคม	October	十月
+ต่อหน้า	per page	每页
+ต่อเนื่องนานสุดเดือนนี้	Longest streak this month	本月最长连续
+ต่างกัน 0 💎	Difference 0 💎	相差 0 💎
+ต้องการขอเปิดสิทธิ์อีกครั้ง?	Request access again?	要重新申请权限吗？
+ต้องทำต่อวัน	Needed per day	每天需完成
+ต้องทำต่อวันเพื่อถึงเป้า	Needed per day to reach target	每天需完成才能达标
+ต้องเข้าสู่ระบบด้วย Super Admin เพื่อจัดการเนื้อหา	Sign in as Super Admin to manage content	需以超级管理员登录才能管理内容
+ต้องเปิด 2FA	2FA required	需开启双重验证
+ต้องเปิดผ่าน Google Apps Script เพื่อจัดการสิทธิ์	Open via Google Apps Script to manage permissions	需通过 Google Apps Script 打开才能管理权限
+ต้องเปิดผ่าน Google Apps Script เพื่ออ่านชีต	Open via Google Apps Script to read sheets	需通过 Google Apps Script 打开才能读取表格
+ต้องเพิ่มข้อมูล/ปรับคำตอบ	Needs more data/answer tuning	需补充数据/调整回答
+ต้องเร่งยอดเพื่อให้ถึงเป้า	Needs to speed up to reach target	需加快业绩以达成目标
+ต้องแก้	Needs fixing	需修复
+ถามฉันได้เกี่ยวกับยอดสะสม เป้าหมาย ความคืบหน้า อันดับ หรือทีมของคุณ	Ask me about your totals, target, progress, rank or team	可以问我您的累计业绩、目标、进度、排名或团队
+ถามได้เกี่ยวกับยอดสะสม เป้าหมาย ความคืบหน้า อันดับ หรือทีมของคุณ	Ask about your totals, target, progress, rank or team	可询问您的累计业绩、目标、进度、排名或团队
+ถึงวันที่ (ถ้าหลายวัน)	To date (if multiple days)	结束日期（如多天）
+ถึงเป้า 3 เดือนติด	Target hit 3 months in a row	连续 3 个月达标
+ถึงเป้าติดกัน	Consecutive targets hit	连续达标
+ถึงเป้าเดือนนี้	Target hit this month	本月已达标
+ถึงเป้าแล้ว!	Target reached!	已达成目标！
+ถึงเวลาแล้ว	It's time	时间到了
+ถึง	to	至
+ถูกบล็อกอัตโนมัติ	Auto-blocked	已自动封锁
+ถูกบล็อกโดยแอดมิน	Blocked by admin	已被管理员封锁
+ถ้าเครื่องเตือนว่าไม่ปลอดภัย ทำอย่างไร	What if my device warns it's unsafe?	如果设备提示不安全怎么办？
+ทองและคราม	Gold and indigo	金色与靛蓝
+ทองและม่วง	Gold and purple	金色与紫色
+ทะลุเป้า	Exceeded target	超额完成
+ทะเบียน VJ/MC	VJ/MC registry	VJ/MC 名册
+ทั้งวัน	All day	全天
+ทำถึงเป้าติดต่อกัน 3 เดือนล่าสุด	Hit target in the last 3 consecutive months	最近连续 3 个月达标
+ทำถึงเป้ารายวัน 10 วัน	Hit daily target for 10 days	达成每日目标 10 天
+ทำยอดได้ 100% ของเป้า	Reached 100% of target	达成目标 100%
+ทำยอดได้ 120% ของเป้าขึ้นไป	Reached 120%+ of target	达成目标 120% 以上
+ทำยอดได้ 50% ของเป้า	Reached 50% of target	达成目标 50%
+ทำยอดได้ 80% ของเป้า	Reached 80% of target	达成目标 80%
+ทำรายการไม่สำเร็จ	Transaction failed	操作失败
+ทำแค่ครั้งแรกครั้งเดียว	Only needed the first time	仅首次需要
+ทำงาน	Working	工作
+ทำได้	Achieved	已达成
+ทีม/กำหนดเวลาปิด	Team/closing schedule	团队/关闭时间
+ทีมของคุณคือ	Your team is	您的团队是
+ทีมถูกปิดใช้งานชั่วคราว	Team temporarily disabled	团队已暂时停用
+ทีมที่ดูแล	Managed teams	负责团队
+ทีมที่ดูได้	Viewable teams	可查看的团队
+ทีมที่ต้องการ	Desired team	目标团队
+ทีมที่พบ	Teams found	找到的团队
+ทีมที่มี USER มากที่สุด	Team with most users	用户最多的团队
+ทีมที่ยุบ	Dissolved teams	已解散团队
+ทีมที่แสดง	Teams shown	显示的团队
+ทีมยอดรวมสูงสุดข้ามทุกเดือน	Top team across all months	所有月份总额最高的团队
+ทีมยอดรวมสูงสุดย้อนหลังคือ	The all-time top team is	历史总额最高的团队是
+ทีมยอดสะสมสูงสุด	Top cumulative team	累计最高团队
+ทีมยอดสูงสุดคือ	The top team is	业绩最高的团队是
+ทีมยอดสูงสุด	Top team	业绩最高团队
+ทีมอันดับ 1 ของวัน	Team #1 of the day	今日第一团队
+ทีมอื่น ๆ	Other teams	其他团队
+ทีมเดิมยุบ/ไม่อยู่ใน roster	Former team dissolved/not in roster	原团队已解散/不在名册中
+ทีมในข้อมูลเดือนนี้	Teams in this month's data	本月数据中的团队
+ที่กำหนด	assigned	已设定
+ที่มา/หมายเหตุ	Source/notes	来源/备注
+ทุก VJ ในทีมที่อนุญาต	All VJs in allowed teams	允许团队中的所有 VJ
+ทุก VJ	All VJs	所有 VJ
+ทุกคนเห็นปฏิทินนี้	Everyone can see this calendar	所有人都能看到此日历
+ทุกทีมที่มีสิทธิ์	All permitted teams	所有有权限的团队
+ทุกวันที่มีประวัติ	All dates with history	所有有记录的日期
+ทุกสถานะยอด	All earnings statuses	所有业绩状态
+ทุกสถานะ	All statuses	所有状态
+ทุกหน้าที่อนุญาต	All allowed pages	所有允许的页面
+ทุกหมวด	All categories	所有类别
+ทุกแหล่ง	All sources	所有来源
+ธันวาคม	December	十二月
+ธีม ACE ปกติ	Default ACE theme	ACE 默认主题
+ธีม: ตามเครื่อง	Theme: system	主题：跟随系统
+ธีม: มืด	Theme: dark	主题：深色
+ธีม: สว่าง	Theme: light	主题：浅色
+ธีมตามเทศกาล	Festival theme	节日主题
+ธีมเปลี่ยนสีปุ่มและจุดเน้นของเว็บไซต์	Theme changes button and accent colors	主题会改变按钮和强调色
+นับจาก Log ล่าสุด 20,000 แถว ช่วงที่เก่ากว่านั้นอาจไม่ครบ	Counted from the latest 20,000 log rows; older periods may be incomplete	基于最近 20,000 行日志统计，更早的数据可能不完整
+นับจากเวลาที่ใหม่กว่าระหว่าง Login ล่าสุดกับเวลาปลดบล็อก	Counted from the later of last login and unblock time	从最近登录时间和解除封锁时间中较晚者开始计算
+นับถอยหลัง	Countdown	倒计时
+นาที (คอมพิวเตอร์)	minutes (computer)	分钟（电脑）
+นาที (มือถือ)	minutes (mobile)	分钟（手机）
+นาที	minutes	分钟
+นำอันดับสองอยู่	ahead of second place by	领先第二名
+นำเข้าสำเร็จ	Import successful	导入成功
+นำเข้าโดย	Imported by	导入人
+บนมือถือกดปุ่มด้านล่าง แล้วเลือก “บันทึกไปยัง Files” หรือโฟลเดอร์ดาวน์โหลด	On mobile, tap the button below and choose “Save to Files” or Downloads	在手机上点击下方按钮，然后选择“存储到文件”或下载文件夹
+บริการของ Google	Google services	Google 服务
+บริษัทมียอด	Company total is	公司总额为
+บล็อกอัตโนมัติ	Auto-block	自动封锁
+บล็อกโดย Admin	Blocked by Admin	被管理员封锁
+บล็อก	Block	封锁
+บังคับออกทุกเครื่อง	Force logout on all devices	强制所有设备退出
+บังคับออก	Force logout	强制退出
+บังคับให้แอดมินทุกคนต้องเปิด 2FA	Require 2FA for all admins	强制所有管理员开启双重验证
+บังคับให้	Force	强制
+บัญชี Admin	Admin account	管理员账号
+บัญชี USER	User account	用户账号
+บัญชีของคุณถูกระงับสิทธิ์เข้าใช้งาน	Your account access is suspended	您的账号已被停用
+บัญชีถูกระงับ กรุณาติดต่อผู้ดูแลระบบ	Account suspended, please contact an admin	账号已停用，请联系管理员
+บัญชีที่ตรวจสอบแล้ว	Checked accounts	已检查账号
+บัญชีที่ใช้งาน	Active accounts	使用中的账号
+บัญชีนี้ถูกผู้ดูแลระบบระงับสิทธิ์	This account was suspended by an admin	此账号已被管理员停用
+บัญชีนี้ยังไม่มีสิทธิ์เปิดระบบแข่งขัน	This account can't open the competition system yet	此账号尚无权限打开竞赛系统
+บัญชีนี้ยังไม่สามารถเข้าใช้งานได้	This account cannot sign in yet	此账号暂时无法使用
+บัญชีนี้ไม่มี TikTok ID สำหรับค้นประวัติของขวัญ	This account has no TikTok ID for gift history	此账号没有用于查询礼物记录的 TikTok ID
+บัญชีนี้ไม่มีสิทธิ์บันทึก User Mapping	This account cannot save User Mapping	此账号无权保存 User Mapping
+บัญชีนี้ไม่มีสิทธิ์ลบ User Mapping	This account cannot delete User Mapping	此账号无权删除 User Mapping
+บัญชีนี้ไม่มีสิทธิ์เข้าถึงส่วนนี้	This account cannot access this section	此账号无权访问此部分
+บัญชีนี้ไม่มีสิทธิ์เข้าถึงส่วนย่อยนี้	This account cannot access this subsection	此账号无权访问此子部分
+บัญชีนี้ไม่มีสิทธิ์เพิ่มหรือแก้ไข User Mapping	This account cannot add or edit User Mapping	此账号无权添加或编辑 User Mapping
+บัญชีนี้ไม่มีสิทธิ์แก้ไข User Mapping	This account cannot edit User Mapping	此账号无权编辑 User Mapping
+บัญชีนี้ไม่มีสิทธิ์แก้ไขโปรไฟล์ทีม	This account cannot edit team profiles	此账号无权编辑团队资料
+บัญชีผู้ดูแลระบบ	Admin account	管理员账号
+บัญชีผู้ใช้	User account	用户账号
+บัญชีหรือเครือข่ายนี้ถูกผู้ดูแลระบบระงับสิทธิ์	This account or network was suspended by an admin	此账号或网络已被管理员停用
+บัญชีเป้าหมาย	Target account	目标账号
+บัญชีในขอบเขตสิทธิ์	Accounts in scope	权限范围内的账号
+บัญชีในทะเบียน	Accounts in registry	名册中的账号
+บัญชี จาก	accounts from	个账号，来自
+บัญชี	Account	账号
+บันทึก API key ไม่สำเร็จ	Failed to save API key	保存 API 密钥失败
+บันทึก IP และอุปกรณ์เมื่อ Login สำเร็จ พร้อม System Log	Record IP and device on successful login, with system log	登录成功时记录 IP 和设备，并写入系统日志
+บันทึกการตั้งค่าสิทธิ์	Save permission settings	保存权限设置
+บันทึกการตั้งค่า	Save settings	保存设置
+บันทึกการประเมินไม่สำเร็จ	Failed to save rating	保存评价失败
+บันทึกการรับทราบเรียบร้อยแล้ว	Acknowledgement saved	已保存确认
+บันทึกข้อมูลทีมแล้ว	Team data saved	团队数据已保存
+บันทึกข้อมูล	Save data	保存数据
+บันทึกตัวกรองแล้ว	Filter saved	筛选已保存
+บันทึกตัวกรองไม่สำเร็จ	Failed to save filter	保存筛选失败
+บันทึกตัวกรอง	Save filter	保存筛选
+บันทึกตัวเลือกของผู้ใช้ในอุปกรณ์นี้ไม่สำเร็จ	Failed to save your choices on this device	无法在此设备上保存您的选项
+บันทึกบัญชีเสียงเรียบร้อยแล้ว	Sound account saved	已保存声音账号
+บันทึกบัญชีเสียงไม่สำเร็จ	Failed to save sound account	保存声音账号失败
+บันทึกประวัติแชทไม่สำเร็จ	Failed to save chat history	保存聊天记录失败
+บันทึกภาพพื้นหลังแล้ว	Background saved	背景已保存
+บันทึกรูปทีม	Save team image	保存团队图片
+บันทึกลงปฏิทิน	Add to calendar	添加到日历
+บันทึกสถานะบัญชีแล้ว	Account status saved	账号状态已保存
+บันทึกสถิติการใช้ผู้ช่วยไม่สำเร็จ	Failed to record assistant usage	记录助手使用统计失败
+บันทึกสำเร็จ	Saved successfully	保存成功
+บันทึกสิทธิ์	Save permissions	保存权限
+บันทึกหน้าเมนูและกิจกรรมในระบบ	Record menus and activity	记录菜单和系统活动
+บันทึกหรือแชร์ไฟล์	Save or share file	保存或分享文件
+บันทึกเป็น PDF	Save as PDF	另存为 PDF
+บันทึกเป็น hash	Stored as hash	以哈希保存
+บันทึกเวลาสำเร็จ	Time recorded	时间记录成功
+บันทึกเวลาเข้า-ออกงาน	Clock in/out	记录上下班时间
+บันทึกและเปิดใช้งานเวอร์ชันนี้	Save and activate this version	保存并启用此版本
+บันทึกและเผยแพร่ข้อความ	Save and publish text	保存并发布文字
+บันทึกแล้ว แต่โหลดสรุปทีมใหม่ไม่สำเร็จ กรุณารีเฟรชหน้า	Saved, but team summary failed to reload. Please refresh	已保存，但团队摘要重新加载失败，请刷新页面
+บันทึกโปรไฟล์	Save profile	保存资料
+บันทึกไฟล์ข้อมูลใหม่ใช่หรือไม่? ทุกคนจะเห็นข้อมูลจากไฟล์ใหม่ทันที	Save new data file? Everyone will see the new data immediately	确定保存新数据文件吗？所有人将立即看到新数据
+บันทึกไฟล์ข้อมูล	Save data file	保存数据文件
+บันทึกไม่สำเร็จ	Save failed	保存失败
+บันทึกไว้แล้ว	Already saved	已保存
+ปกติ	Normal	正常
+ปฏิทินกะงานรายเดือน	Monthly shift calendar	月度排班日历
+ปฏิทินกะงาน	Shift calendar	排班日历
+ปฏิเสธ	Reject	拒绝
+ประกาศข่าวสารจะถูกแสดง Popup ทันทีเมื่อ VJ หรือ Admin เข้าสู่ระบบ	Announcements pop up immediately when a VJ or Admin logs in	VJ 或管理员登录时将立即弹出公告
+ประกาศข่าวสารและแจ้งเตือนย้อนหลัง	Past announcements and notices	历史公告与通知
+ประกาศถึง	Announcement to	公告对象
+ประกาศทั้งหมด	All announcements	全部公告
+ประกาศสำคัญ	Important announcement	重要公告
+ประกาศ	Announcement	公告
+ประจำวันที่	For date	日期
+ประจำวัน	Daily	每日
+ประจำเดือน	Monthly	每月
+ประชุมทีม	Team meeting	团队会议
+ประวัติการตรวจสอบรหัสผ่าน	Password check history	密码查询记录
+ประวัติการปฏิบัติงานรายวัน	Daily work history	每日工作记录
+ประวัติการเข้างาน	Attendance history	出勤记录
+ประวัติการแก้ไข (Audit log)	Edit history (audit log)	修改记录（审计日志）
+ประวัติการแก้ไข	Edit history	修改记录
+ประวัติข้อความแชท	Chat history	聊天记录
+ประวัติที่ตรงกับตัวกรอง	History matching filters	符合筛选的记录
+ประวัติผลงานรายเดือนของบัญชีคุณเท่านั้น ที่ผู้ช่วยใช้ตอบคำถาม	Only your account's monthly history, used by the assistant to answer	助手仅使用您账号的月度业绩记录回答问题
+ประวัติผลงานส่วนตัว	Personal performance history	个人业绩记录
+ประวัติพนักงาน	Staff history	员工记录
+ประวัติสแกนนิ้วเข้า-ออกงานรายวัน	Daily fingerprint clock-in/out history	每日指纹上下班记录
+ประวัติอันดับรายเดือนของคุณ	Your monthly rank history	您的月度排名记录
+ประวัติเข้า-ออกงาน	Clock-in/out history	上下班记录
+ประวัติและจัดการพนักงาน	Staff history and management	员工记录与管理
+ประเภทการลา	Leave type	请假类型
+ประเภทกิจกรรม	Activity type	活动类型
+ประเภทช่องทางติดต่อ	Contact type	联系方式类型
+ประเภทบัญชี	Account type	账号类型
+ประเภทผู้ใช้	User type	用户类型
+ประเภทเป้าหมาย	Target type	目标类型
+ประเภท	Type	类型
+ปรับสิทธิ์บัญชี	Adjust account permissions	调整账号权限
+ปรับสิทธิ์หลายรายการโดย Admin	Bulk permission change by Admin	管理员批量调整权限
+ปรับสิทธิ์	Adjust permissions	调整权限
+ปรับโดย Admin	Adjusted by Admin	由管理员调整
+ปลดบล็อกและเริ่มนับใหม่	Unblock and reset count	解除封锁并重新计数
+ปลดบล็อกไม่สำเร็จ	Unblock failed	解除封锁失败
+ปลดบล็อก	Unblock	解除封锁
+ปลดล็อก	Unlock	解锁
+ปัจจุบัน	Current	当前
+ปิด AI แล้ว	AI turned off	AI 已关闭
+ปิด AI ไม่สำเร็จ	Failed to turn off AI	关闭 AI 失败
+ปิด AI ไม่ได้	Cannot turn off AI	无法关闭 AI
+ปิดคู่มือ	Close guide	关闭指南
+ปิดตามกำหนดเวลา	Closed on schedule	按计划关闭
+ปิดทั้งทีม	Close whole team	关闭整个团队
+ปิดที่เลือก	Close selected	关闭所选
+ปิดประกาศอัตโนมัติ	Auto-close announcement	自动关闭公告
+ปิดประกาศ	Close announcement	关闭公告
+ปิดสิทธิ์ทั้งหมด	Revoke all permissions	关闭所有权限
+ปิดสิทธิ์ทุกหน้าของ	Revoke all page access for	关闭所有页面权限：
+ปิดหน้าต่างแก้ไข	Close editor	关闭编辑窗口
+ปิดหน้าต่าง	Close window	关闭窗口
+ปิดหน้ารายละเอียด VJ	Close VJ details	关闭 VJ 详情
+ปิดหน้าแชท	Close chat	关闭聊天
+ปิดหรือเปิดพร้อมกันได้	Can be turned on or off together	可同时开启或关闭
+ปิดอีกครั้ง	Close again	再次关闭
+ปิดเมนู	Close menu	关闭菜单
+ปิดและไม่แสดงข้อความนี้อีก	Close and don't show again	关闭且不再显示
+ปิดและไม่แสดงอีก	Close and don't show again	关闭且不再显示
+ปิดแล้ว	Closed	已关闭
+ปิดแอนิเมชัน	Disable animation	关闭动画
+ปิดโปรไฟล์บัญชี USER	Close user profile	关闭用户资料
+ปิดใช้งานทีม	Disable team	停用团队
+ปิดใช้งานเมื่อ	Disabled at	停用时间
+ปีใหม่	New Year	新年
+ป้ายหมวดระบบ	System category label	系统类别标签
+ผลคำนวณรวมทุกชีตรายเดือน พร้อมอันดับ VJ และทีม	Combined results from all monthly sheets with VJ and team ranks	汇总所有月度表格的结果，并附 VJ 和团队排名
+ผลงานของคุณ	Your performance	您的业绩
+ผลงานบริษัท	Company performance	公司业绩
+ผลงานรายเดือน	Monthly performance	月度业绩
+ผลงานเดือน	Month performance	月度业绩
+ผลงานและ KPI ของฉัน	My performance and KPI	我的业绩与 KPI
+ผลงาน	Performance	业绩
+ผลตรวจ	Result	检查结果
+ผลต่าง	Difference	差额
+ผลไม่ครบจะแสดงเป็นยังไม่มีข้อมูล	Incomplete results show as no data	不完整的结果显示为暂无数据
+ผิดพลาด	Error	错误
+ผู้ชมขณะตรวจ	Viewers at check	检查时观众数
+ผู้ชมรวมที่รายงาน	Total reported viewers	报告的总观众数
+ผู้ช่วย AI	AI assistant	AI 助手
+ผู้ช่วยค้นข้อมูลบัญชีที่เหลือได้จากคำถาม	The assistant can look up remaining accounts from your question	助手可根据问题查找其余账号
+ผู้ช่วย	Assistant	助手
+ผู้ดำเนินการ	Performed by	操作人
+ผู้ดูแล OP ประจำทีม	Team OP manager	团队 OP 负责人
+ผู้ดูแล	Manager	负责人
+ผู้ตรวจสอบ (Verified By)	Verified by	审核人
+ผู้นำยอดเพชร	Diamond leader	钻石领先者
+ผู้พิจารณา	Reviewer	审批人
+ผู้มียอดในช่วง	With earnings in period	期间有业绩者
+ผู้รับทราบ (Acknowledged By)	Acknowledged by	确认人
+ผู้รายงานข้อมูล (Prepared By)	Prepared by	编制人
+ผู้ลาออก	Resigned	离职人员
+ผู้สร้าง	Creator	创建者
+ผู้ส่งสูงสุดของแต่ละชิ้น	Top sender per item	每件礼物的最高送礼者
+ผู้ส่งสูงสุด	Top sender	最高送礼者
+ผู้ส่งออก	Exported by	导出人
+ผู้ส่งและของขวัญของ VJ	VJ senders and gifts	VJ 的送礼者和礼物
+ผู้ส่งไม่ซ้ำ	Unique senders	独立送礼者
+ผู้อนุมัติ (Approved By)	Approved by	批准人
+ผู้ออกรายงาน	Report issuer	报告出具人
+ผู้แก้ไข	Editor	修改人
+ผู้ใช้งานที่พบ	Users found	找到的用户
+ผู้ใช้ที่จับคู่	Matched users	已匹配用户
+ผู้ใช้ที่ใช้งานมากสุด	Most active users	最活跃用户
+ผู้ใช้ที่ใช้งาน	Active users	活跃用户
+ผู้ใช้บ่อยที่สุด	Most frequent users	最常用用户
+พนักงานทั้งหมด	All staff	全部员工
+พนักงาน	Staff	员工
+พบการเข้าสู่ระบบไม่สำเร็จ	Failed logins found	发现登录失败
+พบครั้งแรก	First seen	首次发现
+พบทั้งหมด	Total found	共找到
+พบบัญชีนี้ในประวัติ	Account found in history	在记录中找到此账号
+พบรายการในช่วงวันที่ แต่ไม่ตรงกับคำค้นหรือสิทธิ์การมองเห็น	Items exist in this date range but don't match your search or visibility	此日期范围内有条目，但与搜索或可见权限不符
+พบเหตุการณ์ปฏิเสธดูรหัสผ่าน	Denied password view events found	发现查看密码被拒事件
+พบ	Found	找到
+พรีวิว PDF	PDF preview	PDF 预览
+พรีวิวรายงานยังไม่พร้อม กรุณาลองอีกครั้ง	Report preview not ready, please try again	报告预览尚未就绪，请重试
+พรีวิวและดาวน์โหลด	Preview and download	预览并下载
+พรีวิวไฟล์ PDF ก่อนพิมพ์	Preview PDF before printing	打印前预览 PDF
+พร้อมพรีวิว	Preview ready	可预览
+พฤศจิกายน	November	十一月
+พฤษภาคม	May	五月
+พับกลุ่ม	Collapse group	折叠分组
+พับ	Collapse	折叠
+พิมพ์ PDF	Print PDF	打印 PDF
+พิมพ์ข้อความรายละเอียดข่าวสาร	Type announcement details	输入公告详情
+พิมพ์คำค้น	Type a search	输入搜索词
+พิมพ์คำถาม เช่น ทีมไหนมียอดสูงสุด	Ask e.g. which team has the highest total	输入问题，例如：哪个团队业绩最高
+พิมพ์คำถามถึงผู้ช่วยข้อมูล	Ask the data assistant	向数据助手提问
+พิมพ์คำถามเกี่ยวกับข้อมูลที่คุณมีสิทธิ์ดู	Ask about data you can view	询问您有权查看的数据
+พิมพ์คำถามเกี่ยวกับยอด เพชร เป้าหมาย อันดับ หรือทีมได้เลย	Ask about totals, diamonds, targets, ranks or teams	可询问业绩、钻石、目标、排名或团队
+พิมพ์ชื่อ Stage Name หรือ Username	Type stage name or username	输入艺名或用户名
+พิมพ์ชื่อ รหัสพนักงาน หรือทีม	Type name, employee ID or team	输入名称、员工编号或团队
+พิมพ์ชื่อผู้ใช้ก่อน	Type a username first	请先输入用户名
+พิมพ์ไม่สำเร็จ	Print failed	打印失败
+พิมพ์	Print	打印
+ฟังก์ชัน	Function	功能
+ฟ้าน้ำทะเล	Ocean blue	海蓝色
+ภาพจาก URL	Image from URL	网址图片
+ภาพที่เลือก	Selected image	所选图片
+ภาพประกาศ	Announcement image	公告图片
+ภาพพื้นหลังหน้าเข้าสู่ระบบ	Login background image	登录页背景图
+ภาพพื้นหลังและรูปประกาศจะจัดเก็บใน	Backgrounds and announcement images are stored in	背景和公告图片保存在
+ภาพยังมีขนาดใหญ่เกิน 400 KB กรุณาเลือกภาพที่เล็กลง	Image still over 400 KB, please choose a smaller one	图片仍超过 400 KB，请选择更小的图片
+ภาพรวม KPI และผลงาน VJ	KPI and VJ performance overview	KPI 与 VJ 业绩概览
+ภาพรวม USER ที่ผูกกับคุณ	Overview of users linked to you	与您绑定的用户概览
+ภาพรวมการมอบหมาย แยกตามทีม VJ และประวัติรายวัน	Assignment overview by team, VJ and daily history	按团队、VJ 和每日记录的分配概览
+ภาพรวมตามทีม	Overview by team	按团队概览
+ภาพรวมและรายงาน	Overview and reports	概览与报告
+ภาพแบนเนอร์สร้างอัตโนมัติ	Auto-generated banner	自动生成横幅
+มกราคม	January	一月
+มิถุนายน	June	六月
+มีข้อมูลเวอร์ชันใหม่	New version available	有新版本数据
+มีคะแนนเดือนนี้	Scored this month	本月有分数
+มีนาคม	March	三月
+มีผลเมื่อเปิดหน้า Login ครั้งถัดไป	Takes effect next time the login page opens	下次打开登录页时生效
+มียอดติดต่อกันอย่างน้อย 14 วัน	Earnings at least 14 days in a row	连续至少 14 天有业绩
+มียอดติดต่อกันอย่างน้อย 7 วัน	Earnings at least 7 days in a row	连续至少 7 天有业绩
+มียอดบริษัท	Company total	公司总额
+มียอดรวมบริษัท	Company total	公司总额
+มียอดอย่างน้อย 20 วันในเดือน	Earnings on at least 20 days in the month	本月至少 20 天有业绩
+มียอดเดือนนี้สูงสุด	has the highest total this month	本月业绩最高
+มียอดเป้าหมายรวม	Total target	目标总额
+มีรหัสบันทึก	Password saved	已保存密码
+มีรหัสรีเซ็ตจากอีเมลแล้ว	I have a reset code from email	已有邮件中的重置码
+มีเวอร์ชันใหม่	New version available	有新版本
+มีแนวโน้มถึงเป้า	On track to target	有望达标
+มืด	Dark	深色
+มุมขวาบน	Top right	右上角
+ยกเลิกคำขอนี้ใช่หรือไม่?	Cancel this request?	确定取消此申请吗？
+ยกเลิกคำขอ	Cancel request	取消申请
+ยกเลิกแล้ว	Cancelled	已取消
+ยอด DIAMOND รวมทั้งหมด	Total DIAMONDS	钻石总额
+ยอด DIAMOND วันนี้	Today's DIAMONDS	今日钻石
+ยอด Diamond (💎)	Diamonds (💎)	钻石（💎）
+ยอด Diamond	Diamonds	钻石
+ยอด Target KPI	KPI target	KPI 目标
+ยอด (💎)	Total (💎)	业绩（💎）
+ยอดกดรับทราบรวม	Total acknowledgements	确认总数
+ยอดของขวัญรวมตามบุคคลใน User Mapping	Gift totals by person in User Mapping	User Mapping 中按人汇总的礼物
+ยอดของคุณรายเดือน	Your monthly totals	您的月度业绩
+ยอดของคุณ	Your total	您的业绩
+ยอดตรงกัน	Totals match	总额一致
+ยอดตรงครบ	All totals match	全部一致
+ยอดทั้งหมด	Total	总额
+ยอดทั้งเดือน	Full month total	整月总额
+ยอดบริษัทเดือน	Company total for month	公司月度总额
+ยอดบริษัทแยกเดือน	Company total by month	公司按月总额
+ยอดบริษัท	Company total	公司总额
+ยอดรวมของสมาชิกในช่วงที่เลือก	Member totals in selected period	所选期间成员总额
+ยอดรวมจากช่องยอดรายวัน	Sum of daily totals	每日业绩合计
+ยอดรวมตรงกัน	Totals match	总额一致
+ยอดรายคน	Per person total	个人业绩
+ยอดรายวันรายบุคคล	Daily totals per person	个人每日业绩
+ยอดรายวัน	Daily total	每日业绩
+ยอดวันที่เลือก	Selected date total	所选日期业绩
+ยอดวันที่	Total for date	日期业绩
+ยอดวันนี้ (💎)	Today (💎)	今日（💎）
+ยอดวันนี้	Today's total	今日业绩
+ยอดสะสม (เพชร)	Cumulative (diamonds)	累计（钻石）
+ยอดสะสมของคุณ	Your cumulative total	您的累计业绩
+ยอดสะสมจากรายงานเดือน	Cumulative from monthly report	月报累计
+ยอดสะสมต่อเนื่องจากเดือนเก่าไปเดือนใหม่	Running total from older to newer months	从早到晚月份的连续累计
+ยอดสะสมปัจจุบัน	Current cumulative total	当前累计
+ยอดสะสมสูงสุดข้ามทุกเดือน	Highest cumulative across all months	所有月份最高累计
+ยอดสะสมเพชร	Cumulative diamonds	累计钻石
+ยอดเกินเป้าหมาย	Over target	超出目标
+ยอดเฉลี่ย	Average	平均
+ยอดเดือนนั้น	That month's total	当月业绩
+ยอดเดือน	Monthly total	月度业绩
+ยอดเพชรที่ทำได้	Diamonds earned	已获钻石
+ยอดเพชรรวมทั้งบริษัท	Company-wide diamonds	全公司钻石总额
+ยอดเพชรรวมเดือนก่อน	Last month's total diamonds	上月钻石总额
+ยอดเพชรรวมเดือนนี้	This month's total diamonds	本月钻石总额
+ยอดเพชรเดือนนี้	This month's diamonds	本月钻石
+ยอดเพชรในช่วง	Diamonds in period	期间钻石
+ยอด	Total	业绩
+ยังตรวจสถานะไม่ได้	Status not checked yet	暂无法检查状态
+ยังเชื่อมต่อเซิร์ฟเวอร์ไม่ได้	Cannot reach server yet	暂无法连接服务器
+ยังเชื่อมต่อเพื่อคำนวณข้อมูลไม่ได้ กรุณาเข้าสู่ระบบผ่าน Apps Script แล้วลองใหม่	Cannot connect to calculate; sign in via Apps Script and try again	暂无法连接以计算数据，请通过 Apps Script 登录后重试
+ยังเชื่อมต่อไม่ได้	Not connected yet	暂无法连接
+ยังโหลดเครื่องมือสร้าง Excel ไม่สำเร็จ กรุณาลองใหม่	Excel tool failed to load, please try again	Excel 工具加载失败，请重试
+ยังไม่กำหนด	Not set	未设置
+ยังไม่พบข้อมูลสำหรับบัญชีนี้ กรุณาเข้าสู่ระบบและเปิดหน้าข้อมูลที่ต้องการก่อน	No data for this account yet; sign in and open the data page first	暂未找到此账号的数据，请先登录并打开所需数据页面
+ยังไม่มี API key	No API key yet	尚无 API 密钥
+ยังไม่มี USER ที่ผูกกับบัญชีคุณ	No users linked to your account yet	您的账号尚未绑定用户
+ยังไม่มี USER ที่ผูกกับบัญชี	No users linked to the account yet	账号尚未绑定用户
+ยังไม่มีกิจกรรมในเซสชันนี้	No activity in this session yet	本次会话暂无活动
+ยังไม่มีข้อมูลการเปิดเมนู	No menu data yet	暂无菜单打开数据
+ยังไม่มีข้อมูลจัดอันดับ	No ranking data yet	暂无排名数据
+ยังไม่มีข้อมูลทีมในเดือนที่เลือก	No team data for selected month	所选月份暂无团队数据
+ยังไม่มีข้อมูลบุคลากร	No staff data yet	暂无员工数据
+ยังไม่มีข้อมูลผู้ใช้งาน	No user data yet	暂无用户数据
+ยังไม่มีข้อมูลรายงานให้ดาวน์โหลด	No report data to download yet	暂无可下载的报告数据
+ยังไม่มีข้อมูลรายงาน	No report data yet	暂无报告数据
+ยังไม่มีข้อมูลสรุปในหน้านี้ กรุณาเข้าสู่ระบบหรือโหลดข้อมูลก่อน	No summary on this page yet; sign in or load data first	此页面暂无摘要，请先登录或加载数据
+ยังไม่มีข้อมูลสำหรับสร้างรายงาน	No data to create a report yet	暂无可生成报告的数据
+ยังไม่มีข้อมูลสำหรับออกรายงาน	No data to issue a report yet	暂无可出具报告的数据
+ยังไม่มีข้อมูลอันดับเดือนนี้	No ranking data this month	本月暂无排名数据
+ยังไม่มีข้อมูลเดือนนี้ หรือบัญชีนี้ไม่มีสิทธิ์ดูยอด VJ	No data this month, or this account can't view VJ totals	本月暂无数据，或此账号无权查看 VJ 业绩
+ยังไม่มีข้อมูลเวลาสแกนนิ้วประจำเดือนนี้	No fingerprint scan data this month	本月暂无指纹打卡数据
+ยังไม่มีข้อมูลแอดมินที่โหลดอยู่ กรุณาเลือกเดือนหรือกดรีเฟรชข้อมูลก่อน	No admin data loaded; select a month or refresh first	尚未加载管理数据，请先选择月份或刷新
+ยังไม่มีข้อมูลในช่วงที่เลือก	No data in selected period	所选期间暂无数据
+ยังไม่มีข้อมูลในวันที่มีข้อมูลล่าสุด	No data on the latest data date	最新数据日期暂无数据
+ยังไม่มีข้อมูลในวันที่เลือก	No data on selected date	所选日期暂无数据
+ยังไม่มีข้อมูลในหน้านี้ให้ส่งออก	Nothing on this page to export	此页面暂无可导出的数据
+ยังไม่มีข้อมูลในเดือนที่เลือก	No data in selected month	所选月份暂无数据
+ยังไม่มีคะแนนประวัติของผู้ลาออก/roster เก่า	No history scores for resigned/old roster	暂无离职人员/旧名册的历史分数
+ยังไม่มีคำขอ	No requests yet	暂无申请
+ยังไม่มีชั่วโมงไลฟ์ของ OP ในเดือนนี้	No OP live hours this month	本月暂无 OP 直播时长
+ยังไม่มีประวัติการล็อก ID/IP	No ID/IP lock history	暂无 ID/IP 锁定记录
+ยังไม่มีประวัติการใช้	No usage history	暂无使用记录
+ยังไม่มีประวัติตามเงื่อนไขนี้	No history for these conditions	暂无符合条件的记录
+ยังไม่มีประวัติประกาศข่าวสาร	No announcement history	暂无公告记录
+ยังไม่มีประวัติรายวัน ระบบจะบันทึกข้อมูลเมื่อมี Snapshot ใหม่	No daily history yet; recorded when a new snapshot arrives	暂无每日记录，有新快照时将自动记录
+ยังไม่มีผู้ดูแลที่เปิดใช้งานใน OP_Team_Config	No active managers in OP_Team_Config	OP_Team_Config 中暂无启用的负责人
+ยังไม่มีผู้เข้าอ่าน	No readers yet	暂无人阅读
+ยังไม่มีภาพตัวอย่าง	No preview image	暂无预览图
+ยังไม่มียอดในช่วงนี้	No earnings in this period	此期间暂无业绩
+ยังไม่มีรหัสผ่าน	No password yet	尚无密码
+ยังไม่มีรายการที่จับคู่กับ User Mapping ในช่วงที่เลือก	No items matched to User Mapping in selected period	所选期间暂无与 User Mapping 匹配的条目
+ยังไม่มีรายชื่อพนักงานในข้อมูล	No staff in data	数据中暂无员工名单
+ยังไม่มีรายชื่อสมาชิกในทีมนี้	No members in this team	此团队暂无成员
+ยังไม่มีไฟล์สำรอง	No backup files	暂无备份文件
+ยังไม่ส่งงาน	Not submitted	尚未提交
+ยังไม่อ่าน	Unread	未读
+ยังไม่เคยสำรองข้อมูล	Never backed up	从未备份
+ยังไม่เคยส่งรายงาน	No report sent yet	从未发送报告
+ยังไม่เคยเข้าสู่ระบบ	Never logged in	从未登录
+ยังไม่เปิด	Not open	未开启
+ยังไม่เริ่มนับ	Not started	尚未开始计数
+ยังไม่ได้ตั้งค่า API key	API key not set	尚未设置 API 密钥
+ยังไม่ได้ตั้งค่า Gemini	Gemini not configured	尚未设置 Gemini
+ยังไม่ได้เลือกชื่อ VJ	No VJ name selected	尚未选择 VJ 名称
+ยังไม่ได้เลือก VJ	No VJ selected	尚未选择 VJ
+ยังไม่ได้เลือกบัญชี	No account selected	尚未选择账号
+ยังไม่ได้เลือกรายการ	No item selected	尚未选择条目
+ยังไม่ได้โหลด	Not loaded	尚未加载
+ยินดีด้วย! คุณบรรลุ KPI Target ประจำเดือนแล้ว	Congratulations! You reached this month's KPI target	恭喜！您已达成本月 KPI 目标
+ยินดีต้อนรับ	Welcome	欢迎
+ยืนยันการรับทราบประกาศเรียบร้อยแล้ว	Announcement acknowledged	已确认公告
+ยืนยันตัวตน 2 ชั้นของแอดมิน	Admin two-factor authentication	管理员双重验证
+ยืนยันตัวตน 2 ชั้น (2FA)	Two-factor authentication (2FA)	双重验证（2FA）
+ยืนยันตัวตน 2 ชั้น	Two-factor authentication	双重验证
+ยืนยันตัวตนเพื่อดูรหัสผ่าน	Verify identity to view password	验证身份以查看密码
+ยืนยันรหัสผ่านปัจจุบันของ Super Admin เพื่อดูรหัสของ	Confirm your Super Admin password to view the password of	确认超级管理员当前密码以查看其密码：
+ยืนยันรหัสผ่านใหม่	Confirm new password	确认新密码
+ยืนยันสำเร็จ	Verified	验证成功
+ยืนยันเพื่อดู	Confirm to view	确认后查看
+ยืนยันและเปิดใช้	Confirm and enable	确认并启用
+ยืนยันแล้วดูรหัสผ่าน	Confirm and view password	确认并查看密码
+ยืนยันไม่ผ่าน	Verification failed	验证未通过
+ยืนยันไม่สำเร็จ	Verification failed	验证失败
+ยืนยัน	Confirm	确认
+ยื่นลางาน	Request leave	提交请假
+ยื่นเมื่อ	Submitted at	提交时间
+ยุบหรือขยายเมนู	Collapse or expand menu	折叠或展开菜单
+ย่อหน้าต่างแชท	Minimize chat window	最小化聊天窗口
+ย่อหน้าแชทผู้ช่วย AI	Minimize AI assistant chat	最小化 AI 助手聊天
+ย่อเมนู	Collapse menu	折叠菜单
+ย่อ	Minimize	收起
+ย้อนกลับไปหน้าก่อนหน้า	Go back	返回上一页
+ย้อนหลัง	History	历史
+รวมคะแนนและเป้าหมายของพนักงานปัจจุบันกับผู้ลาออก แสดงแยกตามทีม	Scores and targets of current and resigned staff, by team	当前员工与离职人员的分数和目标，按团队显示
+รวมจาก User_Mapping	Total from User_Mapping	来自 User_Mapping 的合计
+รวมย้อนหลัง	All-time total	历史合计
+รวมรายวัน	Daily total	每日合计
+รวมสมาชิกในข้อมูลเดือนนี้	Members in this month's data	本月数据中的成员
+รวมสาย	Total late	迟到合计
+รวม	Total	合计
+รหัส 6 หลัก	6-digit code	6 位验证码
+รหัสผ่าน: ••••••••	Password: ••••••••	密码：••••••••
+รหัสผ่านของ Super Admin ที่ล็อกอินอยู่	Password of the signed-in Super Admin	当前登录超级管理员的密码
+รหัสผ่านจะแสดงชั่วคราวและซ่อนอัตโนมัติภายใน 15 วินาที	Password shows briefly and hides after 15 seconds	密码将临时显示，并在 15 秒内自动隐藏
+รหัสผ่านถูกซ่อนอัตโนมัติ	Password hidden automatically	密码已自动隐藏
+รหัสผ่านไม่ถูกรวมในผลการค้นหา	Passwords are not included in search results	搜索结果不包含密码
+รหัสผ่าน	Password	密码
+รหัสพนักงาน	Employee ID	员工编号
+รหัสยืนยัน	Verification code	验证码
+รหัสรีเซ็ตจากอีเมล	Reset code from email	邮件中的重置码
+รหัสรีเซ็ตไม่ถูกต้อง กรุณาคัดลอกจากอีเมลให้ครบ 64 ตัว	Invalid reset code; copy all 64 characters from the email	重置码无效，请从邮件完整复制 64 个字符
+รหัสสำรอง (แสดงครั้งเดียว ใช้ได้รหัสละครั้ง เมื่อทำมือถือหาย)	Backup codes (shown once, each usable once, for a lost phone)	备用码（仅显示一次，每个仅限使用一次，用于手机丢失时）
+รหัสสำรองเหลือ	Backup codes left	剩余备用码
+รหัส	Code	代码
+รอพิจารณา	Pending review	待审核
+รออนุมัติ	Awaiting approval	待批准
+รอเวลาเผยแพร่	Scheduled	等待发布
+รอให้ข้อมูลโหลดเสร็จหรือเลือกตัวกรองก่อน	Wait for data to load or choose a filter first	请等待数据加载完成或先选择筛选
+รอ	Waiting	等待
+ระงับการเข้าสู่ระบบสำหรับ User หรือ IP Address ที่ไม่อนุญาต พร้อมแสดงชื่อทีม	Block login for disallowed users or IP addresses, showing team name	禁止未授权用户或 IP 地址登录，并显示团队名称
+ระงับบัญชีทันที	Suspend account now	立即停用账号
+ระงับ	Suspend	停用
+ระบบจะส่งลิงก์ตั้งรหัสใหม่ไปที่อีเมลในโปรไฟล์ของคุณ ไม่มีการส่งรหัสเดิมทางอีเมล	A reset link will be sent to your profile email; your old password is never emailed	系统将向您资料中的邮箱发送重置链接，不会通过邮件发送原密码
+ระบบจะออกจากระบบให้อัตโนมัติถ้าไม่ได้ใช้งาน	You'll be logged out automatically when idle	闲置时将自动退出登录
+ระบบจัดการสิทธิ์ & ล็อก ID	Permissions & ID lock	权限管理与 ID 锁定
+ระบบบังคับให้แอดมินทุกคนเปิด 2FA	All admins are required to enable 2FA	系统要求所有管理员开启双重验证
+ระบบเก็บ Log ย้อนหลัง 60 วัน	Logs are kept for 60 days	系统保留 60 天日志
+ระบบเริ่มเก็บสถิติ MODULE_VIEW หลังอัปเดตนี้	MODULE_VIEW stats are collected from this update	此更新后开始收集 MODULE_VIEW 统计
+ระบุ IP Address	Enter IP address	输入 IP 地址
+ระบุทีม เช่น Team A	Enter team, e.g. Team A	输入团队，例如 Team A
+ระบุหัวข้อข่าวสาร	Enter announcement title	输入公告标题
+ระบุเหตุผล เช่น พักงาน, สุจริต	Enter reason, e.g. suspension, integrity	输入原因，例如停职、诚信问题
+ระบุเหตุผลการปิดทีม	Enter reason for closing team	输入关闭团队的原因
+ระบุเหตุผลให้ผู้ใช้และผู้ดูแลตรวจสอบ	Give a reason for users and admins to review	填写原因供用户和管理员查看
+ระยะเวลา Session	Session length	会话时长
+รับทราบและปิดหน้าต่าง	Acknowledge and close	确认并关闭
+รับทราบแล้ว	Acknowledged	已确认
+รับทราบ	Acknowledge	确认
+รายการ Log แบบการ์ด	Log cards	日志卡片
+รายการ User & IP ที่ถูกตั้งค่าสิทธิ์	Users & IPs with permission rules	已设置权限的用户与 IP
+รายการความสามารถ 1	Feature item 1	功能项 1
+รายการความสามารถ 2	Feature item 2	功能项 2
+รายการความสามารถ 3	Feature item 3	功能项 3
+รายการตามตัวกรองปัจจุบัน	Items for current filters	当前筛选的条目
+รายการต่อหน้า	Items per page	每页条目
+รายการทั่วไปใช้ค่าที่บันทึก อันดับปัจจุบันยังแยกข้อมูลเก่าเสมอ	General lists use saved values; current rankings always exclude old data	一般列表使用已保存的值，当前排名始终排除旧数据
+รายการที่จับคู่ User Mapping	Items matched to User Mapping	与 User Mapping 匹配的条目
+รายการที่ตรงกัน	Matching items	匹配条目
+รายการที่เลือกใช่หรือไม่?	selected items?	所选条目？
+รายการนี้แสดงเฉพาะสถานะ ไม่มีรหัสผ่านหรือ hash	Shows status only; no passwords or hashes	此列表仅显示状态，不含密码或哈希
+รายการประกาศทั้งหมด & ผู้รับทราบ	All announcements & acknowledgements	全部公告与确认人
+รายการล่าสุด	latest items	最新条目
+รายการเหตุการณ์	Events	事件列表
+รายการใน 24 ชม	items in 24 hrs	24 小时内条目
+รายการ รวม	items, total	条，合计
+รายงาน KPI	KPI report	KPI 报告
+รายงานการเข้างาน (Attendance)	Attendance report	出勤报告
+รายงานของขวัญ	Gift report	礼物报告
+รายงานของใคร	Whose report	谁的报告
+รายงานผลงานประจำเดือน	Monthly performance report	月度业绩报告
+รายงานผลงานเพชร & KPI	Diamonds & KPI report	钻石与 KPI 报告
+รายงานสรุปผลการปฏิบัติงาน และยอด Diamond	Performance and diamonds summary report	工作业绩与钻石汇总报告
+รายงานสรุปผลการปฏิบัติงาน	Performance summary report	工作业绩汇总报告
+รายงานสรุปผู้บริหาร	Executive summary report	管理层汇总报告
+รายงานอีเมล	Email report	邮件报告
+รายงาน	Reports	报告
+รายชื่อ VJ, โปรไฟล์ และเหตุการณ์ LIVE	VJ list, profiles and LIVE events	VJ 名单、资料与直播事件
+รายชื่อผู้เข้าอ่าน/กดรับทราบแล้ว	Readers/acknowledged	已阅读/已确认名单
+รายชื่อสมาชิก	Member list	成员名单
+รายชื่อ	Names	名单
+รายละเอียด (ไม่บังคับ)	Details (optional)	详情（可选）
+รายละเอียดการปรับปรุงระบบเวอร์ชันนี้	What's new in this version	此版本更新详情
+รายละเอียดการอัปเดตระบบ	System update details	系统更新详情
+รายละเอียดการใช้งาน	Usage details	使用详情
+รายละเอียดชั่วโมงไลฟ์	Live hours details	直播时长详情
+รายละเอียดบุคลากร	Staff details	员工详情
+รีเซ็ต 2FA ของ	Reset 2FA for	重置双重验证：
+รีเซ็ต	Reset	重置
+รีเฟรชรายการ	Refresh list	刷新列表
+รีเฟรชอัตโนมัติทุก 60 วินาทีขณะเปิดรายละเอียด	Auto-refreshes every 60 seconds while details are open	打开详情时每 60 秒自动刷新
+รีเฟรช	Refresh	刷新
+รูปทีมจาก Team Data คอลัมน์ B	Team image from Team Data column B	来自 Team Data B 列的团队图片
+รูปแบบการแสดงทะเบียน VJ	VJ registry view	VJ 名册显示方式
+รูปแบบการใช้เมนูรายบุคคล	Individual menu usage	个人菜单使用模式
+รูปแบบรายงาน	Report format	报告格式
+รูปแบบสิทธิ์	Permission mode	权限模式
+รูปแบบ	Format	格式
+รูปโปรไฟล์ VJ	VJ profile picture	VJ 头像
+รูปโปรไฟล์ทีม	Team profile picture	团队头像
+รูปโปรไฟล์บัญชี USER	User profile picture	用户头像
+รูปโปรไฟล์	Profile picture	头像
+ลงชื่อ __________________________	Signature __________________________	签名 __________________________
+ลดลง	Decreased	下降
+ลบ token ที่บันทึกไว้	Delete saved token	删除已保存的令牌
+ลบช่องทางติดต่อนี้	Delete this contact	删除此联系方式
+ลบแล้ว	Deleted	已删除
+ลองโหลดอีกครั้ง	Try loading again	重新加载
+ลอยกระทง	Loy Krathong	水灯节
+ลากไฟล์ Excel	Drag Excel file	拖入 Excel 文件
+ลางาน	Leave	请假
+ลาออก/ไม่ทำงาน	Resigned/inactive	离职/不在职
+ลาออกในทะเบียน	Resigned in registry	名册中已离职
+ลาออก	Resigned	离职
+ลา	Leave	请假
+ลิงก์ตรงไปหน้านี้	Direct link to this page	此页面直达链接
+ลิงก์รูปภาพไม่ถูกต้อง	Invalid image link	图片链接无效
+ลิงก์หน้านี้: เปิดระบบแล้วต่อท้าย URL ด้วย #	Page link: open the portal and append # to the URL	页面链接：打开系统后在网址末尾加上 #
+ลิงก์	Link	链接
+ลืมรหัสผ่าน? ขอลิงก์ตั้งรหัสใหม่ทางอีเมล	Forgot password? Request a reset link by email	忘记密码？通过邮件获取重置链接
+ลืมรหัสผ่าน	Forgot password	忘记密码
+ล็อก ID & IP	ID & IP lock	ID 与 IP 锁定
+ล็อก IP Address	Lock IP address	锁定 IP 地址
+ล็อก	Lock	锁定
+ล่าสุด	Latest	最新
+ล้างตัวกรอง	Clear filters	清除筛选
+ล้างทั้งหมด	Clear all	全部清除
+ล้างประวัติแชทในเบราว์เซอร์นี้แล้ว	Chat history cleared in this browser	已清除此浏览器中的聊天记录
+ล้างประวัติ	Clear history	清除记录
+ล้างฟอร์ม	Clear form	清空表单
+ล้างรายการ Error ทั้งหมดใช่หรือไม่? (ลบแถวในชีต System_Errors)	Clear all errors? (deletes rows in System_Errors sheet)	确定清除所有错误吗？（将删除 System_Errors 表中的行）
+ล้างรายการ	Clear list	清除列表
+วัน	days	天
+วัน LIVE	LIVE days	直播天数
+วัน เพื่อให้ถึงเป้า	days to reach target	天可达成目标
+วันจันทร์	Monday	星期一
+วันทำงาน	Working days	工作日
+วันทำทั้งหมด	Total working days	总工作天数
+วันที่ของเดือน	Day of month	月份日期
+วันที่ต้องการสลับ	Date to swap	换班日期
+วันที่ทำงาน	Work date	工作日期
+วันที่ผ่านมา	Days elapsed	已过天数
+วันที่พิมพ์	Print date	打印日期
+วันที่มาทำงานรวม	Total days worked	总出勤天数
+วันที่มีข้อมูลล่าสุด	Latest data date	最新数据日期
+วันที่มียอด	Days with earnings	有业绩的天数
+วันที่ยอดดีที่สุด	Best day	最佳业绩日
+วันที่ยอดถึงเป้าเฉลี่ยรายวัน	Days meeting daily average target	达到日均目标的天数
+วันที่ยื่น	Submitted date	提交日期
+วันที่สิ้นสุด Gift	Gift end date	礼物结束日期
+วันที่สิ้นสุด	End date	结束日期
+วันที่ส่งสะสม	Cumulative submission days	累计提交天数
+วันที่ส่ง	Submission date	提交日期
+วันที่และเวลาที่อัปเดต	Updated date and time	更新日期和时间
+วันพฤหัสบดี	Thursday	星期四
+วันพุธ	Wednesday	星期三
+วันลา	Leave days	请假天数
+วันศุกร์	Friday	星期五
+วันหยุด (ทั้งวัน)	Holiday (all day)	假日（全天）
+วันหยุดและการแจ้งเตือนเดือนนี้	Holidays and notices this month	本月假日与通知
+วันหยุด	Holiday	假日
+วันอังคาร	Tuesday	星期二
+วันอาทิตย์	Sunday	星期日
+วันเริ่มลา	Leave start date	请假开始日期
+วันเสาร์	Saturday	星期六
+วาง Channel access token (long-lived)	Paste Channel access token (long-lived)	粘贴 Channel access token（长期）
+วาง Gemini API key (เก็บใน Script Properties)	Paste Gemini API key (stored in Script Properties)	粘贴 Gemini API 密钥（保存在 Script Properties）
+วางลิงก์คลิป TikTok สาธารณะ	Paste a public TikTok clip link	粘贴公开 TikTok 视频链接
+วาเลนไทน์	Valentine's	情人节
+วิธีติดตั้งบนมือถือ	How to install on mobile	手机安装方法
+วิธีเร็วที่สุด: ดาวน์โหลดไฟล์ทางลัด	Fastest way: download the shortcut file	最快方法：下载快捷方式文件
+ว่างไว้ = สร้างโฟลเดอร์ให้อัตโนมัติ	Leave blank = create folder automatically	留空 = 自动创建文件夹
+สงกรานต์	Songkran	宋干节
+สถานะการทำงานในชีตเป็นสถานะบุคลากร ไม่ใช่สถานะ LIVE	Work status in the sheet is employment status, not LIVE status	表格中的工作状态是人员状态，而非直播状态
+สถานะการเชื่อมต่อ	Connection status	连接状态
+สถานะข้อมูลรหัสผ่าน	Password data status	密码数据状态
+สถานะจาก Team_Status	Status from Team_Status	来自 Team_Status 的状态
+สถานะบุคลากร	Employment status	人员状态
+สถานะรหัสผ่าน	Password status	密码状态
+สถิติการเติบโตยอดเพชรรวม % ความสำเร็จ และการเติบโตเปรียบเทียบรายบุคคล/รายทีม	Diamond growth, % achievement and growth compared by person/team	钻石增长、达成率及个人/团队增长对比
+สถิติการใช้งานผู้ช่วย	Assistant usage statistics	助手使用统计
+สถิติข่าวสาร	Announcement statistics	公告统计
+สถิตินี้เปิดดูได้เฉพาะแอดมิน	These stats are admin-only	此统计仅管理员可查看
+สถิติ	Statistics	统计
+สนทนากับผู้ช่วย	Chat with assistant	与助手对话
+สมาชิกเดิม	Former members	原成员
+สมาชิกและผลงานในเดือนนี้	Members and performance this month	本月成员与业绩
+สรุป KPI และชั่วโมงไลฟ์รายทีม	KPI and live hours by team	各团队 KPI 与直播时长汇总
+สรุปการดูแลทีม	Team management summary	团队管理汇总
+สรุปการใช้งานไม่สำเร็จ	Usage summary failed	汇总使用情况失败
+สรุปของขวัญรายวันตามช่วงที่เลือก	Daily gift summary for selected period	所选期间每日礼物汇总
+สรุปของขวัญรายเดือน	Monthly gift summary	月度礼物汇总
+สรุปข้อความ/แฮชแท็กเท่านั้น	Summarizes text/hashtags only	仅汇总文字/话题标签
+สรุปข้อมูลของคุณ: ยอดผลงานสะสม	Your summary: cumulative total	您的数据摘要：累计业绩
+สรุปข้อมูลของคุณ	Your summary	您的数据摘要
+สรุปข้อมูลทีม	Team summary	团队数据摘要
+สรุปข้อมูลล่าสุด	Latest summary	最新数据摘要
+สรุปงาน OP ที่ดูแลประจำทีม	Team OP work summary	团队 OP 工作汇总
+สรุปจากข้อมูลคำบรรยาย ไม่ได้วิเคราะห์ภาพหรือเสียง	Summarized from captions; video and audio not analyzed	根据文字说明汇总，未分析画面或声音
+สรุปจากข้อมูลที่ระบบโหลดไว้ในหน้านี้ ไม่ได้ส่งข้อมูลออกไปยังบริการ AI ภายนอก	Summarized from data loaded on this page; nothing sent to external AI	根据本页已加载的数据汇总，未发送到外部 AI 服务
+สรุปจากข้อมูลสาธารณะของคลิป	Summarized from the clip's public data	根据视频公开数据汇总
+สรุปทั้งหมด	Full summary	全部汇总
+สรุปทั้งเดือน & เปรียบเทียบ KPI	Monthly summary & KPI comparison	整月汇总与 KPI 对比
+สรุปทีม	Team summary	团队汇总
+สรุปทุกทีมของเดือนที่เลือก	All teams for selected month	所选月份所有团队汇总
+สรุปผลงาน Target KPI รวมทั้งบริษัท	Company-wide KPI target summary	全公司 KPI 目标汇总
+สรุปผลงานทีมจากข้อมูลเดือนที่เลือก	Team performance for selected month	所选月份团队业绩汇总
+สรุปผลงานทีม	Team performance summary	团队业绩汇总
+สรุปผลงานรายวัน รายสัปดาห์ และรายเดือน	Daily, weekly and monthly performance	每日、每周和每月业绩汇总
+สรุปผลงาน	Performance summary	业绩汇总
+สรุปผู้ดูแล OP	OP manager summary	OP 负责人汇总
+สรุปผู้ส่งของขวัญ	Gift sender summary	送礼者汇总
+สรุปภาพรวมการเข้างานรายเดือน & กราฟสถิติ	Monthly attendance overview & charts	月度出勤概览与统计图
+สรุปยอดรายวันในช่วงที่เลือก	Daily totals for selected period	所选期间每日业绩汇总
+สรุปรายทีม	Summary by team	按团队汇总
+สรุปรายวัน	Daily summary	每日汇总
+สรุปสถิติเข้างานรายบุคคล	Individual attendance stats	个人出勤统计
+สรุปเข้างาน & กราฟ	Attendance summary & charts	出勤汇总与图表
+สรุปเข้างาน	Attendance summary	出勤汇总
+สรุปเดือน	Monthly summary	月度汇总
+สรุปเวลาเข้างาน	Clock-in summary	上班时间汇总
+สรุปแยกตามทีม	Summary by team	按团队汇总
+สรุปแยกรายเดือน	Summary by month	按月汇总
+สรุปและจัดอันดับ	Summary and ranking	汇总与排名
+สรุปและรายการ	Summary and list	汇总与列表
+สรุปและรายงาน KPI	KPI summary and report	KPI 汇总与报告
+สรุป	Summary	汇总
+สร้าง Excel ไม่สำเร็จ กรุณาลองอีกครั้ง	Excel creation failed, please try again	生成 Excel 失败，请重试
+สร้าง/แก้ไข	Create/edit	创建/编辑
+สร้างประกาศข่าวสาร	Create announcement	创建公告
+สร้างภาพแบนเนอร์อัตโนมัติจากหัวข้อและข้อความ เมื่อไม่ได้เลือกไฟล์หรือ URL	Auto-generate a banner from title and text when no file or URL is chosen	未选择文件或网址时，根据标题和文字自动生成横幅
+สร้างรหัสสำรองใหม่	Generate new backup codes	生成新备用码
+สร้างรายงานผลงาน VJ	Create VJ performance report	生成 VJ 业绩报告
+สร้างไฟล์ Excel สำเร็จ	Excel file created	Excel 文件生成成功
+สร้างไฟล์ Excel แล้ว	Excel file created	已生成 Excel 文件
+สร้างไฟล์ Excel ไม่สำเร็จ กรุณาลองอีกครั้ง	Excel file creation failed, please try again	生成 Excel 文件失败，请重试
+สร้างไฟล์ Word สำเร็จ	Word file created	Word 文件生成成功
+สร้างไฟล์ไม่สำเร็จ	File creation failed	生成文件失败
+สร้างไฟล์	Create file	生成文件
+สลับกะกับ	Swap shift with	与…换班
+สลับกะ	Swap shift	换班
+สลับกับ	Swap with	与…交换
+สลับ	Swap	交换
+สวัสดี	Hello	你好
+สะสมเดือน	Month cumulative	月累计
+สะสม	Cumulative	累计
+สังกัดทีม	Team	所属团队
+สัดส่วน (%)	Share (%)	占比（%）
+สัดส่วนกิจกรรม	Activity share	活动占比
+สัดส่วนยอดเพชร Top 10 VJ	Top 10 VJ diamond share	前十 VJ 钻石占比
+สัดส่วนยอดเพชรตามทีม	Diamond share by team	各团队钻石占比
+สัดส่วนสถานะการเข้างานภาพรวม	Overall attendance status share	整体出勤状态占比
+สัดส่วนเพชรตามทีม	Diamond share by team	各团队钻石占比
+สัดส่วน	Share	占比
+สัปดาห์ของวันที่เลือก	Week of selected date	所选日期所在周
+สัปดาห์ของวันที่	Week of date	日期所在周
+สัปดาห์นี้	This week	本周
+สาย (นาที)	Late (min)	迟到（分钟）
+สาย	Late	迟到
+สาเหตุที่ระงับ	Suspension reason	停用原因
+สำรองข้อมูลตอนนี้เลยใช่หรือไม่? อาจใช้เวลาหลายนาทีถ้าไฟล์ใหญ่	Back up now? May take several minutes for large files	确定立即备份吗？文件较大时可能需要几分钟
+สำรองข้อมูลอัตโนมัติทุกคืน	Automatic nightly backup	每晚自动备份
+สำรองข้อมูล	Backup	备份
+สำรองตอนนี้	Back up now	立即备份
+สำรองล่าสุด	Last backup	最近备份
+สำรอง	Backup	备份
+สำหรับผู้ดูแลระบบและผู้บริหาร	For administrators and executives	供管理员和管理层使用
+สำเร็จ	Success	成功
+สิงหาคม	August	八月
+สิทธิ์ทั้งหมดของ	All permissions of	全部权限：
+สิทธิ์รายหน้าย่อย	Subpage permissions	子页面权限
+สิทธิ์เดิม	Previous permissions	原权限
+สิทธิ์	Permissions	权限
+สิ้นสุดการอนุญาต	Access ends	授权结束
+สิ้นสุดช่วงที่อนุญาตให้เข้าใช้	End of allowed access period	允许访问期结束
+สิ้นสุด	End	结束
+สุขภาพระบบ	System health	系统健康
+สแกนชุดถัดไปทุก 60 วินาที	Scan next batch every 60 seconds	每 60 秒扫描下一批
+ส่ง LINE (LINE Official Account)	Send via LINE (LINE Official Account)	通过 LINE 发送（LINE 官方账号）
+ส่งของขวัญให้คุณ	sent you a gift	给您送了礼物
+ส่งข้อมูล	Submit data	提交数据
+ส่งคำขอให้แอดมินอนุมัติ เมื่ออนุมัติแล้วจะแสดงในประวัติเวลาเข้า–ออกงาน	Sent to admin for approval; once approved it appears in clock-in/out history	提交给管理员审批，批准后将显示在上下班记录中
+ส่งคำขอแล้ว	Request sent	申请已发送
+ส่งคำขอ	Send request	发送申请
+ส่งตอนนี้	Send now	立即发送
+ส่งทดสอบถึงผู้บริหาร	Send test to executives	向管理层发送测试
+ส่งภายในชั่วโมงที่เลือก (Google จะสุ่มนาทีให้)	Sent within the selected hour (Google picks the minute)	在所选小时内发送（分钟由 Google 随机决定）
+ส่งมากสุด	Most sent	发送最多
+ส่งรายงานตามการตั้งค่าที่บันทึกไว้ให้ผู้รับทุกคนตอนนี้ใช่หรือไม่?	Send the report to all recipients now using saved settings?	确定立即按已保存设置向所有接收者发送报告吗？
+ส่งรายงานสรุปทางอีเมลอัตโนมัติ	Automatic email summary report	自动发送邮件汇总报告
+ส่งลิงก์ไปที่อีเมล	Send link to email	发送链接到邮箱
+ส่งล่าสุด	Last sent	最近发送
+ส่งออก User Mapping ไม่สำเร็จ	User Mapping export failed	导出 User Mapping 失败
+ส่งออกรายงาน CSV	Export CSV report	导出 CSV 报告
+ส่งออกรายงานหน้านี้	Export this page's report	导出此页报告
+ส่งออก	Export	导出
+ส่งอีเมลถึงผู้บริหาร	Email executives	发送邮件给管理层
+ส่งอีเมลเตือน VJ ที่ยังไม่ส่งงาน	Email reminders to VJs who haven't submitted	向未提交的 VJ 发送邮件提醒
+ส่งแบบฟอร์ม	Submit form	提交表单
+ส่ง	Send	发送
+ส่วนนี้ใช้ได้เฉพาะ Super Admin ที่กำหนด Role=SUPER_ADMIN ในชีต Admins	Only for Super Admins with Role=SUPER_ADMIN in the Admins sheet	仅限 Admins 表中 Role=SUPER_ADMIN 的超级管理员使用
+ส่วนนี้เปิดได้เฉพาะ Super Admin ที่กำหนดในชีต Admins	Only Super Admins listed in the Admins sheet can open this	仅 Admins 表中指定的超级管理员可打开
+ส่วนนี้เปิดได้เฉพาะ Super Admin	Super Admin only	仅超级管理员可打开
+ส่วนรูปโปรไฟล์ยังอยู่ในแคชส่วนตัวแยกต่างหาก	Profile pictures stay in a separate private cache	头像仍保存在单独的私有缓存中
+ส้มและม่วง	Orange and purple	橙色与紫色
+หน้า 1	Page 1	第 1 页
+หน้า VJ	VJ page	VJ 页面
+หน้า/เมนูที่ใช้บ่อย	Frequently used pages/menus	常用页面/菜单
+หน้าก่อนหน้า	Previous page	上一页
+หน้าถัดไป	Next page	下一页
+หน้าที่เข้าถึงได้	Accessible pages	可访问页面
+หน้าผู้ดูแล	Admin page	管理页面
+หน้าย่อย	Subpages	子页面
+หน้าอันดับ VJ/MC	VJ/MC ranking page	VJ/MC 排名页面
+หน้าเข้าสู่ระบบ	Login page	登录页
+หน้าเว็บ	Web page	网页
+หน้า	Page	页
+หมดอายุถ้าไม่ใช้ใน	Expires if unused for	闲置超过此时间将过期：
+หมวดคำถาม	Question category	问题类别
+หมวดเครื่องมือระบบ	System tools	系统工具
+หมวด	Category	类别
+หมายเหตุ (จำเป็นเมื่อไม่อนุมัติ)	Note (required when rejecting)	备注（拒绝时必填）
+หมายเหตุ: ข้าม	Note: skipped	备注：跳过
+หมายเหตุสำหรับคำขอของ	Note for request of	申请备注：
+หรือวาง Image URL (https://...)	or paste Image URL (https://...)	或粘贴图片网址（https://...）
+หรือ	or	或
+หลักการนับเวลา	How time is counted	计时规则
+หัวข้อหลัก	Main title	主标题
+หัวข้อในรายงาน	Report heading	报告标题
+ห้อง LIVE	LIVE room	直播间
+อนุญาตป๊อปอัปแล้วลองใหม่	Allow pop-ups and try again	请允许弹窗后重试
+อนุมัติแล้วจะแสดงในหน้าบันทึกเวลาและสรุปเข้างานทันที โดยไม่แก้ข้อมูลสแกนนิ้วเดิม	Once approved it shows in time records and attendance summary immediately, without changing original scans	批准后将立即显示在打卡记录和出勤汇总中，不会修改原指纹数据
+อนุมัติแล้ว	Approved	已批准
+อนุมัติ	Approve	批准
+อยู่อันดับ 1–3 ของเดือน	Ranked 1–3 this month	本月排名前三
+ออกจากระบบทุกเครื่องยกเว้นเครื่องนี้ใช่หรือไม่?	Log out all devices except this one?	确定退出除本机外的所有设备吗？
+ออกจากระบบทุกเครื่องใช่หรือไม่?	Log out all devices?	确定退出所有设备吗？
+ออกจากระบบเครื่องอื่นทั้งหมด	Log out all other devices	退出其他所有设备
+ออฟไลน์ ณ เวลาที่ตรวจ	Offline at check time	检查时离线
+ออฟไลน์ ณ	Offline at	离线于
+ออฟไลน์	Offline	离线
+ออก	Out	下班
+อันดับ VJ ประจำเดือน	Monthly VJ ranking	月度 VJ 排名
+อันดับ VJ/MC ตามยอด KPI	VJ/MC ranking by KPI	按 KPI 的 VJ/MC 排名
+อันดับของคุณคือ	Your rank is	您的排名是
+อันดับของคุณ	Your rank	您的排名
+อันดับจาก	Rank out of	排名（共）
+อันดับทีมของวันนี้	Today's team ranking	今日团队排名
+อันดับทีมตามยอด KPI	Team ranking by KPI	按 KPI 的团队排名
+อันดับทีมประจำเดือน	Monthly team ranking	月度团队排名
+อันดับบุคคล	Individual ranking	个人排名
+อันดับผู้ใช้ที่เข้าใช้งานระบบทั้งหมด	Ranking of all system users	所有系统用户排名
+อันดับผู้ใช้และผู้ส่งของขวัญ	User and gift sender ranking	用户与送礼者排名
+อันดับรวม #	Overall rank #	总排名 #
+อันดับเท่าเดิมจาก	Rank unchanged from	排名与…相同
+อันดับเพื่อนในทีม	Teammate ranking	队友排名
+อันดับในทีม #	Team rank #	团队内排名 #
+อัปเดตข้อมูลไม่สำเร็จ	Data update failed	数据更新失败
+อัปเดตตัวอย่าง	Update preview	更新预览
+อัปเดตล่าสุด	Last updated	最近更新
+อัปเดตสถิติ	Update stats	更新统计
+อัปเดตสำเร็จ	Updated successfully	更新成功
+อัปเดตสิทธิ์ไม่สำเร็จ	Permission update failed	权限更新失败
+อัปเดตเมื่อ	Updated at	更新于
+อัปเดตไม่สำเร็จ	Update failed	更新失败
+อัปเดต	Update	更新
+อัปโหลด Excel/CSV	Upload Excel/CSV	上传 Excel/CSV
+อัปโหลดภาพไม่สำเร็จ	Image upload failed	图片上传失败
+อัปโหลดและใช้ภาพนี้	Upload and use this image	上传并使用此图片
+อัปโหลดไม่สำเร็จ	Upload failed	上传失败
+อาจใช้เวลา 5–20 วินาที	May take 5–20 seconds	可能需要 5–20 秒
+อิงตามช่วงเวลาที่เลือก	Based on selected period	基于所选时间段
+อีกเพียง	Only	仅差
+อีเมลผู้บริหาร	Executive emails	管理层邮箱
+อีเมล	Email	邮箱
+อื่น ๆ	Other	其他
+อุปกรณ์ที่เข้าสู่ระบบ	Signed-in devices	已登录设备
+อุปกรณ์นี้มีรหัสประจำเบราว์เซอร์เฉพาะ เพื่อจำตัวเลือกของบัญชีนี้	This device has a browser ID to remember this account's choices	此设备有专属浏览器 ID，用于记住此账号的选项
+อุปกรณ์ล่าสุด	Last device	最近设备
+อุปกรณ์	Device	设备
+อ่านข้อมูลฐานข้อมูลได้แล้ว แต่ไม่พบข้อมูลที่ตรงกับคำถามในขอบเขตบัญชีของคุณ	Database read, but nothing matched your question within your account scope	已读取数据库，但在您的账号范围内未找到与问题匹配的数据
+อ่านข้อมูลภาพไม่สำเร็จ	Failed to read image	读取图片失败
+อ่านข้อมูลได้ แต่แสดงผลไม่สำเร็จ	Data read but failed to display	已读取数据，但显示失败
+อ่านจากชีตรายเดือนที่ระบบตรวจพบ	Read from detected monthly sheets	从系统检测到的月度表格读取
+อ่านชื่อคลิปและคำบรรยายผ่าน TikTok oEmbed เท่านั้น ไม่วิเคราะห์ภาพหรือเสียง	Reads clip title and caption via TikTok oEmbed only; no video/audio analysis	仅通过 TikTok oEmbed 读取视频标题和说明，不分析画面或声音
+อ่านทะเบียนไม่สำเร็จ	Failed to read registry	读取名册失败
+อ่านทั้งหมด	Mark all read	全部已读
+อ่านและยืนยันรับทราบประกาศนี้	Read and acknowledge this announcement	阅读并确认此公告
+อ่านไฟล์ภาพไม่สำเร็จ กรุณาเลือกไฟล์ใหม่	Failed to read image file, please choose another	读取图片文件失败，请重新选择
+อ้างอิงจากข้อมูลปัจจุบันใน User_Mapping	Based on current User_Mapping data	基于 User_Mapping 当前数据
+อ้างอิงสถานะจากคอลัมน์ M ในชีต vj mc all	Status from column M in the vj mc all sheet	状态来自 vj mc all 表的 M 列
+ฮาโลวีน	Halloween	万圣节
+เกิดข้อผิดพลาดในการประมวลผลไฟล์	Error processing file	处理文件时出错
+เกินเป้าแล้ว	Target exceeded	已超额
+เกินเป้า	Over target	超额
+เก็บเป็น hash	Stored as hash	以哈希存储
+เขียวและแดง	Green and red	绿色与红色
+เข้างานตรงเวลา	On-time clock-in	准时上班
+เข้างานสาย	Late clock-in	迟到上班
+เข้าสู่ระบบจาก	Logged in from	登录来源
+เข้าสู่ระบบล่าสุด	Last login	最近登录
+เข้าสู่ระบบส่วนตัว	Personal login	个人登录
+เข้าสู่ระบบแล้ว	Logged in	已登录
+เข้าสู่ระบบไม่สำเร็จ	Login failed	登录失败
+เข้าสู่หน้าแดชบอร์ด Admin	Go to Admin dashboard	进入管理员仪表板
+เข้าใจแล้ว	Got it	知道了
+เข้าใช้งานล่าสุด	Last access	最近访问
+เข้า	In	上班
+เครือข่ายสะดุด กำลังลองใหม่	Network hiccup, retrying	网络中断，正在重试
+เครื่องนี้	This device	本机
+เครื่องมือระบบ (Super Admin)	System tools (Super Admin)	系统工具（超级管理员）
+เครื่องมือระบบ	System tools	系统工具
+เจ้าของบัญชีต้องตั้งค่าใหม่	Account owner must set up again	账号所有者需重新设置
+เฉพาะ VJ	VJ only	仅 VJ
+เฉพาะตำแหน่ง VJ	VJ role only	仅 VJ 职位
+เฉพาะวันที่เลือก	Selected date only	仅所选日期
+เฉพาะเซสชันนี้	This session only	仅本次会话
+เฉลี่ยต่อ VJ ที่ LIVE	Average per live VJ	每位直播 VJ 平均
+เฉลี่ยต่อคน (💎)	Average per person (💎)	人均（💎）
+เฉลี่ยต่อวัน	Daily average	日均
+เฉลี่ย	Average	平均
+เชื่อมด้วย TikTok ID พร้อมข้อมูล VJ/ทีม	Linked by TikTok ID with VJ/team data	通过 TikTok ID 关联 VJ/团队数据
+เชื่อมต่อ Gemini AI	Connect Gemini AI	连接 Gemini AI
+เชื่อมต่อ Gemini ไม่สำเร็จ	Gemini connection failed	连接 Gemini 失败
+เชื่อมต่อคำนวณข้อมูลไม่สำเร็จ กรุณาลองใหม่	Calculation connection failed, please try again	连接计算失败，请重试
+เชื่อมต่อชีตต้นทางไม่สำเร็จ กรุณาลองใหม่	Source sheet connection failed, please try again	连接源表格失败，请重试
+เชื่อมต่อชีตไม่สำเร็จ	Sheet connection failed	连接表格失败
+เชื่อมต่อระบบไม่ได้	Cannot connect to system	无法连接系统
+เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ	Server connection failed	连接服务器失败
+เชื่อมต่อเพื่อคำนวณข้อมูลย้อนหลังไม่สำเร็จ ระบบจะตอบจากข้อมูลเดือนที่เปิดอยู่	History calculation connection failed; answering from the open month	连接历史计算失败，将根据当前月份回答
+เชื่อมต่อเพื่อคืนค่าพื้นหลังไม่สำเร็จ	Connection failed while restoring background	恢复背景时连接失败
+เชื่อมต่อเพื่อค้นหาประวัติไม่ได้ กรุณาลองใหม่	Cannot connect to search history, please try again	无法连接以搜索记录，请重试
+เชื่อมต่อเพื่อค้นหารายชื่อไม่ได้ กรุณาลองใหม่	Cannot connect to search names, please try again	无法连接以搜索名单，请重试
+เชื่อมต่อเพื่อตรวจสอบสถานะ AI ไม่สำเร็จ	Connection failed while checking AI status	检查 AI 状态时连接失败
+เชื่อมต่อเพื่อตั้งค่า AI ไม่สำเร็จ	Connection failed while configuring AI	设置 AI 时连接失败
+เชื่อมต่อเพื่อบันทึกการตั้งค่า Session ไม่สำเร็จ	Connection failed while saving session settings	保存会话设置时连接失败
+เชื่อมต่อเพื่อบันทึกการตั้งค่าไม่สำเร็จ	Connection failed while saving settings	保存设置时连接失败
+เชื่อมต่อเพื่อบันทึกตัวกรองไม่สำเร็จ	Connection failed while saving filter	保存筛选时连接失败
+เชื่อมต่อเพื่อบันทึกบัญชีเสียงไม่สำเร็จ	Connection failed while saving sound account	保存声音账号时连接失败
+เชื่อมต่อเพื่อบันทึกสิทธิ์ไม่สำเร็จ	Connection failed while saving permissions	保存权限时连接失败
+เชื่อมต่อเพื่อบันทึกไม่สำเร็จ	Connection failed while saving	保存时连接失败
+เชื่อมต่อเพื่อปิด AI ไม่สำเร็จ	Connection failed while turning off AI	关闭 AI 时连接失败
+เชื่อมต่อเพื่อสแกน LIVE ไม่สำเร็จ	Connection failed while scanning LIVE	扫描直播时连接失败
+เชื่อมต่อเพื่ออัปเดตสิทธิ์ไม่สำเร็จ	Connection failed while updating permissions	更新权限时连接失败
+เชื่อมต่อเพื่ออัปโหลดไม่สำเร็จ	Connection failed while uploading	上传时连接失败
+เชื่อมต่อเพื่ออ่านข้อมูล TikTok ไม่สำเร็จ	Connection failed while reading TikTok data	读取 TikTok 数据时连接失败
+เชื่อมต่อเพื่ออ่านทะเบียนไม่สำเร็จ	Connection failed while reading registry	读取名册时连接失败
+เชื่อมต่อเพื่ออ่านรายละเอียดไม่สำเร็จ	Connection failed while reading details	读取详情时连接失败
+เชื่อมต่อเพื่อโหลดการตั้งค่า Session ไม่สำเร็จ	Connection failed while loading session settings	加载会话设置时连接失败
+เชื่อมต่อเพื่อโหลดการตั้งค่าสิทธิ์ไม่สำเร็จ	Connection failed while loading permission settings	加载权限设置时连接失败
+เชื่อมต่อเพื่อโหลดการตั้งค่าไม่สำเร็จ	Connection failed while loading settings	加载设置时连接失败
+เชื่อมต่อเพื่อโหลดข้อมูลทีมไม่สำเร็จ	Connection failed while loading team data	加载团队数据时连接失败
+เชื่อมต่อเพื่อโหลดประวัติ Log ไม่สำเร็จ	Connection failed while loading log history	加载日志记录时连接失败
+เชื่อมต่อเพื่อโหลดประวัติแชทไม่สำเร็จ	Connection failed while loading chat history	加载聊天记录时连接失败
+เชื่อมต่อเพื่อโหลดประวัติไม่สำเร็จ	Connection failed while loading history	加载记录时连接失败
+เชื่อมต่อเพื่อโหลดสถิติไม่สำเร็จ	Connection failed while loading stats	加载统计时连接失败
+เชื่อมต่อแล้ว	Connected	已连接
+เชื่อมต่อไม่สำเร็จ	Connection failed	连接失败
+เชื่อมต่อไม่ได้	Cannot connect	无法连接
+เช่น 182.52.xxx.xxx	e.g. 182.52.xxx.xxx	例如 182.52.xxx.xxx
+เช่น ACE Content Portal - อัปเดตระบบเวอร์ชัน 2.6.0	e.g. ACE Content Portal - system update v2.6.0	例如 ACE Content Portal - 系统更新 2.6.0 版
+เช่น Team A	e.g. Team A	例如 Team A
+เช่น tiktok_id_123	e.g. tiktok_id_123	例如 tiktok_id_123
+เช่น v2.6.0	e.g. v2.6.0	例如 v2.6.0
+เช่น ชื่อผู้ใช้งาน	e.g. username	例如 用户名
+เช่น ลากิจ, แก้ไขโดย Admin	e.g. personal leave, edited by Admin	例如 事假、由管理员修改
+เช่น วันหยุดบริษัท	e.g. company holiday	例如 公司假日
+เช่น ไม่สบาย มีใบรับรองแพทย์	e.g. sick, with medical certificate	例如 生病，有医生证明
+เซลล์ทั้งหมด	Total cells	单元格总数
+เซสชัน Admin หมดอายุหรือเชื่อมต่อระบบไม่ได้ กรุณาเข้าสู่ระบบใหม่	Admin session expired or cannot connect; please log in again	管理员会话已过期或无法连接，请重新登录
+เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่	Session expired, please log in again	会话已过期，请重新登录
+เซสชันหมดอายุหรือไม่มีสิทธิ์ กรุณาเข้าสู่ระบบใหม่	Session expired or no permission; please log in again	会话已过期或无权限，请重新登录
+เซสชันหมดอายุเนื่องจากไม่มีการใช้งาน กรุณาเข้าสู่ระบบใหม่	Session expired due to inactivity; please log in again	因闲置会话已过期，请重新登录
+เซสชันแอดมินหมดอายุ กรุณาเข้าสู่ระบบใหม่	Admin session expired, please log in again	管理员会话已过期，请重新登录
+เซิร์ฟเวอร์	Server	服务器
+เดสก์ท็อป	Desktop	桌面
+เดือน: รวม	Month: total	月份：合计
+เดือนก่อน: 0%	Last month: 0%	上月：0%
+เดือนก่อน	Last month	上月
+เดือนที่คำนวณ	Months calculated	已计算月份
+เดือนที่คุณทำยอดได้สูงสุดคือ	Your best month was	您业绩最高的月份是
+เดือนที่ดู	Viewed month	查看月份
+เดือนที่ยอดบริษัทสูงสุดคือ	The company's best month was	公司业绩最高的月份是
+เดือนที่รายงาน	Report month	报告月份
+เดือนที่เลือก	Selected month	所选月份
+เดือนนี้ปิดยอดแล้ว	This month is closed	本月已结算
+เดือนนี้	This month	本月
+เดือนปัจจุบัน	Current month	当前月份
+เดือนหลัก	Main month	主月份
+เตรียมภาพเรียบร้อย	Image ready	图片已准备好
+เตรียมภาพไม่สำเร็จ ลองใช้ไฟล์ภาพอื่น	Image preparation failed, try another file	图片准备失败，请尝试其他文件
+เตรียมไฟล์ Excel ไม่สำเร็จ	Excel preparation failed	准备 Excel 文件失败
+เติบโต	Growth	增长
+เทียบกับ	vs	对比
+เทียบเป้าหมาย	vs target	对比目标
+เบราว์เซอร์บล็อกหน้าต่างใหม่ กรุณาอนุญาตป๊อปอัปแล้วลองอีกครั้ง	The browser blocked a new window; allow pop-ups and try again	浏览器阻止了新窗口，请允许弹窗后重试
+เบราว์เซอร์บล็อกหน้าพิมพ์ กรุณาอนุญาตหน้าต่างป๊อปอัปแล้วลองใหม่	The browser blocked the print page; allow pop-ups and try again	浏览器阻止了打印页面，请允许弹窗后重试
+เบราว์เซอร์ไม่สามารถแปลงภาพได้	The browser cannot convert the image	浏览器无法转换图片
+เบราว์เซอร์ไม่อนุญาตให้พิมพ์จากหน้านี้ กรุณาใช้ปุ่มดาวน์โหลด PDF	The browser won't print from this page; use Download PDF	浏览器不允许从此页面打印，请使用下载 PDF 按钮
+เปรียบเทียบวันตรงเวลา, เข้างานสาย และขาดงาน รายบุคคลและรายทีม	Compare on-time, late and absent days by person and team	按个人和团队对比准时、迟到和缺勤天数
+เปรียบเทียบ	Compare	对比
+เปลี่ยนธีม สว่าง	Change theme: light	切换主题：浅色
+เปลี่ยนธีม (ตอนนี้	Change theme (now	切换主题（当前
+เปลี่ยนธีม	Change theme	切换主题
+เปลี่ยนหน้าอันดับ	Change ranking page	切换排名页
+เปลี่ยน	Change	更改
+เปอร์เซ็นต์ความสำเร็จรวม	Overall achievement %	总达成率
+เปิด LIVE	Go LIVE	开播
+เปิดข้อมูล VJ	Open VJ data	打开 VJ 数据
+เปิดข้อมูลทะเบียน	Open registry data	打开名册数据
+เปิดคลิปใน TikTok	Open clip in TikTok	在 TikTok 中打开视频
+เปิดดูสำเร็จ	Viewed successfully	查看成功
+เปิดดูไม่ได้	Cannot view	无法查看
+เปิดตัวอย่าง PDF แล้ว	PDF preview opened	已打开 PDF 预览
+เปิดทีม	Open team	打开团队
+เปิดที่เลือก	Open selected	打开所选
+เปิดบล็อกบัญชีเมื่อไม่เข้าใช้งานเกินกำหนด	Block accounts inactive beyond the limit	闲置超期时封锁账号
+เปิดพอร์ทัลด้วยลิงก์ด้านล่างใน Chrome	Open the portal with the link below in Chrome	在 Chrome 中用下方链接打开门户
+เปิดพอร์ทัลใน Chrome	Open portal in Chrome	在 Chrome 中打开门户
+เปิดพอร์ทัลใน Edge	Open portal in Edge	在 Edge 中打开门户
+เปิดพอร์ทัลใน Safari	Open portal in Safari	在 Safari 中打开门户
+เปิดพอร์ทัลในแท็บใหม่	Open portal in new tab	在新标签页打开门户
+เปิดระบบ Sound ภายนอก ↗	Open external Sound system ↗	打开外部 Sound 系统 ↗
+เปิดระบบตามทีม	Open system by team	按团队开放系统
+เปิด	Open	打开
+เปิดระบบบันทึกเวลาเข้าออกงาน	Open time clock system	打开上下班打卡系统
+เปิดระบบบันทึกเวลา	Open time clock	打开打卡系统
+เปิดระบบผ่าน Google Apps Script Web App เพื่อโหลดรายชื่อบัญชีและเดือน	Open via the Google Apps Script Web App to load accounts and months	通过 Google Apps Script Web App 打开以加载账号和月份
+เปิดระบบลงเวลา	Open time clock	打开打卡系统
+เปิดรายชื่อผู้ส่ง แล้วกดบัญชีเพื่อดูรายการของขวัญรายวันหรือรายเดือน	Open the sender list and click an account to see daily or monthly gifts	打开送礼者名单，点击账号查看每日或每月礼物
+เปิดรายละเอียดของขวัญสำหรับ	Open gift details for	打开礼物详情：
+เปิดรายละเอียดทีม	Open team details	打开团队详情
+เปิดรายละเอียด	Open details	打开详情
+เปิดลิงก์ ACE Content Portal ด้วย Chrome	Open the ACE Content Portal link in Chrome	用 Chrome 打开 ACE Content Portal 链接
+เปิดลิงก์ ACE Content Portal ด้วย Safari	Open the ACE Content Portal link in Safari	用 Safari 打开 ACE Content Portal 链接
+เปิดลิงก์ TikTok	Open TikTok link	打开 TikTok 链接
+เปิดสำรองข้อมูลอัตโนมัติ	Enable automatic backup	启用自动备份
+เปิดสิทธิ์เดิม	Restore previous access	恢复原权限
+เปิดส่งรายงานอัตโนมัติ	Enable automatic reports	启用自动报告
+เปิดส่งอัตโนมัติทุกวัน	Send automatically every day	每天自动发送
+เปิดหน้าพิมพ์ PDF ไม่ได้	Cannot open PDF print page	无法打开 PDF 打印页
+เปิดหน้าพิมพ์ไม่สำเร็จ กรุณากด “เปิดเอกสารสำหรับพิมพ์” แล้วสั่งพิมพ์จากหน้านั้น	Print page failed; click “Open document for printing” and print from there	打开打印页失败，请点击“打开打印文档”并从该页打印
+เปิดหน้าแชทผู้ช่วย AI	Open AI assistant chat	打开 AI 助手聊天
+เปิดอยู่ตั้งแต่	Open since	开启自
+เปิดเมนูเพิ่มเติม	Open more menu	打开更多菜单
+เปิดเมนูแอดมินเพิ่มเติม	Open more admin menu	打开更多管理菜单
+เปิดเมนูไม่ได้	Cannot open menu	无法打开菜单
+เปิดเมนู	Open menu	打开菜单
+เปิดเอกสารสำหรับพิมพ์	Open document for printing	打开打印文档
+เปิดเอกสาร	Open document	打开文档
+เปิดแล้ว	Opened	已打开
+เปิดแอป Authenticator แล้วกรอกรหัส 6 หลักของ ACE Portal (หรือรหัสสำรอง 8 หลัก)	Open your Authenticator app and enter the 6-digit ACE Portal code (or 8-digit backup code)	打开身份验证器应用，输入 ACE Portal 的 6 位验证码（或 8 位备用码）
+เปิดโปรไฟล์และประวัติของขวัญ	Open profile and gift history	打开资料和礼物记录
+เปิดโปรไฟล์	Open profile	打开资料
+เปิดโฟลเดอร์สำรอง	Open backup folder	打开备份文件夹
+เปิดใช้งานตั้งแต่	Active since	启用自
+เปิดใช้งานบนมือถือได้	Works on mobile	可在手机上使用
+เปิดไฟล์ .dmg แล้วลากไอคอนไปที่ Applications	Open the .dmg and drag the icon to Applications	打开 .dmg 文件，将图标拖到“应用程序”
+เปิดไฟล์ภาพไม่สำเร็จ	Failed to open image	打开图片失败
+เปิดไม่ได้	Cannot open	无法打开
+เป้า KPI (💎)	KPI target (💎)	KPI 目标（💎）
+เป้า KPI	KPI target	KPI 目标
+เป้ารวม	Total target	目标合计
+เป้าหมาย KPI ของเดือน	Monthly KPI target	月度 KPI 目标
+เป้าหมายคำนวณจากเป้าเพชรรายเดือนเฉลี่ยตามจำนวนวัน และไม่รวมโบนัส	Target is the monthly diamond target averaged per day, excluding bonuses	目标按月度钻石目标平均到每天计算，不含奖金
+เป้าหมายรวม (เพชร)	Total target (diamonds)	目标合计（钻石）
+เป้าหมายรวม	Total target	目标合计
+เป้าหมายเดือนนี้	This month's target	本月目标
+เป้าหมายและความคืบหน้า	Target and progress	目标与进度
+เป้าหมายใช้สรุปรายเดือน	Target uses monthly summary	目标使用月度汇总
+เป้าหมายไม่ถูกต้อง	Invalid target	目标无效
+เป้า	Target	目标
+เพชร จาก VJ	diamonds from VJs	钻石，来自 VJ
+เพชร จากเป้าหมาย	diamonds of target	钻石，目标
+เพชร จาก	diamonds of	钻石，共
+เพชร/คน	diamonds/person	钻石/人
+เพชร/เดือน	diamonds/month	钻石/月
+เพชรพนักงานปัจจุบัน	Current staff diamonds	在职员工钻石
+เพชรพนักงานลาออก	Resigned staff diamonds	离职员工钻石
+เพชรรวมและเป้าหมายรวมผู้ลาออกแล้ว	Total diamonds and targets of resigned staff	离职人员钻石合计与目标合计
+เพชรในยอดรวม	Diamonds in total	总额中的钻石
+เพชร	diamonds	钻石
+เพิ่ม ACE Content Portal ไว้บนหน้าจอหลัก เพื่อเปิดใช้งานครั้งต่อไปได้สะดวก	Add ACE Content Portal to your home screen for quick access	将 ACE Content Portal 添加到主屏幕，方便下次打开
+เพิ่ม Account Sound	Add Account Sound	添加 Account Sound
+เพิ่ม LINE, WeChat, โทรศัพท์ อีเมล หรือลิงก์อื่นได้	Add LINE, WeChat, phone, email or other links	可添加 LINE、微信、电话、邮箱或其他链接
+เพิ่ม User Mapping	Add User Mapping	添加 User Mapping
+เพิ่ม/แก้ไข User	Add/edit user	添加/编辑用户
+เพิ่ม/แก้ไข/ลบข้อมูล	Add/edit/delete data	添加/编辑/删除数据
+เพิ่มคำสั่ง ล็อก	Add lock rule	添加锁定规则
+เพิ่มช่องทางติดต่อได้สูงสุด 8 ช่องทาง	Up to 8 contact channels	最多可添加 8 个联系方式
+เพิ่มช่องทาง	Add channel	添加联系方式
+เพิ่มทางลัดเว็บแอปเพื่อเปิดใช้งานได้เหมือนแอป โดยไม่ต้องค้นหาลิงก์ทุกครั้ง	Add a web app shortcut to open it like an app without finding the link each time	添加网页应用快捷方式，像应用一样打开，无需每次查找链接
+เพิ่มบัญชี	Add account	添加账号
+เพิ่มลงในหน้าจอหลัก	Add to Home Screen	添加到主屏幕
+เพิ่มวันหยุด	Add holiday	添加假日
+เพิ่มไปยังหน้าจอโฮม	Add to Home Screen	添加到主屏幕
+เพิ่ม	Add	添加
+เพื่อสร้างไอคอนบนหน้าจอ	to create a screen icon	以在屏幕上创建图标
+เพื่อแซงอันดับที่	to overtake rank	以超越第…名
+เมนู/ฟีเจอร์ที่พบ	Menus/features found	找到的菜单/功能
+เมนูที่มีการเปิดมาก	Most opened menus	打开最多的菜单
+เมนูนี้ยังไม่มีหน้าให้เปิดในสิทธิ์ปัจจุบัน กรุณารีเฟรชข้อมูลหรือเข้าสู่ระบบใหม่	No pages available in this menu for your permissions; refresh or log in again	此菜单在当前权限下没有可打开的页面，请刷新或重新登录
+เมนูลัด	Quick menu	快捷菜单
+เมนูหลักสำหรับผู้ใช้	User main menu	用户主菜单
+เมนูอื่น	Other menus	其他菜单
+เมนูและฟีเจอร์ที่ใช้	Menus and features used	使用的菜单和功能
+เมนูแอดมินสำหรับมือถือ	Mobile admin menu	手机管理菜单
+เมษายน	April	四月
+เมื่อเลือกดาวน์โหลด ให้เลือก “บันทึกเป็น PDF” ในหน้าต่างพิมพ์	When downloading, choose “Save as PDF” in the print window	下载时请在打印窗口中选择“另存为 PDF”
+เมื่อ	at	于
+เริ่มช่วงที่อนุญาตให้เข้าใช้	Start of allowed access period	允许访问期开始
+เริ่มตั้งค่า 2FA	Start 2FA setup	开始设置双重验证
+เริ่มนับบัญชีที่ยังไม่เคย Login	Start counting never-logged-in accounts	开始统计从未登录的账号
+เริ่มอนุญาตให้เข้าใช้	Access starts	开始允许访问
+เริ่มเดือนใหม่	New month started	新月份开始
+เริ่มเปิดใช้งาน	Activation start	开始启用
+เริ่มแสดงประกาศ	Announcement start	开始显示公告
+เริ่ม	Start	开始
+เรียงตาม % ความคืบหน้า	Sorted by % progress	按进度百分比排序
+เรียงตามจำนวนครั้งที่เข้าสู่ระบบสำเร็จ ตามตัวกรองปัจจุบัน	Sorted by successful logins for current filters	按当前筛选下成功登录次数排序
+เรียงตามยอดเหรียญ	Sort by coins	按金币排序
+เรียงตาม	Sort by	排序方式
+เรียงยอดสูงสุด	Highest total first	业绩从高到低
+เรียบร้อย	Done	完成
+เลือก User หรือ IP ที่ต้องการจัดการ แล้วสั่งเปิด/ปิดพร้อมกันได้	Select users or IPs to manage and turn them on/off together	选择要管理的用户或 IP，可批量开启/关闭
+เลือก VJ ที่มอบหมาย	Select assigned VJ	选择负责 VJ
+เลือก VJ	Select VJ	选择 VJ
+เลือกชื่อ VJ ในหน้าเข้าสู่ระบบก่อน แล้วกดส่งลิงก์	Select your VJ name on the login page first, then send the link	请先在登录页选择 VJ 名称，再点击发送链接
+เลือกช่วงรายงาน แล้วดาวน์โหลดไฟล์สรุปได้	Choose a report period and download the summary	选择报告期间后可下载汇总文件
+เลือกทั้งหมดในรายการนี้	Select all in this list	全选此列表
+เลือกทีม	Select team	选择团队
+เลือกบัญชี Admin ก่อน	Select an Admin account first	请先选择管理员账号
+เลือกบัญชี Admin	Select Admin account	选择管理员账号
+เลือกบัญชีที่ตรงกับ Username, ทีม และตำแหน่งก่อนยืนยันตัวตน	Pick the account matching username, team and role before verifying	验证身份前请选择与用户名、团队和职位相符的账号
+เลือกบัญชีที่ต้องการ แล้วกรอกรหัสผ่าน Super Admin ปัจจุบันเพื่อยืนยัน	Select the account, then enter your current Super Admin password to confirm	选择账号，然后输入当前超级管理员密码确认
+เลือกบัญชีที่ต้องการตรวจสอบ	Select account to check	选择要检查的账号
+เลือกบัญชีเพื่อกำหนดสิทธิ์	Select account to set permissions	选择账号以设置权限
+เลือกบัญชีและกรอกรหัสผ่าน Super Admin ปัจจุบันเพื่อยืนยันก่อน	Select the account and enter your current Super Admin password first	请先选择账号并输入当前超级管理员密码确认
+เลือกบัญชี	Select account	选择账号
+เลือกบันทึกเป็น PDF ในหน้าพิมพ์	Choose Save as PDF on the print page	在打印页选择另存为 PDF
+เลือกประเภทบัญชี	Select account type	选择账号类型
+เลือกภาพ PNG, JPG หรือ WebP	Choose a PNG, JPG or WebP image	选择 PNG、JPG 或 WebP 图片
+เลือกรายการ	Select item	选择条目
+เลือกวันที่	Select date	选择日期
+เลือกหน้าหลักก่อน แล้วระบุส่วนย่อยที่เข้าถึงได้ ระบบจะตรวจสิทธิ์ซ้ำที่ Backend	Choose main pages first, then allowed subsections; permissions are re-checked on the backend	请先选择主页面，再指定可访问的子部分，系统会在后端复查权限
+เลือกเงื่อนไขเพื่อดูตัวอย่าง	Choose conditions to preview	选择条件以预览
+เลือกเงื่อนไขแล้วตรวจพรีวิวก่อนส่งออก	Choose conditions and check the preview before exporting	选择条件并在导出前检查预览
+เลือกเดือนของอันดับ	Select ranking month	选择排名月份
+เลือกเดือนที่ต้องการดู	Select month to view	选择要查看的月份
+เลือกเดือนเพื่อดูยอดรายวัน เป้าหมาย และความคืบหน้าของคุณ	Select a month to see your daily totals, target and progress	选择月份查看您的每日业绩、目标和进度
+เลือกเดือนเพื่อดูยอดและสรุปข้อมูลของเดือนนั้น	Select a month to see its totals and summary	选择月份查看当月业绩与摘要
+เลือกเดือนและช่วงเวลาที่ต้องการ	Select month and period	选择月份和时间段
+เลือกแท็บนี้เพื่อโหลดรายงาน	Select this tab to load the report	选择此标签页加载报告
+เลือกแล้ว	Selected	已选择
+เลือกไฟล์ PNG, JPG หรือ WebP ขนาดไม่เกิน 15 MB	Choose a PNG, JPG or WebP file up to 15 MB	选择不超过 15 MB 的 PNG、JPG 或 WebP 文件
+เลือก	Select	选择
+เลื่อนเข้าทีละส่วน	Slide in section by section	逐段滑入
+เลื่อนเมนูแล้วเลือก	Scroll the menu and choose	滚动菜单并选择
+เวลา Shift ประจำตัว	Your shift time	个人班次时间
+เวลาครบกำหนด	Due time	到期时间
+เวลาตรวจสอบครั้งถัดไป	Next check time	下次检查时间
+เวลาที่ตรวจ	Check time	检查时间
+เวลาท้องถิ่น	Local time	当地时间
+เวลาปัจจุบันตามเวลาไทย	Current Thai time	当前泰国时间
+เวลาปิดประกาศต้องอยู่หลังเวลาเริ่มประกาศ	Close time must be after start time	公告结束时间必须晚于开始时间
+เวลาสิ้นสุดต้องอยู่หลังเวลาเริ่มต้น	End time must be after start time	结束时间必须晚于开始时间
+เวลาส่ง	Send time	发送时间
+เวลาออก (Clock Out)	Clock out	下班时间
+เวลาเข้า (Clock In)	Clock in	上班时间
+เวลาเข้างาน	Clock-in time	上班时间
+เวลาเข้า–ออกงาน	Clock-in/out times	上下班时间
+เวลาเริ่มรอบใหม่	New cycle start time	新周期开始时间
+เวลาแจ้งเตือน	Notification time	通知时间
+เวลาไทย	Thai time	泰国时间
+เวลาไม่ทราบ	Unknown time	时间未知
+เว็บไซต์	Website	网站
+เว้นว่างถ้าไม่เปลี่ยน	Leave blank to keep	不更改请留空
+เว้นว่างเพื่อคงรหัสเดิม	Leave blank to keep current password	留空以保留原密码
+เหตุการณ์ที่ตรงตัวกรอง	Events matching filters	符合筛选的事件
+เหตุการณ์ในหน้า TikTok VJ	Events on TikTok VJ page	TikTok VJ 页面中的事件
+เหตุการณ์	Events	事件
+เหตุผล	Reason	原因
+เหรียญ USER วันนี้	User coins today	今日用户金币
+เหรียญรางวัลและสถิติต่อเนื่อง	Badges and streaks	奖章与连续统计
+เหรียญสะสมในเดือนนี้	Coins this month	本月累计金币
+เหรียญเดือนนี้	Coins this month	本月金币
+เหรียญ	Coins	金币
+เห็นอันดับของทุกคน ยอดเพชรแสดงเฉพาะของคุณเท่านั้น	You see everyone's rank; only your own diamonds are shown	可查看所有人的排名，钻石数仅显示您自己的
+เอกสารสำคัญใช้ภายในองค์กรเท่านั้น	Confidential, internal use only	机密文件，仅限内部使用
+แก้กะรายวันได้ที่ชีต	Edit daily shifts in sheet	可在表格中修改每日班次：
+แก้รูปทีม	Edit team image	编辑团队图片
+แก้รูปโปรไฟล์ทีม	Edit team profile picture	编辑团队头像
+แก้โปรไฟล์ทีม	Edit team profile	编辑团队资料
+แก้ในชีต	Edit in sheet	在表格中编辑
+แก้ไข เวลาเข้า-ออกงาน	Edit clock-in/out	编辑上下班时间
+แก้ไขบัญชี	Edit account	编辑账号
+แก้ไขล่าสุดโดย	Last edited by	最后编辑人
+แก้ไขล่าสุด	Last edited	最近编辑
+แก้ไขโปรไฟล์	Edit profile	编辑资料
+แก้ไม่ได้ที่นี่	Can't edit here	无法在此编辑
+แจ้งสถานะสิทธิ์การเข้าใช้งาน	Access status notice	访问权限状态通知
+แจ้งเตือน (กำหนดเวลา)	Notice (scheduled)	通知（定时）
+แจ้งเตือนการใช้งาน	Usage notice	使用通知
+แจ้งเตือนกำหนดการเข้าใช้งาน	Access schedule notice	访问时间通知
+แจ้งเตือนรายวัน	Daily reminder	每日提醒
+แจ้งเตือนอัตโนมัติทุกเช้า	Automatic reminder every morning	每天早上自动提醒
+แจ้งเตือน	Notifications	通知
+แชทถามข้อมูลและดูสรุปที่ระบบตรวจพบ	Chat to ask about data and see detected insights	通过聊天询问数据并查看系统发现的摘要
+แชร์	Share	分享
+แตะปุ่ม	Tap the button	点击按钮
+แตะเมนู	Tap the menu	点击菜单
+แตะ	Tap	点击
+แถบแสดง % เป้าหมาย	Target % bar	目标百分比条
+แถว/หน้า	rows/page	行/页
+แถวที่มีข้อมูล	Rows with data	有数据的行
+แท็บ	Tab	标签页
+แนบไฟล์ Excel	Attach Excel file	附加 Excel 文件
+แนวโน้มกิจกรรมตามวัน	Daily activity trend	每日活动趋势
+แนะนำตัว	Introduction	自我介绍
+แบนเนอร์ก่อนหน้า	Previous banner	上一个横幅
+แบนเนอร์ถัดไป	Next banner	下一个横幅
+แบนเนอร์ประกาศข่าวสาร	Announcement banner	公告横幅
+แบ่งตามทีม	By team	按团队
+แบ่งหน้าเพื่อค้นดูรายชื่อได้สะดวก	Paginated for easy browsing	分页便于浏览名单
+แผงควบคุมระบบ ADMIN	ADMIN control panel	管理员控制面板
+แยกทีมที่ยุบออกจากรายการข้อมูลปัจจุบัน	Separate dissolved teams from current data	将已解散团队从当前数据中分开
+แยกผู้ลาออกออกจากรายการข้อมูลปัจจุบัน	Separate resigned staff from current data	将离职人员从当前数据中分开
+และเริ่มนับเวลาใหม่ใช่หรือไม่?	and restart the timer?	并重新计时吗？
+และอีก	and	以及另外
+แสงวงกลมลอยตกแต่งพื้นหลัง	Floating light circles in background	背景漂浮光圈装饰
+แสงสะท้อนข้อความ	Text shine	文字反光
+แสงเรืองข้อความต้อนรับ	Welcome text glow	欢迎文字发光
+แสดง 300 รายการล่าสุด	showing latest 300	显示最近 300 条
+แสดง 50 บัญชีแรก	Showing first 50 accounts	显示前 50 个账号
+แสดงข้อมูลล่าสุดที่บันทึกไว้	Showing latest saved data	显示最近保存的数据
+แสดงข้อมูลล่าสุด	Show latest data	显示最新数据
+แสดงชื่อ ทีม ตำแหน่ง สถานะ และยอด	Shows name, team, role, status and totals	显示名称、团队、职位、状态和业绩
+แสดงต่อหน้า	Show per page	每页显示
+แสดงทันที	Show immediately	立即显示
+แสดงหน้า ทีม และ VJ รายบุคคลที่แต่ละบัญชีเข้าถึงได้	Shows pages, teams and individual VJs each account can access	显示每个账号可访问的页面、团队和 VJ
+แสดงอันดับ	Show ranking	显示排名
+แสดงเฉพาะอันดับ ไม่แสดงยอดของเพื่อน	Rank only; teammates' totals hidden	仅显示排名，不显示队友业绩
+แสดงเฉพาะเหตุการณ์เปิดดู/ปฏิเสธ/ไม่พบบัญชี ไม่แสดงรหัสผ่านหรือ hash	Shows only view/deny/not-found events; no passwords or hashes	仅显示查看/拒绝/未找到账号事件，不显示密码或哈希
+แสดงเป็นหน้า	Paginate	分页显示
+แสดงเพิ่มอีก	Show more	显示更多
+แสดงให้	Show to	显示给
+แสดง	Show	显示
+แหล่ง	Source	来源
+แอดมิน	Admin	管理员
+แอนิเมชันหน้า Login	Login page animation	登录页动画
+แฮชแท็ก	Hashtags	话题标签
+โควตาอีเมลวันนี้เหลือ	Email quota left today	今日剩余邮件配额
+โดย	by	由
+โทรศัพท์	Phone	电话
+โปรดกรอกรหัสผ่าน Admin	Please enter the Admin password	请输入管理员密码
+โปรดกรอกรหัสผ่าน	Please enter password	请输入密码
+โปรดกรอกระบุวันที่และชื่อ VJ	Please enter date and VJ name	请填写日期和 VJ 名称
+โปรดเลือก VJ หรือระบุ IP Address	Please select a VJ or enter an IP address	请选择 VJ 或输入 IP 地址
+โปรดเลือกชื่อ VJ	Please select a VJ name	请选择 VJ 名称
+โปรดเลือกช่วงวันที่ให้ถูกต้อง	Please select a valid date range	请选择有效的日期范围
+โปรดเลือกบัญชี Admin	Please select an Admin account	请选择管理员账号
+โปรดเลือกภาพก่อน	Please choose an image first	请先选择图片
+โปรดเลือกรายการอย่างน้อย 1 รายการ	Select at least 1 item	请至少选择 1 项
+โปรไฟล์ของฉัน	My profile	我的资料
+โปรไฟล์	Profile	资料
+โพสต์ประกาศข่าวสาร	Post announcement	发布公告
+โฟลเดอร์ ACE Content Portal Assets	ACE Content Portal Assets folder	ACE Content Portal Assets 文件夹
+โหลด Gift_Details ไม่สำเร็จ	Failed to load Gift_Details	加载 Gift_Details 失败
+โหลด QR ไม่ได้ ให้พิมพ์รหัสด้านล่างในแอปแทน	QR failed to load; type the code below in the app instead	二维码加载失败，请在应用中输入下方代码
+โหลด User Mapping ไม่สำเร็จ	Failed to load User Mapping	加载 User Mapping 失败
+โหลดการตั้งค่า Session ไม่สำเร็จ	Failed to load session settings	加载会话设置失败
+โหลดการตั้งค่าล่าสุดแล้ว	Latest settings loaded	已加载最新设置
+โหลดการตั้งค่าสิทธิ์ไม่สำเร็จ	Failed to load permission settings	加载权限设置失败
+โหลดการตั้งค่าไม่สำเร็จ	Failed to load settings	加载设置失败
+โหลดข้อมูลคลิปไม่สำเร็จ	Failed to load clip data	加载视频数据失败
+โหลดข้อมูลทีมไม่สำเร็จ	Failed to load team data	加载团队数据失败
+โหลดข้อมูลสำเร็จ	Data loaded	数据加载成功
+โหลดข้อมูลเดือนไม่สำเร็จ	Failed to load month data	加载月份数据失败
+โหลดข้อมูลเริ่มต้นไม่สำเร็จ	Failed to load initial data	加载初始数据失败
+โหลดข้อมูลเสริมของหน้า Admin ไม่สำเร็จ	Failed to load extra Admin data	加载管理员页面附加数据失败
+โหลดข้อมูลแล้ว แต่ไม่พบรายชื่อบัญชี กรุณาตรวจชีตต้นทางหรือกดลองอีกครั้ง	Data loaded but no accounts found; check the source sheet or try again	已加载数据但未找到账号，请检查源表格或重试
+โหลดข้อมูลไม่สำเร็จ กรุณาลองใหม่	Failed to load data, please try again	加载数据失败，请重试
+โหลดข้อมูลไม่สำเร็จ	Failed to load data	加载数据失败
+โหลดทะเบียนสำเร็จ	Registry loaded	名册加载成功
+โหลดทะเบียนไม่สำเร็จ	Failed to load registry	加载名册失败
+โหลดทะเบียน	Load registry	加载名册
+โหลดประวัติ Log ไม่สำเร็จ	Failed to load log history	加载日志记录失败
+โหลดประวัติพนักงานไม่สำเร็จ	Failed to load staff history	加载员工记录失败
+โหลดประวัติเก่ากว่า	Load older history	加载更早记录
+โหลดประวัติแชทไม่สำเร็จ	Failed to load chat history	加载聊天记录失败
+โหลดประวัติไม่สำเร็จ	Failed to load history	加载记录失败
+โหลดประวัติ	Load history	加载记录
+โหลดภาพโปรไฟล์จาก cache ไม่สำเร็จ	Failed to load profile pictures from cache	从缓存加载头像失败
+โหลดรายการไม่สำเร็จ	Failed to load list	加载列表失败
+โหลดรายงาน Gift_Details ไม่สำเร็จ	Failed to load Gift_Details report	加载 Gift_Details 报告失败
+โหลดรายงาน User Mapping ไม่สำเร็จ	Failed to load User Mapping report	加载 User Mapping 报告失败
+โหลดรายงานไม่สำเร็จ	Failed to load report	加载报告失败
+โหลดรายชื่อไม่สำเร็จ	Failed to load names	加载名单失败
+โหลดสถานะ 2FA ไม่สำเร็จ	Failed to load 2FA status	加载双重验证状态失败
+โหลดสถิติไม่สำเร็จ	Failed to load stats	加载统计失败
+โหลดเครื่องมือสร้าง Excel ไม่สำเร็จ กรุณาลองใหม่	Failed to load Excel tool, please try again	加载 Excel 工具失败，请重试
+โหลดเครื่องมือไม่ครบ	Tools failed to load completely	工具加载不完整
+โหลดใหม่	Reload	重新加载
+โหลดไม่สำเร็จ	Failed to load	加载失败
+ใกล้ครบกำหนด	Due soon	即将到期
+ใกล้ถึงเป้า ต้องเร่งอีกนิด	Close to target, push a little more	接近目标，再加把劲
+ใกล้ถึงเป้า	Close to target	接近目标
+ใช่หรือไม่?	?	吗？
+ใช้ของเดิม	keep existing	沿用原有
+ใช้ข้อมูลที่โหลดอยู่แล้ว	Using already loaded data	使用已加载的数据
+ใช้ข้อมูลรายเดือนที่ผ่านการกรองแล้ว	Using filtered monthly data	使用已筛选的月度数据
+ใช้ค่าเริ่มต้นทั้งหมด	Use all defaults	全部使用默认值
+ใช้งานปกติ	Active	正常使用
+ใช้งานล่าสุด	Last used	最近使用
+ใช้งานสะสม	Total usage	累计使用
+ใช้บ่อยสุด	Most used	最常用
+ใช้วันที่เริ่มติดตามบัญชีเป็นจุดเริ่มต้น หากไม่เลือก บัญชีใหม่จะยังไม่ถูกบล็อก	Uses the tracking start date; if unchecked, new accounts won't be blocked yet	以开始追踪账号的日期为起点；如不勾选，新账号暂不会被封锁
+ใช้สำหรับรายงานรายเดือนเท่านั้น	For monthly reports only	仅用于月度报告
+ใช้เวลาเขต Asia/Bangkok เมื่อถึงเวลาปิด ประกาศจะไม่แสดงแก่ผู้ใช้โดยอัตโนมัติ	Uses Asia/Bangkok time; at close time the announcement stops showing automatically	使用 Asia/Bangkok 时区，到结束时间后公告将自动不再显示
+ใน USER ที่ผูกกับคุณ บัญชี	among users linked to you, account	在与您绑定的用户中，账号
+ในทีม #	in team #	团队内 #
+ใส่รายชื่อ VJ ที่ยังไม่ส่งงานในสรุปของผู้บริหาร	Include VJs who haven't submitted in the executive summary	在管理层汇总中列出未提交的 VJ
+ให้เห็นเฉพาะ VJ ที่เลือก	Show only selected VJs	仅显示所选 VJ
+ใหม่	New	新
+ได้ข้อมูลจาก TikTok oEmbed	Data from TikTok oEmbed	数据来自 TikTok oEmbed
+ได้รับแล้ว	Received	已获得
+ได้แล้ว	achieved	已达成
+ได้ไฟล์ .webloc ลากไปวางที่เดสก์ท็อปหรือ Dock ดับเบิลคลิกแล้วเปิดพอร์ทัลทันที	You'll get a .webloc file; drag it to the desktop or Dock and double-click to open the portal	将获得 .webloc 文件，拖到桌面或程序坞，双击即可打开门户
+ไทย	Thai	泰语
+ไฟล์ข้อมูลที่ระบบเชื่อมต่อ	Connected data files	系统连接的数据文件
+ไฟล์ข้อมูล	Data file	数据文件
+ไฟล์ที่ต้องการสำรอง	Files to back up	要备份的文件
+ไฟล์พร้อมบันทึก	File ready to save	文件可保存
+ไฟล์ภาพต้องมีขนาดไม่เกิน 4 MB	Image must be 4 MB or less	图片文件不得超过 4 MB
+ไฟล์สำรองล่าสุด	Latest backup file	最新备份文件
+ไฟล์หลัก (ผูกกับสคริปต์ เปลี่ยนจากที่นี่ไม่ได้)	Main file (bound to script; can't change here)	主文件（绑定脚本，无法在此更改）
+ไฟล์ใหญ่เกินไป	File too large	文件过大
+ไฟล์ไม่ถูกต้อง	Invalid file	文件无效
+ไม่ต้องแสดงประกาศนี้อีก	Don't show this announcement again	不再显示此公告
+ไม่ถูกต้อง	Invalid	无效
+ไม่ทราบสาเหตุ	Unknown reason	原因未知
+ไม่ทราบเวลาเริ่ม	Unknown start time	开始时间未知
+ไม่ทราบ	Unknown	未知
+ไม่พบ ID	ID not found	未找到 ID
+ไม่พบ Log ตามตัวกรองที่เลือก	No logs for selected filters	所选筛选下没有日志
+ไม่พบ USER ที่ใช้ TikTok ID ซ้ำกับ VJ	No users share a TikTok ID with a VJ	未找到 TikTok ID 与 VJ 重复的用户
+ไม่พบ User Mapping	No User Mapping found	未找到 User Mapping
+ไม่พบ User ใน VJ นี้	No users for this VJ	此 VJ 下没有用户
+ไม่พบ login failed หรือเหตุการณ์ปฏิเสธดูรหัสผ่านในผลลัพธ์ที่เลือก	No failed logins or denied password views in selected results	所选结果中没有登录失败或拒绝查看密码事件
+ไม่พบการเชื่อมต่อ Apps Script กรุณาเปิดระบบผ่านลิงก์ Web App แล้วลองอีกครั้ง	No Apps Script connection; open via the Web App link and try again	未检测到 Apps Script 连接，请通过 Web App 链接打开后重试
+ไม่พบการเชื่อมต่อ Apps Script กรุณาเปิดระบบผ่านลิงก์ Web App	No Apps Script connection; open via the Web App link	未检测到 Apps Script 连接，请通过 Web App 链接打开
+ไม่พบของขวัญในช่วงเวลาที่เลือก	No gifts in selected period	所选时间段内没有礼物
+ไม่พบข้อมูล Top Gifter ในช่วงนี้	No top gifter data in this period	此期间没有最高送礼者数据
+ไม่พบข้อมูล User Mapping ที่ถูกมอบหมายให้คุณ	No User Mapping assigned to you	未找到分配给您的 User Mapping
+ไม่พบข้อมูล User Mapping ในระบบ	No User Mapping in the system	系统中没有 User Mapping 数据
+ไม่พบข้อมูล VJ นี้ในข้อมูลเดือนปัจจุบัน	This VJ isn't in the current month's data	当前月份数据中未找到此 VJ
+ไม่พบข้อมูลคอลัมน์ที่รองรับในไฟล์ Excel	No supported columns found in the Excel file	Excel 文件中未找到支持的列
+ไม่พบข้อมูลทีมนี้ในข้อมูลเดือนปัจจุบัน	This team isn't in the current month's data	当前月份数据中未找到此团队
+ไม่พบข้อมูลบัญชี	Account data not found	未找到账号数据
+ไม่พบข้อมูลผู้ใช้ในตัวกรองนี้	No users for this filter	此筛选下没有用户
+ไม่พบข้อมูลเดือนที่เลือก	No data for selected month	未找到所选月份数据
+ไม่พบข้อมูลเวลาสแกนนิ้วประจำเดือนนี้	No fingerprint scan data this month	本月未找到指纹打卡数据
+ไม่พบชื่อ VJ สำหรับเปิดรายละเอียด กรุณาปิดหน้าต่างแล้วเลือกรายชื่ออีกครั้ง	VJ name not found; close the window and select again	未找到要打开详情的 VJ 名称，请关闭窗口后重新选择
+ไม่พบทีมที่ตรงกับคำค้น	No teams match your search	没有匹配的团队
+ไม่พบทีมที่ถูกระบุว่ายุบใน Team Data	No dissolved teams in Team Data	Team Data 中没有标记为解散的团队
+ไม่พบบัญชี Admin ที่กำหนดสิทธิ์ได้	No configurable Admin accounts	没有可设置权限的管理员账号
+ไม่พบบัญชี Admin	No Admin account found	未找到管理员账号
+ไม่พบบัญชีที่ตรงกับคำค้น	No accounts match your search	没有匹配的账号
+ไม่พบบัญชีที่ตรงกับตัวกรอง	No accounts match the filters	没有符合筛选的账号
+ไม่พบบัญชี	Account not found	未找到账号
+ไม่พบประวัติการเข้าสู่ระบบล่าสุด	No recent login history	没有最近登录记录
+ไม่พบประวัติที่ตรงกับตัวกรอง	No history matches the filters	没有符合筛选的记录
+ไม่พบประวัติแชท	No chat history	没有聊天记录
+ไม่พบพนักงานที่ตรงกับตัวกรอง	No staff match the filters	没有符合筛选的员工
+ไม่พบรหัสพนักงานที่ตรงกับบัญชี	No employee ID matches the account	未找到与账号匹配的员工编号
+ไม่พบรหัสพนักงานในข้อมูลบัญชี	No employee ID in account data	账号数据中没有员工编号
+ไม่พบรายการ Gift_Details ตามตัวกรอง	No Gift_Details for the filters	筛选下没有 Gift_Details 条目
+ไม่พบรายการ Log	No log entries	没有日志条目
+ไม่พบรายการของขวัญในช่วงนี้	No gifts in this period	此期间没有礼物
+ไม่พบรายการที่ตรงกับคำค้นหาหรือตัวกรอง	No items match your search or filters	没有符合搜索或筛选的条目
+ไม่พบรายการที่ตรงกับคำค้น	No items match your search	没有匹配的条目
+ไม่พบรายการในช่วงวันที่เลือก	No items in selected dates	所选日期内没有条目
+ไม่พบรายการ	No items found	未找到条目
+ไม่พบรายชื่อ VJ ในรายงานเดือนนี้	No VJs in this month's report	本月报告中没有 VJ
+ไม่พบรายชื่อ VJ	No VJs found	未找到 VJ 名单
+ไม่พบรายชื่อที่ตรงกับตัวกรอง	No names match the filters	没有符合筛选的名单
+ไม่พบรายชื่อ	No names found	未找到名单
+ไม่พบเวลาเริ่มไลฟ์	Live start time not found	未找到开播时间
+ไม่พบแฮชแท็กในคำบรรยาย	No hashtags in caption	说明中没有话题标签
+ไม่พบใน User Mapping	Not in User Mapping	User Mapping 中未找到
+ไม่มี Account	No account	没有账号
+ไม่มี Error	No errors	没有错误
+ไม่มี TikTok ID	No TikTok ID	没有 TikTok ID
+ไม่มีการอัปเดต	No updates	没有更新
+ไม่มีการแจ้งเตือนใหม่	No new notifications	没有新通知
+ไม่มีข้อมูลชั่วโมงไลฟ์ในเดือนนี้	No live hours this month	本月没有直播时长数据
+ไม่มีข้อมูลตามตัวกรอง	No data for filters	筛选下没有数据
+ไม่มีข้อมูลทีม/VJ ในเดือนนี้	No team/VJ data this month	本月没有团队/VJ 数据
+ไม่มีข้อมูลทีมในเดือนที่เลือก	No team data in selected month	所选月份没有团队数据
+ไม่มีข้อมูลทีมในเดือนนี้	No team data this month	本月没有团队数据
+ไม่มีข้อมูลยอดรายวันในเดือนนี้	No daily totals this month	本月没有每日业绩数据
+ไม่มีข้อมูลยอดรายวัน	No daily totals	没有每日业绩数据
+ไม่มีข้อมูลรายวันในช่วงเวลาที่เลือก	No daily data in selected period	所选时间段没有每日数据
+ไม่มีข้อมูลรายเดือนในช่วงเวลาที่เลือก	No monthly data in selected period	所选时间段没有月度数据
+ไม่มีข้อมูลอัปเดตในช่วงวันที่เลือก	No updates in selected dates	所选日期内没有更新
+ไม่มีข้อมูลเปรียบเทียบ VJ ในช่วงเดือนนี้	No VJ comparison data this month	本月没有 VJ 对比数据
+ไม่มีข้อมูลเริ่มต้นจากเซิร์ฟเวอร์	No initial data from server	服务器没有初始数据
+ไม่มีคำขอในตัวกรองนี้	No requests for this filter	此筛选下没有申请
+ไม่มีทีม	No team	没有团队
+ไม่มีประกาศข่าวสารในขณะนี้	No announcements right now	目前没有公告
+ไม่มีประวัติในตัวกรองนี้	No history for this filter	此筛选下没有记录
+ไม่มีรหัส	No password	没有密码
+ไม่มีรายการรายวันในเดือนนี้	No daily items this month	本月没有每日条目
+ไม่มีรายการในเดือนนี้	No items this month	本月没有条目
+ไม่มีสรุปในเดือนที่เลือก	No summary for selected month	所选月份没有汇总
+ไม่มีรายชื่อในตัวกรองนี้	No names for this filter	此筛选下没有名单
+ไม่มีสิทธิ์ Super Admin	No Super Admin permission	没有超级管理员权限
+ไม่มีสิทธิ์บันทึก ต้องเป็น Super Admin	No permission to save; Super Admin required	无权保存，需超级管理员
+ไม่มีสิทธิ์เข้าถึง	No access	无权访问
+ไม่มีสิทธิ์แก้ไข ต้องเป็น Super Admin	No permission to edit; Super Admin required	无权编辑，需超级管理员
+ไม่มีสิทธิ์	No permission	无权限
+ไม่มีหน้าย่อย	No subpages	没有子页面
+ไม่มีหน้า	No pages	没有页面
+ไม่มีอุปกรณ์ที่เข้าสู่ระบบอยู่	No signed-in devices	没有已登录设备
+ไม่มีเป้า	No target	没有目标
+ไม่มีเพื่อนในทีม	No teammates	没有队友
+ไม่รวมโบนัส	Excludes bonus	不含奖金
+ไม่ระบุ VJ	No VJ specified	未指定 VJ
+ไม่ระบุข้อมูลทีม/VJ	No team/VJ specified	未指定团队/VJ
+ไม่ระบุชื่อ	No name	未指定名称
+ไม่ระบุตำแหน่ง	No role specified	未指定职位
+ไม่ระบุวันที่	No date specified	未指定日期
+ไม่ระบุ	Not specified	未指定
+ไม่สามารถตรวจสอบรหัสผ่านได้	Cannot verify password	无法验证密码
+ไม่สามารถสร้างลิงก์ TOP USER ได้	Cannot create TOP USER link	无法生成 TOP USER 链接
+ไม่สามารถสร้างลิงก์ User Mapping ได้	Cannot create User Mapping link	无法生成 User Mapping 链接
+ไม่สามารถเปิดเมนูแชร์ได้ กำลังใช้วิธีดาวน์โหลดของเบราว์เซอร์	Cannot open share menu; using browser download instead	无法打开分享菜单，改用浏览器下载
+ไม่สามารถแสดงรหัสผ่านได้	Cannot show password	无法显示密码
+ไม่สามารถโหลดข้อมูล User Mapping ได้	Cannot load User Mapping data	无法加载 User Mapping 数据
+ไม่สำเร็จ	Failed	失败
+ไม่อนุมัติ	Reject	不批准
+ไม่อยู่ใน roster ปัจจุบัน	Not in current roster	不在当前名册中
+ไม่แก้ข้อมูล VJ รายบุคคล	Doesn't change individual VJ data	不修改个人 VJ 数据
+ไม่ได้เข้าสู่ระบบติดต่อกันเกิน	No login for more than	连续未登录超过
+ไม่ได้เข้าใช้	Not accessed	未访问
+ไลฟ์ต่อเนื่อง 14 วัน	14-day live streak	连续直播 14 天
+ไลฟ์ต่อเนื่อง 7 วัน	7-day live streak	连续直播 7 天
+ไลฟ์ต่อเนื่องตอนนี้	Current live streak	当前连续直播
+ไอคอนลอยเบา ๆ	Gently floating icon	图标轻轻漂浮
+ไอคอนเต้นเบา ๆ	Gently bouncing icon	图标轻轻跳动
+เชื่อมด้วย TikTok ID และแสดงทีม/VJ ที่รับผิดชอบ	Linked by TikTok ID, showing team/assigned VJ	通过 TikTok ID 关联，并显示团队/负责 VJ
+สรุปของขวัญรายวัน (7 วันล่าสุด)	Daily gift summary (last 7 days)	每日礼物汇总（最近 7 天）
+วัน / เวลา	Date / time	日期 / 时间
+แก้ไขอีเมลและข้อความแนะนำตัวได้เอง รูปโปรไฟล์ดึงจาก TikTok ID อัตโนมัติ ส่วนรหัสผ่านและข้อมูลอื่นแอดมินดูแล	You can edit your email and intro yourself. Your profile picture comes from your TikTok ID automatically; admins manage passwords and other data	您可以自行编辑邮箱和自我介绍。头像会根据 TikTok ID 自动获取，密码和其他信息由管理员管理
+อีเมล (ใช้รับลิงก์ตั้งรหัสผ่านใหม่ และแจ้งเตือนก่อนบัญชีถูกล็อก)	Email (for password reset links and warnings before your account is locked)	邮箱（用于接收重置密码链接和账号锁定前的提醒）
+ยืนยันรหัสผ่านปัจจุบัน (จำเป็นเมื่อเปลี่ยนอีเมล)	Confirm current password (required to change email)	确认当前密码（更改邮箱时必填）
+อุปกรณ์ที่เข้าสู่ระบบด้วยบัญชีนี้อยู่ตอนนี้ ถ้าเห็นเครื่องที่ไม่รู้จัก ให้กดออกจากระบบเครื่องนั้น แล้วแจ้งแอดมิน	Devices currently signed in to this account. If you see one you don't recognize, log it out and tell an admin	当前登录此账号的设备。如发现陌生设备，请将其退出登录并通知管理员
+จัดการข้อมูล VJ, ยอดรวมทีม, เวลาเข้างาน, ประกาศข่าวสาร, เวอร์ชันระบบ & สิทธิ์การใช้งาน	Manage VJ data, team totals, attendance, announcements, system version & permissions	管理 VJ 数据、团队总额、出勤、公告、系统版本与权限
+สำหรับ Super Admin: ตั้งค่าไฟล์ข้อมูล สำรองข้อมูล ดู Error และตั้งรายงานอีเมลอัตโนมัติ	For Super Admin: set data files, back up, view errors and schedule email reports	超级管理员专用：设置数据文件、备份、查看错误并设置自动邮件报告
+ตรวจว่า trigger อัตโนมัติ โควตาอีเมล แคช การสำรองข้อมูล ขนาดไฟล์ และ Error พร้อมใช้งานไหม ถ้า trigger ขาด กดติดตั้งได้ทันที	Check triggers, email quota, cache, backups, file size and errors. Missing triggers can be installed right away	检查自动触发器、邮件配额、缓存、备份、文件大小和错误是否正常。缺少触发器可立即安装
+Error ที่เกิดขึ้นในเซิร์ฟเวอร์และหน้าเว็บของผู้ใช้ รวมรายการที่ซ้ำกันและนับจำนวนครั้ง เก็บไว้ในชีต System_Errors	Server and browser errors, with duplicates merged and counted, stored in the System_Errors sheet	服务器和用户网页中发生的错误，合并重复项并计数，保存在 System_Errors 表中
+เกิดรวม (ครั้ง)	Occurrences	发生次数
+ระบบคัดลอกไฟล์ Google Sheets ทั้งไฟล์ไปเก็บในโฟลเดอร์ Drive ของบัญชีเจ้าของสคริปต์ และลบสำเนาที่เก่ากว่ากำหนดลงถังขยะ (กู้คืนจากถังขยะได้อีก 30 วัน)	The whole Google Sheets file is copied to the script owner's Drive folder; copies older than the limit go to the trash (recoverable for 30 days)	系统会将整个 Google Sheets 文件复制到脚本所有者的 Drive 文件夹，并将过期副本移入回收站（30 天内可恢复）
+เวลา (นาฬิกา)	Time (hour)	时间（小时）
+เก็บย้อนหลัง (วัน)	Keep for (days)	保留天数
+โฟลเดอร์ปลายทาง (ไม่บังคับ)	Destination folder (optional)	目标文件夹（可选）
+วิธีกู้คืน: เปิดไฟล์สำรองที่ต้องการ แล้วคัดลอกแท็บหรือข้อมูลกลับไปยังไฟล์จริง (คลิกขวาที่แท็บ → คัดลอกไปยัง → สเปรดชีตที่มีอยู่)	To restore: open the backup, then copy tabs or data back to the real file (right-click tab → Copy to → Existing spreadsheet)	恢复方法：打开所需备份文件，将标签页或数据复制回正式文件（右键标签页 → 复制到 → 现有电子表格）
+ส่งสรุป KPI, Gift, การเข้างาน, คำขอลา และ Error ให้ผู้รับตามรอบที่ตั้งไว้ พร้อมแนบไฟล์ Excel	Send KPI, gift, attendance, leave and error summaries on schedule with an Excel attachment	按设定周期向接收者发送 KPI、礼物、出勤、请假和错误汇总，并附 Excel 文件
+อีเมลผู้รับ (คั่นด้วยจุลภาคหรือขึ้นบรรทัดใหม่ สูงสุด 20)	Recipient emails (comma or new line, max 20)	接收者邮箱（用逗号或换行分隔，最多 20 个）
+ทุกวัน (สรุปเมื่อวาน)	Daily (yesterday's summary)	每天（汇总昨天）
+ทุกสัปดาห์ (7 วันก่อนหน้า)	Weekly (previous 7 days)	每周（前 7 天）
+ทุกเดือน (เดือนที่แล้ว)	Monthly (last month)	每月（上个月）
+วาง ID หรือ URL ของ Google Sheets / โฟลเดอร์ Drive แล้วกดตรวจสอบก่อนบันทึก ช่องว่างหมายถึงใช้ค่าเริ่มต้นเดิม มีผลกับทุกคนทันทีหลังบันทึก	Paste a Google Sheets / Drive folder ID or URL and check before saving. Blank means default. Applies to everyone right after saving	粘贴 Google Sheets / Drive 文件夹的 ID 或网址，保存前先检查。留空表示使用默认值，保存后立即对所有人生效
+มุมมองแอดมินแสดงยอดเพชรทุกคนตามสิทธิ์ทีม	Admin view shows everyone's diamonds per team permissions	管理员视图按团队权限显示所有人的钻石
+ฝั่ง VJ จะเห็นเฉพาะอันดับ ไม่เห็นยอดของเพื่อน	VJs only see ranks, not teammates' totals	VJ 端仅能看到排名，看不到队友业绩
+ใช้ข้อมูลของเดือนที่เลือกด้านบน	Uses the month selected above	使用上方所选月份的数据
+เลือกรายเดือน/รายวัน และทุกทีม/เฉพาะทีม แล้วดาวน์โหลดเป็น PDF หรือ Excel	Choose monthly/daily and all/one team, then download PDF or Excel	选择按月/按日和全部/指定团队，然后下载 PDF 或 Excel
+บนมือถือ เลื่อนตัวอย่างรายงานไปทางซ้าย-ขวาได้ ไฟล์ที่ดาวน์โหลดจะเป็นขนาด A4 ตามปกติ	On mobile, scroll the preview left/right; downloads are normal A4	在手机上可左右滑动报告预览，下载的文件为标准 A4 尺寸
+ใส่ Shift = OFF สำหรับวันหยุด	use Shift = OFF for days off	休息日请填 Shift = OFF
+รายชื่อจาก vj mc all	Names from vj mc all	名单来自 vj mc all
+ตรวจ LIVE เป็นชุด ชุดละ 8 บัญชี เพื่อควบคุมเวลาและโควตาการเชื่อมต่อ	LIVE is checked 8 accounts at a time to save time and connection quota	每批检查 8 个账号的直播，以控制时间和连接配额
+ผลที่ยังไม่สแกนหรือ TikTok ตอบไม่ครบจะแสดง “ยังไม่มีข้อมูล” ไม่สรุปเป็นออฟไลน์	Unscanned or incomplete TikTok results show “No data yet”, not offline	未扫描或 TikTok 未完整返回的结果显示“暂无数据”，不会判定为离线
+เวลา LIVE เป็นค่าประมาณจากเวลาเริ่มที่ endpoint ส่งกลับ	LIVE time is estimated from the start time returned by the endpoint	直播时长为根据接口返回的开始时间估算
+อ้างอิงวิธีตรวจจากไฟล์ status โดยอ่าน TikTok ID จาก vj mc all คอลัมน์ H เท่านั้น	Check method follows the status file, reading TikTok IDs from vj mc all column H only	检查方法参考 status 文件，仅从 vj mc all 表 H 列读取 TikTok ID
+สแกนทีละ 8 บัญชี	Scans 8 accounts at a time	每次扫描 8 个账号
+endpoint เป็นช่องทางเว็บที่ไม่ใช่ API ทางการของ TikTok	The endpoint is a web route, not an official TikTok API	该接口为网页通道，并非 TikTok 官方 API
+ทะเบียนอ่านจากชีตเดิมแบบอ่านอย่างเดียว	Registry is read from the existing sheet, read-only	名册以只读方式从原表格读取
+สถานะ LIVE และชั่วโมงเป็นการตรวจ best-effort ไม่ใช่ข้อมูลทางการหรือรับประกันความต่อเนื่องจาก TikTok	LIVE status and hours are best-effort, not official or guaranteed by TikTok	直播状态和时长为尽力检测，并非 TikTok 官方或保证连续的数据
+ดูสถานะ VJ/MC และพนักงานทุกตำแหน่ง ค้นหา กรอง และเปิดดูโปรไฟล์พร้อมคะแนนเดือนที่เลือก	View VJ/MC and staff status for all roles; search, filter and open profiles with the selected month's scores	查看所有职位的 VJ/MC 和员工状态，可搜索、筛选并打开资料查看所选月份分数
+รายวันและรายสัปดาห์อ้างอิงยอดรายวัน	Daily and weekly use daily totals	每日和每周基于每日业绩
+รายเดือนอ้างอิงยอดสะสม	Monthly uses cumulative totals	每月基于累计业绩
+รวมพนักงานที่ลาออกแล้ว	includes resigned staff	包含已离职员工
+ข้อมูลจากชีต Acount Sound	Data from the Acount Sound sheet	数据来自 Acount Sound 表
+รายการค้นหาไม่แสดงรหัสผ่าน	Search results don't show passwords	搜索列表不显示密码
+การดูรหัสผ่านต้องยืนยัน Super Admin ทุกครั้ง	Viewing a password always requires Super Admin verification	每次查看密码都需验证超级管理员
+เชื่อม API ภายนอกยังไม่ได้: เว็บไซต์ที่ให้มาไม่มีเอกสาร API หรือข้อมูลยืนยันการเชื่อมต่อ หน้านี้จึงจัดการข้อมูลในชีตและเปิดระบบภายนอกได้	External API not connected: the site has no API docs or connection details, so this page manages sheet data and opens the external system	暂无法连接外部 API：所提供的网站没有 API 文档或连接凭据，因此本页面仅管理表格数据并可打开外部系统
+ข้อมูล Account Sound เก็บอยู่ใน Google Sheet ภายนอก ระบบนี้จะแสดงเฉพาะ Account/User และจะส่งค่ารหัสผ่านเฉพาะรายการที่เลือกหลังยืนยันตัวตนสำเร็จเท่านั้น ลิงก์ Sound ด้านบนเปิดเว็บไซต์ภายนอก โดยไม่ได้ส่งข้อมูลบัญชีไปยังเว็บไซต์นั้น	Account Sound data lives in an external Google Sheet. Only Account/User is shown, and a password is sent only for the selected item after verification. The Sound link opens an external site without sending account data to it	Account Sound 数据保存在外部 Google Sheet 中。本系统仅显示账号/用户，并且仅在验证成功后发送所选条目的密码。上方 Sound 链接打开外部网站，不会向其发送账号数据
+พรีวิวรายวัน รายสัปดาห์ และรายเดือน ก่อนดาวน์โหลด	Preview daily, weekly and monthly before downloading	下载前预览每日、每周和每月报告
+หน้านี้จำกัดข้อมูลเฉพาะตำแหน่ง VJ	This page is limited to the VJ role	本页面仅限 VJ 职位数据
+เป้าหมายรายวันคำนวณจากเป้าเพชรรายเดือนเฉลี่ยตามจำนวนวันในเดือน และคิด Achievement จากยอดเพชรเท่านั้น ไม่รวมโบนัส	Daily target is the monthly diamond target divided by days in the month; achievement counts diamonds only, no bonus	每日目标按月度钻石目标除以当月天数计算，达成率仅按钻石计算，不含奖金
+ข้อมูลต้นทางไม่มี Tier หรือยอดโบนัส จึงไม่คำนวณหรือแสดงตัวเลขแทนข้อมูลจริง	Source data has no tier or bonus, so none is calculated or shown	源数据没有等级或奖金，因此不计算也不显示替代数字
+VJ / ชื่อจริง (คลิกดูโปรไฟล์)	VJ / real name (click for profile)	VJ / 真实姓名（点击查看资料）
+ผู้ลาออกและทีมที่ยุบไม่รวมในอันดับปัจจุบัน แต่คะแนนยังอยู่ในยอดรวม และเปิดตรวจย้อนหลังได้	Resigned staff and dissolved teams are excluded from current rankings but still count in totals and can be reviewed	离职人员和已解散团队不计入当前排名，但分数仍计入总额，可回溯查看
+สรุปข้อมูล KPI ทั้งเดือน & เปรียบเทียบยอดเดือนก่อนหน้า (Month-over-Month)	Monthly KPI summary & month-over-month comparison	整月 KPI 汇总与环比对比
+เดือนก่อนหน้า	Previous month	上个月
+กราฟเปรียบเทียบยอดเพชรรวมรายทีม (MoM)	Team diamond totals comparison chart (MoM)	各团队钻石总额对比图（环比）
+กำหนดและอัปเดตเวอร์ชันระบบ (System Update Manager)	System update manager	系统版本管理
+ตั้งค่าเลขเวอร์ชัน หัวข้อ และรายการอัปเดต เพื่อแสดงผลในป๊อปอัปแจ้งเตือนอัปเดตระบบของทั้งเว็บ	Set the version number, title and update items shown in the site-wide update pop-up	设置版本号、标题和更新内容，显示在全站系统更新弹窗中
+เลขเวอร์ชัน (Version Number)	Version number	版本号
+หัวข้อการอัปเดต (Update Title)	Update title	更新标题
+รายละเอียดการปรับปรุงระบบ / Release Notes (พิมพ์บรรทัดละ 1 ข้อ)	Release notes (one item per line)	更新说明（每行一项）
+ระบบจดจำการเข้าสู่ระบบบนมือถือโดยไม่เก็บรหัสผ่าน และออกจากระบบอัตโนมัติเมื่อไม่มีการใช้งาน กำหนดเวลาแยกคอมพิวเตอร์และมือถือได้ เฉพาะ Super Admin	Mobile logins are remembered without storing passwords and log out automatically when idle. Times can differ for computer and mobile. Super Admin only	系统在手机上记住登录状态但不保存密码，闲置时自动退出。电脑和手机可分别设置时间，仅限超级管理员
+คอมพิวเตอร์ (นาที)	Computer (minutes)	电脑（分钟）
+มือถือ (นาที)	Mobile (minutes)	手机（分钟）
+ค่าเริ่มต้น: คอมพิวเตอร์ 20 นาที	Default: computer 20 min	默认：电脑 20 分钟
+มือถือ 360 นาที (6 ชั่วโมง)	mobile 360 min (6 hours)	手机 360 分钟（6 小时）
+ช่วงที่ตั้งได้ 5–360 นาที	allowed range 5–360 min	可设置范围 5–360 分钟
+ตั้งค่าว่าหน้าสรุปและรายงานจะนับเฉพาะข้อมูลปัจจุบันหรือรวมข้อมูลย้อนหลังด้วย การเปลี่ยนค่านี้ไม่ลบหรือแก้ข้อมูลในชีต	Choose whether summaries and reports count current data only or include history. This doesn't delete or change sheet data	设置汇总和报告是仅统计当前数据还是包含历史数据。更改此设置不会删除或修改表格数据
+เปิด: ซ่อนจากรายการปัจจุบัน	On: hide from current lists	开启：从当前列表隐藏
+ปิด: แสดงในรายการทั่วไป	Off: show in general lists	关闭：在一般列表中显示
+อันดับปัจจุบันจะแยกผู้ลาออกออกเสมอ คะแนนยังรวมในยอดบริษัทและตรวจย้อนหลังได้	Current rankings always exclude resigned staff; scores still count in company totals and can be reviewed	当前排名始终排除离职人员，分数仍计入公司总额并可回溯
+อันดับทีมปัจจุบันจะแยกทีมที่ยุบออกเสมอ คะแนนยังรวมในยอดบริษัทและตรวจย้อนหลังได้	Current team rankings always exclude dissolved teams; scores still count in company totals and can be reviewed	当前团队排名始终排除已解散团队，分数仍计入公司总额并可回溯
+ตั้งเกณฑ์การไม่เข้าใช้งาน ตรวจ IP/อุปกรณ์ล่าสุด และปลดบล็อกพร้อมเริ่มนับเวลาใหม่	Set inactivity rules, check last IP/device, and unblock with a fresh count	设置闲置规则、检查最近 IP/设备，并解除封锁重新计时
+กำหนดหน้าและทีมที่ Admin แต่ละบัญชีเข้าถึงได้ การจำกัดทีมจะคำนวณสรุปจากทีมที่อนุญาตเท่านั้น	Set which pages and teams each Admin can access. Team limits make summaries use allowed teams only	设置每个管理员账号可访问的页面和团队。限制团队后，汇总仅按允许的团队计算
+สิทธิ์เดิม (ทุกหน้าและทุกทีม)	Default access (all pages and teams)	默认权限（所有页面和团队）
+จำกัด VJ รายบุคคล (ไม่บังคับ)	Limit to specific VJs (optional)	限制到指定 VJ（可选）
+เลือกบัญชี VJ ได้หลายคน ระบบจะเลือกทีมที่เกี่ยวข้องให้อัตโนมัติ และตรวจสิทธิ์ซ้ำทุกครั้งที่ Backend	Pick several VJs; their teams are selected automatically and permissions are re-checked on the backend	可选择多个 VJ 账号，系统会自动选择相关团队，并在后端每次复查权限
+ระบุชื่อทีม (Team)	Team name	团队名称
+IP ได้มาจากเบราว์เซอร์ของผู้ใช้ จึงหลบเลี่ยงได้ ใช้เป็นด่านเสริมเท่านั้น หากต้องการระงับจริงให้ล็อกที่บัญชีผู้ใช้	The IP comes from the user's browser and can be faked; use it only as an extra layer. To really block someone, lock their account	IP 来自用户浏览器，可被绕过，仅作为辅助防线。如需真正封锁，请锁定用户账号
+ล็อกการใช้งาน (Block Access)	Block access	锁定使用
+ปลดล็อกการใช้งาน (Allow Access)	Allow access	解锁使用
+จำกัดเฉพาะ Super Admin	Super Admin only	仅限超级管理员
+ตรวจสอบสถานะบัญชีและประวัติการเปิดดู	Check account status and view history	检查账号状态和查看记录
+ยืนยันรหัสปัจจุบันทุกครั้ง	Confirm current password every time	每次都需确认当前密码
+บัญชีแอดมินและพนักงานจะแสดงเฉพาะสถานะ รหัสจริงจะแสดงหลังยืนยัน Super Admin และบันทึกประวัติการเปิดดู ค่า hash เดิมไม่สามารถถอดกลับได้	Admin and staff accounts show status only. Real passwords appear after Super Admin verification and each view is logged. Old hashes can't be reversed	管理员和员工账号仅显示状态，真实密码需验证超级管理员后显示并记录查看记录。原有哈希值无法还原
+ระบบบันทึกเวลาเข้า-ออกงาน (Attendance)	Attendance system	上下班打卡系统
+ข้อมูลเวลาเข้า-ออกอ่านจาก Attendance_Logs และเวลาเวรอ่านจาก Shift_Settings ใน Spreadsheet ที่เชื่อมต่อ	Clock-in/out times come from Attendance_Logs and shifts from Shift_Settings in the connected spreadsheet	上下班时间读取自 Attendance_Logs，班次读取自所连接表格中的 Shift_Settings
+รองรับคอลัมน์	Supported columns	支持的列
+กรองตามวันที่ (Date)	Filter by date	按日期筛选
+เข้า (Clock In)	In (clock in)	上班（打卡）
+ออก (Clock Out)	Out (clock out)	下班（打卡）
+จำนวนวันสายสูงสุดประจำเดือน (Top 5 Late)	Most late days this month (top 5)	本月迟到天数最多（前 5）
+สร้างประกาศข่าวสารใหม่ (Create Announcement)	Create announcement	创建新公告
+หัวข้อประกาศ (Title)	Title	公告标题
+รายละเอียด / เนื้อหาประกาศ (Content)	Content	公告内容
+รูปภาพประกอบ (อัปโหลด หรือ URL)	Image (upload or URL)	配图（上传或网址）
+เว้นว่าง = แสดงทันที	blank = show now	留空 = 立即显示
+ไม่บังคับ	optional	可选
+กำหนดเป็น "ประกาศสำคัญ" (Highlight Rose)	Mark as "important" (rose highlight)	设为“重要公告”（玫瑰色高亮）
+เพิ่ม "ปุ่มกดรับทราบข้อความ"	Add an "acknowledge" button	添加“确认已读”按钮
+สถิติข่าวสาร & รายชื่อผู้เข้าอ่าน (Announcement Analytics)	Announcement analytics & readers	公告统计与阅读名单
+ตรวจสอบยอดเข้าชม (View Count) และรายชื่อ VJ ที่กดรับทราบประกาศ	Check view counts and which VJs acknowledged	查看浏览次数及确认公告的 VJ 名单
+ยอดเข้าอ่านรวม (Views)	Total views	总浏览量
+ตั้งค่าได้เฉพาะ Super Admin	Only Super Admin can configure	仅超级管理员可设置
+API key ไม่แสดงกลับบนหน้าเว็บ	The API key is never shown on the page again	API 密钥不会在网页上回显
+คำขอ Gemini ใช้ store=false	Gemini requests use store=false	Gemini 请求使用 store=false
+เก็บข้อความเพื่อทบทวนการตอบ	Messages kept to review answers	保存消息用于复核回答
+ดูได้เฉพาะ Super Admin	Super Admin only	仅超级管理员可查看
+มีการปกปิดค่าที่ดูเป็นรหัสลับ	Values that look like secrets are masked	疑似密钥的内容已被遮盖
+บันทึกกิจกรรมการเข้าสู่ระบบ, แก้ไขเวลา, ล็อกสิทธิ์, IP Address และอุปกรณ์ของผู้ใช้งาน	Records logins, time edits, permission locks, IP addresses and devices	记录用户登录、时间修改、权限锁定、IP 地址和设备
+การกระทำ (Action)	Action	操作
+ปรับข้อความแนะนำระบบและเอฟเฟกต์บนหน้า Login โดยไม่แก้ไฟล์หรือโครงสร้าง Google Sheet	Adjust login page intro text and effects without changing files or the Google Sheet structure	调整登录页的介绍文字和效果，无需修改文件或 Google Sheet 结构
+วาเลนไทน์ · ชมพู	Valentine's · Pink	情人节 · 粉色
+เริ่มใช้ธีมตั้งแต่ (เว้นว่างเพื่อเริ่มทันที)	Theme starts (blank = now)	主题开始日期（留空则立即开始）
+ใช้ถึงวันที่ (เว้นว่างเพื่อไม่กำหนดวันสิ้นสุด)	Theme ends (blank = no end)	主题结束日期（留空则不设结束）
+ลบช่องกรอก EulerStream API key และการเชื่อมต่อ EulerStream ออกจากหน้าเว็บแล้ว การใช้ TikTok LIVE/Backstage ต้องลงทะเบียนแอปกับ TikTok, ผ่านการอนุมัติผลิตภัณฑ์และ scopes, ตั้งค่า OAuth redirect และให้ผู้สร้างบัญชีอนุญาตก่อน จึงจะแสดงข้อมูลที่ API อนุญาตได้	The EulerStream API key field and connection were removed. Using TikTok LIVE/Backstage requires registering an app with TikTok, product and scope approval, an OAuth redirect, and creator consent before API data can be shown	已从网页移除 EulerStream API 密钥输入框和连接。使用 TikTok LIVE/Backstage 需在 TikTok 注册应用、通过产品和权限范围审批、设置 OAuth 重定向并获得创作者授权后，才能显示 API 允许的数据
+ตอนนี้ระบบยังอ่านทะเบียน VJ/MC จากชีตและข้อมูลคลิปสาธารณะด้วย oEmbed ได้ แต่ยังไม่มี LIVE status หรือข้อมูล Backstage แบบเรียลไทม์	The system can read the VJ/MC registry from the sheet and public clip data via oEmbed, but has no real-time LIVE status or Backstage data yet	系统目前可从表格读取 VJ/MC 名册，并通过 oEmbed 读取公开视频数据，但尚无实时直播状态或 Backstage 数据
+Snapshot แยกตามวันที่ → ทีม → VJ → บุคคล (ข้อมูลปัจจุบันใน A–J ไม่ถูกเปลี่ยน)	Snapshot by date → team → VJ → person (current data in A–J is unchanged)	按日期 → 团队 → VJ → 个人分组的快照（A–J 列当前数据不变）
+ตรวจยอดรายวันเทียบยอดสะสมรายเดือนจากไฟล์ข้อมูลที่กำหนด	Check daily totals against monthly cumulative totals from the data file	根据指定数据文件核对每日业绩与月度累计
+รวมคะแนนพนักงานที่ลาออกในเดือนนั้น	includes scores of staff who resigned that month	包含当月离职员工的分数
+เปรียบเทียบยอดกับเป้าหมาย ดูอันดับทีมและ VJ/MC ในเดือนที่เลือก	Compare totals with targets and see team and VJ/MC ranks for the selected month	对比业绩与目标，查看所选月份的团队与 VJ/MC 排名
+รวมยอดพนักงานที่ลาออก	includes resigned staff totals	包含离职员工业绩
+เวอร์ชันปัจจุบัน (Version)	Current version	当前版本
+แก้ไขเวอร์ชันระบบ (Admin)	Edit system version (Admin)	编辑系统版本（管理员）
+เวลาเข้าจริง (Clock In)	Actual clock in	实际上班时间
+เวลาออกจริง (Clock Out)	Actual clock out	实际下班时间
+รายวัน (เลือกวัน)	Daily (pick a date)	每日（选择日期）
+ระบุวันที่ (ถ้าเลือกรายวัน)	Date (if daily)	指定日期（如选择每日）
+ระบบนี้เป็น Google Apps Script Web App การติดตั้งจะสร้างไอคอนทางลัดบนหน้าจอ ไม่ใช่ไฟล์ APK จาก Play Store และต้องเชื่อมต่ออินเทอร์เน็ตพร้อมลงชื่อเข้าใช้บัญชี Google ที่ได้รับอนุญาต	This is a Google Apps Script web app. Installing adds a shortcut icon, not an APK from the Play Store, and needs internet plus an authorized Google account	本系统为 Google Apps Script 网页应用。安装只会在屏幕上创建快捷图标，并非 Play 商店的 APK 文件，且需联网并登录已授权的 Google 账号
+รูปสี่เหลี่ยมมีลูกศรขึ้น	square with an up arrow	带向上箭头的方框图标
+รหัสผ่านใหม่ (4–32 ตัว ไม่มีช่องว่าง)	New password (4–32 characters, no spaces)	新密码（4–32 位，不含空格）
+ถ้าใส่ @username ระบบจะดึงรูปจาก TikTok อัตโนมัติ	Enter @username to fetch the picture from TikTok automatically	输入 @username 将自动从 TikTok 获取图片
+บันทึกเฉพาะ Team Data คอลัมน์ B	Saves Team Data column B only	仅保存到 Team Data B 列
+เฉลี่ย / คน	Average / person	人均
+รายการกิจกรรมล่าสุด (สูงสุด 100 รายการ)	Recent activity (up to 100)	最近活动（最多 100 条）
+ข้อมูลแชทบันทึกในระบบ	Chats are saved in the system	聊天数据保存在系统中
+คำถามส่งให้ Gemini พร้อมข้อมูลที่บัญชีคุณมีสิทธิ์เห็นเท่านั้น	Questions go to Gemini with only data your account can see	问题仅连同您账号有权查看的数据发送给 Gemini
+ระบบส่งคำขอแบบไม่เก็บ interaction (store=false)	Requests are sent without storing the interaction (store=false)	请求不保存交互记录（store=false）
+ข้อความที่ตรวจพบว่าเป็นค่ารหัสลับจะไม่ถูกส่งหรือบันทึก	Text detected as secrets is never sent or saved	检测为密钥的内容不会被发送或保存
+ปรับปรุงระบบป๊อปอัปแจ้งเตือน	Improved notification pop-ups	改进通知弹窗
+เพิ่มหน้าจัดการเวอร์ชันระบบผ่านหน้าเว็บ	Added web page for managing system version	新增网页版系统版本管理
+ปรับปรุงความเร็วในการดึงข้อมูล	Faster data loading	提升数据加载速度
+ระบบบันทึกเวลาเข้า-ออกงาน	Attendance system	上下班打卡系统
+รวมสาย (นาที)	Total late (min)	迟到合计（分钟）
+รายละเอียด VJ	VJ details	VJ 详情
+บัญชี USER	User account	用户账号
+Clock_In/เข้า	Clock_In/in	Clock_In/上班
+Clock_Out/ออก	Clock_Out/out	Clock_Out/下班

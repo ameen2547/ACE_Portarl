@@ -9,6 +9,7 @@
     "gas:release:prod": "powershell -NoProfile -ExecutionPolicy Bypass -File ./scripts/release-prod.ps1",
     "build": "node ./scripts/build.mjs",
     "build:tailwind": "node ./scripts/build-tailwind.mjs",
+    "build:i18n": "node ./scripts/build-i18n.mjs",
     "bench": "node ./scripts/bench-data.cjs"
   },
   "devDependencies": {
