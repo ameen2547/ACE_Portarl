@@ -19252,6 +19252,144 @@ function deleteUserMapRow(rowIndex) {
       } catch (e) {}
     })();
   </script>
+<!-- ACE Motion: light micro-animations (press, ripple, fade-in, count-up, bar grow, toast, shake, success pop). Respects prefers-reduced-motion. -->
+<style id="ace-motion-style">
+  @keyframes aceFadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  @keyframes acePop { 0% { opacity: 0; transform: scale(.92); } 70% { opacity: 1; transform: scale(1.02); } 100% { transform: scale(1); } }
+  @keyframes aceShake { 0%,100% { transform: translateX(0); } 20%,60% { transform: translateX(-6px); } 40%,80% { transform: translateX(6px); } }
+  @keyframes aceRipple { to { transform: scale(4); opacity: 0; } }
+  @keyframes aceToastIn { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: none; } }
+  @keyframes aceBarGrow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+  @keyframes aceBurst { 0% { transform: scale(1); } 40% { transform: scale(1.3); } 100% { transform: scale(1); } }
+  @keyframes aceShimmer { from { background-position: -200% 0; } to { background-position: 200% 0; } }
+
+  .ace-motion-in { animation: aceFadeUp .32s cubic-bezier(.2,.8,.2,1) both; }
+  .ace-motion-pop { animation: acePop .28s cubic-bezier(.2,.8,.2,1) both; }
+  .ace-motion-shake { animation: aceShake .4s ease both; }
+  .ace-motion-burst { animation: aceBurst .35s ease; }
+  .ace-portal-toast { animation: aceToastIn .26s cubic-bezier(.2,.8,.2,1) both; }
+
+  button, .btn, [role="button"], a.rounded-xl, a.rounded-lg {
+    transition: transform .12s ease, box-shadow .2s ease, background-color .2s ease, filter .2s ease;
+  }
+  button:active:not(:disabled), [role="button"]:active { transform: scale(.96); }
+  .ace-ripple-host { position: relative; overflow: hidden; }
+  .ace-ripple { position: absolute; border-radius: 50%; pointer-events: none; width: 40px; height: 40px; margin: -20px 0 0 -20px;
+    background: rgba(255,255,255,.35); transform: scale(0); animation: aceRipple .5s ease-out forwards; }
+
+  @media (hover: hover) {
+    .rounded-2xl.shadow-sm, .rounded-2xl.shadow, .rounded-xl.shadow-sm, .rounded-3xl.shadow-sm { transition: transform .18s ease, box-shadow .18s ease; }
+    .rounded-2xl.shadow-sm:hover, .rounded-2xl.shadow:hover, .rounded-xl.shadow-sm:hover, .rounded-3xl.shadow-sm:hover { transform: translateY(-2px); box-shadow: 0 10px 24px -12px rgba(15,23,42,.35); }
+  }
+
+  /* progress bars: smooth width changes */
+  [style*="width:"][class*="rounded-full"][class*="bg-"] { transition: width .7s cubic-bezier(.2,.8,.2,1); }
+  .ace-motion-bar { transform-origin: left center; animation: aceBarGrow .7s cubic-bezier(.2,.8,.2,1) both; }
+
+  input:focus, select:focus, textarea:focus { transition: box-shadow .2s ease, border-color .2s ease; }
+  #loadingOverlay:not(.hidden) { animation: aceFadeUp .2s ease both; }
+  .ace-skeleton { background: linear-gradient(90deg, rgba(148,163,184,.15) 25%, rgba(148,163,184,.3) 50%, rgba(148,163,184,.15) 75%);
+    background-size: 200% 100%; animation: aceShimmer 1.2s linear infinite; border-radius: .5rem; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ace-motion-in, .ace-motion-pop, .ace-motion-shake, .ace-motion-burst, .ace-motion-bar, .ace-portal-toast, .ace-skeleton, #loadingOverlay:not(.hidden) { animation: none !important; }
+    .ace-ripple { display: none; }
+    button:active, [role="button"]:active, .rounded-2xl.shadow-sm:hover, .rounded-xl.shadow-sm:hover { transform: none !important; }
+  }
+</style>
+<script>
+(function () {
+  if (window.__aceMotion) return; window.__aceMotion = true;
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce) return;
+
+  function replay(el, cls) {
+    if (!el || !el.classList) return;
+    el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls);
+    setTimeout(function () { el.classList.remove(cls); }, 800);
+  }
+  window.aceMotionShake = function (el) { replay(el, 'ace-motion-shake'); };
+  window.aceMotionPop = function (el) { replay(el, 'ace-motion-pop'); };
+
+  // Ripple on button press
+  document.addEventListener('pointerdown', function (e) {
+    var b = e.target && e.target.closest && e.target.closest('button, [role="button"]');
+    if (!b || b.disabled || b.offsetWidth < 28) return;
+    var r = b.getBoundingClientRect();
+    var cs = getComputedStyle(b); if (cs.position === 'static') b.classList.add('ace-ripple-host'); else b.style.overflow = b.style.overflow || 'hidden';
+    var s = document.createElement('span'); s.className = 'ace-ripple';
+    s.style.left = (e.clientX - r.left) + 'px'; s.style.top = (e.clientY - r.top) + 'px';
+    b.appendChild(s); setTimeout(function () { if (s.parentNode) s.parentNode.removeChild(s); }, 520);
+    if (/❤|👍|⭐/.test(b.textContent || '') && b.textContent.length < 12) replay(b, 'ace-motion-burst');
+  }, { passive: true });
+
+  // Count-up for big numbers
+  var NUM = /^\s*([^\d\-]{0,3})(-?[\d,]+(?:\.\d+)?)(\s*%?[^\d]{0,4})\s*$/;
+  function countUp(el) {
+    if (el.children.length || el.__aceShown === el.textContent) return;
+    var m = NUM.exec(el.textContent || ''); if (!m) return;
+    var raw = m[2].replace(/,/g, ''); var target = parseFloat(raw); if (!isFinite(target) || Math.abs(target) < 2) return;
+    var dec = (raw.split('.')[1] || '').length, comma = m[2].indexOf(',') >= 0, final = el.textContent, t0 = performance.now(), dur = 700;
+    var tok = el.__aceTok = {}; el.__aceShown = final;
+    function fmt(v) { var s = v.toFixed(dec); if (comma) { var p = s.split('.'); p[0] = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ','); s = p.join('.'); } return m[1] + s + m[3]; }
+    (function step(now) {
+      if (el.__aceTok !== tok) return;
+      var k = Math.min(1, (now - t0) / dur); k = 1 - Math.pow(1 - k, 3);
+      if (k >= 1) { el.textContent = final; el.__aceShown = final; return; }
+      el.textContent = fmt(target * k); el.__aceShown = el.textContent;
+      requestAnimationFrame(step);
+    })(t0);
+  }
+  var BIG = '.text-2xl, .text-3xl, .text-4xl, .text-5xl';
+
+  function enhance(root) {
+    if (!root || root.nodeType !== 1) return;
+    if (root.closest && root.closest('#acePortalToastStack')) return;
+    var cards = root.querySelectorAll ? root.querySelectorAll('.rounded-2xl, .rounded-3xl') : [];
+    var n = 0;
+    for (var i = 0; i < cards.length && n < 24; i++) {
+      var c = cards[i]; if (c.__aceIn || c.offsetParent === null) continue;
+      c.__aceIn = 1; c.style.animationDelay = (n * 35) + 'ms'; c.classList.add('ace-motion-in'); n++;
+    }
+    var nums = root.querySelectorAll ? root.querySelectorAll(BIG) : [];
+    for (var j = 0; j < nums.length && j < 40; j++) countUp(nums[j]);
+  }
+
+  var pending = [], scheduled = false;
+  function flush() { scheduled = false; var list = pending; pending = []; for (var i = 0; i < list.length; i++) enhance(list[i]); }
+  function queue(el) { pending.push(el); if (!scheduled) { scheduled = true; requestAnimationFrame(flush); } }
+
+  function start() {
+    var mo = new MutationObserver(function (muts) {
+      for (var i = 0; i < muts.length; i++) {
+        var m = muts[i];
+        if (m.type === 'childList') {
+          for (var k = 0; k < m.addedNodes.length; k++) if (m.addedNodes[k].nodeType === 1) queue(m.addedNodes[k]);
+        } else if (m.type === 'attributes' && m.target.classList && !m.target.classList.contains('hidden') && (m.oldValue || '').indexOf('hidden') >= 0) {
+          var t = m.target;
+          if (/modal/i.test(t.id || '')) { var box = t.firstElementChild && t.firstElementChild.firstElementChild || t.firstElementChild; replay(box || t, 'ace-motion-pop'); }
+          else { t.__aceIn = 0; queue(t); }
+        }
+      }
+    });
+    mo.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+    enhance(document.body);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+
+  // Shake alert icon on errors, pop on success
+  if (typeof window.showCustomAlert === 'function') {
+    var orig = window.showCustomAlert;
+    window.showCustomAlert = function (message, title) {
+      var r = orig.apply(this, arguments);
+      var bg = document.getElementById('customAlertIconBg');
+      var txt = String(title || '') + ' ' + String(message || '');
+      if (/ผิดพลาด|ไม่สำเร็จ|error|ล้มเหลว|ไม่ถูกต้อง/i.test(txt)) replay(bg, 'ace-motion-shake'); else replay(bg, 'ace-motion-pop');
+      return r;
+    };
+  }
+})();
+</script>
   <div id="acePasswordResetModal" class="fixed inset-0 z-[130] hidden items-center justify-center bg-slate-950/50 p-3 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="acePasswordResetTitle" onclick="if(event.target===this)closeAcePasswordReset()">
     <section class="w-full max-w-md rounded-3xl bg-white p-5 shadow-2xl">
       <div class="flex items-start justify-between gap-3"><div><h2 id="acePasswordResetTitle" class="text-lg font-extrabold text-slate-900">🔑 ลืมรหัสผ่าน</h2><p class="mt-1 text-xs text-slate-500">ระบบจะส่งลิงก์ตั้งรหัสใหม่ไปที่อีเมลในโปรไฟล์ของคุณ ไม่มีการส่งรหัสเดิมทางอีเมล</p></div><button type="button" onclick="closeAcePasswordReset()" aria-label="ปิด" class="min-h-10 min-w-10 rounded-xl bg-slate-100 text-lg font-bold text-slate-600">×</button></div>
