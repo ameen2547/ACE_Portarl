@@ -75,8 +75,13 @@
       ['ไม่ระบุทีม','No team specified','未指定团队'],['จำนวน VJ ที่มียอด','VJs with earnings','有业绩的 VJ 数'],['ยอดเพชรในรายงาน','Report diamonds','报告钻石数'],['เดือนข้อมูล','Report month','报告月份'],['วันที่จัดทำ','Prepared on','编制日期'],['เฉพาะบุคลากรตำแหน่ง VJ','VJ staff only','仅 VJ 员工'],['รวมพนักงานปัจจุบันและผู้ลาออก','Current and resigned staff','在职及离职员工'],['ยอดเพชรใช้คำนวณ Achievement โดยไม่รวมโบนัส; เป้าหมายรายวัน/รายสัปดาห์เฉลี่ยจากเป้ารายเดือนตามจำนวนวันในเดือน','Diamonds calculate achievement excluding bonuses; daily and weekly targets are prorated from the monthly target by calendar days.','钻石数用于计算达成率，不含奖金；每日和每周目标按月目标及当月天数折算。'],['ยอดเดือนอ้างอิงยอดสะสมตามรายงานเดือน','Monthly total follows the selected monthly report','月度总额按所选月份报告计算'],['ยอดรายวันและรายสัปดาห์รวมจากช่องยอดรายวันของเดือนที่เลือก; เป้าหมายและ Achievement สรุปเฉพาะรายเดือน','Daily and weekly totals are summed from daily entries for the selected month; target and achievement are summarized monthly only.','每日和每周总额汇总自所选月份的每日记录；目标和达成率仅按月汇总。']
     ]);
     var aceLanguageTextMap = {th:Object.create(null),en:Object.create(null),zh:Object.create(null)};
+    // Static dictionary (src/client/19-i18n-dictionary.js.html). Hand-written entries above win.
+    // Short strings (4 chars or fewer) match whole text only, so they never rewrite parts of longer Thai words.
+    var aceLanguageExactOnly=Object.create(null);
+    (function(){var known=Object.create(null);aceLanguageEntries.forEach(function(e){if(Array.isArray(e))known[e[0]]=true;});
+      (typeof aceLanguageExtraEntries!=='undefined'&&Array.isArray(aceLanguageExtraEntries)?aceLanguageExtraEntries:[]).forEach(function(e){if(!Array.isArray(e)||e.length<3||known[e[0]])return;known[e[0]]=true;aceLanguageEntries.push(e);if(e[0].length<=4)aceLanguageExactOnly[e[0]]=true;});})();
     aceLanguageEntries.forEach(function(entry){if(!Array.isArray(entry)||entry.length<3||typeof entry[0]!=='string')return;aceLanguageTextMap.th[entry[0]]=entry[0];aceLanguageTextMap.en[entry[0]]=entry[1];aceLanguageTextMap.zh[entry[0]]=entry[2];});
-    var aceLanguageEntryOrder = aceLanguageEntries.filter(function(entry){return Array.isArray(entry)&&entry.length>=3&&typeof entry[0]==='string';}).map(function(entry){return entry[0];}).sort(function(a,b){return b.length-a.length;});
+    var aceLanguageEntryOrder = aceLanguageEntries.filter(function(entry){return Array.isArray(entry)&&entry.length>=3&&typeof entry[0]==='string'&&!aceLanguageExactOnly[entry[0]];}).map(function(entry){return entry[0];}).sort(function(a,b){return b.length-a.length;});
     var aceTranslatedTextState = new WeakMap();
     var aceTranslatedAttributeState = new WeakMap();
     var aceUiTranslationCache = {en:Object.create(null),zh:Object.create(null)};
@@ -101,7 +106,7 @@
         var parent=node.parentElement;
         if(!parent||parent.closest('script,style,noscript,[data-no-translate],td,'+ignored))continue;
         var source=String(node.nodeValue||'').trim();
-        if(source&&/[\u0E00-\u0E7F]/.test(source)&&source.length<=180&&!(aceLanguageTextMap.en[source]&&aceLanguageTextMap.zh[source]))aceInitialUiSources[source]=true;
+        if(source&&/[\u0E00-\u0E7F]/.test(source)&&source.length<=180&&!(aceLanguageTextMap.en[source]&&aceLanguageTextMap.zh[source])&&/[\u0E00-\u0E7F]/.test(translatePortalText(source,'zh')))aceInitialUiSources[source]=true;
       }
       document.querySelectorAll('input[placeholder],textarea[placeholder],select[title],button[title],[aria-label],[data-label]').forEach(function(el){
         if(el.closest('[data-no-translate],td,'+ignored))return;
@@ -134,9 +139,13 @@
     function translatePortalText(source, language) {
       var text=String(source==null?'':source), trimmed=text.trim();
       if(!trimmed||language==='th')return text;
-      if(aceUiTranslationCache[language]&&aceUiTranslationCache[language][trimmed])return text.replace(trimmed,aceUiTranslationCache[language][trimmed]);
       var map=aceLanguageTextMap[language]||aceLanguageTextMap.en;
       if(map[trimmed])return text.replace(trimmed,map[trimmed]);
+      var collapsed=trimmed.replace(/\s+/g,' ');
+      if(collapsed!==trimmed&&map[collapsed])return text.replace(trimmed,map[collapsed]);
+      var core=collapsed.replace(/^[^\u0E00-\u0E7FA-Za-z0-9]+/,'');
+      if(core!==collapsed&&map[core])return text.replace(core,map[core]);
+      if(aceUiTranslationCache[language]&&aceUiTranslationCache[language][trimmed])return text.replace(trimmed,aceUiTranslationCache[language][trimmed]);
       var translated=text;
       aceLanguageEntryOrder.forEach(function(thai){if(thai.length>1&&translated.indexOf(thai)!==-1)translated=translated.split(thai).join(map[thai]||thai);});
       return translated;
