@@ -18,9 +18,23 @@ const CHROME_UA = 'Mozilla/5.0 (' + (process.platform === 'darwin' ? 'Macintosh;
 // Pages that stay inside the app window; anything else opens in the normal browser.
 const IN_APP = /^https:\/\/([a-z0-9-]+\.)*(google\.com|googleusercontent\.com|gstatic\.com)(\/|$)/i;
 
+// Splash shown instantly while the portal loads behind it (Apps Script pages take a few seconds).
+function splashHtml() {
+  let logo = '';
+  try { logo = 'data:image/png;base64,' + require('fs').readFileSync(require('path').join(__dirname, 'assets', 'logo.png')).toString('base64'); } catch (e) {}
+  return 'data:text/html;charset=utf-8,' + encodeURIComponent('<!doctype html><html><body style="margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;' +
+    'background:radial-gradient(ellipse at 30% 10%,#4c1d95,#1e0b3a 50%,#0b0614);color:#ede9fe;font-family:Segoe UI,Tahoma,sans-serif;-webkit-app-region:drag">' +
+    (logo ? '<img src="' + logo + '" style="width:110px;height:110px;border-radius:26px;box-shadow:0 0 40px rgba(139,92,246,.6);animation:p 1.4s ease-in-out infinite">' : '') +
+    '<div style="margin-top:22px;font-size:15px;letter-spacing:.5px">กำลังโหลด ACE Content Portal...</div>' +
+    '<style>@keyframes p{50%{transform:scale(1.06)}}</style></body></html>');
+}
+let mainWin = null;
+
 function createWindow() {
-  const win = new BrowserWindow({
-    width: 1280, height: 860, minWidth: 360, minHeight: 500,
+  const splash = new BrowserWindow({ width: 420, height: 320, frame: false, resizable: false, center: true, backgroundColor: '#1e0b3a', show: true, skipTaskbar: true });
+  splash.loadURL(splashHtml());
+  const win = mainWin = new BrowserWindow({
+    width: 1280, height: 860, minWidth: 360, minHeight: 500, show: false, backgroundColor: '#1e0b3a',
     title: 'ACE Content Portal', autoHideMenuBar: true,
     webPreferences: { partition: 'persist:ace', contextIsolation: true, sandbox: true }
   });
@@ -33,16 +47,27 @@ function createWindow() {
   win.webContents.on('will-navigate', (ev, url) => {
     if (!IN_APP.test(url)) { ev.preventDefault(); if (/^https?:/i.test(url)) shell.openExternal(url); }
   });
+  // Show the portal as soon as its page (and the app frame inside it) has painted; never wait more than 12 s.
+  let shown = false;
+  const reveal = () => { if (shown || win.isDestroyed()) return; shown = true; win.show(); if (!splash.isDestroyed()) splash.close(); };
+  win.webContents.on('did-frame-finish-load', (ev, isMain) => { if (!isMain) setTimeout(reveal, 150); });
+  win.webContents.once('did-finish-load', () => setTimeout(reveal, 2500));
+  win.webContents.on('did-fail-load', reveal);
+  setTimeout(reveal, 12000);
+  win.on('closed', () => { if (!splash.isDestroyed()) splash.close(); mainWin = null; });
   win.loadURL(APP_URL);
 }
+// Keep loading at full speed even while the window is hidden behind the splash.
+app.commandLine.appendSwitch('disable-renderer-backgrounding');
+app.commandLine.appendSwitch('disable-background-timer-throttling');
 
 if (process.defaultApp && process.argv.length >= 2) app.setAsDefaultProtocolClient(PROTOCOL, process.execPath, [require('path').resolve(process.argv[1])]);
 else app.setAsDefaultProtocolClient(PROTOCOL);
 // Mac delivers aceportal:// links here; just bring the window up.
-app.on('open-url', (ev) => { ev.preventDefault(); const w = BrowserWindow.getAllWindows()[0]; if (w) { if (w.isMinimized()) w.restore(); w.focus(); } });
+app.on('open-url', (ev) => { ev.preventDefault(); const w = mainWin; if (w) { if (w.isMinimized()) w.restore(); w.focus(); } });
 
 if (!app.requestSingleInstanceLock()) app.quit();
-app.on('second-instance', () => { const w = BrowserWindow.getAllWindows()[0]; if (w) { if (w.isMinimized()) w.restore(); w.focus(); } });
+app.on('second-instance', () => { const w = mainWin; if (w) { if (w.isMinimized()) w.restore(); w.focus(); } });
 app.whenReady().then(() => {
   const help = { label: 'ช่วยเหลือ', submenu: [
     { label: 'ตรวจหาอัปเดต…', click: () => updater.check(true) },
