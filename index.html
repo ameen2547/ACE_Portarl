@@ -9197,7 +9197,7 @@
       var ordered=Object.keys(groups).map(function(team){var members=groups[team];return {team:team,members:members,total:members.reduce(function(sum,item){return sum+(Number(item.dailyAmount)||0);},0),issues:members.filter(function(item){return item.reconciliation==='ควรตรวจสอบ';}).length};}).sort(function(a,b){return b.total-a.total;});
       ordered.forEach(function(group,index){var details=document.createElement('details');details.className='group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm';details.open=index===0;var summary=document.createElement('summary');summary.className='flex min-h-12 cursor-pointer list-none flex-wrap items-center justify-between gap-2 bg-gradient-to-r from-violet-50 to-slate-50 px-3 py-2.5 outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-violet-400 sm:px-4';var heading=document.createElement('span');heading.className='flex min-w-0 items-center gap-2 text-xs font-extrabold text-slate-800';var disclosure=document.createElement('span');disclosure.className='text-violet-600';disclosure.textContent=details.open?'▾':'▸';heading.appendChild(disclosure);var teamLabel=document.createElement('span');teamLabel.textContent=group.team;heading.appendChild(teamLabel);var countBadge=document.createElement('span');countBadge.className='rounded-full bg-white px-2 py-1 text-[10px] font-bold text-violet-700 shadow-sm';countBadge.textContent=group.members.length.toLocaleString()+' คน';heading.appendChild(countBadge);details.addEventListener('toggle',function(){disclosure.textContent=details.open?'▾':'▸';});var groupMeta=document.createElement('span');groupMeta.className='text-[10px] font-semibold text-slate-500';groupMeta.textContent='ยอดวันที่ '+operationalReportFormat_(group.total)+' เพชร'+(group.issues?' · ควรตรวจ '+group.issues+' คน':' · ยอดตรงครบ');summary.append(heading,groupMeta);details.appendChild(summary);
         var list=document.createElement('div');list.className='divide-y divide-slate-100';group.members.sort(function(a,b){return (Number(b.dailyAmount)||0)-(Number(a.dailyAmount)||0);}).forEach(function(item){var card=document.createElement('article');card.className='grid min-w-0 grid-cols-2 gap-3 p-3 sm:grid-cols-[minmax(0,1.5fr)_minmax(7rem,.7fr)_minmax(9rem,1fr)_auto] sm:items-center sm:px-4';var person=document.createElement('button');person.type='button';person.className='col-span-2 flex w-full min-w-0 items-center gap-3 rounded-xl text-left outline-none transition hover:bg-violet-50 focus-visible:ring-2 focus-visible:ring-violet-500 sm:col-span-1';person.title='ดูโปรไฟล์และข้อมูลรายเดือนของ '+(item.vjName||item.fullName||'VJ');person.setAttribute('aria-label','ดูโปรไฟล์ '+(item.vjName||item.fullName||'VJ')+' ทีม '+(item.team||'ไม่ระบุทีม'));person.appendChild(createOverallAvatar(item.profilePic||'',item.vjName||item.fullName,'h-10 w-10 shrink-0 rounded-full border-2 border-white object-cover shadow-sm'));var personText=document.createElement('div');personText.className='min-w-0';var name=document.createElement('p');name.className='truncate text-xs font-extrabold text-slate-800 group-hover:text-violet-700';name.textContent=item.vjName||item.fullName||'ไม่ระบุชื่อ';var meta=document.createElement('p');meta.className='mt-1 truncate text-[10px] text-slate-500';meta.textContent=[item.fullName&&item.fullName!==item.vjName?item.fullName:'',item.role,item.employmentStatus].filter(Boolean).join(' · ');personText.append(name,meta);person.appendChild(personText);person.addEventListener('click',function(){var profileData=Object.assign({},item,{currentDiamond:item.monthly,targetDiamond:item.target,dailyEarnings:item.dailyEarnings||[]});openAdminVJProfile(item.vjName||item.fullName,profileData);});
-          var daily=document.createElement('div');daily.className='rounded-xl bg-orange-50 px-3 py-2 sm:bg-transparent sm:p-0';var dailyLabel=document.createElement('p');dailyLabel.className='text-[9px] text-slate-500';dailyLabel.textContent='ยอดวันที่เลือก';var dailyValue=document.createElement('p');dailyValue.className='mt-0.5 text-xs font-black text-orange-700';dailyValue.textContent=operationalReportFormat_(item.dailyAmount)+' เพชร';daily.append(dailyLabel,dailyValue);
+          var daily=document.createElement('div');daily.className='rounded-xl bg-orange-50 px-3 py-2 sm:bg-transparent sm:p-0';var dailyLabel=document.createElement('p');dailyLabel.className='text-[9px] text-slate-500';dailyLabel.textContent='ยอดวันที่เลือก';var dailyValue=document.createElement('p');dailyValue.className='mt-0.5 text-xs font-black '+(typeof aceDailyTargetTextClass_==='function'?aceDailyTargetTextClass_(item.dailyAmount):'text-orange-700');dailyValue.textContent=operationalReportFormat_(item.dailyAmount)+' เพชร';daily.append(dailyLabel,dailyValue);
           var monthly=document.createElement('div');monthly.className='rounded-xl bg-slate-50 px-3 py-2 sm:bg-transparent sm:p-0';var monthLabel=document.createElement('p');monthLabel.className='text-[9px] text-slate-500';monthLabel.textContent='ยอดสะสม / เป้าหมาย';var monthValue=document.createElement('p');monthValue.className='mt-0.5 text-[10px] font-bold text-slate-700';monthValue.textContent=operationalReportFormat_(item.monthly)+' / '+operationalReportFormat_(item.target)+' เพชร';monthly.append(monthLabel,monthValue);
           var status=document.createElement('span');status.className='col-span-2 justify-self-start rounded-full px-2.5 py-1 text-[10px] font-bold sm:col-span-1 sm:justify-self-end '+(item.reconciliation==='ควรตรวจสอบ'?'bg-rose-50 text-rose-700':'bg-emerald-50 text-emerald-700');status.textContent=item.reconciliation==='ควรตรวจสอบ'?'⚠ ควรตรวจสอบ':'✓ ยอดตรงกัน';card.append(person,daily,monthly,status);list.appendChild(card);});details.appendChild(list);root.appendChild(details);});
     }
@@ -15675,6 +15675,301 @@ function deleteUserMapRow(rowIndex) {
       var search = document.getElementById('admSearchOverall');
       if (search) search.addEventListener('input', function() { if (aceGoals_.loaded) renderAceGoals_(); });
       if (typeof ACE_CALL_CACHE_INVALIDATES_ !== 'undefined') ACE_CALL_CACHE_INVALIDATES_.saveGoal = (ACE_CALL_CACHE_INVALIDATES_.saveGoal || []).concat(['getGoals']);
+    })();
+  </script>
+  <script>
+    // =====================================================================
+    // 🎯 เป้าคะแนนขั้นต่ำต่อวัน (สีแดง = ไม่ถึง, สีเขียว = ถึงแล้ว)
+    // 🏆 กิจกรรมสำหรับ VJ ที่ทำยอดรายวันถึงเป้า
+    // ข้อความทั้งหมดอยู่ใน ACE_DT_TEXT_ เพื่อแปลภาษาได้ง่าย
+    // =====================================================================
+    var ACE_DT_TEXT_ = {
+      tab: '🏆 กิจกรรมเป้ารายวัน',
+      title: '🏆 กิจกรรมเมื่อทำยอดถึงเป้ารายวัน',
+      minLabel: 'ยอดขั้นต่ำต่อวัน',
+      diamonds: 'เพชร',
+      off: 'ยังไม่ได้ตั้งเป้ารายวัน',
+      todayLabel: 'ยอดวันล่าสุด',
+      dayPrefix: 'วันที่ ',
+      metDays: 'วันที่ถึงเป้าเดือนนี้',
+      met: '✓ ถึงเป้าแล้ว',
+      below: '✗ ยังไม่ถึงเป้า',
+      unlocked: '✓ ปลดล็อกแล้ว',
+      locked: '🔒 อีก {n} เพชร',
+      lockedHint: 'ทำยอดให้ถึงเพื่อดูรายละเอียดกิจกรรม',
+      noActivities: 'ยังไม่มีกิจกรรม แอดมินจะประกาศเร็วๆ นี้',
+      needLabel: 'ต้องทำยอด',
+      adminTitle: '🎯 ตั้งเป้ารายวันและกิจกรรม',
+      adminHint: 'ยอดรายวันที่ต่ำกว่าขั้นต่ำจะแสดงเป็นสีแดง ถึงแล้วเป็นสีเขียว · กิจกรรมที่ไม่ได้กรอกยอด จะใช้ยอดขั้นต่ำต่อวัน',
+      activityTitle: 'ชื่อกิจกรรม / รางวัล',
+      activityDetail: 'รายละเอียด (VJ เห็นเมื่อทำยอดถึง)',
+      activityTarget: 'ยอดที่ต้องทำ (0 = ใช้ขั้นต่ำ)',
+      add: '+ เพิ่มกิจกรรม',
+      remove: 'ลบ',
+      save: 'บันทึก',
+      saving: 'กำลังบันทึก…',
+      saved: 'บันทึกแล้ว',
+      lastUpdate: 'แก้ไขล่าสุด',
+      dailyMet: 'ถึงเป้ารายวัน',
+      dailyBelow: 'ต่ำกว่าเป้ารายวัน'
+    };
+
+    // ACE_DAILY_TARGET_PURE_START
+    /** สถานะยอดหนึ่งวัน: 'none' (ไม่ได้ตั้งเป้า/ไม่มีข้อมูล) | 'below' | 'met' */
+    function aceDailyTargetStatus(amount, minDaily) {
+      var min = Number(minDaily) || 0;
+      if (min <= 0) return 'none';
+      if (amount === '' || amount === null || amount === undefined || amount === '-') return 'none';
+      var n = Number(String(amount).replace(/,/g, ''));
+      if (!isFinite(n)) return 'none';
+      return n >= min ? 'met' : 'below';
+    }
+    /** สรุปของ VJ: ยอดวันล่าสุดที่มีข้อมูล, จำนวนวันที่ถึงเป้า, กิจกรรมที่ปลดล็อก */
+    function aceDailyTargetSummary(dailyEarnings, settings) {
+      var list = Array.isArray(dailyEarnings) ? dailyEarnings : [];
+      var min = Number(settings && settings.minDaily) || 0;
+      var lastDay = 0, lastAmount = 0, metDays = 0, belowDays = 0;
+      for (var i = 0; i < list.length; i++) {
+        var v = list[i];
+        if (v === '' || v === null || v === undefined || v === '-' || !isFinite(Number(v))) continue;
+        lastDay = i + 1; lastAmount = Number(v) || 0;
+      }
+      for (var d = 0; d < lastDay; d++) {
+        var st = aceDailyTargetStatus(list[d] === undefined || list[d] === '' || list[d] === '-' ? 0 : list[d], min);
+        if (st === 'met') metDays++; else if (st === 'below') belowDays++;
+      }
+      var activities = ((settings && settings.activities) || []).map(function(a) {
+        var need = Number(a.target) > 0 ? Number(a.target) : min;
+        var unlocked = need > 0 ? lastAmount >= need : false;
+        return { id: a.id, title: a.title, detail: a.detail, need: need, unlocked: unlocked, remaining: Math.max(0, need - lastAmount) };
+      });
+      return { minDaily: min, lastDay: lastDay, lastAmount: lastAmount, todayStatus: lastDay ? aceDailyTargetStatus(lastAmount, min) : 'none', metDays: metDays, belowDays: belowDays, activities: activities };
+    }
+    // ACE_DAILY_TARGET_PURE_END
+
+    var aceDt_ = { loaded: false, loading: false, minDaily: 0, activities: [], canEdit: false, updatedBy: '', updatedAt: '' };
+    var ACE_DT_CLASSES_ = {
+      met: 'bg-emerald-50 border-emerald-300 text-emerald-800',
+      below: 'bg-rose-50 border-rose-300 text-rose-700',
+      none: 'bg-slate-50 border-slate-200 text-slate-700'
+    };
+    /** สีตัวเลขยอดรายวัน (ใช้ในหน้าตรวจยอดรายวันของแอดมินด้วย) */
+    function aceDailyTargetTextClass_(amount) {
+      var st = aceDailyTargetStatus(amount, aceDt_.minDaily);
+      return st === 'met' ? 'text-emerald-700' : st === 'below' ? 'text-rose-600' : 'text-orange-700';
+    }
+    function aceDtToken_() {
+      if (typeof currentAdminToken !== 'undefined' && currentAdminToken) return currentAdminToken;
+      return typeof currentSessionToken !== 'undefined' ? currentSessionToken : '';
+    }
+    function aceDtApply_(res) {
+      aceDt_.loaded = true;
+      aceDt_.minDaily = Number(res.minDaily) || 0;
+      aceDt_.activities = res.activities || [];
+      aceDt_.canEdit = !!res.canEdit;
+      aceDt_.updatedBy = res.updatedBy || ''; aceDt_.updatedAt = res.updatedAt || '';
+    }
+    function loadAceDailyTarget(force, done) {
+      if (aceDt_.loaded && !force) { if (done) done(); return; }
+      if (aceDt_.loading) return;
+      var token = aceDtToken_();
+      if (!token) return;
+      aceDt_.loading = true;
+      aceCall_('getDailyTargetSettings', [token, clientIpAddress], function(res, failed) {
+        aceDt_.loading = false;
+        if (failed || !res || !res.success) return;
+        aceDtApply_(res);
+        if (done) done();
+      }, '', '');
+    }
+
+    // ---------------- VJ ----------------
+    function aceDtVjEarnings_() {
+      return (typeof cachedVJData !== 'undefined' && cachedVJData && cachedVJData.personalData && cachedVJData.personalData.dailyEarnings) || [];
+    }
+    function aceDtColorVjGrid_() {
+      var grid = document.getElementById('myDailyGrid');
+      if (!grid) return;
+      var list = aceDtVjEarnings_();
+      var summary = aceDailyTargetSummary(list, aceDt_);
+      Array.prototype.forEach.call(grid.children, function(box, i) {
+        var raw = list[i];
+        var st = i < summary.lastDay ? aceDailyTargetStatus(raw === undefined || raw === '' || raw === '-' ? 0 : raw, aceDt_.minDaily) : 'none';
+        box.className = 'p-2.5 rounded-2xl border text-xs flex flex-col justify-between ' + ACE_DT_CLASSES_[st];
+        if (st !== 'none') box.title = st === 'met' ? ACE_DT_TEXT_.dailyMet : ACE_DT_TEXT_.dailyBelow;
+        else box.removeAttribute('title');
+      });
+      var legend = document.getElementById('aceDtLegend');
+      if (!legend) {
+        legend = aceEl_('p', 'mt-3 text-[11px] text-slate-500'); legend.id = 'aceDtLegend';
+        grid.insertAdjacentElement('afterend', legend);
+      }
+      legend.textContent = aceDt_.minDaily > 0
+        ? ACE_DT_TEXT_.minLabel + ' ' + aceDt_.minDaily.toLocaleString() + ' ' + ACE_DT_TEXT_.diamonds + ' · 🟩 ' + ACE_DT_TEXT_.dailyMet + ' · 🟥 ' + ACE_DT_TEXT_.dailyBelow
+        : '';
+    }
+    function aceDtEnsureVjTab_() {
+      var nav = document.getElementById('vjNavigationTabs');
+      if (nav && !document.getElementById('vjTabDailyTarget')) {
+        var btn = aceEl_('button', 'flex-1 min-w-[150px] py-2.5 rounded-xl font-bold text-xs text-slate-600 hover:bg-slate-100', ACE_DT_TEXT_.tab);
+        btn.id = 'vjTabDailyTarget'; btn.type = 'button';
+        btn.onclick = function() { switchVJTab('dailyTarget'); };
+        var leave = document.getElementById('vjTabLeave');
+        if (leave) leave.insertAdjacentElement('afterend', btn); else nav.appendChild(btn);
+      }
+      var view = document.getElementById('vjViewDailyTarget');
+      if (!view) {
+        var perf = document.getElementById('vjViewPerf');
+        if (!perf) return null;
+        view = aceEl_('section', 'hidden space-y-4');
+        view.id = 'vjViewDailyTarget';
+        view.setAttribute('aria-labelledby', 'aceDtVjTitle');
+        perf.parentNode.insertBefore(view, perf.nextSibling);
+      }
+      return view;
+    }
+    function renderAceDtVjView_() {
+      var view = aceDtEnsureVjTab_();
+      if (!view) return;
+      var s = aceDailyTargetSummary(aceDtVjEarnings_(), aceDt_);
+      view.replaceChildren();
+      var head = aceEl_('div', 'rounded-3xl border bg-white p-5 shadow-sm ' + (s.todayStatus === 'met' ? 'border-emerald-300' : s.todayStatus === 'below' ? 'border-rose-300' : 'border-slate-200'));
+      var h = aceEl_('h3', 'text-base font-extrabold text-slate-800', ACE_DT_TEXT_.title); h.id = 'aceDtVjTitle';
+      head.appendChild(h);
+      if (s.minDaily > 0) {
+        var stats = aceEl_('div', 'mt-3 grid grid-cols-2 gap-3 md:grid-cols-4 text-center');
+        var stat = function(label, value, cls) { var b = aceEl_('div', 'rounded-2xl border p-3 ' + cls); b.appendChild(aceEl_('p', 'text-[10px] font-bold opacity-80', label)); b.appendChild(aceEl_('p', 'mt-1 text-lg font-extrabold', value)); return b; };
+        stats.appendChild(stat(ACE_DT_TEXT_.minLabel, s.minDaily.toLocaleString(), ACE_DT_CLASSES_.none));
+        stats.appendChild(stat(ACE_DT_TEXT_.todayLabel + (s.lastDay ? ' (' + ACE_DT_TEXT_.dayPrefix + s.lastDay + ')' : ''), s.lastAmount.toLocaleString(), ACE_DT_CLASSES_[s.todayStatus]));
+        stats.appendChild(stat(ACE_DT_TEXT_.metDays, s.metDays + ' / ' + s.lastDay, ACE_DT_CLASSES_[s.metDays ? 'met' : 'none']));
+        stats.appendChild(stat('', s.todayStatus === 'met' ? ACE_DT_TEXT_.met : s.todayStatus === 'below' ? ACE_DT_TEXT_.below : '-', ACE_DT_CLASSES_[s.todayStatus]));
+        head.appendChild(stats);
+      } else {
+        head.appendChild(aceEl_('p', 'mt-2 text-xs text-slate-500', ACE_DT_TEXT_.off));
+      }
+      view.appendChild(head);
+      if (!s.activities.length) { view.appendChild(aceEl_('p', 'rounded-2xl border border-dashed border-slate-300 bg-white px-4 py-8 text-center text-sm text-slate-500', ACE_DT_TEXT_.noActivities)); return; }
+      var grid = aceEl_('div', 'grid gap-3 md:grid-cols-2');
+      s.activities.forEach(function(a) {
+        var card = aceEl_('article', 'rounded-2xl border p-4 shadow-sm ' + (a.unlocked ? 'bg-emerald-50 border-emerald-300' : 'bg-white border-slate-200'));
+        var top = aceEl_('div', 'flex items-start gap-2');
+        top.appendChild(aceEl_('h4', 'mr-auto text-sm font-extrabold ' + (a.unlocked ? 'text-emerald-800' : 'text-slate-800'), a.title));
+        top.appendChild(aceEl_('span', 'shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ' + (a.unlocked ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-600'), a.unlocked ? ACE_DT_TEXT_.unlocked : ACE_DT_TEXT_.locked.replace('{n}', a.remaining.toLocaleString())));
+        card.appendChild(top);
+        card.appendChild(aceEl_('p', 'mt-1 text-[11px] text-slate-500', ACE_DT_TEXT_.needLabel + ' ' + a.need.toLocaleString() + ' ' + ACE_DT_TEXT_.diamonds));
+        var detail = aceEl_('p', 'mt-2 whitespace-pre-line text-xs ' + (a.unlocked ? 'text-emerald-900' : 'text-slate-400 italic'), a.unlocked ? (a.detail || '') : ACE_DT_TEXT_.lockedHint);
+        card.appendChild(detail);
+        grid.appendChild(card);
+      });
+      view.appendChild(grid);
+    }
+
+    // ---------------- แอดมิน ----------------
+    function aceDtAdminHost_() {
+      var host = document.getElementById('aceDtAdminCard');
+      if (host) return host;
+      var anchor = document.getElementById('admDailyReviewStats');
+      if (!anchor) return null;
+      host = aceEl_('section', 'space-y-3 rounded-2xl border border-slate-200 bg-white p-4');
+      host.id = 'aceDtAdminCard';
+      host.setAttribute('aria-labelledby', 'aceDtAdminTitle');
+      anchor.insertAdjacentElement('beforebegin', host);
+      return host;
+    }
+    function renderAceDtAdmin_() {
+      var host = aceDtAdminHost_();
+      if (!host) return;
+      host.replaceChildren();
+      var title = aceEl_('h4', 'text-sm font-extrabold text-slate-800', ACE_DT_TEXT_.adminTitle); title.id = 'aceDtAdminTitle';
+      host.appendChild(title);
+      host.appendChild(aceEl_('p', 'text-[11px] text-slate-500', ACE_DT_TEXT_.adminHint));
+      var input = function(cls, value, label, type) { var el = aceEl_(type === 'textarea' ? 'textarea' : 'input', 'rounded-xl border border-slate-200 px-3 py-2 text-xs ' + cls); if (type && type !== 'textarea') el.type = type; el.value = value === undefined || value === null ? '' : String(value); el.setAttribute('aria-label', label); el.placeholder = label; el.disabled = !aceDt_.canEdit; return el; };
+      var minRow = aceEl_('label', 'flex flex-wrap items-center gap-2 text-xs font-bold text-slate-700');
+      minRow.appendChild(document.createTextNode(ACE_DT_TEXT_.minLabel));
+      var minInput = input('w-40', aceDt_.minDaily || '', ACE_DT_TEXT_.minLabel, 'number'); minInput.min = '0'; minInput.step = '1';
+      minRow.appendChild(minInput); minRow.appendChild(document.createTextNode(ACE_DT_TEXT_.diamonds));
+      host.appendChild(minRow);
+      var list = aceEl_('div', 'space-y-2');
+      var addRow = function(a) {
+        a = a || {};
+        var row = aceEl_('div', 'grid gap-2 rounded-xl border border-slate-100 bg-slate-50 p-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)_9rem_auto]');
+        row.dataset.id = a.id || '';
+        var t = input('', a.title, ACE_DT_TEXT_.activityTitle); t.dataset.f = 'title'; t.maxLength = 120;
+        var d = input('min-h-10', a.detail, ACE_DT_TEXT_.activityDetail, 'textarea'); d.dataset.f = 'detail'; d.maxLength = 1000; d.rows = 2;
+        var n = input('', a.target || '', ACE_DT_TEXT_.activityTarget, 'number'); n.dataset.f = 'target'; n.min = '0'; n.step = '1';
+        row.appendChild(t); row.appendChild(d); row.appendChild(n);
+        if (aceDt_.canEdit) { var rm = aceEl_('button', 'min-h-9 rounded-xl border border-rose-200 bg-white px-3 text-xs font-bold text-rose-600', ACE_DT_TEXT_.remove); rm.type = 'button'; rm.onclick = function() { row.remove(); }; row.appendChild(rm); }
+        list.appendChild(row);
+      };
+      (aceDt_.activities || []).forEach(addRow);
+      host.appendChild(list);
+      var status = aceEl_('p', 'text-xs text-slate-500'); status.id = 'aceDtAdminStatus'; status.setAttribute('role', 'status');
+      if (aceDt_.canEdit) {
+        var actions = aceEl_('div', 'flex flex-wrap gap-2');
+        var add = aceEl_('button', 'min-h-9 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold text-slate-700', ACE_DT_TEXT_.add); add.type = 'button';
+        add.onclick = function() { addRow({}); };
+        var save = aceEl_('button', 'min-h-9 rounded-xl bg-indigo-600 px-4 text-xs font-bold text-white', ACE_DT_TEXT_.save); save.type = 'button';
+        save.onclick = function() {
+          var payload = { minDaily: minInput.value, activities: Array.prototype.map.call(list.children, function(row) {
+            var get = function(f) { var el = row.querySelector('[data-f="' + f + '"]'); return el ? el.value : ''; };
+            return { id: row.dataset.id, title: get('title'), detail: get('detail'), target: get('target') };
+          }) };
+          aceCall_('saveDailyTargetSettings', [payload, currentAdminToken, clientIpAddress, clientDeviceInfo], function(res, failed) {
+            if (failed || !res || !res.success) return;
+            aceDtApply_(res);
+            renderAceDtAdmin_();
+            aceSetText_('aceDtAdminStatus', ACE_DT_TEXT_.saved);
+            if (typeof renderDailyReviewRows_ === 'function') renderDailyReviewRows_();
+          }, 'aceDtAdminStatus', ACE_DT_TEXT_.saving);
+        };
+        actions.appendChild(add); actions.appendChild(save);
+        host.appendChild(actions);
+      }
+      if (aceDt_.updatedAt) status.textContent = ACE_DT_TEXT_.lastUpdate + ' ' + aceDt_.updatedAt + (aceDt_.updatedBy ? ' · ' + aceDt_.updatedBy : '');
+      host.appendChild(status);
+    }
+
+    (function wireAceDailyTarget() {
+      if (typeof renderVJDashboard === 'function') {
+        var previousVj = renderVJDashboard;
+        renderVJDashboard = function() {
+          var r = previousVj.apply(this, arguments);
+          try {
+            aceDtEnsureVjTab_();
+            if (aceDt_.loaded) aceDtColorVjGrid_();
+            loadAceDailyTarget(true, function() { aceDtColorVjGrid_(); renderAceDtVjView_(); });
+          } catch (error) { if (typeof aceReportError_ === 'function') aceReportError_('client', 'dailyTarget.vj', error && error.message, ''); }
+          return r;
+        };
+      }
+      if (typeof switchVJTab === 'function') {
+        var previousTab = switchVJTab;
+        switchVJTab = function(tab) {
+          var view = aceDtEnsureVjTab_();
+          if (view) view.classList.toggle('hidden', tab !== 'dailyTarget');
+          if (tab === 'dailyTarget') ['vjViewPerf', 'vjViewAtt', 'vjViewAnn', 'vjViewUserMap', 'vjViewAssistantSummary', 'vjViewLeave'].forEach(function(id) { var v = document.getElementById(id); if (v) v.classList.add('hidden'); });
+          var r = tab === 'dailyTarget' ? undefined : previousTab.apply(this, arguments);
+          var btn = document.getElementById('vjTabDailyTarget');
+          if (btn) btn.className = 'flex-1 min-w-[150px] py-2.5 rounded-xl font-bold text-xs ' + (tab === 'dailyTarget' ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-600 hover:bg-slate-100');
+          if (tab === 'dailyTarget') {
+            ['Perf', 'Att', 'Ann', 'UserMap', 'AssistantSummary', 'Leave'].forEach(function(k) { var b = document.getElementById('vjTab' + k); if (b && /bg-indigo-600/.test(b.className)) b.className = 'flex-1 min-w-[120px] py-2.5 rounded-xl font-bold text-xs text-slate-600 hover:bg-slate-100'; });
+            renderAceDtVjView_();
+            loadAceDailyTarget(true, function() { aceDtColorVjGrid_(); renderAceDtVjView_(); });
+          }
+          return r;
+        };
+      }
+      if (typeof renderDailyReviewRows_ === 'function') {
+        var previousRows = renderDailyReviewRows_;
+        renderDailyReviewRows_ = function() {
+          var r = previousRows.apply(this, arguments);
+          try {
+            if (!aceDt_.loaded) loadAceDailyTarget(false, function() { previousRows(); renderAceDtAdmin_(); });
+            else renderAceDtAdmin_();
+          } catch (ignore) {}
+          return r;
+        };
+      }
     })();
   </script>
   <div id="acePasswordResetModal" class="fixed inset-0 z-[130] hidden items-center justify-center bg-slate-950/50 p-3 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="acePasswordResetTitle" onclick="if(event.target===this)closeAcePasswordReset()">
