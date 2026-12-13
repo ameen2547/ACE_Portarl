@@ -18925,8 +18925,37 @@ function deleteUserMapRow(rowIndex) {
         box.appendChild(ul); log.appendChild(box);
       });
       card.appendChild(log);
+      if (typeof currentAdminToken !== 'undefined' && currentAdminToken) aceRenderWebAccessAdmin_(card);
       modal.appendChild(card);
       if (window.innerWidth < 768 && typeof toggleAceSidebar === 'function') toggleAceSidebar(false);
+    }
+    // Super Admin: ตั้งค่าการใช้งานผ่านหน้าเว็บบนคอมพิวเตอร์
+    function aceRenderWebAccessAdmin_(card) {
+      var sec = aceEl_('section', 'mt-3 rounded-2xl border border-violet-200 bg-violet-50/70 p-3');
+      sec.appendChild(aceEl_('p', 'text-xs font-extrabold text-violet-800', '🖥️ ใช้งานผ่านเว็บบนคอมพิวเตอร์ (Super Admin)'));
+      sec.appendChild(aceEl_('p', 'mt-1 text-[11px] text-slate-500', 'ปกติบนคอมต้องใช้ผ่านแอป ตั้งรหัสให้บางคนใช้ผ่านเว็บได้ หรือปิดหน้ากั้นทั้งระบบชั่วคราว'));
+      var body = aceEl_('div', 'mt-2 text-xs text-slate-600', 'กำลังโหลด...'); sec.appendChild(body);
+      card.appendChild(sec);
+      aceCall_('getWebAccessSettings', [currentAdminToken, clientIpAddress], function(res) {
+        body.replaceChildren();
+        if (!res || !res.success) { body.textContent = (res && res.message) || 'เฉพาะ Super Admin'; return; }
+        var lab = aceEl_('label', 'flex items-center gap-2 font-bold text-slate-700');
+        var off = document.createElement('input'); off.type = 'checkbox'; off.checked = !!res.gateOff;
+        lab.appendChild(off); lab.appendChild(aceEl_('span', '', 'ปิดหน้ากั้นชั่วคราว (ทุกคนใช้เว็บบนคอมได้)'));
+        body.appendChild(lab);
+        body.appendChild(aceEl_('p', 'mt-2 font-bold text-slate-700', 'รหัสใช้งานผ่านเว็บ (6-40 ตัว, เว้นว่าง = ไม่มีรหัส)'));
+        var code = aceEl_('input', 'mt-1 w-full rounded-xl border border-slate-300 px-3 py-2'); code.type = 'text'; code.value = res.code || '';
+        body.appendChild(code);
+        body.appendChild(aceEl_('p', 'mt-1 text-[11px] text-slate-500', 'เปลี่ยนรหัสเมื่อไร ทุกคนที่เคยใส่รหัสเดิมจะต้องใช้แอปอีกครั้ง'));
+        var st = aceEl_('p', 'mt-1 text-[11px] text-violet-700', ''); st.id = 'aceWebAccessStatus';
+        var save = aceEl_('button', 'mt-2 min-h-10 w-full rounded-xl bg-violet-600 px-4 text-xs font-bold text-white hover:bg-violet-700', '💾 บันทึก'); save.type = 'button';
+        save.onclick = function() {
+          aceCall_('saveWebAccessSettings', [{ gateOff: off.checked, code: code.value }, currentAdminToken, clientIpAddress], function(r) {
+            st.textContent = r && r.success ? 'บันทึกแล้ว' : ((r && r.message) || 'บันทึกไม่สำเร็จ');
+          }, 'aceWebAccessStatus', 'กำลังบันทึก...');
+        };
+        body.appendChild(save); body.appendChild(st);
+      });
     }
     function closeAceVersionCheck() { var m = document.getElementById('aceVersionModal'); if (m) m.classList.add('hidden'); }
     document.addEventListener('keydown', function(ev) { if (ev.key === 'Escape') closeAceVersionCheck(); });
@@ -19248,6 +19277,12 @@ function deleteUserMapRow(rowIndex) {
             '<a class="g-dl" href="' + dl + 'ACE-Portal.dmg" target="_blank" rel="noopener">ดาวน์โหลดสำหรับ Mac</a>' +
           '</div>' +
           '<small>Mac: ถ้าเปิดไม่ได้ ให้คลิกขวาที่แอป แล้วเลือก "เปิด" · Mac รุ่น Intel <a href="' + dl + 'ACE-Portal-Mac-Intel.dmg" target="_blank" rel="noopener">ดาวน์โหลดที่นี่</a></small>' +
+          '<div id="aceGateCodeBox" style="margin-top:14px;display:none">' +
+            '<input id="aceGateCode" type="password" placeholder="รหัสใช้งานผ่านเว็บ (ขอจากแอดมิน)" style="width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid rgba(196,181,253,.4);background:rgba(0,0,0,.25);color:#fff;font:inherit">' +
+            '<a class="g-dl" id="aceGateCodeGo" href="#" style="display:block;margin-top:8px">ยืนยันรหัส</a>' +
+            '<small id="aceGateCodeMsg"></small>' +
+          '</div>' +
+          '<small style="margin-top:12px"><a href="#" id="aceGateWebLink">ใช้งานผ่านเว็บ (มีรหัสจากแอดมิน)</a></small>' +
           '<small style="margin-top:10px;opacity:.75">อัปเดตล่าสุด ' + (typeof aceUpdatedAtText_ === 'function' ? aceUpdatedAtText_() : '') + '</small>' +
         '</div>';
       document.body.appendChild(gate);
@@ -19262,10 +19297,29 @@ function deleteUserMapRow(rowIndex) {
           if (p.mode === 'dev') openGate();
         });
       } catch (e) {}
-      // ลิงก์ /dev (ทดสอบ) เปิดในเบราว์เซอร์ได้ปกติ หน้ากั้นใช้กับ /exec เท่านั้น
-      try {
-        google.script.run.withSuccessHandler(function(r) { if (r && r.dev) openGate(); }).aceGetDeploymentMode();
-      } catch (e2) {}
+      // /dev (ทดสอบ), แอดมินปิดหน้ากั้นไว้, หรือรหัสผ่านทางเว็บที่จำไว้ยังใช้ได้ -> ใช้เว็บได้
+      var CODE_KEY = 'ace_web_access_code';
+      function savedCode() { try { return localStorage.getItem(CODE_KEY) || ''; } catch (e) { return ''; } }
+      function check(code, onFail) {
+        try {
+          google.script.run.withSuccessHandler(function(r) {
+            if (r && (r.dev || r.gateOff || r.codeOk)) { if (r.codeOk) { try { localStorage.setItem(CODE_KEY, code); } catch (e) {} } openGate(); }
+            else { if (code && code === savedCode()) { try { localStorage.removeItem(CODE_KEY); } catch (e) {} } if (onFail) onFail(); }
+          }).withFailureHandler(function() { if (onFail) onFail(); }).aceGetDeploymentMode(code);
+        } catch (e2) {}
+      }
+      check(savedCode());
+      var msg = gate.querySelector('#aceGateCodeMsg');
+      gate.querySelector('#aceGateWebLink').onclick = function(ev) { ev.preventDefault(); gate.querySelector('#aceGateCodeBox').style.display = 'block'; gate.querySelector('#aceGateCode').focus(); };
+      function submitCode(ev) {
+        if (ev) ev.preventDefault();
+        var code = String(gate.querySelector('#aceGateCode').value || '').trim();
+        if (!code) return;
+        msg.textContent = 'กำลังตรวจสอบ...';
+        check(code, function() { msg.textContent = 'รหัสไม่ถูกต้อง'; });
+      }
+      gate.querySelector('#aceGateCodeGo').onclick = submitCode;
+      gate.querySelector('#aceGateCode').onkeydown = function(ev) { if (ev.key === 'Enter') submitCode(ev); };
     })();
   </script>
 <!-- ACE Motion: light micro-animations (press, ripple, fade-in, count-up, bar grow, toast, shake, success pop). Respects prefers-reduced-motion. -->

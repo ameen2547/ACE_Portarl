@@ -106,11 +106,45 @@ function reservePortalUiTranslationQuota_(cache) {
 }
 
 
-/** หน้ากั้นบนคอมใช้กับ /exec เท่านั้น: บอก client ว่ากำลังเปิดผ่าน /dev (ทดสอบ) หรือไม่ */
-function aceGetDeploymentMode() {
+/** หน้ากั้นบนคอม (ต้องใช้แอป) ตั้งค่าโดย Super Admin: { gateOff: ปิดหน้ากั้นทั้งระบบ, code: รหัสผ่านทางเว็บ } */
+var ACE_WEB_ACCESS_PROPERTY_ = 'ACE_WEB_ACCESS_V1';
+function aceReadWebAccess_() {
+  try {
+    var raw = PropertiesService.getScriptProperties().getProperty(ACE_WEB_ACCESS_PROPERTY_);
+    var v = raw ? JSON.parse(raw) : {};
+    return { gateOff: v.gateOff === true, code: String(v.code || '') };
+  } catch (e) { return { gateOff: false, code: '' }; }
+}
+
+/**
+ * หน้ากั้นถามตอนโหลด: เปิดผ่าน /dev ไหม, แอดมินปิดหน้ากั้นไว้ไหม, รหัสผ่านทางเว็บที่จำไว้ยังใช้ได้ไหม
+ * ไม่ต้องล็อกอิน และไม่ส่งรหัสจริงกลับไป
+ */
+function aceGetDeploymentMode(webCode) {
   var url = '';
   try { url = String(ScriptApp.getService().getUrl() || ''); } catch (e) {}
-  return { dev: /\/dev(\?|$)/.test(url) };
+  var cfg = aceReadWebAccess_();
+  var given = String(webCode || '').trim();
+  return { dev: /\/dev(\?|$)/.test(url), gateOff: cfg.gateOff, codeOk: !!(cfg.code && given && given === cfg.code) };
+}
+
+function getWebAccessSettings(sessionToken, ipAddress) {
+  var auth = requireSuperAdminSession_(sessionToken, ipAddress);
+  if (!auth.success) return auth;
+  var cfg = aceReadWebAccess_();
+  return { success: true, gateOff: cfg.gateOff, code: cfg.code };
+}
+
+function saveWebAccessSettings(payload, sessionToken, ipAddress) {
+  var auth = requireSuperAdminSession_(sessionToken, ipAddress);
+  if (!auth.success) return auth;
+  payload = payload || {};
+  var code = String(payload.code || '').trim();
+  if (code && (code.length < 6 || code.length > 40)) return { success: false, message: 'รหัสต้องยาว 6-40 ตัวอักษร (หรือเว้นว่างเพื่อยกเลิกรหัส)' };
+  var value = { gateOff: payload.gateOff === true, code: code };
+  PropertiesService.getScriptProperties().setProperty(ACE_WEB_ACCESS_PROPERTY_, JSON.stringify(value));
+  try { aceLog_('Web access settings changed by ' + auth.session.userName + ': gateOff=' + value.gateOff + ', code ' + (code ? 'set' : 'cleared')); } catch (e) {}
+  return { success: true, gateOff: value.gateOff, code: value.code };
 }
 // ------------------------------------------
 // 🚀 DYNAMIC SYSTEM VERSION & UPDATE RELEASE INFO

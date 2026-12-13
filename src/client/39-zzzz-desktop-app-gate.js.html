@@ -41,6 +41,12 @@
             '<a class="g-dl" href="' + dl + 'ACE-Portal.dmg" target="_blank" rel="noopener">ดาวน์โหลดสำหรับ Mac</a>' +
           '</div>' +
           '<small>Mac: ถ้าเปิดไม่ได้ ให้คลิกขวาที่แอป แล้วเลือก "เปิด" · Mac รุ่น Intel <a href="' + dl + 'ACE-Portal-Mac-Intel.dmg" target="_blank" rel="noopener">ดาวน์โหลดที่นี่</a></small>' +
+          '<div id="aceGateCodeBox" style="margin-top:14px;display:none">' +
+            '<input id="aceGateCode" type="password" placeholder="รหัสใช้งานผ่านเว็บ (ขอจากแอดมิน)" style="width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid rgba(196,181,253,.4);background:rgba(0,0,0,.25);color:#fff;font:inherit">' +
+            '<a class="g-dl" id="aceGateCodeGo" href="#" style="display:block;margin-top:8px">ยืนยันรหัส</a>' +
+            '<small id="aceGateCodeMsg"></small>' +
+          '</div>' +
+          '<small style="margin-top:12px"><a href="#" id="aceGateWebLink">ใช้งานผ่านเว็บ (มีรหัสจากแอดมิน)</a></small>' +
           '<small style="margin-top:10px;opacity:.75">อัปเดตล่าสุด ' + (typeof aceUpdatedAtText_ === 'function' ? aceUpdatedAtText_() : '') + '</small>' +
         '</div>';
       document.body.appendChild(gate);
@@ -55,9 +61,28 @@
           if (p.mode === 'dev') openGate();
         });
       } catch (e) {}
-      // ลิงก์ /dev (ทดสอบ) เปิดในเบราว์เซอร์ได้ปกติ หน้ากั้นใช้กับ /exec เท่านั้น
-      try {
-        google.script.run.withSuccessHandler(function(r) { if (r && r.dev) openGate(); }).aceGetDeploymentMode();
-      } catch (e2) {}
+      // /dev (ทดสอบ), แอดมินปิดหน้ากั้นไว้, หรือรหัสผ่านทางเว็บที่จำไว้ยังใช้ได้ -> ใช้เว็บได้
+      var CODE_KEY = 'ace_web_access_code';
+      function savedCode() { try { return localStorage.getItem(CODE_KEY) || ''; } catch (e) { return ''; } }
+      function check(code, onFail) {
+        try {
+          google.script.run.withSuccessHandler(function(r) {
+            if (r && (r.dev || r.gateOff || r.codeOk)) { if (r.codeOk) { try { localStorage.setItem(CODE_KEY, code); } catch (e) {} } openGate(); }
+            else { if (code && code === savedCode()) { try { localStorage.removeItem(CODE_KEY); } catch (e) {} } if (onFail) onFail(); }
+          }).withFailureHandler(function() { if (onFail) onFail(); }).aceGetDeploymentMode(code);
+        } catch (e2) {}
+      }
+      check(savedCode());
+      var msg = gate.querySelector('#aceGateCodeMsg');
+      gate.querySelector('#aceGateWebLink').onclick = function(ev) { ev.preventDefault(); gate.querySelector('#aceGateCodeBox').style.display = 'block'; gate.querySelector('#aceGateCode').focus(); };
+      function submitCode(ev) {
+        if (ev) ev.preventDefault();
+        var code = String(gate.querySelector('#aceGateCode').value || '').trim();
+        if (!code) return;
+        msg.textContent = 'กำลังตรวจสอบ...';
+        check(code, function() { msg.textContent = 'รหัสไม่ถูกต้อง'; });
+      }
+      gate.querySelector('#aceGateCodeGo').onclick = submitCode;
+      gate.querySelector('#aceGateCode').onkeydown = function(ev) { if (ev.key === 'Enter') submitCode(ev); };
     })();
   </script>
