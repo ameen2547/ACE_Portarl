@@ -6109,7 +6109,15 @@
       ["กำลังตรวจสอบเวอร์ชันล่าสุด…","Checking latest version…","正在检查最新版本…"],
       ["ยังไม่มีแอปเวอร์ชันที่เผยแพร่","No app version published yet","尚未发布应用版本"],
       ["ตรวจสอบเวอร์ชันแอปไม่สำเร็จ ลองใหม่อีกครั้ง","Could not check app version, please try again","检查应用版本失败，请重试"],
-      ["แอปจะเช็กและแจ้งอัปเดตเองเมื่อเปิด หรือกดเมนู \"ตรวจหาอัปเดต\" ในแอป","The app checks for updates when opened, or use \"Check for updates\" in the app menu","应用启动时会自动检查更新，也可在应用菜单中点击“检查更新”"]
+      ["แอปจะเช็กและแจ้งอัปเดตเองเมื่อเปิด หรือกดเมนู \"ตรวจหาอัปเดต\" ในแอป","The app checks for updates when opened, or use \"Check for updates\" in the app menu","应用启动时会自动检查更新，也可在应用菜单中点击“检查更新”"],
+      ["ภาพรวม","Overview","概览"],
+      ["ยอดและ KPI","Sales & KPI","业绩与 KPI"],
+      ["ตารางงานและเวลา","Schedule & time","排班与考勤"],
+      ["ข้อมูลพนักงาน","Staff data","员工资料"],
+      ["ประกาศข่าวสาร","Announcements","公告"],
+      ["ระบบและความปลอดภัย","System & security","系统与安全"],
+      ["บัญชีและแอป","Account & app","账号与应用"],
+      ["อื่นๆ","Other","其他"]
     ];
   </script>
   <script>
@@ -18304,6 +18312,93 @@ function deleteUserMapRow(rowIndex) {
       }
     })();
   </script>
+  <script>
+    // Groups every menu (desktop sidebar, desktop app, mobile "more" sheet) into the same labeled categories.
+    // Runs after all other menu wrappers so items they add are grouped too.
+    (function() {
+      var ADMIN_GROUPS = [
+        { title: 'ภาพรวม', keys: ['overall', 'team', 'individual', 'vjRanking', 'mgmtReport'] },
+        { title: 'ยอดและ KPI', keys: ['kpiCompare', 'kpiReport', 'staffReport', 'dailyReview', 'opSummary', 'tiktokLive', 'assistantSummary', 'legacyCompetition'] },
+        { title: 'ตารางงานและเวลา', keys: ['shiftCalendar', 'attendance', 'leaveRequests', 'summary'] },
+        { title: 'ข้อมูลพนักงาน', keys: ['employeeHistory', 'accountSound', 'userMap', 'password'] },
+        { title: 'ประกาศข่าวสาร', keys: ['annCreate', 'annStats'] },
+        { title: 'ระบบและความปลอดภัย', keys: ['accessControl', 'loginTracker', 'version', 'portalContent', 'logs', 'systemTools'] },
+        { title: 'บัญชีและแอป', keys: ['myAccount', 'desktopInstall', 'versionCheck', 'install', 'theme', 'logout'] }
+      ];
+      var VJ_GROUPS = [
+        { title: 'ภาพรวม', keys: ['perf', 'dailyTarget', 'ranking', 'assistantSummary'] },
+        { title: 'ตารางงานและเวลา', keys: ['shifts', 'att', 'leave'] },
+        { title: 'ข้อมูลของฉัน', keys: ['profile', 'userMap', 'ann'] },
+        { title: 'บัญชีและแอป', keys: ['myAccount', 'desktopInstall', 'versionCheck', 'install', 'theme', 'logout'] }
+      ];
+      var OTHER_TITLE = 'อื่นๆ';
+
+      function isAdmin_() { return !!currentAdminUser && !currentSessionVJ; }
+
+      // Returns [{title, nodes}] in group order; unknown keys go to "อื่นๆ" before the account group.
+      function bucket_(entries) {
+        var groups = (isAdmin_() ? ADMIN_GROUPS : VJ_GROUPS).map(function(g) { return { title: g.title, keys: g.keys, nodes: [] }; });
+        var other = { title: OTHER_TITLE, keys: [], nodes: [] };
+        entries.forEach(function(entry) {
+          var target = groups.filter(function(g) { return g.keys.indexOf(entry.key) >= 0; })[0] || other;
+          target.nodes.push(entry);
+        });
+        groups.forEach(function(g) { g.nodes.sort(function(a, b) { return g.keys.indexOf(a.key) - g.keys.indexOf(b.key); }); });
+        if (other.nodes.length) groups.splice(groups.length - 1, 0, other);
+        return groups.filter(function(g) { return g.nodes.length; });
+      }
+      window.aceMenuGroupsFor_ = bucket_;
+
+      if (typeof renderAceSidebar === 'function') {
+        var prevSidebar = renderAceSidebar;
+        renderAceSidebar = function() {
+          var result = prevSidebar.apply(this, arguments);
+          var nav = document.getElementById('aceSidebarNav');
+          if (!nav) return result;
+          var buttons = Array.prototype.slice.call(nav.querySelectorAll('.ace-nav-btn'));
+          if (!buttons.length) return result;
+          var groups = bucket_(buttons.map(function(b) { return { key: b.dataset.view, node: b }; }));
+          nav.replaceChildren();
+          groups.forEach(function(g) {
+            var heading = document.createElement('div'); heading.className = 'ace-group-title'; heading.textContent = g.title; nav.appendChild(heading);
+            g.nodes.forEach(function(entry) { nav.appendChild(entry.node); });
+          });
+          return result;
+        };
+      }
+
+      if (typeof openAceMoreMenu === 'function') {
+        var prevOpen = openAceMoreMenu;
+        openAceMoreMenu = function() {
+          var result = prevOpen.apply(this, arguments);
+          var grid = document.getElementById('aceMoreMenuGrid');
+          if (!grid) return result;
+          var items = getAceMoreMenuItems();
+          var buttons = Array.prototype.slice.call(grid.children);
+          if (!buttons.length || buttons.length !== items.length) return result;
+          var groups = bucket_(buttons.map(function(b, i) { return { key: items[i].view || items[i].action, node: b }; }));
+          grid.classList.remove('grid', 'grid-cols-2', 'gap-2');
+          grid.classList.add('ace-more-menu-groups');
+          grid.replaceChildren();
+          groups.forEach(function(g) {
+            var section = document.createElement('div'); section.className = 'ace-more-menu-group';
+            var heading = document.createElement('div'); heading.className = 'ace-more-menu-group-title'; heading.textContent = g.title;
+            var inner = document.createElement('div'); inner.className = 'grid grid-cols-2 gap-2';
+            g.nodes.forEach(function(entry) { inner.appendChild(entry.node); });
+            section.appendChild(heading); section.appendChild(inner); grid.appendChild(section);
+          });
+          var first = grid.querySelector('button'); if (first) first.focus();
+          return result;
+        };
+      }
+    })();
+  </script>
+  <style>
+    .ace-more-menu-groups { display:flex; flex-direction:column; gap:.85rem; }
+    .ace-more-menu-group-title { color:#7c7189; font-size:.62rem; font-weight:900; margin:0 0 .4rem .15rem; }
+    #aceSidebar .ace-group-title { letter-spacing:.02em; font-size:.68rem; }
+    html.ace-dark .ace-more-menu-group-title { color:#a9b7ce; }
+  </style>
   <div id="acePasswordResetModal" class="fixed inset-0 z-[130] hidden items-center justify-center bg-slate-950/50 p-3 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="acePasswordResetTitle" onclick="if(event.target===this)closeAcePasswordReset()">
     <section class="w-full max-w-md rounded-3xl bg-white p-5 shadow-2xl">
       <div class="flex items-start justify-between gap-3"><div><h2 id="acePasswordResetTitle" class="text-lg font-extrabold text-slate-900">🔑 ลืมรหัสผ่าน</h2><p class="mt-1 text-xs text-slate-500">ระบบจะส่งลิงก์ตั้งรหัสใหม่ไปที่อีเมลในโปรไฟล์ของคุณ ไม่มีการส่งรหัสเดิมทางอีเมล</p></div><button type="button" onclick="closeAcePasswordReset()" aria-label="ปิด" class="min-h-10 min-w-10 rounded-xl bg-slate-100 text-lg font-bold text-slate-600">×</button></div>
