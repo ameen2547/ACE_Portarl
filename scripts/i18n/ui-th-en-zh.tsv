@@ -2138,3 +2138,16 @@ Snapshot แยกตามวันที่ → ทีม → VJ → บุค
 บัญชี USER	User account	用户账号
 Clock_In/เข้า	Clock_In/in	Clock_In/上班
 Clock_Out/ออก	Clock_Out/out	Clock_Out/下班
+🔖 ตรวจสอบเวอร์ชัน	🔖 Version check	🔖 版本检查
+ตรวจสอบเวอร์ชัน	Version check	版本检查
+เวอร์ชันที่กำลังใช้ และสิ่งใหม่ในแต่ละเวอร์ชัน	Current version and what's new in each version	当前版本及各版本更新内容
+🌐 พอร์ทัล (เว็บ)	🌐 Portal (web)	🌐 门户（网页）
+🔄 โหลดหน้าใหม่	🔄 Reload page	🔄 重新加载页面
+💻 แอป PC / Mac	💻 PC / Mac app	💻 PC / Mac 应用
+⬇️ ดาวน์โหลด / ติดตั้งแอป	⬇️ Download / install app	⬇️ 下载 / 安装应用
+✨ มีอะไรใหม่	✨ What's new	✨ 更新内容
+ล่าสุด	Latest	最新
+กำลังตรวจสอบเวอร์ชันล่าสุด…	Checking latest version…	正在检查最新版本…
+ยังไม่มีแอปเวอร์ชันที่เผยแพร่	No app version published yet	尚未发布应用版本
+ตรวจสอบเวอร์ชันแอปไม่สำเร็จ ลองใหม่อีกครั้ง	Could not check app version, please try again	检查应用版本失败，请重试
+แอปจะเช็กและแจ้งอัปเดตเองเมื่อเปิด หรือกดเมนู "ตรวจหาอัปเดต" ในแอป	The app checks for updates when opened, or use "Check for updates" in the app menu	应用启动时会自动检查更新，也可在应用菜单中点击“检查更新”
