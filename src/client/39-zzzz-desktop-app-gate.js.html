@@ -59,6 +59,8 @@
           var p = (loc && loc.parameter) || {};
           if (p.aceapp === 'desktop') { window.ACE_IS_DESKTOP_APP = true; openGate(); }
           if (p.mode === 'dev') openGate();
+          // ลิงก์ /exec?web=<รหัสที่แอดมินตั้ง> เข้าผ่านเว็บบนคอมได้ (เปลี่ยนรหัสเมื่อไร ลิงก์เดิมใช้ไม่ได้ทันที)
+          if (p.web) check(String(p.web));
         });
       } catch (e) {}
       // /dev (ทดสอบ), แอดมินปิดหน้ากั้นไว้, หรือรหัสผ่านทางเว็บที่จำไว้ยังใช้ได้ -> ใช้เว็บได้

@@ -133,7 +133,7 @@
         body.appendChild(aceEl_('p', 'mt-2 font-bold text-slate-700', 'รหัสใช้งานผ่านเว็บ (6-40 ตัว, เว้นว่าง = ไม่มีรหัส)'));
         var code = aceEl_('input', 'mt-1 w-full rounded-xl border border-slate-300 px-3 py-2'); code.type = 'text'; code.value = res.code || '';
         body.appendChild(code);
-        body.appendChild(aceEl_('p', 'mt-1 text-[11px] text-slate-500', 'เปลี่ยนรหัสเมื่อไร ทุกคนที่เคยใส่รหัสเดิมจะต้องใช้แอปอีกครั้ง'));
+        body.appendChild(aceEl_('p', 'mt-1 text-[11px] text-slate-500', 'ส่งลิงก์ให้เข้าผ่านเว็บได้เลย: ' + ACE_MOBILE_APP_URL + '?web=รหัส · เปลี่ยนรหัสเมื่อไร ลิงก์และเครื่องที่เคยใส่รหัสเดิมต้องใช้แอปอีกครั้ง'));
         var st = aceEl_('p', 'mt-1 text-[11px] text-violet-700', ''); st.id = 'aceWebAccessStatus';
         var save = aceEl_('button', 'mt-2 min-h-10 w-full rounded-xl bg-violet-600 px-4 text-xs font-bold text-white hover:bg-violet-700', '💾 บันทึก'); save.type = 'button';
         save.onclick = function() {
