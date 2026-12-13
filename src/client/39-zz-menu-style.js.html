@@ -1,0 +1,81 @@
+  <style>
+    @media (max-width: 767px) {
+      /* Floating dark-purple bottom bar; active item in a lighter purple pill. */
+      #aceMobileUserNav, body.ace-admin-session #aceMobileAdminNav {
+        left:.6rem!important; right:.6rem!important; bottom:calc(.55rem + env(safe-area-inset-bottom))!important; width:auto!important;
+        min-height:4.1rem!important; padding:.35rem!important; gap:.2rem;
+        border:1px solid rgba(167,139,250,.28)!important; border-radius:1.6rem!important;
+        background:linear-gradient(135deg,#2e1a5c 0%,#3b2470 55%,#43287d 100%)!important;
+        box-shadow:0 14px 34px rgba(46,26,92,.42)!important;
+      }
+      #aceMobileUserNav .ace-mobile-nav-button, #aceMobileAdminNav .ace-mobile-nav-button {
+        color:#ddd6fe!important; border-radius:1.2rem!important; min-height:3.35rem!important; font-weight:800!important; transition:background .18s, color .18s;
+      }
+      #aceMobileUserNav .ace-mobile-nav-button.active, #aceMobileAdminNav .ace-mobile-nav-button.active {
+        background:linear-gradient(135deg,#8b5cf6,#a855f7)!important; color:#fff!important; box-shadow:0 6px 16px rgba(139,92,246,.45);
+      }
+      body.ace-vj-session main, body.ace-admin-session main#adminDashboardSection { padding-bottom:calc(6rem + env(safe-area-inset-bottom))!important; }
+      .ace-more-menu-sheet { left:0!important; right:0!important; bottom:0!important; width:100%!important; transform:none!important; max-height:86dvh!important; border-radius:1.6rem 1.6rem 0 0!important; padding:.6rem 1rem calc(1rem + env(safe-area-inset-bottom))!important; z-index:80!important; }
+    }
+    .ace-more-menu-sheet { background:#faf8ff!important; }
+    .ace-more-menu-handle { width:3.2rem; height:.32rem; border-radius:999px; background:#c4b5fd; margin:.15rem auto .7rem; }
+    .ace-more-menu-title { color:#2e1065!important; font-size:1.15rem!important; }
+    .ace-menu-profile { display:flex; align-items:center; gap:.8rem; border-radius:1.3rem; padding:.85rem 1rem; color:#fff; background:linear-gradient(120deg,#6d28d9,#8b5cf6 60%,#a855f7); box-shadow:0 10px 24px rgba(109,40,217,.28); margin-bottom:.75rem; }
+    .ace-menu-profile-avatar { flex:none; width:2.9rem; height:2.9rem; border-radius:999px; display:flex; align-items:center; justify-content:center; background:rgba(255,255,255,.22); font-weight:900; font-size:1.15rem; }
+    .ace-menu-profile-name { font-weight:900; font-size:.95rem; }
+    .ace-menu-profile-role { font-size:.7rem; opacity:.85; }
+    .ace-menu-search { display:flex; align-items:center; gap:.55rem; border:1px solid #ddd6fe; background:#fff; border-radius:1.1rem; padding:.65rem .9rem; margin-bottom:.4rem; }
+    .ace-menu-search input { flex:1; min-width:0; border:0; outline:0; background:transparent; font-size:.85rem; color:#1e1b4b; }
+    .ace-more-menu-group-title { display:flex!important; align-items:center; gap:.6rem; color:#6d28d9!important; font-size:.8rem!important; font-weight:900!important; margin:.35rem 0 .55rem .1rem!important; }
+    .ace-more-menu-group-title::after { content:''; flex:1; height:1px; background:#ddd6fe; }
+    .ace-more-menu-group > .grid { grid-template-columns:repeat(3,minmax(0,1fr))!important; gap:.55rem!important; }
+    .ace-more-menu-item { flex-direction:column!important; justify-content:flex-start!important; text-align:center!important; gap:.45rem!important; min-height:6rem!important; padding:.75rem .35rem!important; border:1px solid #ede9fe!important; border-radius:1.15rem!important; background:#fff!important; color:#2e1065!important; font-size:.68rem!important; box-shadow:0 2px 8px rgba(76,29,149,.05); }
+    .ace-more-menu-item:hover, .ace-more-menu-item:focus-visible { background:#f5f3ff!important; outline:2px solid #a78bfa; }
+    .ace-more-menu-icon { width:2.6rem!important; height:2.6rem!important; display:flex!important; align-items:center; justify-content:center; border-radius:.85rem; background:#ede9fe; font-size:1.2rem!important; }
+    html.ace-dark .ace-more-menu-sheet { background:#140d24!important; }
+    html.ace-dark .ace-more-menu-item, html.ace-dark .ace-menu-search { background:#1f1535!important; border-color:#3b2a5c!important; color:#ede9fe!important; }
+    html.ace-dark .ace-more-menu-icon { background:#2e1f4d; }
+    html.ace-dark .ace-more-menu-title, html.ace-dark .ace-menu-search input { color:#ede9fe!important; }
+    html.ace-dark .ace-more-menu-group-title { color:#c4b5fd!important; }
+  </style>
+  <script>
+    // Menu sheet header: drag handle, profile card and a search box that filters the grouped tiles.
+    (function() {
+      if (typeof openAceMoreMenu !== 'function') return;
+      var prevOpen = openAceMoreMenu;
+      openAceMoreMenu = function() {
+        var result = prevOpen.apply(this, arguments);
+        var sheet = document.getElementById('aceMoreMenuSheet');
+        var grid = document.getElementById('aceMoreMenuGrid');
+        if (!sheet || !grid) return result;
+        if (!sheet.querySelector('.ace-more-menu-handle')) { var handle = document.createElement('div'); handle.className = 'ace-more-menu-handle'; handle.setAttribute('aria-hidden', 'true'); sheet.insertBefore(handle, sheet.firstChild); }
+        var old = sheet.querySelector('.ace-menu-head'); if (old) old.remove();
+        var admin = !!currentAdminUser && !currentSessionVJ;
+        var name = admin ? currentAdminUser : (currentSessionVJ || '');
+        var head = document.createElement('div'); head.className = 'ace-menu-head';
+        var card = document.createElement('div'); card.className = 'ace-menu-profile';
+        var av = document.createElement('div'); av.className = 'ace-menu-profile-avatar'; av.textContent = (name || 'A').trim().charAt(0).toUpperCase();
+        var info = document.createElement('div'); info.className = 'min-w-0';
+        var nm = document.createElement('div'); nm.className = 'ace-menu-profile-name truncate'; nm.textContent = name;
+        var rl = document.createElement('div'); rl.className = 'ace-menu-profile-role'; rl.textContent = admin ? (currentAdminRole === 'SUPER_ADMIN' ? 'SUPER ADMIN' : 'ADMIN') : 'VJ / MC';
+        info.appendChild(nm); info.appendChild(rl); card.appendChild(av); card.appendChild(info);
+        var search = document.createElement('label'); search.className = 'ace-menu-search';
+        var ic = document.createElement('span'); ic.setAttribute('aria-hidden', 'true'); ic.textContent = '🔍';
+        var input = document.createElement('input'); input.type = 'search'; input.placeholder = 'ค้นหาเมนู'; input.setAttribute('aria-label', 'ค้นหาเมนู');
+        input.addEventListener('input', function() {
+          var q = input.value.trim().toLowerCase();
+          Array.prototype.forEach.call(grid.querySelectorAll('.ace-more-menu-group'), function(group) {
+            var shown = 0;
+            Array.prototype.forEach.call(group.querySelectorAll('.ace-more-menu-item'), function(item) {
+              var hit = !q || item.textContent.toLowerCase().indexOf(q) >= 0; item.style.display = hit ? '' : 'none'; if (hit) shown++;
+            });
+            group.style.display = shown ? '' : 'none';
+          });
+        });
+        search.appendChild(ic); search.appendChild(input);
+        head.appendChild(card); head.appendChild(search);
+        grid.parentNode.insertBefore(head, grid);
+        return result;
+      };
+    })();
+  </script>
