@@ -18817,7 +18817,10 @@ function deleteUserMapRow(rowIndex) {
     // แสดงเวอร์ชันพอร์ทัลที่กำลังใช้ สิ่งใหม่ในแต่ละเวอร์ชัน และเวอร์ชันล่าสุดของแอป PC / Mac
     // ทุกครั้งที่ deploy ขึ้น /exec ให้เพิ่มรายการใหม่ไว้บนสุดของ ACE_PORTAL_CHANGELOG_
     // =====================================================================
+    // date + time (เวลาไทย) ที่ deploy ขึ้น /exec
     var ACE_PORTAL_CHANGELOG_ = [
+      { version: '2026.12.14', date: '2026-12-14', time: '00:30', items: ['โลโก้บนหน้าเปิดแอป และแอปมีไอคอน ACE', 'แสดงวันและเวลาที่อัปเดต', 'ลิงก์ /dev เปิดในเบราว์เซอร์ได้ปกติ'] },
+      { version: '2026.12.13.4', date: '2026-12-13', time: '23:30', items: ['บนคอมพิวเตอร์ใช้งานผ่านแอปเดสก์ท็อปเท่านั้น (มือถือใช้ได้ปกติ)', 'แอนิเมชันใหม่ทั้งพอร์ทัล'] },
       { version: '2026.12.13.3', date: '2026-12-13', items: ['ระบบแข่ง PK · ACE STAR LEGACY SEASON 6 (กติกา ตารางแข่ง อันดับ ศูนย์ปฏิบัติการ ธีมงาน ส่งออก Excel/PDF)'] },
       { version: '2026.12.13.2', date: '2026-12-13', items: ['หน้าตรวจสอบเวอร์ชัน (ดูเวอร์ชันพอร์ทัล สิ่งใหม่ และแอป PC / Mac ล่าสุด)', 'ปรับดีไซน์บนมือถือใหม่ (หัวเว็บกระชับ การ์ด VJ แน่นขึ้น ฟอร์มล็อกอินเห็นทันที)'] },
       { version: '2026.12.13', date: '2026-12-13', items: ['สลับภาษา ไทย / English / 中文 ครบทั้งพอร์ทัล', 'คะแนนขั้นต่ำรายวัน (แดง/เขียว) และแท็บกิจกรรมเป้ารายวันของ VJ'] },
@@ -18825,6 +18828,15 @@ function deleteUserMapRow(rowIndex) {
       { version: '2026.12.11', date: '2026-12-11', items: ['แอป ACE Portal สำหรับ Windows และ Mac', 'เมนูติดตั้งบน PC / Mac'] }
     ];
     var ACE_PORTAL_VERSION = ACE_PORTAL_CHANGELOG_[0].version;
+    function aceUpdatedAtText_(entry) {
+      entry = entry || ACE_PORTAL_CHANGELOG_[0];
+      return entry.date + (entry.time ? ' เวลา ' + entry.time + ' น.' : '');
+    }
+    function aceBkkDateTime_(iso) {
+      var d = new Date(iso); if (isNaN(d)) return String(iso || '').slice(0, 10);
+      d = new Date(d.getTime() + 7 * 3600000);
+      return d.toISOString().slice(0, 10) + ' เวลา ' + d.toISOString().slice(11, 16) + ' น.';
+    }
     var ACE_DESKTOP_RELEASES_API_ = 'https://api.github.com/repos/ameen2547/ACE_Portarl/releases?per_page=20';
     function aceVersionNewer_(a, b) {
       var x = String(a).split('.'), y = String(b).split('.');
@@ -18839,7 +18851,7 @@ function deleteUserMapRow(rowIndex) {
       (releases || []).forEach(function(r) {
         if (!r || r.draft || r.prerelease || !/^desktop-v/.test(r.tag_name || '')) return;
         var v = r.tag_name.replace(/^desktop-v/, '');
-        if (!best || aceVersionNewer_(v, best.version)) best = { version: v, date: String(r.published_at || '').slice(0, 10), url: r.html_url, notes: r.body || '' };
+        if (!best || aceVersionNewer_(v, best.version)) best = { version: v, date: aceBkkDateTime_(r.published_at), url: r.html_url, notes: r.body || '' };
       });
       return best;
     }
@@ -18883,7 +18895,7 @@ function deleteUserMapRow(rowIndex) {
       var cur = aceEl_('section', 'mt-4 rounded-2xl border border-indigo-200 bg-indigo-50/70 p-3');
       cur.appendChild(aceEl_('p', 'text-xs font-extrabold text-indigo-800', '🌐 พอร์ทัล (เว็บ)'));
       cur.appendChild(aceEl_('p', 'mt-1 text-lg font-extrabold text-slate-800', 'เวอร์ชัน ' + ACE_PORTAL_VERSION));
-      cur.appendChild(aceEl_('p', 'text-[11px] text-slate-500', 'อัปเดตเมื่อ ' + ACE_PORTAL_CHANGELOG_[0].date + ' · เปิดพอร์ทัลใหม่ (รีเฟรช) เพื่อรับเวอร์ชันล่าสุดเสมอ'));
+      cur.appendChild(aceEl_('p', 'text-[11px] text-slate-500', 'อัปเดตเมื่อ ' + aceUpdatedAtText_() + ' · เปิดพอร์ทัลใหม่ (รีเฟรช) เพื่อรับเวอร์ชันล่าสุดเสมอ'));
       var reload = aceEl_('button', 'mt-2 min-h-10 w-full rounded-xl bg-indigo-600 px-4 text-xs font-bold text-white hover:bg-indigo-700', '🔄 โหลดหน้าใหม่'); reload.type = 'button';
       reload.onclick = function() { try { window.top.location.reload(); } catch (e) { window.location.reload(); } };
       cur.appendChild(reload);
@@ -19226,7 +19238,7 @@ function deleteUserMapRow(rowIndex) {
       gate.setAttribute('role', 'dialog');
       gate.innerHTML =
         '<div class="g-card">' +
-          '<img src="https://i.postimg.cc/brCBjNLY/424dd7460a4a5bc4c2f6af9bf82404f6.png" alt="ACE">' +
+          '<img src="data:image/jpeg;base64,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" alt="ACE">' +
           '<h1 id="aceAppGateTitle">กำลังเปิดแอป ACE Content Portal...</h1>' +
           '<p>บนคอมพิวเตอร์ ระบบเปิดใช้งานผ่านแอปเดสก์ท็อปเท่านั้น (บนมือถือยังใช้ผ่านเบราว์เซอร์ได้ตามปกติ)</p>' +
           '<a class="g-open" href="aceportal://open" target="_top">เปิดแอป</a>' +
@@ -19236,20 +19248,24 @@ function deleteUserMapRow(rowIndex) {
             '<a class="g-dl" href="' + dl + 'ACE-Portal.dmg" target="_blank" rel="noopener">ดาวน์โหลดสำหรับ Mac</a>' +
           '</div>' +
           '<small>Mac: ถ้าเปิดไม่ได้ ให้คลิกขวาที่แอป แล้วเลือก "เปิด" · Mac รุ่น Intel <a href="' + dl + 'ACE-Portal-Mac-Intel.dmg" target="_blank" rel="noopener">ดาวน์โหลดที่นี่</a></small>' +
+          '<small style="margin-top:10px;opacity:.75">อัปเดตล่าสุด ' + (typeof aceUpdatedAtText_ === 'function' ? aceUpdatedAtText_() : '') + '</small>' +
         '</div>';
       document.body.appendChild(gate);
       document.documentElement.style.overflow = 'hidden';
 
       // แอปเวอร์ชันเก่าที่ยังไม่ส่ง UA ใหม่ แต่เปิดด้วย ?aceapp=desktop ก็ให้ผ่าน
+      function openGate() { if (gate.parentNode) gate.remove(); document.documentElement.style.overflow = ''; }
       try {
         google.script.url.getLocation(function(loc) {
-          if (loc && loc.parameter && loc.parameter.aceapp === 'desktop') {
-            window.ACE_IS_DESKTOP_APP = true;
-            gate.remove();
-            document.documentElement.style.overflow = '';
-          }
+          var p = (loc && loc.parameter) || {};
+          if (p.aceapp === 'desktop') { window.ACE_IS_DESKTOP_APP = true; openGate(); }
+          if (p.mode === 'dev') openGate();
         });
       } catch (e) {}
+      // ลิงก์ /dev (ทดสอบ) เปิดในเบราว์เซอร์ได้ปกติ หน้ากั้นใช้กับ /exec เท่านั้น
+      try {
+        google.script.run.withSuccessHandler(function(r) { if (r && r.dev) openGate(); }).aceGetDeploymentMode();
+      } catch (e2) {}
     })();
   </script>
 <!-- ACE Motion: light micro-animations (press, ripple, fade-in, count-up, bar grow, toast, shake, success pop). Respects prefers-reduced-motion. -->

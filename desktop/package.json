@@ -1,7 +1,7 @@
 {
   "name": "ace-content-portal-desktop",
   "productName": "ACE Content Portal",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "private": true,
   "description": "Desktop window for the ACE Content Portal",
   "main": "main.js",
@@ -15,6 +15,7 @@
     "protocols": [{ "name": "ACE Content Portal", "schemes": ["aceportal"] }],
     "productName": "ACE Content Portal",
     "artifactName": "ACE-Portal-Setup.${ext}",
+    "directories": { "buildResources": "build" },
     "files": ["main.js", "updater.js", "package.json"],
     "win": { "target": "nsis" },
     "nsis": { "artifactName": "ACE-Portal-Setup.exe", "oneClick": true, "runAfterFinish": true, "createStartMenuShortcut": true, "perMachine": false, "createDesktopShortcut": true, "shortcutName": "ACE Content Portal" },
