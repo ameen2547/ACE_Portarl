@@ -66,3 +66,21 @@ test('large seasons are split across several script properties', () => {
   assert.equal(c.savePkSeason({ participants: players }, admin, IP, 't').success, true);
   assert.equal(c.getPkSeason(admin, IP).season.participants.length, 3);
 });
+
+test('theme and operations items: validated, and ops hidden from VJs', () => {
+  const { c, admin, vj } = portal();
+  const res = c.savePkSeason({ status: 'open', theme: { primary: '#123ABC', secondary: 'red', banner: 'javascript:alert(1)', logo: 'https://x.test/logo.png' },
+    ops: [{ title: 'ตั้งค่า OBS', category: 'obs', line: 'sub', status: 'blocked', owner: 'Don', link: 'http://insecure' }, { title: '' }, { title: 'x', category: 'nope', status: 'nope' }] }, admin, IP, 't');
+  assert.equal(res.success, true, res.message);
+  const s = c.getPkSeason(admin, IP).season;
+  assert.equal(s.theme.primary, '#123abc');
+  assert.equal(s.theme.secondary, '#c026d3');
+  assert.equal(s.theme.banner, '');
+  assert.equal(s.theme.logo, 'https://x.test/logo.png');
+  assert.equal(s.ops.length, 2);
+  assert.equal(s.ops[0].link, '');
+  assert.equal(s.ops[1].category + s.ops[1].status, 'planpending');
+  const v = c.getPkSeason(vj, IP).season;
+  assert.equal(v.ops.length, 0);
+  assert.equal(v.theme.primary, '#123abc');
+});

@@ -10881,7 +10881,10 @@ function saveDailyTargetSettings(payload, sessionToken, ipAddress, deviceInfo) {
 // =====================================================================
 var ACE_PK_PROPERTY_ = 'ACE_PK_SEASON6_V1';
 var ACE_PK_CHUNK_ = 8000;
-var ACE_PK_LIMITS_ = { rules: 60, participants: 300, matches: 1000, details: 40 };
+var ACE_PK_LIMITS_ = { rules: 60, participants: 300, matches: 1000, details: 40, ops: 600 };
+var ACE_PK_OPS_CATEGORIES_ = ['schedule', 'rules', 'lineup', 'runcue', 'staff', 'mcScript', 'plan', 'obs', 'music', 'rehearsal', 'backup', 'files'];
+var ACE_PK_OPS_STATUSES_ = ['pending', 'doing', 'blocked', 'ready'];
+var ACE_PK_THEME_DEFAULT_ = { primary: '#6d28d9', secondary: '#c026d3', accent: '#f59e0b', banner: '', logo: '' };
 var ACE_PK_STATUSES_ = ['upcoming', 'live', 'done', 'cancelled'];
 var ACE_PK_SEASON_STATUSES_ = ['draft', 'open', 'running', 'finished'];
 
@@ -10889,7 +10892,7 @@ function aceDefaultPkSeason_() {
   return {
     title: 'ACE STAR LEGACY SEASON 6', subtitle: '', status: 'draft', startDate: '', endDate: '', description: '',
     scoring: { win: 3, draw: 1, loss: 0, tiebreak: 'diamonds' },
-    rules: [], participants: [], matches: [], details: [], updatedBy: '', updatedAt: ''
+    theme: JSON.parse(JSON.stringify(ACE_PK_THEME_DEFAULT_)), rules: [], participants: [], matches: [], details: [], ops: [], updatedBy: '', updatedAt: ''
   };
 }
 
@@ -10921,7 +10924,10 @@ function aceNormalizePkSeason_(p) {
   if (['win', 'draw', 'loss'].some(function(k) { return isNaN(out.scoring[k]); })) return { error: 'คะแนนชนะ/เสมอ/แพ้ ต้องเป็นจำนวนเต็ม 0-1000' };
   out.scoring.tiebreak = ['diamonds', 'diff', 'wins'].indexOf(sc.tiebreak) >= 0 ? sc.tiebreak : 'diamonds';
 
-  var lists = { rules: p.rules, participants: p.participants, matches: p.matches, details: p.details };
+  var th = p.theme || {};
+  ['primary', 'secondary', 'accent'].forEach(function(k) { var c = acePkStr_(th[k], 7); if (/^#[0-9a-fA-F]{6}$/.test(c)) out.theme[k] = c.toLowerCase(); });
+  ['banner', 'logo'].forEach(function(k) { var u = acePkStr_(th[k], 500); out.theme[k] = /^https:\/\/[^\s"'<>()]+$/.test(u) ? u : ''; });
+  var lists = { rules: p.rules, participants: p.participants, matches: p.matches, details: p.details, ops: p.ops };
   for (var key in lists) {
     if (lists[key] !== undefined && !Array.isArray(lists[key])) return { error: 'รูปแบบข้อมูลไม่ถูกต้อง (' + key + ')' };
     if ((lists[key] || []).length > ACE_PK_LIMITS_[key]) return { error: 'รายการ ' + key + ' เกินจำนวนสูงสุด ' + ACE_PK_LIMITS_[key] };
@@ -10934,6 +10940,14 @@ function aceNormalizePkSeason_(p) {
     r = r || {}; var title = acePkStr_(r.title, 150), detail = acePkStr_(r.detail, 3000);
     if (title || detail) out.details.push({ id: acePkId_(r.id, 'd', i), title: title || '-', detail: detail });
   });
+  for (var o = 0; o < (p.ops || []).length; o++) {
+    var it = p.ops[o] || {};
+    var otitle = acePkStr_(it.title, 200);
+    if (!otitle) continue;
+    out.ops.push({ id: acePkId_(it.id, 'o', o), category: ACE_PK_OPS_CATEGORIES_.indexOf(it.category) >= 0 ? it.category : 'plan', line: it.line === 'sub' ? 'sub' : 'main',
+      title: otitle, detail: acePkStr_(it.detail, 3000), owner: acePkStr_(it.owner, 80), status: ACE_PK_OPS_STATUSES_.indexOf(it.status) >= 0 ? it.status : 'pending',
+      date: acePkDate_(it.date), time: acePkTime_(it.time), link: /^https:\/\//.test(acePkStr_(it.link, 500)) ? acePkStr_(it.link, 500) : '' });
+  }
   var names = Object.create(null);
   for (var i = 0; i < (p.participants || []).length; i++) {
     var a = p.participants[i] || {};
@@ -11022,9 +11036,9 @@ function getPkSeason(sessionToken, ipAddress) {
     var canEdit = acePkCanEdit_(auth);
     var s = aceReadPkSeason_();
     if (!canEdit && s.status === 'draft') {
-      return { success: true, canEdit: false, hidden: true, season: { title: s.title, status: 'draft' }, standings: [] };
+      return { success: true, canEdit: false, hidden: true, season: { title: s.title, status: 'draft', theme: s.theme }, standings: [] };
     }
-    if (!canEdit) s.updatedBy = '';
+    if (!canEdit) { s.updatedBy = ''; s.ops = []; } // งานทีมงานเห็นเฉพาะแอดมิน
     return { success: true, canEdit: canEdit, season: s, standings: acePkStandings_(s), me: auth.type === 'VJ' ? auth.session.userName : '' };
   });
 }
@@ -11043,7 +11057,7 @@ function savePkSeason(payload, sessionToken, ipAddress, deviceInfo) {
       value.updatedBy = auth.session.userName;
       value.updatedAt = Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm');
       aceWritePkSeason_(value);
-      writeLog_('ADMIN', auth.session.userName, 'PK_SEASON_UPDATED', value.title + ' · กติกา ' + value.rules.length + ' · ผู้แข่ง ' + value.participants.length + ' · แมตช์ ' + value.matches.length, ipAddress, deviceInfo);
+      writeLog_('ADMIN', auth.session.userName, 'PK_SEASON_UPDATED', value.title + ' · กติกา ' + value.rules.length + ' · ผู้แข่ง ' + value.participants.length + ' · แมตช์ ' + value.matches.length + ' · งาน ' + value.ops.length, ipAddress, deviceInfo);
       return { success: true, message: 'บันทึกแล้ว', canEdit: true, season: value, standings: acePkStandings_(value) };
     } finally { lock.releaseLock(); }
   });

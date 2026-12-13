@@ -10,7 +10,14 @@
     var ACE_PK_STATUS_CLS_ = { upcoming: 'bg-slate-100 text-slate-600', live: 'bg-rose-600 text-white', done: 'bg-emerald-100 text-emerald-700', cancelled: 'bg-slate-200 text-slate-400 line-through' };
     var ACE_PK_SEASON_STATUS_ = { draft: 'ร่าง (VJ ยังมองไม่เห็น)', open: 'เปิดรับสมัคร / ประกาศ', running: 'กำลังแข่งขัน', finished: 'จบซีซันแล้ว' };
     var ACE_PK_TIEBREAK_ = { diamonds: 'ยอดเพชรรวม', diff: 'ผลต่างเพชร', wins: 'จำนวนครั้งที่ชนะ' };
-    var acePk_ = { tab: 'overview', data: null, edit: false, draft: null, busy: false };
+    var acePk_ = { tab: 'overview', data: null, edit: false, draft: null, busy: false, opsPage: 'all', opsFilter: { q: '', line: '', owner: '', status: '' } };
+    var ACE_PK_THEME_DEFAULT_ = { primary: '#6d28d9', secondary: '#c026d3', accent: '#f59e0b', banner: '', logo: '' };
+    var ACE_PK_THEME_PRESETS_ = [['ม่วงทอง (ค่าเริ่มต้น)', '#6d28d9', '#c026d3', '#f59e0b'], ['น้ำเงินเงิน', '#1e3a8a', '#2563eb', '#94a3b8'], ['แดงทอง', '#991b1b', '#dc2626', '#facc15'], ['เขียวมรกต', '#065f46', '#059669', '#a3e635'], ['ชมพูพาสเทล', '#be185d', '#ec4899', '#fbcfe8'], ['ดำทอง', '#0f172a', '#334155', '#eab308']];
+    var ACE_PK_OPS_CAT_ = { schedule: 'กำหนดการ', rules: 'กติกาและรอบแข่งขัน', lineup: 'ลำดับโชว์และรายชื่อ', runcue: 'ตารางรันคิว', staff: 'หน้าที่ทีมงาน', mcScript: 'สคริปต์พิธีกร', plan: 'แผนดำเนินงาน', obs: 'ระบบ OBS', music: 'เพลงและไทม์โค้ด', rehearsal: 'ทดสอบรันคิว', backup: 'แผนสำรอง', files: 'ไฟล์คู่มือและรายงาน' };
+    var ACE_PK_OPS_PAGES_ = [['all', '📋 สรุปก่อนเริ่มการแข่งขัน', null], ['scheduleRules', '🗓️ กำหนดการและกติกา', ['schedule', 'rules']], ['lineup', '🎤 ลำดับโชว์และรายชื่อ', ['lineup']], ['runcue', '⏱️ ตารางรันคิว', ['runcue']], ['staff', '🧑‍🤝‍🧑 ทีมงานและพิธีกร', ['staff', 'mcScript']], ['plan', '✅ แผนดำเนินงาน', ['plan']], ['broadcast', '🎵 ระบบถ่ายทอดและเช็กลิสต์เพลง', ['obs', 'music']], ['rehearsal', '🚩 ซ้อมและแผนสำรอง', ['rehearsal', 'backup']], ['files', '📁 ไฟล์คู่มือและรายงาน', ['files']]];
+    var ACE_PK_OPS_STATUS_ = { pending: 'รอยืนยัน', doing: 'กำลังดำเนินการ', blocked: 'ติดปัญหา', ready: 'พร้อมแล้ว' };
+    var ACE_PK_OPS_STATUS_CLS_ = { pending: 'bg-slate-100 text-slate-600', doing: 'bg-sky-100 text-sky-700', blocked: 'bg-rose-100 text-rose-700', ready: 'bg-emerald-100 text-emerald-700' };
+    function acePkTheme_(s) { var t = Object.assign({}, ACE_PK_THEME_DEFAULT_, (s && s.theme) || {}); ['primary', 'secondary', 'accent'].forEach(function(k) { if (!/^#[0-9a-fA-F]{6}$/.test(t[k] || '')) t[k] = ACE_PK_THEME_DEFAULT_[k]; }); if (!/^https:\/\/[^\s"'<>()]+$/.test(t.banner || '')) t.banner = ''; if (!/^https:\/\/[^\s"'<>()]+$/.test(t.logo || '')) t.logo = ''; return t; }
 
     function acePkToken_() {
       if (typeof currentSessionVJ !== 'undefined' && currentSessionVJ && typeof currentSessionToken !== 'undefined' && currentSessionToken) return currentSessionToken;
@@ -98,8 +105,12 @@
       var canEdit = !!(acePk_.data && acePk_.data.canEdit);
       modal.replaceChildren();
       var card = aceEl_('div', 'flex max-h-[94vh] w-full max-w-5xl flex-col overflow-hidden rounded-t-3xl bg-slate-50 shadow-2xl sm:rounded-3xl');
-      var head = aceEl_('div', 'bg-gradient-to-r from-purple-700 via-fuchsia-600 to-amber-500 px-5 py-4 text-white');
+      var th0 = acePkTheme_(s);
+      var head = aceEl_('div', 'px-5 py-4 text-white');
+      head.style.background = (th0.banner ? 'linear-gradient(90deg,' + th0.primary + 'ee,' + th0.secondary + '99,transparent), url("' + th0.banner + '") center/cover no-repeat, ' : '') + 'linear-gradient(90deg,' + th0.primary + ',' + th0.secondary + ',' + th0.accent + ')';
+      if (th0.banner) head.style.minHeight = '120px';
       var row = aceEl_('div', 'flex items-start gap-3');
+      if (th0.logo) { var lg = aceEl_('img', 'h-12 w-12 shrink-0 rounded-xl bg-white/20 object-contain'); lg.src = th0.logo; lg.alt = ''; lg.referrerPolicy = 'no-referrer'; row.appendChild(lg); }
       var t = aceEl_('div', 'min-w-0 flex-1');
       t.appendChild(aceEl_('p', 'text-[11px] font-bold uppercase tracking-widest opacity-80', '⚔️ PK Company'));
       var h = aceEl_('h3', 'truncate text-lg font-extrabold', s.title || 'ACE STAR LEGACY SEASON 6'); h.id = 'acePkTitle'; t.appendChild(h);
@@ -112,8 +123,10 @@
       card.appendChild(head);
 
       var tabs = aceEl_('div', 'flex gap-1 overflow-x-auto border-b border-slate-200 bg-white px-3 py-2'); tabs.setAttribute('role', 'tablist');
-      ACE_PK_TABS_.forEach(function(tb) {
-        var b = acePkBtn_(tb[1], 'whitespace-nowrap ' + (acePk_.tab === tb[0] ? 'bg-purple-600 text-white' : 'text-slate-600 hover:bg-slate-100'), function() { acePk_.tab = tb[0]; renderAcePk_(); });
+      var theme = acePkTheme_(s);
+      ACE_PK_TABS_.concat(canEdit ? [['ops', '🛠️ ศูนย์ปฏิบัติการ']] : []).forEach(function(tb) {
+        var b = acePkBtn_(tb[1], 'whitespace-nowrap ' + (acePk_.tab === tb[0] ? 'text-white' : 'text-slate-600 hover:bg-slate-100'), function() { acePk_.tab = tb[0]; renderAcePk_(); });
+        if (acePk_.tab === tb[0]) b.style.background = theme.primary;
         b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', acePk_.tab === tb[0] ? 'true' : 'false');
         tabs.appendChild(b);
       });
@@ -123,7 +136,7 @@
       if (acePk_.error) body.appendChild(aceEl_('p', 'rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold text-rose-700', acePk_.error));
       if (!acePk_.data) body.appendChild(acePkEmpty_('กำลังโหลด…'));
       else if (acePk_.data.hidden) body.appendChild(acePkEmpty_('🔒 ยังไม่เปิดให้ดูรายละเอียด รอประกาศจากแอดมิน'));
-      else ({ overview: acePkOverview_, rules: acePkRules_, schedule: acePkSchedule_, players: acePkPlayers_, standings: acePkStandingsView_, details: acePkDetails_ })[acePk_.tab](body, s);
+      else ({ ops: acePkOps_, overview: acePkOverview_, rules: acePkRules_, schedule: acePkSchedule_, players: acePkPlayers_, standings: acePkStandingsView_, details: acePkDetails_ })[acePk_.tab](body, s);
       card.appendChild(body);
 
       var foot = aceEl_('div', 'flex flex-wrap items-center gap-2 border-t border-slate-200 bg-white px-4 py-3');
@@ -132,7 +145,7 @@
       foot.appendChild(st);
       if (acePk_.edit) {
         foot.appendChild(acePkBtn_('ยกเลิก', 'border border-slate-200 bg-white text-slate-700', function() { acePk_.edit = false; acePk_.draft = null; renderAcePk_(); }));
-        foot.appendChild(acePkBtn_('💾 บันทึกทั้งหมด', 'bg-purple-600 px-4 text-white hover:bg-purple-700', acePkSave_));
+        var sv = acePkBtn_('💾 บันทึกทั้งหมด', 'px-4 text-white', acePkSave_); sv.style.background = th0.primary; foot.appendChild(sv);
       } else foot.appendChild(acePkBtn_('🔄 รีเฟรช', 'border border-slate-200 bg-white text-slate-700', acePkLoad_));
       card.appendChild(foot);
       modal.appendChild(card);
@@ -153,6 +166,7 @@
         var d = acePkField_('คำอธิบายการแข่งขัน', acePkInput_(s.description, 'คำอธิบาย', function(v) { s.description = v; }, { textarea: true, rows: 5, max: 3000 })); d.className += ' md:col-span-2';
         f.appendChild(d);
         body.appendChild(f);
+        acePkThemeEditor_(body, s);
         body.appendChild(aceEl_('p', 'text-[11px] text-slate-500', 'สถานะ "ร่าง" = VJ ยังมองไม่เห็นข้อมูล เปลี่ยนเป็น "เปิดรับสมัคร / ประกาศ" เมื่อพร้อมประกาศ'));
         return;
       }
@@ -332,6 +346,142 @@
       });
       table.appendChild(tb); wrap.appendChild(table); body.appendChild(wrap);
       body.appendChild(aceEl_('p', 'text-[11px] text-slate-500', 'ชนะ ' + s.scoring.win + ' · เสมอ ' + s.scoring.draw + ' · แพ้ ' + s.scoring.loss + ' แต้ม · คะแนนเท่ากันตัดสินด้วย' + (ACE_PK_TIEBREAK_[s.scoring.tiebreak] || '')));
+    }
+
+    // ---------- 🎨 ธีมงาน ----------
+    function acePkThemeEditor_(body, s) {
+      s.theme = acePkTheme_(s);
+      var box = aceEl_('section', 'space-y-3 rounded-2xl border border-slate-200 bg-white p-4');
+      box.appendChild(aceEl_('h4', 'text-sm font-extrabold text-slate-800', '🎨 ธีมงาน'));
+      var presets = aceEl_('div', 'flex flex-wrap gap-2');
+      ACE_PK_THEME_PRESETS_.forEach(function(pr) {
+        var b = acePkBtn_(pr[0], 'border border-slate-200 bg-white text-slate-700', function() { s.theme.primary = pr[1]; s.theme.secondary = pr[2]; s.theme.accent = pr[3]; renderAcePk_(); });
+        var sw = aceEl_('span', 'mr-1 inline-block h-3 w-8 rounded-full align-middle'); sw.style.background = 'linear-gradient(90deg,' + pr[1] + ',' + pr[2] + ',' + pr[3] + ')';
+        b.insertBefore(sw, b.firstChild); presets.appendChild(b);
+      });
+      box.appendChild(presets);
+      var colors = aceEl_('div', 'grid grid-cols-3 gap-2');
+      [['primary', 'สีหลัก'], ['secondary', 'สีรอง'], ['accent', 'สีเน้น']].forEach(function(k) {
+        var c = acePkInput_(s.theme[k[0]], k[1], function(v) { s.theme[k[0]] = v; }, { type: 'color', cls: 'h-10 p-1' });
+        c.onchange = function() { renderAcePk_(); };
+        colors.appendChild(acePkField_(k[1], c));
+      });
+      box.appendChild(colors);
+      var urls = aceEl_('div', 'grid gap-2 md:grid-cols-2');
+      urls.appendChild(acePkField_('ลิงก์รูปแบนเนอร์ (https://…)', acePkInput_(s.theme.banner, 'https://…', function(v) { s.theme.banner = v.trim(); }, { max: 500 })));
+      urls.appendChild(acePkField_('ลิงก์โลโก้ (https://…)', acePkInput_(s.theme.logo, 'https://…', function(v) { s.theme.logo = v.trim(); }, { max: 500 })));
+      box.appendChild(urls);
+      box.appendChild(acePkBtn_('👁️ ดูตัวอย่างธีม', 'border border-slate-200 bg-white text-slate-700', renderAcePk_));
+      box.appendChild(aceEl_('p', 'text-[11px] text-slate-500', 'แนะนำใช้รูปจาก Google Drive แบบแชร์สาธารณะ หรือเว็บฝากรูป (ต้องขึ้นต้นด้วย https://)'));
+      body.appendChild(box);
+    }
+
+    // ---------- 🛠️ ศูนย์ปฏิบัติการ (เหมือน Season 5) ----------
+    function acePkOpsPageCats_() { var pg = ACE_PK_OPS_PAGES_.filter(function(p) { return p[0] === acePk_.opsPage; })[0] || ACE_PK_OPS_PAGES_[0]; return pg[2]; }
+    function acePkOpsVisible_(s) {
+      var cats = acePkOpsPageCats_(), f = acePk_.opsFilter, q = f.q.toLowerCase();
+      return (s.ops || []).filter(function(it) {
+        if (cats && cats.indexOf(it.category) < 0) return false;
+        if (f.line && it.line !== f.line) return false;
+        if (f.owner && it.owner !== f.owner) return false;
+        if (f.status && it.status !== f.status) return false;
+        if (q && [it.title, it.detail, it.owner, ACE_PK_OPS_CAT_[it.category]].join(' ').toLowerCase().indexOf(q) < 0) return false;
+        return true;
+      });
+    }
+    function acePkOps_(body, s) {
+      var list = s.ops || (s.ops = []);
+      var theme = acePkTheme_(s);
+      var pages = aceEl_('div', 'flex gap-1 overflow-x-auto pb-1');
+      ACE_PK_OPS_PAGES_.forEach(function(pg) {
+        var n = pg[2] ? list.filter(function(it) { return pg[2].indexOf(it.category) >= 0; }).length : list.length;
+        var b = acePkBtn_(pg[1] + ' (' + n + ')', 'whitespace-nowrap border ' + (acePk_.opsPage === pg[0] ? 'text-white border-transparent' : 'border-slate-200 bg-white text-slate-600'), function() { acePk_.opsPage = pg[0]; renderAcePk_(); });
+        if (acePk_.opsPage === pg[0]) b.style.background = theme.primary;
+        pages.appendChild(b);
+      });
+      body.appendChild(pages);
+      // สรุปสถานะ
+      var cats = acePkOpsPageCats_();
+      var inPage = list.filter(function(it) { return !cats || cats.indexOf(it.category) >= 0; });
+      var sum = aceEl_('div', 'grid grid-cols-2 gap-2 sm:grid-cols-4');
+      Object.keys(ACE_PK_OPS_STATUS_).forEach(function(k) {
+        var c = aceEl_('button', 'rounded-2xl border p-3 text-center ' + (acePk_.opsFilter.status === k ? 'border-slate-800' : 'border-slate-200') + ' bg-white'); c.type = 'button';
+        c.appendChild(aceEl_('p', 'inline-block rounded-full px-2 py-0.5 text-[10px] font-bold ' + ACE_PK_OPS_STATUS_CLS_[k], ACE_PK_OPS_STATUS_[k]));
+        c.appendChild(aceEl_('p', 'mt-1 text-lg font-extrabold text-slate-800', String(inPage.filter(function(it) { return it.status === k; }).length)));
+        c.onclick = function() { acePk_.opsFilter.status = acePk_.opsFilter.status === k ? '' : k; renderAcePk_(); };
+        sum.appendChild(c);
+      });
+      body.appendChild(sum);
+      // ตัวกรอง
+      var owners = []; list.forEach(function(it) { if (it.owner && owners.indexOf(it.owner) < 0) owners.push(it.owner); }); owners.sort();
+      var filt = aceEl_('div', 'grid gap-2 rounded-2xl border border-slate-200 bg-white p-3 sm:grid-cols-4');
+      var q = acePkInput_(acePk_.opsFilter.q, 'ค้นหา ชื่องาน ทีม หรือผู้รับผิดชอบ', function(v) { acePk_.opsFilter.q = v; }, {}); q.onchange = renderAcePk_;
+      filt.appendChild(acePkField_('ค้นหา', q));
+      filt.appendChild(acePkField_('สาย', acePkSelect_(acePk_.opsFilter.line, [['', 'ทุกสาย'], ['main', 'สายหลัก'], ['sub', 'สายรอง']], 'สาย', function(v) { acePk_.opsFilter.line = v; renderAcePk_(); })));
+      filt.appendChild(acePkField_('ผู้รับผิดชอบ', acePkSelect_(acePk_.opsFilter.owner, [['', 'ผู้รับผิดชอบทุกคน']].concat(owners.map(function(o) { return [o, o]; })), 'ผู้รับผิดชอบ', function(v) { acePk_.opsFilter.owner = v; renderAcePk_(); })));
+      filt.appendChild(acePkField_('สถานะ', acePkSelect_(acePk_.opsFilter.status, [['', 'ทุกสถานะ']].concat(Object.keys(ACE_PK_OPS_STATUS_).map(function(k) { return [k, ACE_PK_OPS_STATUS_[k]]; })), 'สถานะ', function(v) { acePk_.opsFilter.status = v; renderAcePk_(); })));
+      body.appendChild(filt);
+      var actions = aceEl_('div', 'flex flex-wrap gap-2');
+      actions.appendChild(acePkBtn_('🖨️ พรีวิว / ส่งออก PDF', 'border border-slate-200 bg-white text-slate-700', function() { acePkOpsPdf_(s); }));
+      if (acePk_.edit) actions.appendChild(acePkBtn_('＋ เพิ่มรายการ', 'border border-dashed border-purple-300 bg-white text-purple-700', function() {
+        list.push({ id: 'o' + Date.now().toString(36), category: (cats && cats[0]) || 'plan', line: 'main', title: 'งานใหม่', detail: '', owner: '', status: 'pending', date: s.startDate || '', time: '', link: '' });
+        acePk_.opsFilter = { q: '', line: '', owner: '', status: '' }; renderAcePk_();
+      }));
+      else actions.appendChild(aceEl_('span', 'self-center text-[11px] text-slate-500', 'กด ✏️ แก้ไข ด้านบนเพื่อเพิ่ม/แก้รายการ'));
+      body.appendChild(actions);
+      var rows = acePkOpsVisible_(s);
+      if (!rows.length) { body.appendChild(acePkEmpty_(list.length ? 'ไม่มีรายการตามตัวกรอง' : 'ยังไม่มีรายการ · กด ✏️ แก้ไข แล้ว ＋ เพิ่มรายการ')); return; }
+      rows.sort(function(a, b) { return ((a.date || '9') + (a.time || '')).localeCompare((b.date || '9') + (b.time || '')); });
+      rows.forEach(function(it) {
+        var c = aceEl_('div', 'space-y-2 rounded-2xl border border-slate-200 bg-white p-3');
+        if (acePk_.edit) {
+          var r1 = aceEl_('div', 'grid gap-2 sm:grid-cols-4');
+          r1.appendChild(acePkSelect_(it.category, Object.keys(ACE_PK_OPS_CAT_).map(function(k) { return [k, ACE_PK_OPS_CAT_[k]]; }), 'หมวดงาน', function(v) { it.category = v; }));
+          r1.appendChild(acePkSelect_(it.line, [['main', 'สายหลัก'], ['sub', 'สายรอง']], 'สาย', function(v) { it.line = v; }));
+          r1.appendChild(acePkSelect_(it.status, Object.keys(ACE_PK_OPS_STATUS_).map(function(k) { return [k, ACE_PK_OPS_STATUS_[k]]; }), 'สถานะ', function(v) { it.status = v; }));
+          r1.appendChild(acePkInput_(it.owner, 'ผู้รับผิดชอบ', function(v) { it.owner = v; }, { max: 80 }));
+          c.appendChild(r1);
+          var r2 = aceEl_('div', 'grid gap-2 sm:grid-cols-4');
+          var ti = acePkInput_(it.title, 'ชื่องาน', function(v) { it.title = v; }, { max: 200, cls: 'font-bold' }); var tw = aceEl_('div', 'sm:col-span-2'); tw.appendChild(ti); r2.appendChild(tw);
+          r2.appendChild(acePkInput_(it.date, 'วันที่', function(v) { it.date = v; }, { type: 'date' }));
+          r2.appendChild(acePkInput_(it.time, 'เวลา', function(v) { it.time = v; }, { type: 'time' }));
+          c.appendChild(r2);
+          c.appendChild(acePkInput_(it.detail, 'รายละเอียด / สคริปต์ / ไทม์โค้ด', function(v) { it.detail = v; }, { textarea: true, rows: 2, max: 3000 }));
+          var r3 = aceEl_('div', 'flex gap-2');
+          r3.appendChild(acePkInput_(it.link, 'ลิงก์ไฟล์ (https://…)', function(v) { it.link = v.trim(); }, { max: 500 }));
+          r3.appendChild(acePkBtn_('ลบ', 'border border-rose-200 bg-white text-rose-600', function() { list.splice(list.indexOf(it), 1); renderAcePk_(); }));
+          c.appendChild(r3);
+        } else {
+          var top = aceEl_('div', 'flex flex-wrap items-center gap-2 text-[11px]');
+          top.appendChild(aceEl_('span', 'rounded-full px-2 py-0.5 font-bold ' + ACE_PK_OPS_STATUS_CLS_[it.status], ACE_PK_OPS_STATUS_[it.status]));
+          top.appendChild(aceEl_('span', 'rounded-full bg-slate-100 px-2 py-0.5 font-bold text-slate-600', ACE_PK_OPS_CAT_[it.category]));
+          top.appendChild(aceEl_('span', 'rounded-full px-2 py-0.5 font-bold ' + (it.line === 'sub' ? 'bg-amber-100 text-amber-700' : 'bg-indigo-100 text-indigo-700'), it.line === 'sub' ? 'สายรอง' : 'สายหลัก'));
+          top.appendChild(aceEl_('span', 'ml-auto font-bold text-slate-500', [it.date, it.time].filter(Boolean).join(' ')));
+          c.appendChild(top);
+          c.appendChild(aceEl_('p', 'text-sm font-extrabold text-slate-800', it.title));
+          if (it.detail) c.appendChild(aceEl_('p', 'whitespace-pre-line text-xs text-slate-600', it.detail));
+          var meta = aceEl_('div', 'flex flex-wrap items-center gap-2 text-[11px] text-slate-500');
+          meta.appendChild(aceEl_('span', '', '👤 ' + (it.owner || 'ยังไม่ระบุผู้รับผิดชอบ')));
+          if (it.link) { var a = aceEl_('a', 'font-bold text-indigo-600 underline', '📎 เปิดไฟล์'); a.href = it.link; a.target = '_blank'; a.rel = 'noopener noreferrer'; meta.appendChild(a); }
+          c.appendChild(meta);
+          // เปลี่ยนสถานะเร็วโดยไม่ต้องเข้าโหมดแก้ไข
+          var quick = acePkSelect_(it.status, Object.keys(ACE_PK_OPS_STATUS_).map(function(k) { return [k, 'สถานะ: ' + ACE_PK_OPS_STATUS_[k]]; }), 'เปลี่ยนสถานะ', function(v) {
+            var copy = acePkClone_(s); copy.ops.forEach(function(x) { if (x.id === it.id) x.status = v; });
+            acePk_.draft = copy; acePkSave_();
+          });
+          quick.className += ' sm:w-56'; c.appendChild(quick);
+        }
+        body.appendChild(c);
+      });
+    }
+    function acePkOpsPdf_(s) {
+      var esc = function(v) { return String(v === undefined || v === null ? '' : v).replace(/[&<>"']/g, function(ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]; }); };
+      var th = acePkTheme_(s), page = (ACE_PK_OPS_PAGES_.filter(function(p) { return p[0] === acePk_.opsPage; })[0] || ACE_PK_OPS_PAGES_[0])[1];
+      var rows = acePkOpsVisible_(s).map(function(it, i) { return '<tr><td>' + (i + 1) + '</td><td>' + esc([it.date, it.time].filter(Boolean).join(' ')) + '</td><td>' + esc(ACE_PK_OPS_CAT_[it.category]) + '</td><td>' + (it.line === 'sub' ? 'สายรอง' : 'สายหลัก') + '</td><td><b>' + esc(it.title) + '</b><div class="d">' + esc(it.detail) + '</div></td><td>' + esc(it.owner) + '</td><td>' + esc(ACE_PK_OPS_STATUS_[it.status]) + '</td></tr>'; }).join('');
+      var html = '<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>' + esc(s.title) + ' · ' + esc(page) + '</title><style>body{font-family:Sarabun,Tahoma,sans-serif;margin:24px;color:#0f172a}h1{margin:0;font-size:20px}.bar{height:8px;border-radius:8px;margin:8px 0 16px;background:linear-gradient(90deg,' + th.primary + ',' + th.secondary + ',' + th.accent + ')}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #cbd5e1;padding:6px;vertical-align:top;text-align:left}th{background:' + th.primary + ';color:#fff}.d{white-space:pre-line;color:#475569;margin-top:2px}@media print{button{display:none}}</style></head><body><button onclick="print()">🖨️ พิมพ์ / บันทึกเป็น PDF</button><h1>' + esc(s.title) + '</h1><p>' + esc(page) + ' · พิมพ์เมื่อ ' + esc(new Date().toLocaleString('th-TH')) + '</p><div class="bar"></div><table><thead><tr><th>#</th><th>วัน/เวลา</th><th>หมวดงาน</th><th>สาย</th><th>งาน</th><th>ผู้รับผิดชอบ</th><th>สถานะ</th></tr></thead><tbody>' + (rows || '<tr><td colspan="7">ไม่มีรายการ</td></tr>') + '</tbody></table></body></html>';
+      var w = window.open('', '_blank');
+      if (!w) { showCustomAlert('เบราว์เซอร์บล็อกหน้าต่างใหม่ กรุณาอนุญาตป๊อปอัป', 'ส่งออก PDF'); return; }
+      w.document.open(); w.document.write(html); w.document.close();
     }
 
     document.addEventListener('keydown', function(ev) { var m = document.getElementById('acePkModal'); if (ev.key === 'Escape' && m && !m.classList.contains('hidden')) closeAcePkSeason(); });
