@@ -315,7 +315,7 @@
 
     <section id="admViewShiftCalendar" class="hidden space-y-4" aria-labelledby="admShiftTitle">
       <header class="flex flex-col gap-3 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-        <div><h3 id="admShiftTitle" class="text-base font-extrabold text-slate-800">📅 ปฏิทินกะงานรายเดือน</h3><p class="mt-1 text-xs text-slate-500">ทุกคนเห็นปฏิทินนี้ · แก้กะรายวันได้ที่ชีต <b>Shift_Calendar</b> (Date, Stage_Name, Shift, Note · ใส่ Shift = OFF สำหรับวันหยุด)</p></div>
+        <div><h3 id="admShiftTitle" class="text-base font-extrabold text-slate-800">📅 ปฏิทินกะงานรายเดือน</h3><p class="mt-1 text-xs text-slate-500">ทุกคนเห็นปฏิทินนี้ · จัดตารางงานได้ในฟอร์ม "จัดตารางงาน VJ" ด้านล่าง (บันทึกลงชีต <b>Shift_Calendar</b>)</p></div>
         <div class="flex flex-wrap gap-2"><input id="admShiftMonth" type="month" onchange="loadAceShiftCalendar('admin')" aria-label="เลือกเดือน" class="min-h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold"><select id="admShiftTeam" onchange="renderAceShiftCalendar('admin')" aria-label="กรองตามทีม" class="min-h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold"></select></div>
       </header>
       <div id="admShiftBody" class="space-y-4"><p class="text-xs text-slate-400">กำลังโหลด...</p></div>

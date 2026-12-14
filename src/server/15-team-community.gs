@@ -397,7 +397,7 @@ function aceReadShiftOverrides_(monthKey) {
   if (!sheet) return [];
   // แอดมินแก้ชีตนี้เอง: onEdit ล้างแคชให้ทันที
   return getCachedSheetValues_(sheet, 'shift_calendar', 4, 300).slice(1).map(function(row) {
-    var d = row[0] instanceof Date ? Utilities.formatDate(row[0], 'Asia/Bangkok', 'yyyy-MM-dd') : cleanStr_(row[0]).slice(0, 10);
+    var d = row[0] instanceof Date ? Utilities.formatDate(row[0], 'Asia/Bangkok', 'yyyy-MM-dd') : cleanStr_(row[0]).replace(/^'/, '').slice(0, 10);
     return { date: d, stageName: cleanStr_(row[1]), shift: cleanStr_(row[2]), note: cleanStr_(row[3]).slice(0, 80) };
   }).filter(function(o) { return /^\d{4}-\d{2}-\d{2}$/.test(o.date) && o.date.slice(0, 7) === monthKey && o.stageName; });
 }

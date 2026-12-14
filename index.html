@@ -2510,7 +2510,7 @@
 
     <section id="admViewShiftCalendar" class="hidden space-y-4" aria-labelledby="admShiftTitle">
       <header class="flex flex-col gap-3 rounded-3xl border border-slate-200/80 bg-white p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-        <div><h3 id="admShiftTitle" class="text-base font-extrabold text-slate-800">📅 ปฏิทินกะงานรายเดือน</h3><p class="mt-1 text-xs text-slate-500">ทุกคนเห็นปฏิทินนี้ · แก้กะรายวันได้ที่ชีต <b>Shift_Calendar</b> (Date, Stage_Name, Shift, Note · ใส่ Shift = OFF สำหรับวันหยุด)</p></div>
+        <div><h3 id="admShiftTitle" class="text-base font-extrabold text-slate-800">📅 ปฏิทินกะงานรายเดือน</h3><p class="mt-1 text-xs text-slate-500">ทุกคนเห็นปฏิทินนี้ · จัดตารางงานได้ในฟอร์ม "จัดตารางงาน VJ" ด้านล่าง (บันทึกลงชีต <b>Shift_Calendar</b>)</p></div>
         <div class="flex flex-wrap gap-2"><input id="admShiftMonth" type="month" onchange="loadAceShiftCalendar('admin')" aria-label="เลือกเดือน" class="min-h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold"><select id="admShiftTeam" onchange="renderAceShiftCalendar('admin')" aria-label="กรองตามทีม" class="min-h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs font-bold"></select></div>
       </header>
       <div id="admShiftBody" class="space-y-4"><p class="text-xs text-slate-400">กำลังโหลด...</p></div>
@@ -6172,7 +6172,19 @@
       ["สายรอง","Secondary line","副线"],
       ["📊 Excel ทั้งหมด","📊 Excel (all)","📊 Excel（全部）"],
       ["🖨️ PDF แท็บนี้","🖨️ PDF (this tab)","🖨️ PDF（本页）"],
-      ["🖨️ PDF ทั้งหมด","🖨️ PDF (all)","🖨️ PDF（全部）"]
+      ["🖨️ PDF ทั้งหมด","🖨️ PDF (all)","🖨️ PDF（全部）"],
+      ["🗓️ จัดตารางงาน VJ (ตั้งกะ / วันหยุด)","🗓️ Plan VJ schedule (shifts / days off)","🗓️ 安排VJ排班（班次/休息日）"],
+      ["เลือกทั้งหมด","Select all","全选"],
+      ["ล้างที่เลือก","Clear selection","清除选择"],
+      ["ตั้งแต่วันที่","From date","开始日期"],
+      ["ถึงวันที่","To date","结束日期"],
+      ["เฉพาะวัน","Only on","仅限"],
+      ["กะ / เวลา","Shift / time","班次/时间"],
+      ["⏱️ เข้ากะ","⏱️ Work shift","⏱️ 上班"],
+      ["🏖️ วันหยุด (OFF)","🏖️ Day off (OFF)","🏖️ 休息日（OFF）"],
+      ["หมายเหตุ (ไม่บังคับ)","Note (optional)","备注（可选）"],
+      ["บันทึกตาราง","Save schedule","保存排班"],
+      ["ล้าง (กลับกะปกติ)","Clear (back to normal shift)","清除（恢复常规班次）"]
     ];
   </script>
   <script>
@@ -16276,6 +16288,7 @@ function deleteUserMapRow(rowIndex) {
       cancelLeaveRequest: ['getMyLeaveRequests', 'getShiftCalendar', 'getLeaveRequestsForAdmin'],
       reviewLeaveRequest: ['getLeaveRequestsForAdmin', 'getShiftCalendar', 'getMyLeaveRequests'],
       saveCalendarEvent: ['getShiftCalendar', 'getMyNotifications'],
+      saveShiftSchedule: ['getShiftCalendar'],
       deleteCalendarEvent: ['getShiftCalendar', 'getMyNotifications']
     };
     var ACE_CALL_CACHE_KEEP_MS_ = 10 * 60 * 1000;
@@ -18905,6 +18918,169 @@ function deleteUserMapRow(rowIndex) {
     });
 
     document.addEventListener('keydown', function(ev) { var m = document.getElementById('acePkModal'); if (ev.key === 'Escape' && m && !m.classList.contains('hidden')) closeAcePkSeason(); });
+  </script>
+  <script>
+    // 🗓️ ตารางงาน VJ: ฟอร์มจัดกะสำหรับแอดมิน + "ตารางของฉัน" สำหรับ VJ (ต่อยอดปฏิทินกะเดิม)
+    (function() {
+      if (typeof renderAceShiftCalendar !== 'function') return;
+      var WEEKDAYS = ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'];
+      var state = { picked: {}, status: '', lastShift: '', form: null };
+      // เก็บค่าที่กรอกไว้ก่อนวาดใหม่ (แตะเลือกชื่อจะวาดหน้าใหม่)
+      function keepForm() {
+        var g = function(id) { var n = document.getElementById(id); return n ? n.value : ''; };
+        if (!document.getElementById('admShiftEdStart')) return;
+        state.form = { start: g('admShiftEdStart'), end: g('admShiftEdEnd'), type: g('admShiftEdType'), shift: g('admShiftEdShift'), note: g('admShiftEdNote'),
+          wd: Array.prototype.map.call(document.querySelectorAll('.ace-shift-wd'), function(c) { return c.checked; }) };
+      }
+      function rerender() { keepForm(); renderAceShiftCalendar('admin'); }
+
+      function el(tag, cls, text) { return aceEl_(tag, cls, text); }
+      function dateKey(cal, day) { return cal.month + '-' + String(day).padStart(2, '0'); }
+
+      // กะของคนหนึ่งในวันหนึ่ง (กะปกติ + ลา/สลับ/แก้รายวัน)
+      function personDay(cal, person, key) {
+        var c = ((cal.changes && cal.changes[key]) || []).filter(function(x) { return String(x.name).toLowerCase() === String(person.stageName).toLowerCase(); }).pop();
+        if (c && (c.kind === 'LEAVE' || c.kind === 'OFF')) return { off: true, text: c.label || 'หยุด', kind: c.kind };
+        return { off: false, text: (c && c.shift) || person.shift || '-', kind: c ? c.kind : 'NORMAL', note: c ? c.label : '' };
+      }
+
+      function mySchedule(cal) {
+        var me = (cal.people || []).filter(function(p) { return p.isMe; })[0];
+        if (!me) return null;
+        var box = el('section', 'rounded-3xl border border-indigo-200 bg-white p-4 shadow-sm');
+        box.appendChild(el('h4', 'text-sm font-extrabold text-indigo-800', '🗓️ ตารางงานของฉัน · ' + cal.month));
+        var now = new Date(), today = aceMonthKey(now) + '-' + String(now.getDate()).padStart(2, '0');
+        var list = el('ul', 'mt-3 grid grid-cols-1 gap-1.5 sm:grid-cols-2');
+        var work = 0, off = 0;
+        for (var d = 1; d <= cal.daysInMonth; d++) {
+          var key = dateKey(cal, d);
+          var info = personDay(cal, me, key);
+          var wd = WEEKDAYS[(cal.firstWeekday + d - 1) % 7];
+          if (info.off) off++; else work++;
+          var past = key < today;
+          var li = el('li', 'flex items-center justify-between gap-2 rounded-xl px-3 py-1.5 text-xs ' + (key === today ? 'ring-2 ring-amber-300 ' : '') + (info.off ? 'bg-rose-50 text-rose-700' : (info.kind === 'NORMAL' ? 'bg-slate-50 text-slate-700' : 'bg-sky-50 text-sky-800')) + (past ? ' opacity-60' : ''));
+          li.appendChild(el('span', 'font-bold', wd + ' ' + d));
+          li.appendChild(el('span', 'truncate font-extrabold', info.off ? '🏖️ ' + info.text : '⏱️ ' + info.text + (info.note && info.kind !== 'NORMAL' ? ' · ' + info.note : '')));
+          list.appendChild(li);
+        }
+        box.appendChild(el('p', 'mt-1 text-[11px] text-slate-500', 'ทำงาน ' + work + ' วัน · หยุด/ลา ' + off + ' วัน'));
+        box.appendChild(list);
+        return box;
+      }
+
+      function editorForm(cal, dayKey, team) {
+        var box = el('details', 'rounded-3xl border border-sky-200 bg-white p-4 shadow-sm');
+        box.id = 'admShiftEditor'; box.open = true;
+        box.appendChild(el('summary', 'cursor-pointer text-sm font-extrabold text-sky-800', '🗓️ จัดตารางงาน VJ (ตั้งกะ / วันหยุด)'));
+        box.appendChild(el('p', 'mt-1 text-[11px] text-slate-500', 'เลือก VJ ช่วงวันที่ และวันในสัปดาห์ แล้วตั้งกะ ระบบจะทับการแก้ไขเดิมของวันนั้น · "ล้าง" = กลับไปใช้กะปกติจากชีตรายชื่อ · แตะชื่อในรายชื่อรายวันด้านบนเพื่อเลือกเร็ว'));
+        var people = (cal.people || []).filter(function(p) { return !team || p.team === team; });
+        var pickWrap = el('div', 'mt-3 max-h-48 overflow-y-auto rounded-2xl border border-slate-100 p-2');
+        var tools = el('div', 'mb-2 flex flex-wrap gap-1.5');
+        function tool(label, fn) { var b = el('button', 'min-h-8 rounded-lg border border-slate-200 bg-white px-2 text-[11px] font-bold text-slate-700', label); b.type = 'button'; b.onclick = fn; tools.appendChild(b); }
+        tool('เลือกทั้งหมด', function() { people.forEach(function(p) { state.picked[p.stageName] = 1; }); rerender(); });
+        tool('ล้างที่เลือก', function() { state.picked = {}; rerender(); });
+        var shiftsSeen = {};
+        people.forEach(function(p) { shiftsSeen[p.shift] = 1; });
+        Object.keys(shiftsSeen).sort().forEach(function(s) { tool('กะ ' + s, function() { people.forEach(function(p) { if (p.shift === s) state.picked[p.stageName] = 1; }); rerender(); }); });
+        pickWrap.appendChild(tools);
+        var chips = el('div', 'flex flex-wrap gap-1.5');
+        people.forEach(function(p) {
+          var on = !!state.picked[p.stageName];
+          var b = el('button', 'min-h-8 rounded-full px-2.5 text-[11px] font-bold ' + (on ? 'bg-sky-600 text-white' : 'bg-slate-100 text-slate-700'), (on ? '✓ ' : '') + p.stageName + (team ? '' : ' · ' + p.team));
+          b.type = 'button'; b.setAttribute('aria-pressed', on ? 'true' : 'false');
+          b.onclick = function() { if (state.picked[p.stageName]) delete state.picked[p.stageName]; else state.picked[p.stageName] = 1; rerender(); };
+          chips.appendChild(b);
+        });
+        pickWrap.appendChild(chips);
+        box.appendChild(pickWrap);
+        var count = Object.keys(state.picked).length;
+        box.appendChild(el('p', 'mt-1 text-[11px] font-bold text-sky-700', 'เลือกแล้ว ' + count + ' คน'));
+
+        var grid = el('div', 'mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2');
+        function field(label, node, wide) { var w = el('label', 'flex flex-col gap-1 text-[11px] font-bold text-slate-600' + (wide ? ' sm:col-span-2' : ''), label); w.appendChild(node); grid.appendChild(w); return node; }
+        function input(type, id, value) { var i = el('input', 'min-h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs'); i.type = type; i.id = id; if (value) i.value = value; return i; }
+        var f = state.form || {};
+        var start = field('ตั้งแต่วันที่', input('date', 'admShiftEdStart', f.start || dayKey));
+        var end = field('ถึงวันที่', input('date', 'admShiftEdEnd', f.end || f.start || dayKey));
+        var wdWrap = el('div', 'flex flex-wrap gap-1.5');
+        WEEKDAYS.forEach(function(w, i) {
+          var lab = el('label', 'flex min-h-8 items-center gap-1 rounded-lg border border-slate-200 px-2 text-[11px] font-bold text-slate-700');
+          var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = f.wd ? !!f.wd[i] : true; cb.value = String(i); cb.className = 'ace-shift-wd';
+          lab.appendChild(cb); lab.appendChild(document.createTextNode(w)); wdWrap.appendChild(lab);
+        });
+        field('เฉพาะวัน', wdWrap, true);
+        var type = el('select', 'min-h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs'); type.id = 'admShiftEdType';
+        [['SHIFT', '⏱️ เข้ากะ'], ['OFF', '🏖️ วันหยุด (OFF)']].forEach(function(o) { var op = el('option', '', o[1]); op.value = o[0]; type.appendChild(op); });
+        field('ประเภท', type);
+        var shift = field('กะ / เวลา', input('text', 'admShiftEdShift', f.shift || state.lastShift));
+        shift.maxLength = 40; shift.placeholder = 'เช่น 18:00-22:00';
+        shift.setAttribute('list', 'admShiftEdList');
+        var dl = document.createElement('datalist'); dl.id = 'admShiftEdList';
+        Object.keys(shiftsSeen).sort().forEach(function(s) { if (s && s !== '-') { var o = document.createElement('option'); o.value = s; dl.appendChild(o); } });
+        grid.appendChild(dl);
+        var note = field('หมายเหตุ (ไม่บังคับ)', input('text', 'admShiftEdNote', f.note), true); note.maxLength = 80;
+        box.appendChild(grid);
+        function syncType() { shift.disabled = type.value === 'OFF'; shift.classList.toggle('opacity-50', shift.disabled); }
+        if (f.type) type.value = f.type;
+        type.onchange = syncType; syncType();
+        state.form = null;
+
+        var actions = el('div', 'mt-3 flex flex-wrap items-center gap-2');
+        var save = el('button', 'min-h-10 rounded-xl bg-sky-600 px-4 text-xs font-bold text-white hover:bg-sky-700', 'บันทึกตาราง'); save.type = 'button';
+        var clear = el('button', 'min-h-10 rounded-xl border border-rose-200 bg-white px-4 text-xs font-bold text-rose-700', 'ล้าง (กลับกะปกติ)'); clear.type = 'button';
+        var status = el('span', 'text-xs text-slate-600'); status.id = 'admShiftEdStatus'; status.setAttribute('role', 'status');
+        if (state.status) { status.textContent = state.status; state.status = ''; }
+        actions.appendChild(save); actions.appendChild(clear); actions.appendChild(status);
+        box.appendChild(actions);
+
+        function submit(mode) {
+          var names = Object.keys(state.picked);
+          if (!names.length) { status.textContent = 'เลือก VJ อย่างน้อย 1 คน'; return; }
+          var weekdays = Array.prototype.slice.call(box.querySelectorAll('.ace-shift-wd')).filter(function(c) { return c.checked; }).map(function(c) { return Number(c.value); });
+          if (!weekdays.length) { status.textContent = 'เลือกวันในสัปดาห์อย่างน้อย 1 วัน'; return; }
+          var payload = { mode: mode, stageNames: names, startDate: start.value, endDate: end.value || start.value, weekdays: weekdays.length === 7 ? [] : weekdays,
+            shift: type.value === 'OFF' ? 'OFF' : shift.value, note: note.value };
+          if (mode === 'SET' && type.value !== 'OFF' && !shift.value.trim()) { status.textContent = 'กรอกกะ เช่น 18:00-22:00'; shift.focus(); return; }
+          if (mode === 'CLEAR' && !window.confirm('ล้างการแก้ไขรายวันของ ' + names.length + ' คน ช่วง ' + payload.startDate + ' ถึง ' + payload.endDate + ' ใช่หรือไม่?')) return;
+          if (mode === 'SET' && type.value !== 'OFF') state.lastShift = shift.value;
+          aceCall_('saveShiftSchedule', [payload, currentAdminToken, clientIpAddress, clientDeviceInfo], function(res) {
+            state.status = res.message || 'บันทึกแล้ว'; state.picked = {};
+            loadAceShiftCalendar('admin');
+          }, 'admShiftEdStatus', 'กำลังบันทึก...');
+        }
+        save.onclick = function() { submit('SET'); };
+        clear.onclick = function() { submit('CLEAR'); };
+        return box;
+      }
+
+      var original = renderAceShiftCalendar;
+      renderAceShiftCalendar = function(scope) {
+        var out = original.apply(this, arguments);
+        var cal = aceTeam_.shift[scope];
+        var body = document.getElementById(scope === 'admin' ? 'admShiftBody' : 'vjShiftsBody');
+        if (!cal || !body || !cal.success) return out;
+        var team = (document.getElementById(scope === 'admin' ? 'admShiftTeam' : 'vjShiftTeam') || {}).value || '';
+        if (scope === 'vj') {
+          var mine = mySchedule(cal);
+          if (mine) body.insertBefore(mine, body.children[1] || null);
+        } else if (cal.viewerType === 'ADMIN') {
+          var form = editorForm(cal, aceTeam_.shiftDay[scope], team);
+          body.insertBefore(form, body.children[3] || null);
+          // แตะชื่อในรายชื่อรายวัน = เลือก/ยกเลิกในฟอร์มจัดตาราง
+          var known = {};
+          (cal.people || []).forEach(function(p) { known[p.stageName] = 1; });
+          Array.prototype.forEach.call(body.querySelectorAll('section span.rounded-full'), function(chip) {
+            var name = String(chip.textContent || '').split(' · ')[0].split(' (')[0];
+            if (!known[name]) return;
+            chip.classList.add('cursor-pointer');
+            if (state.picked[name]) chip.classList.add('ring-2', 'ring-sky-500');
+            chip.setAttribute('role', 'button'); chip.tabIndex = 0;
+            chip.onclick = function() { if (state.picked[name]) delete state.picked[name]; else state.picked[name] = 1; rerender(); };
+          });
+        }
+        return out;
+      };
+    })();
   </script>
   <script>
     // =====================================================================
