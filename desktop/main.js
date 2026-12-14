@@ -30,6 +30,20 @@ function splashHtml() {
 }
 let mainWin = null;
 
+// Windows: put an "ACE Content Portal" shortcut on the desktop (once automatically; again from the help menu).
+function ensureDesktopShortcut(force) {
+  if (process.platform !== 'win32') return false;
+  const fs = require('fs'), path = require('path');
+  const flag = path.join(app.getPath('userData'), 'desktop-shortcut-done');
+  if (!force && fs.existsSync(flag)) return false;
+  const exe = process.env.PORTABLE_EXECUTABLE_FILE || process.execPath;
+  const link = path.join(app.getPath('desktop'), 'ACE Content Portal.lnk');
+  let ok = false;
+  try { ok = fs.existsSync(link) || shell.writeShortcutLink(link, 'create', { target: exe, icon: exe, iconIndex: 0, description: 'ACE Content Portal' }); } catch (e) {}
+  try { fs.writeFileSync(flag, new Date().toISOString()); } catch (e) {}
+  return ok;
+}
+
 function createWindow() {
   const splash = new BrowserWindow({ width: 420, height: 320, frame: false, resizable: false, center: true, backgroundColor: '#1e0b3a', show: true, skipTaskbar: true });
   splash.loadURL(splashHtml());
@@ -71,11 +85,16 @@ app.on('second-instance', () => { const w = mainWin; if (w) { if (w.isMinimized(
 app.whenReady().then(() => {
   const help = { label: 'ช่วยเหลือ', submenu: [
     { label: 'ตรวจหาอัปเดต…', click: () => updater.check(true) },
+    ...(process.platform === 'win32' ? [{ label: 'สร้างทางลัดบนเดสก์ท็อป', click: () => {
+      const ok = ensureDesktopShortcut(true);
+      require('electron').dialog.showMessageBox({ message: ok ? 'สร้างไอคอน ACE Content Portal บนเดสก์ท็อปแล้ว' : 'สร้างทางลัดไม่สำเร็จ' });
+    } }] : []),
     { label: 'เวอร์ชัน ' + app.getVersion(), enabled: false }
   ] };
   if (process.platform === 'darwin') Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'viewMenu' }, { role: 'windowMenu' }, help]));
   else Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'editMenu' }, { role: 'viewMenu' }, help]));
   createWindow();
+  ensureDesktopShortcut(false);
   updater.start();
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
