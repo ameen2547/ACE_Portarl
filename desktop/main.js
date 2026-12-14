@@ -1,6 +1,7 @@
 // ACE Content Portal desktop app: one window that opens the deployed web app.
 // Change PORTAL_URL below if the /exec link changes (ACE_PORTAL_URL env var overrides it for testing).
-const { app, BrowserWindow, shell, Menu } = require('electron');
+const { app, BrowserWindow, shell, Menu, dialog } = require('electron');
+const APP_START = Date.now();
 const updater = require('./updater');
 
 const PORTAL_URL = process.env.ACE_PORTAL_URL ||
@@ -30,6 +31,29 @@ function splashHtml() {
 }
 let mainWin = null;
 
+// ⚡ Performance ของแอป: เวลาเปิด, หน่วยความจำ, CPU ส่งให้หน้าเว็บ (แผง เครื่องมือระบบ > Performance)
+const perf = { startupMs: null, firstPaintMs: null, memoryMB: null, cpuPercent: null, version: app.getVersion(), platform: process.platform };
+function sampleMetrics() {
+  try {
+    const m = app.getAppMetrics();
+    perf.memoryMB = Math.round(m.reduce((s, p) => s + ((p.memory && p.memory.workingSetSize) || 0), 0) / 1024);
+    perf.cpuPercent = Math.round(m.reduce((s, p) => s + ((p.cpu && p.cpu.percentCPUUsage) || 0), 0) * 10) / 10;
+  } catch (e) {}
+  return perf;
+}
+function pushMetrics() {
+  const w = mainWin;
+  if (!w || w.isDestroyed()) return;
+  const code = 'window.__aceDesktopPerf=' + JSON.stringify(sampleMetrics()) + ';';
+  try { w.webContents.mainFrame.framesInSubtree.forEach((f) => { try { f.executeJavaScript(code).catch(() => {}); } catch (e) {} }); } catch (e) {}
+}
+function showPerfDialog() {
+  const p = sampleMetrics();
+  const t = (ms) => ms == null ? '-' : (ms / 1000).toFixed(1) + ' วินาที';
+  dialog.showMessageBox(mainWin || undefined, { type: 'info', title: 'ประสิทธิภาพแอป', message: 'ACE Portal ' + p.version,
+    detail: 'เปิดแอปจนเห็นหน้า: ' + t(p.startupMs) + '\nโหลดหน้าเว็บเสร็จ: ' + t(p.firstPaintMs) + '\nหน่วยความจำรวม: ' + (p.memoryMB == null ? '-' : p.memoryMB + ' MB') + '\nCPU ตอนนี้: ' + (p.cpuPercent == null ? '-' : p.cpuPercent + '%') });
+}
+
 function createWindow() {
   const splash = new BrowserWindow({ width: 420, height: 320, frame: false, resizable: false, center: true, backgroundColor: '#1e0b3a', show: true, skipTaskbar: true });
   splash.loadURL(splashHtml());
@@ -49,10 +73,11 @@ function createWindow() {
   });
   // Show the portal as soon as its page (and the app frame inside it) has painted; never wait more than 12 s.
   let shown = false;
-  const reveal = () => { if (shown || win.isDestroyed()) return; shown = true; win.show(); if (!splash.isDestroyed()) splash.close(); };
+  const reveal = () => { if (shown || win.isDestroyed()) return; shown = true; perf.startupMs = Date.now() - APP_START; win.show(); if (!splash.isDestroyed()) splash.close(); };
   win.webContents.on('did-frame-finish-load', (ev, isMain) => { if (!isMain) setTimeout(reveal, 150); });
   win.webContents.once('did-finish-load', () => setTimeout(reveal, 2500));
   win.webContents.on('did-fail-load', reveal);
+  win.webContents.on('did-frame-finish-load', () => { if (perf.firstPaintMs == null) perf.firstPaintMs = Date.now() - APP_START; setTimeout(pushMetrics, 500); });
   setTimeout(reveal, 12000);
   win.on('closed', () => { if (!splash.isDestroyed()) splash.close(); mainWin = null; });
   win.loadURL(APP_URL);
@@ -71,12 +96,14 @@ app.on('second-instance', () => { const w = mainWin; if (w) { if (w.isMinimized(
 app.whenReady().then(() => {
   const help = { label: 'ช่วยเหลือ', submenu: [
     { label: 'ตรวจหาอัปเดต…', click: () => updater.check(true) },
+    { label: 'ประสิทธิภาพแอป…', click: showPerfDialog },
     { label: 'เวอร์ชัน ' + app.getVersion(), enabled: false }
   ] };
   if (process.platform === 'darwin') Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'viewMenu' }, { role: 'windowMenu' }, help]));
   else Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'editMenu' }, { role: 'viewMenu' }, help]));
   createWindow();
   updater.start();
+  setInterval(pushMetrics, 60000);
   app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
 });
 app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
