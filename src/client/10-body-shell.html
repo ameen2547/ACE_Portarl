@@ -19,6 +19,7 @@
     <div class="p-3 border-t border-white/10">
       <button type="button" data-ace-theme-toggle onclick="toggleAceTheme()" class="ace-theme-toggle">☀️ ธีม: สว่าง</button>
       <button id="aceInstallGuideButton" type="button" onclick="openMobileInstallGuide()" aria-label="ติดตั้ง ACE Content Portal บนมือถือ" title="ติดตั้งบนมือถือ / วิธีใช้" class="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-xs font-bold text-indigo-200 hover:bg-white/5"><span aria-hidden="true">📲</span><span>ติดตั้งบนมือถือ / วิธีใช้</span></button>
+      <button id="aceUserGuideButton" type="button" onclick="openAceUserGuide()" aria-label="คู่มือการใช้งานระบบ" title="คู่มือการใช้งาน" class="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-xs font-bold text-indigo-200 hover:bg-white/5"><span aria-hidden="true">📖</span><span>คู่มือการใช้งานระบบ</span></button>
       <button id="aceSidebarLogout" type="button" onclick="confirmLogout(currentAdminUser ? 'admin' : 'vj')" class="hidden w-full text-left px-3 py-2.5 rounded-xl text-xs font-bold text-rose-200 hover:bg-rose-500/10 transition">↪ ออกจากระบบ</button>
       <div class="ace-footer-label px-3 pt-2 text-[10px] text-slate-500">ACE Content Portal</div>
     </div>
@@ -64,7 +65,7 @@
       <div class="flex items-center gap-3">
         <img src="https://i.postimg.cc/brCBjNLY/424dd7460a4a5bc4c2f6af9bf82404f6.png" alt="ACE Content Logo" class="h-8 w-auto object-contain">
         <div class="border-l border-slate-200 pl-3">
-          <h1 class="font-bold text-slate-800 text-base leading-tight">ACE Content Portal</h1>
+          <div class="flex flex-wrap items-center gap-2"><h1 class="font-bold text-slate-800 text-base leading-tight">ACE LIVE Tracking</h1><span id="clientDeviceBadge" class="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-[10px] font-extrabold text-sky-800" aria-live="polite">กำลังตรวจสอบอุปกรณ์…</span></div>
           <p class="text-slate-400 text-xs font-medium">ระบบตรวจสอบข้อมูล VJ/MC & เวลาเข้างาน</p>
         </div>
       </div>
@@ -75,7 +76,7 @@
       <!-- Client Device & IP Tag -->
       <div
         class="flex bg-white px-3 py-2 rounded-2xl shadow-sm border border-slate-200/80 items-center gap-2 text-xs text-slate-500 font-mono">
-        <span id="clientDeviceBadge" class="font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-lg border border-purple-100">Detecting...</span>
+        <span id="clientDeviceDetails" class="font-bold text-slate-600 bg-slate-50 px-2 py-0.5 rounded-lg border border-slate-100">Detecting...</span>
         <span class="text-slate-300">|</span>
         <span>🌐 IP: <b id="clientIpBadge" class="text-slate-700">Checking...</b></span>
       </div>
@@ -148,7 +149,7 @@
       </aside>
       <div class="ace-login-form-panel"><div class="ace-login-form-inner">
 
-      <div class="mb-3 flex justify-end"><label class="flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-[10px] font-bold text-slate-500 shadow-sm"><span aria-hidden="true">🌐</span><span class="sr-only">เลือกภาษา</span><select id="aceLanguageSelectLogin" onchange="setPortalLanguage(this.value)" class="cursor-pointer bg-transparent text-xs font-bold text-slate-700 outline-none"><option value="th">ไทย</option><option value="en">English</option><option value="zh">中文</option></select></label></div>
+      <div class="mb-3 flex items-center justify-between gap-2"><button type="button" onclick="openAceUserGuide()" class="min-h-10 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-[11px] font-bold text-indigo-700">📖 คู่มือการใช้งาน</button><label class="flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-[10px] font-bold text-slate-500 shadow-sm"><span aria-hidden="true">🌐</span><span class="sr-only">เลือกภาษา</span><select id="aceLanguageSelectLogin" onchange="setPortalLanguage(this.value)" class="cursor-pointer bg-transparent text-xs font-bold text-slate-700 outline-none"><option value="th">ไทย</option><option value="en">English</option><option value="zh">中文</option></select></label></div>
       <div class="ace-login-form-brand"><img src="https://i.postimg.cc/brCBjNLY/424dd7460a4a5bc4c2f6af9bf82404f6.png" alt="โลโก้ ACE"><h2>เข้าสู่ระบบ</h2><p>กรอกข้อมูลบัญชีและรหัสผ่านเพื่อเข้าใช้งาน</p></div>
 
       <div class="ace-login-tabs flex w-full mb-6" role="group" aria-label="เลือกประเภทบัญชี">
