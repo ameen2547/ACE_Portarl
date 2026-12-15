@@ -466,9 +466,18 @@
       else if (/Firefox/i.test(ua)) browser = "Firefox";
       else if (/Edg/i.test(ua)) browser = "Edge";
 
-      clientDeviceInfo = deviceModel + " (" + os + " - " + browser + ") · Device " + aceBrowserDeviceId.slice(0,8).toUpperCase();
       var badge = document.getElementById('clientDeviceBadge');
-      if (badge) { badge.textContent = clientDeviceInfo; badge.title = 'อุปกรณ์นี้มีรหัสประจำเบราว์เซอร์เฉพาะ เพื่อจำตัวเลือกของบัญชีนี้'; }
+      var details = document.getElementById('clientDeviceDetails');
+      var desktopApp = ua.match(/ACEPortalDesktop\/([0-9]+\.[0-9]+\.[0-9]+)/i);
+      var isMobile = /iphone|ipad|android/i.test(ua) || (/Macintosh/i.test(ua) && Number(navigator.maxTouchPoints||0)>1);
+      var standaloneMobile = isMobile && (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true);
+      var label, badgeClass;
+      if (desktopApp) { label = 'แอป Desktop ' + desktopApp[1]; badgeClass = 'border-emerald-200 bg-emerald-50 text-emerald-800'; }
+      else if (isMobile) { label = standaloneMobile ? 'แอปมือถือ iPhone/Android' : 'เว็บไซต์บนมือถือ'; badgeClass = 'border-amber-200 bg-amber-50 text-amber-900'; }
+      else { label = 'เว็บไซต์'; badgeClass = 'border-sky-200 bg-sky-50 text-sky-800'; }
+      clientDeviceInfo = label + ' · ' + deviceModel + ' (' + os + ' - ' + browser + ') · Device ' + aceBrowserDeviceId.slice(0,8).toUpperCase();
+      if (badge) { badge.textContent = label; badge.className = 'rounded-full border px-2.5 py-1 text-[10px] font-extrabold ' + badgeClass; badge.title = clientDeviceInfo; }
+      if (details) details.textContent = deviceModel + ' (' + os + ' - ' + browser + ') · Device ' + aceBrowserDeviceId.slice(0,8).toUpperCase();
     }
 
     // --- CLIENT IP ADDRESS FETCHING ---

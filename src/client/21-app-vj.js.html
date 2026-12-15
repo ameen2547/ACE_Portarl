@@ -350,10 +350,10 @@
       var admin = !!currentAdminUser && !currentSessionVJ;
       if (admin) {
         var items = [
-          {icon:'🎯',label:'สรุปและรายงาน KPI',view:'kpiReport'},
-          {icon:'👤',label:'สรุปงาน OP รายทีม',view:'opSummary'},
+          {icon:'🎯',label:'สรุปและรายงาน KPI',view:'kpiReport',category:'ยอดและรายงาน'},
+          {icon:'👤',label:'สรุปงาน OP รายทีม',view:'opSummary',category:'ยอดและรายงาน'},
           {icon:'⟲',label:'Log ระบบ',view:'logs'},
-          {icon:'📋',label:'ตรวจยอดรายวัน',view:'dailyReview'},
+          {icon:'📋',label:'ตรวจยอดรายวัน',view:'dailyReview',category:'ยอดและรายงาน'},
           {icon:'🔔',label:'ศูนย์แจ้งเตือน',view:'annStats'},
           {icon:'📣',label:'ตั้งค่าประกาศ',view:'annCreate'},
           {icon:'🪄',label:'จัดการ Animation / ธีม',view:'portalContent'},
@@ -388,7 +388,9 @@
       if (!overlay || !sheet || !grid) return;
       aceMoreMenuReturnFocus = document.activeElement;
       grid.replaceChildren();
+      var lastCategory='';
       getAceMoreMenuItems().forEach(function(item) {
+        if(item.category&&item.category!==lastCategory){var heading=document.createElement('h3');heading.className='col-span-full px-1 pt-2 text-[11px] font-extrabold text-slate-500';heading.textContent=item.category;grid.appendChild(heading);lastCategory=item.category;}
         var button = document.createElement('button'); button.type='button'; button.className='ace-more-menu-item';
         if(item.view)button.dataset.view=item.view;
         var icon = document.createElement('span'); icon.className='ace-more-menu-icon'; icon.setAttribute('aria-hidden','true'); icon.textContent=item.icon;

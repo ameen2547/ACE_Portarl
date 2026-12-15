@@ -8,7 +8,7 @@ const PORTAL_URL = process.env.ACE_PORTAL_URL ||
 
 // Google sign-in refuses unknown embedded browsers, so look like normal Chrome.
 const CHROME_UA = 'Mozilla/5.0 (' + (process.platform === 'darwin' ? 'Macintosh; Intel Mac OS X 10_15_7' : 'Windows NT 10.0; Win64; x64') +
-  ') AppleWebKit/537.36 (KHTML, like Gecko) Chrome/' + process.versions.chrome + ' Safari/537.36';
+  ') AppleWebKit/537.36 (KHTML, like Gecko) Chrome/' + process.versions.chrome + ' Safari/537.36 ACEPortalDesktop/' + app.getVersion();
 
 // Pages that stay inside the app window; anything else opens in the normal browser.
 const IN_APP = /^https:\/\/([a-z0-9-]+\.)*(google\.com|googleusercontent\.com|gstatic\.com)(\/|$)/i;

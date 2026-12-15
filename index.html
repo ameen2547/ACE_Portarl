@@ -630,7 +630,7 @@
     :root { --ace-navy:#0d1527; --ace-indigo:#4f46e5; --ace-line:#e2e8f0; --ace-muted:#64748b; }
     body { background:#f3f6fb!important; color:#172033; }
     body.ace-session > header { position:sticky; top:0; z-index:45; padding:.65rem .9rem; margin:0 0 1.25rem; background:rgba(243,246,251,.92); border-bottom:1px solid rgba(203,213,225,.7); backdrop-filter:blur(14px); }
-    body.ace-session > header > div:first-child { display:none; }
+    body.ace-session > header > div:first-child { display:flex; }
     body.ace-session > header > div:last-child { justify-content:flex-end; }
     #aceSidebar { border-right:1px solid rgba(255,255,255,.07); background:linear-gradient(180deg,#101a2e 0%,#0d1527 48%,#0a1120 100%); }
     #aceSidebar .ace-brand-row { min-height:78px; padding-top:1rem; padding-bottom:1rem; background:rgba(255,255,255,.018); }
@@ -672,7 +672,8 @@
     @media(max-width:767px) {
       body.ace-session > header { padding:.4rem .55rem; margin-bottom:.8rem; }
       body.ace-session > header > div:last-child { justify-content:flex-start; gap:.4rem; }
-      body.ace-session > header #clientDeviceBadge, body.ace-session > header > div:last-child > div:first-child { display:none; }
+      body.ace-session > header > div:first-child #clientDeviceBadge { display:inline-flex!important; }
+      body.ace-session > header > div:last-child > div:first-child { display:none; }
       body.ace-session main { padding:0 .65rem 1.5rem; }
       #aceSidebar .ace-group-title { padding-top:.65rem; }
     }
@@ -1317,7 +1318,6 @@
     /* 📱 Compact phone toolbar (all signed-in users): 3 short rows instead of 6 tall ones */
     @media(max-width:767px) {
       body.ace-session > header#aceTopbar > div:last-child { display:grid!important; grid-template-columns:minmax(0,1fr) auto auto!important; gap:.4rem!important; }
-      body.ace-session > header#aceTopbar div:has(> #clientDeviceBadge),
       body.ace-session > header#aceTopbar #systemClockBadge,
       body.ace-session > header#aceTopbar #autoRefreshControls { display:none!important; }
       body.ace-session > header#aceTopbar > div:last-child > label { grid-column:1; min-height:2.5rem; }
@@ -1643,7 +1643,7 @@
       <div class="flex items-center gap-3">
         <img src="https://i.postimg.cc/brCBjNLY/424dd7460a4a5bc4c2f6af9bf82404f6.png" alt="ACE Content Logo" class="h-8 w-auto object-contain">
         <div class="border-l border-slate-200 pl-3">
-          <h1 class="font-bold text-slate-800 text-base leading-tight">ACE Content Portal</h1>
+          <div class="flex flex-wrap items-center gap-2"><h1 class="font-bold text-slate-800 text-base leading-tight">ACE LIVE Tracking</h1><span id="clientDeviceBadge" class="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-[10px] font-extrabold text-sky-800" aria-live="polite">กำลังตรวจสอบอุปกรณ์…</span></div>
           <p class="text-slate-400 text-xs font-medium">ระบบตรวจสอบข้อมูล VJ/MC & เวลาเข้างาน</p>
         </div>
       </div>
@@ -1654,7 +1654,7 @@
       <!-- Client Device & IP Tag -->
       <div
         class="flex bg-white px-3 py-2 rounded-2xl shadow-sm border border-slate-200/80 items-center gap-2 text-xs text-slate-500 font-mono">
-        <span id="clientDeviceBadge" class="font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded-lg border border-purple-100">Detecting...</span>
+        <span id="clientDeviceDetails" class="font-bold text-slate-600 bg-slate-50 px-2 py-0.5 rounded-lg border border-slate-100">Detecting...</span>
         <span class="text-slate-300">|</span>
         <span>🌐 IP: <b id="clientIpBadge" class="text-slate-700">Checking...</b></span>
       </div>
@@ -2970,6 +2970,10 @@
             </select>
           </label>
         </div>
+        <label class="block max-w-xl text-xs font-bold text-slate-700">Role ที่กำหนดให้บัญชีนี้
+          <select id="adminPermissionRole" class="mt-1 w-full rounded-xl border border-slate-200 bg-white p-3"><option value="">ใช้สิทธิ์พื้นฐานของบัญชี</option></select>
+          <span class="mt-1 block font-normal text-[11px] text-slate-500">Role เพิ่มสิทธิ์ไม่ได้ และจะจำกัดสิทธิ์ให้อยู่ภายในบทบาทพื้นฐานของบัญชีเสมอ</span>
+        </label>
         <div id="adminPermissionOptions" class="hidden grid grid-cols-1 lg:grid-cols-2 gap-4">
           <fieldset class="rounded-xl border border-white bg-white p-3">
             <legend class="px-1 text-xs font-bold text-slate-700">หน้าที่เข้าถึงได้</legend>
@@ -3005,6 +3009,14 @@
           <button type="button" onclick="saveAdminPermissionSettingsUi()" class="rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-indigo-700">บันทึกสิทธิ์</button>
           <span id="adminPermissionStatus" class="text-xs text-slate-600" role="status" aria-live="polite"></span>
         </div>
+        <section class="rounded-xl border border-indigo-200 bg-white p-4 space-y-3" aria-labelledby="customRoleTitle">
+          <div><h5 id="customRoleTitle" class="font-bold text-slate-800">จัดการ Role กำหนดเอง</h5><p class="mt-1 text-[11px] text-slate-500">สร้าง แก้ไข และลบ Role พร้อมเลือกหน้าที่ใช้ได้ ระบบตรวจสิทธิ์ซ้ำที่ Backend</p></div>
+          <div class="grid gap-3 md:grid-cols-2"><label class="text-xs font-bold text-slate-700">Role ที่แก้ไข<select id="customRoleSelect" onchange="selectAceCustomRoleUi()" class="mt-1 w-full rounded-xl border border-slate-200 bg-white p-3"><option value="">สร้าง Role ใหม่</option></select></label><label class="text-xs font-bold text-slate-700">ชื่อ Role<input id="customRoleName" maxlength="60" class="mt-1 w-full rounded-xl border border-slate-200 bg-white p-3" placeholder="เช่น ผู้จัดการรายงาน"></label></div>
+          <fieldset class="rounded-xl border border-slate-200 p-3"><legend class="px-1 text-xs font-bold">หน้าที่ Role ใช้ได้</legend><div id="customRoleViews" class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3"></div></fieldset>
+          <fieldset class="rounded-xl border border-slate-200 p-3"><legend class="px-1 text-xs font-bold">หน้าย่อย / การทำรายการ</legend><div id="customRoleSubViews" class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3"></div></fieldset>
+          <div class="rounded-xl bg-slate-50 p-3"><div class="text-xs font-bold text-slate-700">Preview หน้าที่ Role เปิดได้</div><div id="customRolePreview" class="mt-2 flex flex-wrap gap-1.5 text-[11px] text-slate-600" aria-live="polite">เลือกหน้าที่ต้องการเพื่อดู Preview</div></div>
+          <div class="flex flex-wrap gap-2"><button type="button" onclick="saveAceCustomRoleUi()" class="rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-bold text-white">บันทึก Role</button><button type="button" onclick="deleteAceCustomRoleUi()" class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-bold text-rose-700">ลบ Role</button></div>
+        </section>
         <section class="rounded-xl border border-slate-200 bg-white p-3 sm:p-4" aria-labelledby="adminPermissionOverviewTitle">
           <h5 id="adminPermissionOverviewTitle" class="mb-2 text-sm font-bold text-slate-800">ตารางสรุปสิทธิ์ Admin</h5>
           <p class="mb-3 text-[11px] text-slate-500">แสดงหน้า ทีม และ VJ รายบุคคลที่แต่ละบัญชีเข้าถึงได้</p>
@@ -4376,9 +4388,18 @@
       else if (/Firefox/i.test(ua)) browser = "Firefox";
       else if (/Edg/i.test(ua)) browser = "Edge";
 
-      clientDeviceInfo = deviceModel + " (" + os + " - " + browser + ") · Device " + aceBrowserDeviceId.slice(0,8).toUpperCase();
       var badge = document.getElementById('clientDeviceBadge');
-      if (badge) { badge.textContent = clientDeviceInfo; badge.title = 'อุปกรณ์นี้มีรหัสประจำเบราว์เซอร์เฉพาะ เพื่อจำตัวเลือกของบัญชีนี้'; }
+      var details = document.getElementById('clientDeviceDetails');
+      var desktopApp = ua.match(/ACEPortalDesktop\/([0-9]+\.[0-9]+\.[0-9]+)/i);
+      var isMobile = /iphone|ipad|android/i.test(ua) || (/Macintosh/i.test(ua) && Number(navigator.maxTouchPoints||0)>1);
+      var standaloneMobile = isMobile && (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true);
+      var label, badgeClass;
+      if (desktopApp) { label = 'แอป Desktop ' + desktopApp[1]; badgeClass = 'border-emerald-200 bg-emerald-50 text-emerald-800'; }
+      else if (isMobile) { label = standaloneMobile ? 'แอปมือถือ iPhone/Android' : 'เว็บไซต์บนมือถือ'; badgeClass = 'border-amber-200 bg-amber-50 text-amber-900'; }
+      else { label = 'เว็บไซต์'; badgeClass = 'border-sky-200 bg-sky-50 text-sky-800'; }
+      clientDeviceInfo = label + ' · ' + deviceModel + ' (' + os + ' - ' + browser + ') · Device ' + aceBrowserDeviceId.slice(0,8).toUpperCase();
+      if (badge) { badge.textContent = label; badge.className = 'rounded-full border px-2.5 py-1 text-[10px] font-extrabold ' + badgeClass; badge.title = clientDeviceInfo; }
+      if (details) details.textContent = deviceModel + ' (' + os + ' - ' + browser + ') · Device ' + aceBrowserDeviceId.slice(0,8).toUpperCase();
     }
 
     // --- CLIENT IP ADDRESS FETCHING ---
@@ -5277,10 +5298,10 @@
       var admin = !!currentAdminUser && !currentSessionVJ;
       if (admin) {
         var items = [
-          {icon:'🎯',label:'สรุปและรายงาน KPI',view:'kpiReport'},
-          {icon:'👤',label:'สรุปงาน OP รายทีม',view:'opSummary'},
+          {icon:'🎯',label:'สรุปและรายงาน KPI',view:'kpiReport',category:'ยอดและรายงาน'},
+          {icon:'👤',label:'สรุปงาน OP รายทีม',view:'opSummary',category:'ยอดและรายงาน'},
           {icon:'⟲',label:'Log ระบบ',view:'logs'},
-          {icon:'📋',label:'ตรวจยอดรายวัน',view:'dailyReview'},
+          {icon:'📋',label:'ตรวจยอดรายวัน',view:'dailyReview',category:'ยอดและรายงาน'},
           {icon:'🔔',label:'ศูนย์แจ้งเตือน',view:'annStats'},
           {icon:'📣',label:'ตั้งค่าประกาศ',view:'annCreate'},
           {icon:'🪄',label:'จัดการ Animation / ธีม',view:'portalContent'},
@@ -5315,7 +5336,9 @@
       if (!overlay || !sheet || !grid) return;
       aceMoreMenuReturnFocus = document.activeElement;
       grid.replaceChildren();
+      var lastCategory='';
       getAceMoreMenuItems().forEach(function(item) {
+        if(item.category&&item.category!==lastCategory){var heading=document.createElement('h3');heading.className='col-span-full px-1 pt-2 text-[11px] font-extrabold text-slate-500';heading.textContent=item.category;grid.appendChild(heading);lastCategory=item.category;}
         var button = document.createElement('button'); button.type='button'; button.className='ace-more-menu-item';
         if(item.view)button.dataset.view=item.view;
         var icon = document.createElement('span'); icon.className='ace-more-menu-icon'; icon.setAttribute('aria-hidden','true'); icon.textContent=item.icon;
@@ -6350,19 +6373,23 @@
       google.script.run.withSuccessHandler(function(res){
         if(!res||!res.success){if(status)status.textContent=(res&&res.message)||'โหลดการตั้งค่าสิทธิ์ไม่สำเร็จ';return;}
         adminPermissionSettingsCache=res;
+        var assigned=document.getElementById('adminPermissionRole');if(assigned){assigned.replaceChildren(new Option('ใช้สิทธิ์พื้นฐานของบัญชี',''));(res.roles||[]).forEach(function(role){assigned.add(new Option(role.name,role.id));});}
+        var rolePicker=document.getElementById('customRoleSelect');if(rolePicker){rolePicker.replaceChildren(new Option('สร้าง Role ใหม่',''));(res.roles||[]).forEach(function(role){rolePicker.add(new Option(role.name,role.id));});}
         var select=document.getElementById('adminPermissionAccount');
         select.replaceChildren();
         res.admins.forEach(function(a){var o=document.createElement('option');o.value=a.name;o.textContent=a.name+' · '+a.role;select.appendChild(o);});
         var views=document.getElementById('adminPermissionViews'); views.replaceChildren();
         res.views.forEach(function(key){var label=document.createElement('label');label.className='flex items-center gap-2 rounded-lg bg-slate-50 px-2.5 py-2 text-xs text-slate-700';var input=document.createElement('input');input.type='checkbox';input.dataset.permissionView=key;input.className='accent-indigo-600';input.addEventListener('change',function(){if(!input.checked)document.querySelectorAll('[data-permission-subview]').forEach(function(child){if(child.dataset.permissionSubview.split('.')[0]===key)child.checked=false;});});var span=document.createElement('span');span.textContent=adminPermissionViewLabels[key]||key;label.append(input,span);views.appendChild(label);});
+        var roleViews=document.getElementById('customRoleViews');roleViews.replaceChildren();res.views.forEach(function(key){var label=document.createElement('label');label.className='flex items-center gap-2 rounded-lg bg-slate-50 px-2.5 py-2 text-xs text-slate-700';var input=document.createElement('input');input.type='checkbox';input.dataset.customRoleView=key;input.className='accent-indigo-600';input.addEventListener('change',function(){if(!input.checked)document.querySelectorAll('[data-custom-role-subview]').forEach(function(child){if(child.dataset.customRoleSubview.split('.')[0]===key)child.checked=false;});renderAceCustomRolePreview_();});var span=document.createElement('span');span.textContent=adminPermissionViewLabels[key]||key;label.append(input,span);roleViews.appendChild(label);});
         // Details are separately granted and stored in existing Admin_Permissions columns.
         var subViews=document.getElementById('adminPermissionSubViews'); subViews.replaceChildren();
         (res.subViews||[]).forEach(function(key){var label=document.createElement('label');label.className='flex items-start gap-2 rounded-lg bg-slate-50 px-2.5 py-2 text-xs text-slate-700';var input=document.createElement('input');input.type='checkbox';input.dataset.permissionSubview=key;input.className='mt-0.5 accent-indigo-600';input.addEventListener('change',function(){if(input.checked){var parent=document.querySelector('[data-permission-view=\"'+key.split('.')[0]+'\"]');if(parent)parent.checked=true;}});var span=document.createElement('span');span.textContent=adminPermissionSubviewLabels[key]||key;label.append(input,span);subViews.appendChild(label);});
+        var roleSubs=document.getElementById('customRoleSubViews');roleSubs.replaceChildren();(res.subViews||[]).forEach(function(key){var label=document.createElement('label');label.className='flex items-start gap-2 rounded-lg bg-slate-50 px-2.5 py-2 text-xs text-slate-700';var input=document.createElement('input');input.type='checkbox';input.dataset.customRoleSubview=key;input.className='mt-0.5 accent-indigo-600';input.addEventListener('change',function(){if(input.checked){var parent=Array.from(document.querySelectorAll('[data-custom-role-view]')).find(function(e){return e.dataset.customRoleView===key.split('.')[0];});if(parent)parent.checked=true;}renderAceCustomRolePreview_();});var span=document.createElement('span');span.textContent=adminPermissionSubviewLabels[key]||key;label.append(input,span);roleSubs.appendChild(label);});
         var teams=document.getElementById('adminPermissionTeams');teams.replaceChildren();
         res.teams.forEach(function(team){var label=document.createElement('label');label.className='flex items-center gap-2 rounded-lg bg-slate-50 px-2.5 py-2 text-xs text-slate-700';var input=document.createElement('input');input.type='checkbox';input.dataset.permissionTeam=team;input.className='accent-indigo-600';input.addEventListener('change',function(){if(!input.checked)document.querySelectorAll('[data-permission-vj]').forEach(function(vj){if(vj.dataset.permissionVjTeam===team)vj.checked=false;});});var span=document.createElement('span');span.textContent=team;label.append(input,span);teams.appendChild(label);});
         var vjBody=document.getElementById('adminPermissionVjTbody');vjBody.replaceChildren();
         (res.vjs||[]).forEach(function(vj){var tr=document.createElement('tr');tr.className='border-t border-slate-100 hover:bg-indigo-50/50';tr.dataset.permissionVjSearch=[vj.name,vj.employeeId,vj.team,vj.role].join(' ').toLocaleLowerCase();var checkCell=document.createElement('td');checkCell.className='p-2';var input=document.createElement('input');input.type='checkbox';input.dataset.permissionVj=vj.key;input.dataset.permissionVjTeam=vj.team;input.className='accent-indigo-600';input.addEventListener('change',function(){if(input.checked){var teamBox=Array.from(document.querySelectorAll('[data-permission-team]')).find(function(box){return box.dataset.permissionTeam===vj.team;});if(teamBox)teamBox.checked=true;}});checkCell.appendChild(input);[checkCell,vj.name+' · รหัส '+(vj.employeeId||'-'),vj.team,vj.role].forEach(function(value,index){var td=index===0?value:document.createElement('td');if(index>0){td.className='p-2';td.textContent=value;}tr.appendChild(td);});vjBody.appendChild(tr);});
-        renderAdminPermissionOverview(res);
+        renderAdminPermissionOverview(res); selectAceCustomRoleUi();
         selectAdminPermissionAccount(); if(status)status.textContent=res.admins.length?'เลือกบัญชีเพื่อกำหนดสิทธิ์':'ไม่พบบัญชี Admin ที่กำหนดสิทธิ์ได้';
       }).withFailureHandler(function(){if(status)status.textContent='เชื่อมต่อเพื่อโหลดการตั้งค่าสิทธิ์ไม่สำเร็จ';}).getAdminPermissionSettings(currentAdminToken,clientIpAddress);
     }
@@ -6370,6 +6397,7 @@
     function selectAdminPermissionAccount() {
       if(!adminPermissionSettingsCache)return;
       var name=document.getElementById('adminPermissionAccount').value,record=adminPermissionSettingsCache.admins.find(function(a){return a.name===name;});if(!record)return;
+      var assigned=document.getElementById('adminPermissionRole');if(assigned)assigned.value=record.assignedRoleId||'';
       document.getElementById('adminPermissionMode').value=record.custom?'CUSTOM':'ALL';
       document.querySelectorAll('[data-permission-view]').forEach(function(el){el.checked=record.allowedViews.indexOf(el.dataset.permissionView)>=0;});
       document.querySelectorAll('[data-permission-subview]').forEach(function(el){el.checked=(record.allowedSubViews||[]).indexOf(el.dataset.permissionSubview)>=0;});
@@ -6380,7 +6408,7 @@
     }
     function renderAdminPermissionOverview(res){
       var tbody=document.getElementById('adminPermissionOverviewTbody');if(!tbody)return;tbody.replaceChildren();
-      (res.admins||[]).forEach(function(admin){var row=document.createElement('tr');row.className='border-t border-slate-100 align-top';var cells=[admin.name,admin.custom?'กำหนดเฉพาะ':'สิทธิ์เดิม',admin.custom?(admin.allowedViews||[]).map(function(k){return adminPermissionViewLabels[k]||k;}).join(', ')||'ไม่มีหน้า': 'ทุกหน้าที่อนุญาต',admin.custom?(admin.allowedSubViews||[]).map(function(k){return adminPermissionSubviewLabels[k]||k;}).join(', ')||'ไม่มีหน้าย่อย':'ตามสิทธิ์ของหน้า',admin.custom?(admin.allowedTeams||[]).join(', ')||'ไม่มีทีม':'ทุกทีม',admin.custom?(admin.vjScoped?(admin.allowedVjs||[]).map(function(key){var parts=String(key).split('|||');var option=(res.vjs||[]).find(function(v){return v.key===key;});return option?option.name+' · '+option.team+' · '+option.role:parts[0]+' · '+(parts[1]||'-');}).join(', ')||'ยังไม่ได้เลือก VJ':'ทุก VJ ในทีมที่อนุญาต'):'ทุก VJ'];
+      (res.admins||[]).forEach(function(admin){var row=document.createElement('tr');row.className='border-t border-slate-100 align-top';var cells=[admin.name+(admin.assignedRoleName?' · Role: '+admin.assignedRoleName:''),admin.custom?'กำหนดเฉพาะ':'สิทธิ์เดิม',admin.custom?(admin.allowedViews||[]).map(function(k){return adminPermissionViewLabels[k]||k;}).join(', ')||'ไม่มีหน้า': 'ทุกหน้าที่อนุญาต',admin.custom?(admin.allowedSubViews||[]).map(function(k){return adminPermissionSubviewLabels[k]||k;}).join(', ')||'ไม่มีหน้าย่อย':'ตามสิทธิ์ของหน้า',admin.custom?(admin.allowedTeams||[]).join(', ')||'ไม่มีทีม':'ทุกทีม',admin.custom?(admin.vjScoped?(admin.allowedVjs||[]).map(function(key){var parts=String(key).split('|||');var option=(res.vjs||[]).find(function(v){return v.key===key;});return option?option.name+' · '+option.team+' · '+option.role:parts[0]+' · '+(parts[1]||'-');}).join(', ')||'ยังไม่ได้เลือก VJ':'ทุก VJ ในทีมที่อนุญาต'):'ทุก VJ'];
         cells.forEach(function(text,index){var td=document.createElement('td');td.className='p-2.5 '+(index===0?'font-bold text-slate-800':'text-slate-600');td.textContent=text;row.appendChild(td);});
         var actionCell=document.createElement('td');actionCell.className='p-2 text-center';var actions=document.createElement('div');actions.className='flex min-w-36 flex-col gap-1.5';
         var edit=document.createElement('button');edit.type='button';edit.className='min-h-9 rounded-lg border border-indigo-200 bg-indigo-50 px-2 text-[11px] font-bold text-indigo-700';edit.textContent='⚙️ ปรับสิทธิ์';edit.setAttribute('aria-label','ปรับสิทธิ์บัญชี '+admin.name);edit.addEventListener('click',function(){selectAdminPermissionForEdit(admin.name);});actions.appendChild(edit);
@@ -6393,6 +6421,10 @@
       select.value=adminName;selectAdminPermissionAccount();
       var manager=document.getElementById('adminPermissionManager');if(manager){manager.scrollIntoView({behavior:'smooth',block:'start'});select.focus({preventScroll:true});}
     }
+    function renderAceCustomRolePreview_(){var box=document.getElementById('customRolePreview');if(!box)return;box.replaceChildren();var selected=Array.from(document.querySelectorAll('[data-custom-role-view]:checked')).map(function(e){return e.dataset.customRoleView;});if(!selected.length){box.textContent='เลือกหน้าที่ต้องการเพื่อดู Preview';return;}selected.forEach(function(key){var chip=document.createElement('span');chip.className='rounded-full bg-indigo-50 px-2.5 py-1 font-semibold text-indigo-800';var subs=Array.from(document.querySelectorAll('[data-custom-role-subview]:checked')).filter(function(e){return e.dataset.customRoleSubview.split('.')[0]===key;}).map(function(e){return adminPermissionSubviewLabels[e.dataset.customRoleSubview]||e.dataset.customRoleSubview;});chip.textContent=(adminPermissionViewLabels[key]||key)+(subs.length?' · '+subs.join(', '):'');box.appendChild(chip);});}
+    function selectAceCustomRoleUi(){if(!adminPermissionSettingsCache)return;var id=document.getElementById('customRoleSelect').value,role=(adminPermissionSettingsCache.roles||[]).find(function(r){return r.id===id;});document.getElementById('customRoleName').value=role?role.name:'';document.querySelectorAll('[data-custom-role-view]').forEach(function(e){e.checked=!!role&&role.views.indexOf(e.dataset.customRoleView)>=0;});document.querySelectorAll('[data-custom-role-subview]').forEach(function(e){e.checked=!!role&&role.subViews.indexOf(e.dataset.customRoleSubview)>=0;});renderAceCustomRolePreview_();}
+    function saveAceCustomRoleUi(){var name=document.getElementById('customRoleName').value.trim(),id=document.getElementById('customRoleSelect').value,views=Array.from(document.querySelectorAll('[data-custom-role-view]:checked')).map(function(e){return e.dataset.customRoleView;}),subViews=Array.from(document.querySelectorAll('[data-custom-role-subview]:checked')).map(function(e){return e.dataset.customRoleSubview;});if(!name){showCustomAlert('กรุณาระบุชื่อ Role');return;}google.script.run.withSuccessHandler(function(res){showCustomAlert(res.message||'บันทึก Role ไม่สำเร็จ');if(res.success)loadAdminPermissionSettings();}).withFailureHandler(function(){showCustomAlert('เชื่อมต่อเพื่อบันทึก Role ไม่สำเร็จ');}).saveAceCustomRole({id:id,name:name,views:views,subViews:subViews},currentAdminToken,clientIpAddress,clientDeviceInfo);}
+    function deleteAceCustomRoleUi(){var id=document.getElementById('customRoleSelect').value;if(!id){showCustomAlert('เลือก Role ที่ต้องการลบก่อน');return;}if(!window.confirm('ลบ Role นี้และคืนบัญชีที่กำหนดไว้ให้ใช้สิทธิ์พื้นฐาน?'))return;google.script.run.withSuccessHandler(function(res){showCustomAlert(res.message||'ลบ Role ไม่สำเร็จ');if(res.success)loadAdminPermissionSettings();}).withFailureHandler(function(){showCustomAlert('เชื่อมต่อเพื่อลบ Role ไม่สำเร็จ');}).deleteAceCustomRole(id,currentAdminToken,clientIpAddress,clientDeviceInfo);}
     function setAdminPermissionQuick(adminName,mode){
       var message=mode==='CUSTOM'?'ปิดสิทธิ์ทุกหน้าของ '+adminName+' ใช่หรือไม่?':'คืนสิทธิ์เดิมตามบทบาทให้ '+adminName+' ใช่หรือไม่?';
       if(!window.confirm(message))return;
@@ -6404,7 +6436,7 @@
     function toggleAdminPermissionVjPicker(){var enabled=document.getElementById('adminPermissionMode').value==='CUSTOM'&&document.getElementById('adminPermissionVjScoped').checked;document.getElementById('adminPermissionVjPicker').classList.toggle('hidden',!enabled);}
     function filterAdminPermissionVjs(){var query=(document.getElementById('adminPermissionVjSearch').value||'').trim().toLocaleLowerCase();document.querySelectorAll('#adminPermissionVjTbody tr').forEach(function(row){row.classList.toggle('hidden',query&&row.dataset.permissionVjSearch.indexOf(query)<0);});}
     function saveAdminPermissionSettingsUi(){
-      var status=document.getElementById('adminPermissionStatus'),payload={adminName:document.getElementById('adminPermissionAccount').value,mode:document.getElementById('adminPermissionMode').value,views:Array.from(document.querySelectorAll('[data-permission-view]:checked')).map(function(e){return e.dataset.permissionView;}),teams:Array.from(document.querySelectorAll('[data-permission-team]:checked')).map(function(e){return e.dataset.permissionTeam;}),vjScoped:document.getElementById('adminPermissionVjScoped').checked,vjs:Array.from(document.querySelectorAll('[data-permission-vj]:checked')).map(function(e){return e.dataset.permissionVj;}),subViews:Array.from(document.querySelectorAll('[data-permission-subview]:checked')).map(function(e){return e.dataset.permissionSubview;})};
+      var status=document.getElementById('adminPermissionStatus'),payload={adminName:document.getElementById('adminPermissionAccount').value,mode:document.getElementById('adminPermissionMode').value,roleId:document.getElementById('adminPermissionRole').value,views:Array.from(document.querySelectorAll('[data-permission-view]:checked')).map(function(e){return e.dataset.permissionView;}),teams:Array.from(document.querySelectorAll('[data-permission-team]:checked')).map(function(e){return e.dataset.permissionTeam;}),vjScoped:document.getElementById('adminPermissionVjScoped').checked,vjs:Array.from(document.querySelectorAll('[data-permission-vj]:checked')).map(function(e){return e.dataset.permissionVj;}),subViews:Array.from(document.querySelectorAll('[data-permission-subview]:checked')).map(function(e){return e.dataset.permissionSubview;})};
       if(!payload.adminName){if(status)status.textContent='เลือกบัญชี Admin ก่อน';return;}
       if(status)status.textContent='กำลังบันทึกสิทธิ์...';
       google.script.run.withSuccessHandler(function(res){if(status)status.textContent=(res&&res.message)||'บันทึกไม่สำเร็จ';if(res&&res.success)loadAdminPermissionSettings();}).withFailureHandler(function(){if(status)status.textContent='เชื่อมต่อเพื่อบันทึกสิทธิ์ไม่สำเร็จ';}).saveAdminPermissionSettings(payload,currentAdminToken,clientIpAddress,clientDeviceInfo);
