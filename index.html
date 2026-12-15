@@ -1526,6 +1526,53 @@
     html { scroll-behavior:auto; }
     body.ace-session *,body.ace-session *::before,body.ace-session *::after { scroll-behavior:auto!important; animation-duration:.01ms!important; animation-iteration-count:1!important; transition-duration:.01ms!important; }
   }
+  /* Use the available desktop width to keep the signed-in toolbar on one compact row. */
+  @media(min-width:1024px) {
+    body.ace-session > header#aceTopbar {
+      box-sizing:border-box;
+      width:100%;
+      max-width:none;
+      align-items:center;
+      gap:.55rem;
+      padding:.45rem .7rem;
+      margin-bottom:.75rem;
+    }
+    body.ace-session > header#aceTopbar > div:first-child {
+      flex:0 0 auto;
+      width:auto;
+      gap:.55rem;
+      padding:.45rem .7rem;
+      border-radius:1rem;
+    }
+    body.ace-session > header#aceTopbar > div:first-child img { height:1.8rem; }
+    body.ace-session > header#aceTopbar > div:first-child h1 { font-size:.9rem; }
+    body.ace-session > header#aceTopbar > div:first-child p { font-size:.62rem; }
+    body.ace-session > header#aceTopbar > div:last-child {
+      flex:1 1 auto;
+      width:auto;
+      min-width:0;
+      flex-wrap:wrap;
+      align-items:center;
+      justify-content:flex-end;
+      gap:.35rem;
+    }
+    body.ace-session > header#aceTopbar > div:last-child > * { min-width:0; }
+    body.ace-session > header#aceTopbar #clientDeviceDetails {
+      display:block;
+      max-width:min(25vw,22rem);
+      overflow:hidden;
+      text-overflow:ellipsis;
+      white-space:nowrap;
+    }
+    body.ace-session > header#aceTopbar #systemClockBadge { min-width:0; padding:.4rem .6rem; }
+    body.ace-session > header#aceTopbar #systemVersionButton,
+    body.ace-session > header#aceTopbar #monthSelectorControls,
+    body.ace-session > header#aceTopbar #attendancePortalLink { padding:.4rem .65rem; }
+  }
+  body.ace-session #aceSharePageButton { display:inline-flex!important; }
+  @media(max-width:767px) {
+    body.ace-session > header#aceTopbar #aceSharePageButton { grid-column:1/-1; width:100%; min-height:2.3rem; }
+  }
 </style>
 
   <style id="ace-dark-mode">
@@ -1735,6 +1782,8 @@
           <p id="aceNotifyStatus" class="border-t border-slate-100 px-4 py-2 text-[10px] text-slate-400" aria-live="polite"></p>
         </div>
       </div>
+
+      <button id="aceSharePageButton" type="button" onclick="shareCurrentPortalPage()" class="hidden min-h-10 items-center justify-center gap-1.5 rounded-2xl border border-violet-200 bg-violet-50 px-3 py-2 text-xs font-bold text-violet-800 shadow-sm hover:bg-violet-100" aria-label="แชร์หน้านี้">🔗 แชร์หน้านี้</button>
 
       <!-- System Version & Update Info Button -->
 
@@ -6255,7 +6304,7 @@
     // only; names and values loaded from Sheets remain untouched.
     var acePortalLanguage = 'th';
     var aceLanguageEntries = [
-      ['เข้าสู่ระบบ','Log in','登录'],['ออกจากระบบ','Log out','退出登录'],['ยังไม่ได้เข้าสู่ระบบ','Not signed in','尚未登录'],['ระบบแข่งขัน','Competition system','竞赛系统'],['ACE STAR LEGACY · Season 5','ACE STAR LEGACY · Season 5','ACE STAR LEGACY · 第五季'],
+      ['แชร์หน้านี้','Share this page','分享此页面'],['เว็บไซต์บนคอมพิวเตอร์','Desktop website','电脑网站'],['เว็บไซต์บนมือถือ','Mobile website','手机网站'],['แอปมือถือ iPhone/Android','iPhone/Android app','iPhone/Android 应用'],['แอป Desktop','Desktop app','桌面应用'],['เข้าสู่ระบบ','Log in','登录'],['ออกจากระบบ','Log out','退出登录'],['ยังไม่ได้เข้าสู่ระบบ','Not signed in','尚未登录'],['ระบบแข่งขัน','Competition system','竞赛系统'],['ACE STAR LEGACY · Season 5','ACE STAR LEGACY · Season 5','ACE STAR LEGACY · 第五季'],
       ['ภาษาไทย','Thai','泰语'],['เลือกภาษา','Language','选择语言'],['ภาพรวม','Overview','概览'],['รายทีม','By team','按团队'],['รายบุคคล','By person','按个人'],['ทีม','Team','团队'],['สมาชิก','Members','成员'],['VJ / ทีม','VJ / Teams','VJ / 团队'],['VJ','VJ','VJ'],['ผู้ใช้','User','用户'],['USER','USER','用户'],['User Mapping','User Mapping','用户映射'],['Dashboard / KPI','Dashboard / KPI','仪表盘 / KPI'],['เวลาเข้าออก','Attendance','考勤'],['บันทึกเวลา','Attendance records','考勤记录'],['ประกาศข่าวสาร','Announcements','公告'],['สถิติประกาศ','Announcement stats','公告统计'],['สร้างประกาศ','Create announcement','创建公告'],['สรุปข้อมูลผู้ช่วย','Assistant summary','助手摘要'],['รหัสผ่านและประวัติ','Passwords & history','密码与历史记录'],['ล็อก ID / IP','ID / IP access control','ID / IP 访问控制'],['ตั้งค่าเวอร์ชัน','Version settings','版本设置'],['ข้อความและแอนิเมชัน','Content & animation','内容与动画'],['เปรียบเทียบ KPI','KPI comparison','KPI 对比'],['ยอดรวมทั้งหมด','Overall totals','总览'],['ประวัติ Log','System logs','系统日志'],['ติดตั้งบนมือถือ / วิธีใช้','Install on mobile / Help','安装到手机 / 帮助'],['เมนูเพิ่มเติม','More menu','更多菜单'],['เพิ่มเติม','More','更多'],
       ['ACE Content Portal','ACE Content Portal','ACE 内容门户'],['ระบบตรวจสอบข้อมูล VJ/MC & เวลาเข้างาน','VJ/MC data and attendance portal','VJ/MC 数据与考勤门户'],['ระบบจัดการข้อมูล VJ, MC และทีมงาน ACE','Manage ACE VJ, MC, and team data','管理 ACE VJ、MC 与团队数据'],['ยินดีต้อนรับ · ข้อมูลทีมและรายงานสำคัญอยู่ที่นี่','Welcome · Team data and key reports in one place','欢迎 · 团队数据与重要报表一站查看'],['ศูนย์กลางข้อมูลทีม ACE','ACE team data hub','ACE 团队数据中心'],['จัดการทีมและติดตามผลงานได้ครบในที่เดียว','Manage teams and track performance in one place','一站管理团队并跟踪表现'],['เข้าถึงข้อมูล VJ / MC, User Mapping, ของขวัญ และรายงานการทำงานได้สะดวก','Access VJ / MC data, User Mapping, gifts, and reports with ease','便捷查看 VJ / MC、用户映射、礼物与工作报表'],['ดูข้อมูล VJ / MC และสรุปผลงานแยกตามทีม','View VJ / MC data and team performance summaries','查看 VJ / MC 数据与团队表现摘要'],['ค้นหา User Mapping และตรวจสอบข้อมูลของขวัญ','Search User Mapping and review gift data','搜索用户映射并查看礼物数据'],['ติดตาม KPI เวลาเข้าออกงาน และประกาศข่าวสาร','Track KPIs, attendance, and announcements','跟踪 KPI、考勤与公告'],['พร้อมให้บริการ','Ready','服务中'],
       ['กรอกข้อมูลบัญชีและรหัสผ่านเพื่อเข้าใช้งาน','Enter your account and password to continue','输入账号和密码以继续'],['VJ เข้าสู่ระบบ','VJ login','VJ 登录'],['Admin เข้าสู่ระบบ','Admin login','管理员登录'],['เข้าดูยอด Target KPI & เวลาเข้างาน','View Target KPI and attendance','查看目标 KPI 与考勤'],['เลือกรหัส VJ และกรอก PIN เพื่อเข้าดูระบบ','Select your VJ account and enter your PIN','选择 VJ 账号并输入 PIN'],['เลือกชื่อ VJ ของคุณ','Select your VJ name','选择您的 VJ 名称'],['รหัสผ่าน (Passcode / PIN)','Password (Passcode / PIN)','密码（Passcode / PIN）'],['กรอกรหัสผ่าน','Enter your password','输入密码'],['ค้นหา','Search','搜索'],['ค้นหา...','Search...','搜索...'],['ค้นหาชื่อ','Search name','搜索名称'],['ค้นหาทีม','Search team','搜索团队'],['บันทึก','Save','保存'],['บันทึกแล้ว','Saved','已保存'],['แก้ไข','Edit','编辑'],['ลบ','Delete','删除'],['ยกเลิก','Cancel','取消'],['ปิด','Close','关闭'],['ย้อนกลับ','Back','返回'],['ก่อนหน้า','Previous','上一页'],['ถัดไป','Next','下一页'],['รายละเอียด','Details','详情'],['ดูรายละเอียด','View details','查看详情'],['ดูประวัติ','View history','查看历史'],['อัปเดตระบบ','System update','系统更新'],['อัปเดตข้อมูล','Update data','更新数据'],['กำลังโหลดข้อมูลระบบ...','Loading portal data...','正在加载系统数据…'],['กำลังโหลดข้อมูล...','Loading data...','正在加载数据…'],['กำลังโหลด...','Loading...','正在加载…'],['ไม่มีข้อมูล','No data','暂无数据'],['ยังไม่มีข้อมูล','No data yet','暂时没有数据'],['ไม่พบข้อมูล','No results found','未找到数据'],['เกิดข้อผิดพลาด','An error occurred','发生错误'],['แจ้งเตือนระบบ','System notice','系统通知'],['ไม่สามารถโหลดข้อมูลได้','Unable to load data','无法加载数据'],['ลองอีกครั้ง','Try again','重试'],
@@ -6692,9 +6741,9 @@
       var isMobile = /iphone|ipad|android/i.test(ua) || (/Macintosh/i.test(ua) && Number(navigator.maxTouchPoints||0)>1);
       var standaloneMobile = isMobile && (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true);
       var label, badgeClass;
-      if (desktopApp) { label = 'แอป Desktop ' + desktopApp[1]; badgeClass = 'border-emerald-200 bg-emerald-50 text-emerald-800'; }
-      else if (isMobile) { label = standaloneMobile ? 'แอปมือถือ iPhone/Android' : 'เว็บไซต์บนมือถือ'; badgeClass = 'border-amber-200 bg-amber-50 text-amber-900'; }
-      else { label = 'เว็บไซต์'; badgeClass = 'border-sky-200 bg-sky-50 text-sky-800'; }
+      if (desktopApp) { label = translatePortalText('แอป Desktop', acePortalLanguage) + ' ' + desktopApp[1]; badgeClass = 'border-emerald-200 bg-emerald-50 text-emerald-800'; }
+      else if (isMobile) { label = translatePortalText(standaloneMobile ? 'แอปมือถือ iPhone/Android' : 'เว็บไซต์บนมือถือ', acePortalLanguage); badgeClass = 'border-amber-200 bg-amber-50 text-amber-900'; }
+      else { label = translatePortalText('เว็บไซต์บนคอมพิวเตอร์', acePortalLanguage); badgeClass = 'border-sky-200 bg-sky-50 text-sky-800'; }
       clientDeviceInfo = label + ' · ' + deviceModel + ' (' + os + ' - ' + browser + ') · Device ' + aceBrowserDeviceId.slice(0,8).toUpperCase();
       if (badge) { badge.textContent = label; badge.className = 'rounded-full border px-2.5 py-1 text-[10px] font-extrabold ' + badgeClass; badge.title = clientDeviceInfo; }
       if (details) details.textContent = deviceModel + ' (' + os + ' - ' + browser + ') · Device ' + aceBrowserDeviceId.slice(0,8).toUpperCase();
@@ -14889,7 +14938,7 @@ function deleteUserMapRow(rowIndex) {
     }
 
     // ---------------- A2: back button & deep links ----------------
-    var aceRoute_ = { applying: false, current: '', initial: null, initialRead: false, consumed: false };
+    var aceRoute_ = { applying: false, current: '', initial: null, initialRead: false, consumed: false, shareId:'', shareOpenRecorded:false };
     function aceRouteVisibleView_(scope, view) {
       var id = (scope === 'admin' ? 'admView' : 'vjView') + view.charAt(0).toUpperCase() + view.slice(1);
       var el = document.getElementById(id);
@@ -14914,13 +14963,31 @@ function deleteUserMapRow(rowIndex) {
         var nav = document.getElementById('aceSidebarNav');
         if (nav) Array.prototype.forEach.call(nav.querySelectorAll('.ace-nav-btn'), function(btn) { var on = btn.dataset.view === route.view; btn.classList.toggle('active', on); btn.setAttribute('aria-current', on ? 'page' : 'false'); });
       } finally { aceRoute_.applying = false; }
-      if (aceRouteVisibleView_(route.scope, route.view)) { aceRoute_.current = route.scope + '/' + route.view; return true; }
+      if (aceRouteVisibleView_(route.scope, route.view)) {
+        aceRoute_.current = route.scope + '/' + route.view;
+        aceRecordSharedPageOpen_(route);
+        return true;
+      }
       return false;
+    }
+    function aceRecordSharedPageOpen_(route) {
+      if (aceRoute_.shareOpenRecorded || !aceRoute_.shareId || !route || !window.google || !google.script || !google.script.run) return;
+      var token = route.scope === 'admin' ? currentAdminToken : currentSessionToken;
+      if (!token) return;
+      aceRoute_.shareOpenRecorded = true;
+      google.script.run.withFailureHandler(function(){})
+        .recordPortalShareOpen(token, aceRoute_.shareId, route.scope, route.view, clientIpAddress, clientDeviceInfo);
     }
     function aceInitRouting_() {
       if (!window.google || !google.script || !google.script.url || !google.script.history) return;
       try {
-        google.script.url.getLocation(function(location) { aceRoute_.initial = aceParseRouteHash(location && location.hash); aceRoute_.initialRead = true; aceTryInitialRoute_(); });
+        google.script.url.getLocation(function(location) {
+          aceRoute_.initial = aceParseRouteHash(location && location.hash);
+          var params = location && location.parameter || {};
+          aceRoute_.shareId = String(params.aceShare || '').replace(/[^a-f0-9]/gi, '').slice(0, 64);
+          aceRoute_.initialRead = true;
+          aceTryInitialRoute_();
+        });
         google.script.history.setChangeHandler(function(event) {
           var route = aceParseRouteHash(event && event.location && event.location.hash) || (event && event.state && event.state.scope ? { scope: event.state.scope, view: event.state.view } : null);
           if (route) aceRouteNavigate_(route);
@@ -14940,11 +15007,35 @@ function deleteUserMapRow(rowIndex) {
       if (view) aceRoutePush_(scope, view);
     }
     function copyAcePageLink() {
-      if (!window.google || !google.script || !google.script.url) return;
-      google.script.url.getLocation(function() {
-        var text = 'ลิงก์หน้านี้: เปิดระบบแล้วต่อท้าย URL ด้วย #' + (aceRoute_.current || '');
-        showCustomAlert(text + '\nเช่น .../exec#' + (aceRoute_.current || 'admin/overall'), 'ลิงก์ตรงไปหน้านี้');
-      });
+      shareCurrentPortalPage();
+    }
+    function shareCurrentPortalPage() {
+      var scope = currentAdminUser && !currentSessionVJ ? 'admin' : (currentSessionVJ ? 'vj' : '');
+      if (!scope) { showCustomAlert('กรุณาเข้าสู่ระบบก่อนแชร์หน้า', 'แชร์หน้านี้'); return; }
+      var view = typeof aceGetActivePortalView_ === 'function' ? aceGetActivePortalView_(scope) : '';
+      var token = scope === 'admin' ? currentAdminToken : currentSessionToken;
+      if (!view || !token || !window.google || !google.script || !google.script.run) { showCustomAlert('ไม่พบหน้าปัจจุบันสำหรับสร้างลิงก์', 'แชร์หน้านี้'); return; }
+      google.script.run.withSuccessHandler(function(result) {
+        if (!result || !result.success) { showCustomAlert(result && result.message || 'สร้างลิงก์แชร์ไม่สำเร็จ', 'แชร์หน้านี้'); return; }
+        try {
+          var url = buildPortalShareUrl('', scope + '/' + view);
+          url = new URL(url);
+          url.searchParams.set('aceShare', result.shareId);
+          var lang = acePortalLanguage || 'th';
+          var labels = { th:'แชร์จาก ' + result.from + ' → หน้า ' + result.page, en:'Shared by ' + result.from + ' → ' + result.page, zh:'由 ' + result.from + ' 分享 → ' + result.page };
+          var shareText = labels[lang] || labels.th;
+          var done = function() { showPortalToast('ACE Content Portal', shareText, 'success'); };
+          if (navigator.share) {
+            navigator.share({ title:shareText, text:shareText, url:url.toString() }).then(done).catch(function(error) {
+              if (error && error.name === 'AbortError') return;
+              copyFallback(shareText + '\n' + url.toString(), done);
+            });
+          } else if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(shareText + '\n' + url.toString()).then(done).catch(function() { copyFallback(shareText + '\n' + url.toString(), done); });
+          } else copyFallback(shareText + '\n' + url.toString(), done);
+        } catch (error) { showCustomAlert('สร้างลิงก์แชร์ไม่สำเร็จ กรุณาลองใหม่', 'แชร์หน้านี้'); }
+      }).withFailureHandler(function() { showCustomAlert('เชื่อมต่อเพื่อสร้างลิงก์แชร์ไม่สำเร็จ', 'แชร์หน้านี้'); })
+        .createPortalShareLink(token, scope, view, clientIpAddress, clientDeviceInfo);
     }
 
     // ---------------- A4: report errors to the server ----------------
@@ -19334,6 +19425,7 @@ function deleteUserMapRow(rowIndex) {
     // =====================================================================
     // date + time (เวลาไทย) ที่ deploy ขึ้น /exec
     var ACE_PORTAL_CHANGELOG_ = [
+      { version: '2026.12.15', date: '2026-12-15', items: ['แชร์ลิงก์ไปยังหน้าที่กำลังเปิด พร้อมระบุผู้แชร์และหน้าปลายทาง', 'บันทึกการเปิดลิงก์แชร์พร้อมประเภทระบบและอุปกรณ์', 'ย่อแถบหัวให้เหมาะกับหน้าจอคอมพิวเตอร์'] },
       { version: '2026.12.14', date: '2026-12-14', time: '04:00', items: ['ใช้งานผ่านเว็บบนคอมได้ด้วยรหัสจากแอดมิน หรือแอดมินปิดหน้ากั้นชั่วคราว', 'หน้าผู้ใช้ที่ออนไลน์และกำลังทำอะไร', 'โลโก้บนหน้าเปิดแอป และแอปมีไอคอน ACE', 'แสดงวันและเวลาที่อัปเดต', 'ลิงก์ /dev เปิดในเบราว์เซอร์ได้ปกติ'] },
       { version: '2026.12.13.4', date: '2026-12-13', time: '23:30', items: ['บนคอมพิวเตอร์ใช้งานผ่านแอปเดสก์ท็อปเท่านั้น (มือถือใช้ได้ปกติ)', 'แอนิเมชันใหม่ทั้งพอร์ทัล'] },
       { version: '2026.12.13.3', date: '2026-12-13', items: ['ระบบแข่ง PK · ACE STAR LEGACY SEASON 6 (กติกา ตารางแข่ง อันดับ ศูนย์ปฏิบัติการ ธีมงาน ส่งออก Excel/PDF)'] },
@@ -19755,6 +19847,9 @@ function deleteUserMapRow(rowIndex) {
       background:radial-gradient(ellipse at 30% 10%,#4c1d95 0%,#1e0b3a 45%,#0b0614 100%);font-family:inherit;color:#f5f3ff;overflow:auto}
     #aceAppGate .g-card{width:100%;max-width:450px;text-align:center;padding:32px 28px;border-radius:24px;background:rgba(30,16,56,.72);
       border:1px solid rgba(196,181,253,.28);box-shadow:0 30px 80px rgba(0,0,0,.45);backdrop-filter:blur(10px)}
+    #aceAppGate .g-language{display:flex;justify-content:flex-end;margin:-12px 0 14px}
+    #aceAppGate .g-language label{display:flex;align-items:center;gap:7px;font-size:12px;font-weight:700;color:#ddd6fe}
+    #aceAppGate .g-language select{padding:7px 10px;border:1px solid rgba(196,181,253,.4);border-radius:10px;background:#21103d;color:#fff;font:inherit}
     #aceAppGate img{display:block;margin:0 auto;width:92px;height:92px;border-radius:22px;border:3px solid rgba(167,139,250,.7);box-shadow:0 0 30px rgba(139,92,246,.55);background:#000;object-fit:cover}
     #aceAppGate h1{margin:18px 0 10px;font-size:21px;font-weight:800}
     #aceAppGate p{margin:0;font-size:14px;line-height:1.6;color:#ddd6fe}
@@ -19782,26 +19877,58 @@ function deleteUserMapRow(rowIndex) {
       gate.setAttribute('role', 'dialog');
       gate.innerHTML =
         '<div class="g-card">' +
+          '<div class="g-language"><label><span id="aceGateLanguageLabel">ภาษา</span><select id="aceGateLanguage" aria-label="Language / ภาษา / 语言"><option value="th">ไทย</option><option value="en">English</option><option value="zh">中文</option></select></label></div>' +
           '<img src="data:image/jpeg;base64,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" alt="ACE">' +
           '<h1 id="aceAppGateTitle">กำลังเปิดแอป ACE Content Portal...</h1>' +
-          '<p>บนคอมพิวเตอร์ ระบบเปิดใช้งานผ่านแอปเดสก์ท็อปเท่านั้น (บนมือถือยังใช้ผ่านเบราว์เซอร์ได้ตามปกติ)</p>' +
-          '<a class="g-open" href="aceportal://open" target="_top">เปิดแอป</a>' +
-          '<small>ถ้าแอปไม่เปิด แสดงว่ายังไม่ได้ติดตั้ง (หรือยังเป็นเวอร์ชันเก่า) ดาวน์โหลดด้านล่าง</small>' +
+          '<p id="aceGateDescription">บนคอมพิวเตอร์ ระบบเปิดใช้งานผ่านแอปเดสก์ท็อปเท่านั้น (บนมือถือยังใช้ผ่านเบราว์เซอร์ได้ตามปกติ)</p>' +
+          '<a class="g-open" id="aceGateOpen" href="aceportal://open" target="_top">เปิดแอป</a>' +
+          '<small id="aceGateInstallHelp">ถ้าแอปไม่เปิด แสดงว่ายังไม่ได้ติดตั้ง (หรือยังเป็นเวอร์ชันเก่า) ดาวน์โหลดด้านล่าง</small>' +
           '<div class="g-row">' +
-            '<a class="g-dl" href="' + dl + 'ACE-Portal-Setup.exe" target="_blank" rel="noopener">ดาวน์โหลดสำหรับ Windows</a>' +
-            '<a class="g-dl" href="' + dl + 'ACE-Portal.dmg" target="_blank" rel="noopener">ดาวน์โหลดสำหรับ Mac</a>' +
+            '<a class="g-dl" id="aceGateWindows" href="' + dl + 'ACE-Portal-Setup.exe" target="_blank" rel="noopener">ดาวน์โหลดสำหรับ Windows</a>' +
+            '<a class="g-dl" id="aceGateMac" href="' + dl + 'ACE-Portal.dmg" target="_blank" rel="noopener">ดาวน์โหลดสำหรับ Mac</a>' +
           '</div>' +
-          '<small>Mac: ถ้าเปิดไม่ได้ ให้คลิกขวาที่แอป แล้วเลือก "เปิด" · Mac รุ่น Intel <a href="' + dl + 'ACE-Portal-Mac-Intel.dmg" target="_blank" rel="noopener">ดาวน์โหลดที่นี่</a></small>' +
+          '<small id="aceGateMacHelp">Mac: ถ้าเปิดไม่ได้ ให้คลิกขวาที่แอป แล้วเลือก "เปิด" · Mac รุ่น Intel <a href="' + dl + 'ACE-Portal-Mac-Intel.dmg" target="_blank" rel="noopener">ดาวน์โหลดที่นี่</a></small>' +
           '<div id="aceGateCodeBox" style="margin-top:14px;display:none">' +
             '<input id="aceGateCode" type="password" placeholder="รหัสใช้งานผ่านเว็บ (ขอจากแอดมิน)" style="width:100%;box-sizing:border-box;padding:12px;border-radius:12px;border:1px solid rgba(196,181,253,.4);background:rgba(0,0,0,.25);color:#fff;font:inherit">' +
             '<a class="g-dl" id="aceGateCodeGo" href="#" style="display:block;margin-top:8px">ยืนยันรหัส</a>' +
             '<small id="aceGateCodeMsg"></small>' +
           '</div>' +
           '<small style="margin-top:12px"><a href="#" id="aceGateWebLink">ใช้งานผ่านเว็บ (มีรหัสจากแอดมิน)</a></small>' +
-          '<small style="margin-top:10px;opacity:.75">อัปเดตล่าสุด ' + (typeof aceUpdatedAtText_ === 'function' ? aceUpdatedAtText_() : '') + '</small>' +
+          '<small style="margin-top:10px;opacity:.75"><span id="aceGateUpdatedLabel">อัปเดตล่าสุด</span> ' + (typeof aceUpdatedAtText_ === 'function' ? aceUpdatedAtText_() : '') + '</small>' +
         '</div>';
       document.body.appendChild(gate);
       document.documentElement.style.overflow = 'hidden';
+
+      var gateText = {
+        th: { language:'ภาษา',title:'กำลังเปิดแอป ACE Content Portal...',description:'บนคอมพิวเตอร์ ระบบเปิดใช้งานผ่านแอปเดสก์ท็อปเท่านั้น (บนมือถือยังใช้ผ่านเบราว์เซอร์ได้ตามปกติ)',open:'เปิดแอป',install:'ถ้าแอปไม่เปิด แสดงว่ายังไม่ได้ติดตั้ง (หรือยังเป็นเวอร์ชันเก่า) ดาวน์โหลดด้านล่าง',windows:'ดาวน์โหลดสำหรับ Windows',mac:'ดาวน์โหลดสำหรับ Mac',macHelp:'Mac: ถ้าเปิดไม่ได้ ให้คลิกขวาที่แอป แล้วเลือก "เปิด" · Mac รุ่น Intel <a href="'+dl+'ACE-Portal-Mac-Intel.dmg" target="_blank" rel="noopener">ดาวน์โหลดที่นี่</a>',code:'รหัสใช้งานผ่านเว็บ (ขอจากแอดมิน)',verify:'ยืนยันรหัส',web:'ใช้งานผ่านเว็บ (มีรหัสจากแอดมิน)',updated:'อัปเดตล่าสุด',checking:'กำลังตรวจสอบ...',invalid:'รหัสไม่ถูกต้อง' },
+        en: { language:'Language',title:'Opening ACE Content Portal…',description:'On computers, use the desktop app. On phones, the website works in your browser.',open:'Open app',install:'If the app does not open, it may not be installed or may need an update. Download it below.',windows:'Download for Windows',mac:'Download for Mac',macHelp:'Mac: If it will not open, right-click the app and choose “Open”. <a href="'+dl+'ACE-Portal-Mac-Intel.dmg" target="_blank" rel="noopener">Download for Intel Mac</a>',code:'Web access code (ask your admin)',verify:'Verify code',web:'Use the website (admin code required)',updated:'Last updated',checking:'Checking...',invalid:'Invalid code' },
+        zh: { language:'语言',title:'正在打开 ACE Content Portal…',description:'电脑请使用桌面应用。手机可直接通过浏览器使用网站。',open:'打开应用',install:'如果应用无法打开，可能尚未安装或版本较旧。请在下方下载。',windows:'下载 Windows 版',mac:'下载 Mac 版',macHelp:'Mac：如果无法打开，请右键点击应用并选择“打开”。<a href="'+dl+'ACE-Portal-Mac-Intel.dmg" target="_blank" rel="noopener">下载 Intel Mac 版</a>',code:'网页访问码（请向管理员索取）',verify:'验证访问码',web:'使用网页（需要管理员提供访问码）',updated:'最近更新',checking:'正在验证…',invalid:'访问码无效' }
+      };
+      function setGateLanguage(language) {
+        language = gateText[language] ? language : 'th';
+        try { localStorage.setItem('ACE_PORTAL_LANGUAGE', language); } catch (e) {}
+        document.documentElement.lang = language === 'zh' ? 'zh-CN' : language;
+        var t = gateText[language];
+        gate.querySelector('#aceGateLanguage').value = language;
+        gate.querySelector('#aceGateLanguageLabel').textContent = t.language;
+        gate.querySelector('#aceAppGateTitle').textContent = t.title;
+        gate.querySelector('#aceGateDescription').textContent = t.description;
+        gate.querySelector('#aceGateOpen').textContent = t.open;
+        gate.querySelector('#aceGateInstallHelp').textContent = t.install;
+        gate.querySelector('#aceGateWindows').textContent = t.windows;
+        gate.querySelector('#aceGateMac').textContent = t.mac;
+        gate.querySelector('#aceGateMacHelp').innerHTML = t.macHelp;
+        gate.querySelector('#aceGateCode').placeholder = t.code;
+        gate.querySelector('#aceGateCodeGo').textContent = t.verify;
+        gate.querySelector('#aceGateWebLink').textContent = t.web;
+        gate.querySelector('#aceGateUpdatedLabel').textContent = t.updated;
+        gate.setAttribute('lang', document.documentElement.lang);
+        gate.aceGateText = t;
+      }
+      var initialGateLanguage = 'th';
+      try { initialGateLanguage = localStorage.getItem('ACE_PORTAL_LANGUAGE') || 'th'; } catch (e) {}
+      gate.querySelector('#aceGateLanguage').onchange = function() { setGateLanguage(this.value); };
+      setGateLanguage(initialGateLanguage);
 
       // แอปเวอร์ชันเก่าที่ยังไม่ส่ง UA ใหม่ แต่เปิดด้วย ?aceapp=desktop ก็ให้ผ่าน
       function openGate() { if (gate.parentNode) gate.remove(); document.documentElement.style.overflow = ''; }
@@ -19832,8 +19959,8 @@ function deleteUserMapRow(rowIndex) {
         if (ev) ev.preventDefault();
         var code = String(gate.querySelector('#aceGateCode').value || '').trim();
         if (!code) return;
-        msg.textContent = 'กำลังตรวจสอบ...';
-        check(code, function() { msg.textContent = 'รหัสไม่ถูกต้อง'; });
+        msg.textContent = gate.aceGateText.checking;
+        check(code, function() { msg.textContent = gate.aceGateText.invalid; });
       }
       gate.querySelector('#aceGateCodeGo').onclick = submitCode;
       gate.querySelector('#aceGateCode').onkeydown = function(ev) { if (ev.key === 'Enter') submitCode(ev); };
@@ -20168,7 +20295,7 @@ function deleteUserMapRow(rowIndex) {
       ],commonItems:[['语言','在登录页选择泰语、英语或中文。系统会记住选择，也可在页面顶部切换。'],['打开页面','电脑使用侧边栏，手机使用底部导航和“更多”。可用页面取决于账号权限。'],['导出数据','导出报表前请确认月份、团队和筛选条件。'],['缺少数据或菜单','检查账号、月份、团队和权限。如仍未找到，请联系 Super Admin 并提供页面名称。']]}
     };
     function openAceUserGuide(){
-      var old=document.getElementById('aceUserGuideOverlay');if(old){old.classList.remove('hidden');renderAceUserGuide_();return;}
+      var old=document.getElementById('aceUserGuideOverlay');if(old){old.classList.remove('hidden');old.style.display='flex';renderAceUserGuide_();return;}
       var overlay=document.createElement('div');overlay.id='aceUserGuideOverlay';overlay.className='fixed inset-0 flex items-center justify-center bg-slate-950/70 p-2 backdrop-blur-sm';overlay.style.cssText='position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;background:rgba(2,6,23,.7);padding:.5rem;backdrop-filter:blur(4px)';overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','คู่มือ ACE LIVE Tracking');
       overlay.innerHTML='<section class="ace-user-guide-window"><header class="ace-user-guide-head"><div><div class="text-lg font-extrabold" id="aceUserGuideTitle"></div><p class="text-xs text-slate-500" id="aceUserGuideIntro"></p></div><div class="flex items-center gap-2"><label class="text-xs font-bold"><span id="aceUserGuideLanguageLabel"></span><select id="aceUserGuideLanguage" class="ml-1 rounded-lg border border-slate-300 bg-white px-2 py-1"><option value="th">ไทย</option><option value="en">English</option><option value="zh">中文</option></select></label><button type="button" id="aceUserGuidePrint" class="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold"></button><button type="button" id="aceUserGuideClose" class="min-h-9 min-w-9 rounded-lg bg-slate-100 text-lg font-bold" aria-label="Close">×</button></div></header><div class="ace-user-guide-body"><section class="rounded-xl border border-indigo-100 bg-indigo-50/50 p-4"><h2 id="aceUserGuideCommonTitle" class="mb-2 font-extrabold"></h2><div id="aceUserGuideCommon" class="grid gap-2 sm:grid-cols-2"></div></section><div id="aceUserGuideRoles" class="mt-4 grid gap-3 lg:grid-cols-2"></div><aside id="aceUserGuideHelp" class="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm"></aside><div class="mt-3 text-right text-[10px] text-slate-400">ACE LIVE Tracking</div></div></section>';
       var style=document.getElementById('aceUserGuideStyle');if(!style){style=document.createElement('style');style.id='aceUserGuideStyle';style.textContent='#aceUserGuideOverlay .ace-user-guide-window{display:flex;flex-direction:column;width:min(1100px,100%);height:min(92dvh,920px);overflow:hidden;border-radius:18px;background:#f8fafc;color:#172033;box-shadow:0 25px 70px #0005}#aceUserGuideOverlay .ace-user-guide-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px;background:#fff;border-bottom:1px solid #e2e8f0}#aceUserGuideOverlay .ace-user-guide-body{overflow:auto;padding:18px}#aceUserGuideOverlay .ace-user-guide-card{border:1px solid #e2e8f0;border-radius:14px;background:#fff;padding:16px}#aceUserGuideOverlay .ace-user-guide-card h3{margin:0 0 4px;font-weight:800}#aceUserGuideOverlay .ace-user-guide-card p{margin:0;color:#64748b;font-size:12px}#aceUserGuideOverlay .ace-user-guide-topic{margin-top:12px;border-top:1px solid #eef2f7;padding-top:10px}#aceUserGuideOverlay .ace-user-guide-topic strong{display:block;font-size:12px}#aceUserGuideOverlay .ace-user-guide-topic span{font-size:12px;color:#475569}@media(max-width:640px){#aceUserGuideOverlay .ace-user-guide-head{align-items:flex-start;flex-direction:column}#aceUserGuideOverlay .ace-user-guide-head>div:last-child{width:100%;justify-content:space-between;flex-wrap:wrap}#aceUserGuideOverlay .ace-user-guide-body{padding:12px}}@media print{body.ace-user-guide-print>*:not(#aceUserGuideOverlay){display:none!important}#aceUserGuideOverlay{position:static!important;display:block!important;background:#fff!important;padding:0!important}#aceUserGuideOverlay .ace-user-guide-window{width:100%;height:auto;overflow:visible;box-shadow:none}#aceUserGuideOverlay .ace-user-guide-head button,#aceUserGuideOverlay .ace-user-guide-head select{display:none!important}#aceUserGuideOverlay .ace-user-guide-body{overflow:visible}}';document.head.appendChild(style);}
@@ -20176,7 +20303,7 @@ function deleteUserMapRow(rowIndex) {
       document.getElementById('aceUserGuideClose').onclick=closeAceUserGuide;document.getElementById('aceUserGuideLanguage').onchange=function(){setPortalLanguage(this.value);renderAceUserGuide_();};document.getElementById('aceUserGuidePrint').onclick=function(){document.body.classList.add('ace-user-guide-print');window.print();window.setTimeout(function(){document.body.classList.remove('ace-user-guide-print');},500);};
       renderAceUserGuide_();document.getElementById('aceUserGuideClose').focus();
     }
-    function closeAceUserGuide(){var overlay=document.getElementById('aceUserGuideOverlay');if(overlay)overlay.classList.add('hidden');document.body.classList.remove('ace-user-guide-print');}
+    function closeAceUserGuide(){var overlay=document.getElementById('aceUserGuideOverlay');if(overlay){overlay.classList.add('hidden');overlay.style.display='none';}document.body.classList.remove('ace-user-guide-print');}
     function renderAceUserGuide_(){var language=(typeof acePortalLanguage!=='undefined'&&acePortalLanguage)||'th',d=ACE_IN_APP_GUIDE_[language]||ACE_IN_APP_GUIDE_.th;document.getElementById('aceUserGuideLanguage').value=language;document.getElementById('aceUserGuideTitle').textContent=d.title;document.getElementById('aceUserGuideIntro').textContent=d.intro;document.getElementById('aceUserGuideLanguageLabel').textContent=d.language;document.getElementById('aceUserGuidePrint').textContent=d.print;document.getElementById('aceUserGuideClose').setAttribute('aria-label',d.close);document.getElementById('aceUserGuideCommonTitle').textContent=d.common;document.getElementById('aceUserGuideHelp').textContent=d.commonItems[d.commonItems.length-1][1];
       var common=document.getElementById('aceUserGuideCommon');common.replaceChildren();d.commonItems.slice(0,-1).forEach(function(item){var box=document.createElement('div');box.className='rounded-lg bg-white p-3';var title=document.createElement('strong');title.className='block text-xs';title.textContent=item[0];var body=document.createElement('span');body.className='mt-1 block text-xs text-slate-600';body.textContent=item[1];box.append(title,body);common.appendChild(box);});
       var roles=document.getElementById('aceUserGuideRoles');roles.replaceChildren();d.roles.forEach(function(role){var card=document.createElement('article');card.className='ace-user-guide-card';var title=document.createElement('h3');title.textContent=role.icon+' '+role.name;var desc=document.createElement('p');desc.textContent=role.desc;card.append(title,desc);role.topics.forEach(function(topic){var section=document.createElement('div');section.className='ace-user-guide-topic';var h=document.createElement('strong');h.textContent=topic[0];var body=document.createElement('span');body.textContent=topic[1];section.append(h,body);card.appendChild(section);});roles.appendChild(card);});

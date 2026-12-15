@@ -254,7 +254,7 @@
     }
 
     // ---------------- A2: back button & deep links ----------------
-    var aceRoute_ = { applying: false, current: '', initial: null, initialRead: false, consumed: false };
+    var aceRoute_ = { applying: false, current: '', initial: null, initialRead: false, consumed: false, shareId:'', shareOpenRecorded:false };
     function aceRouteVisibleView_(scope, view) {
       var id = (scope === 'admin' ? 'admView' : 'vjView') + view.charAt(0).toUpperCase() + view.slice(1);
       var el = document.getElementById(id);
@@ -279,13 +279,31 @@
         var nav = document.getElementById('aceSidebarNav');
         if (nav) Array.prototype.forEach.call(nav.querySelectorAll('.ace-nav-btn'), function(btn) { var on = btn.dataset.view === route.view; btn.classList.toggle('active', on); btn.setAttribute('aria-current', on ? 'page' : 'false'); });
       } finally { aceRoute_.applying = false; }
-      if (aceRouteVisibleView_(route.scope, route.view)) { aceRoute_.current = route.scope + '/' + route.view; return true; }
+      if (aceRouteVisibleView_(route.scope, route.view)) {
+        aceRoute_.current = route.scope + '/' + route.view;
+        aceRecordSharedPageOpen_(route);
+        return true;
+      }
       return false;
+    }
+    function aceRecordSharedPageOpen_(route) {
+      if (aceRoute_.shareOpenRecorded || !aceRoute_.shareId || !route || !window.google || !google.script || !google.script.run) return;
+      var token = route.scope === 'admin' ? currentAdminToken : currentSessionToken;
+      if (!token) return;
+      aceRoute_.shareOpenRecorded = true;
+      google.script.run.withFailureHandler(function(){})
+        .recordPortalShareOpen(token, aceRoute_.shareId, route.scope, route.view, clientIpAddress, clientDeviceInfo);
     }
     function aceInitRouting_() {
       if (!window.google || !google.script || !google.script.url || !google.script.history) return;
       try {
-        google.script.url.getLocation(function(location) { aceRoute_.initial = aceParseRouteHash(location && location.hash); aceRoute_.initialRead = true; aceTryInitialRoute_(); });
+        google.script.url.getLocation(function(location) {
+          aceRoute_.initial = aceParseRouteHash(location && location.hash);
+          var params = location && location.parameter || {};
+          aceRoute_.shareId = String(params.aceShare || '').replace(/[^a-f0-9]/gi, '').slice(0, 64);
+          aceRoute_.initialRead = true;
+          aceTryInitialRoute_();
+        });
         google.script.history.setChangeHandler(function(event) {
           var route = aceParseRouteHash(event && event.location && event.location.hash) || (event && event.state && event.state.scope ? { scope: event.state.scope, view: event.state.view } : null);
           if (route) aceRouteNavigate_(route);
@@ -305,11 +323,35 @@
       if (view) aceRoutePush_(scope, view);
     }
     function copyAcePageLink() {
-      if (!window.google || !google.script || !google.script.url) return;
-      google.script.url.getLocation(function() {
-        var text = 'ลิงก์หน้านี้: เปิดระบบแล้วต่อท้าย URL ด้วย #' + (aceRoute_.current || '');
-        showCustomAlert(text + '\nเช่น .../exec#' + (aceRoute_.current || 'admin/overall'), 'ลิงก์ตรงไปหน้านี้');
-      });
+      shareCurrentPortalPage();
+    }
+    function shareCurrentPortalPage() {
+      var scope = currentAdminUser && !currentSessionVJ ? 'admin' : (currentSessionVJ ? 'vj' : '');
+      if (!scope) { showCustomAlert('กรุณาเข้าสู่ระบบก่อนแชร์หน้า', 'แชร์หน้านี้'); return; }
+      var view = typeof aceGetActivePortalView_ === 'function' ? aceGetActivePortalView_(scope) : '';
+      var token = scope === 'admin' ? currentAdminToken : currentSessionToken;
+      if (!view || !token || !window.google || !google.script || !google.script.run) { showCustomAlert('ไม่พบหน้าปัจจุบันสำหรับสร้างลิงก์', 'แชร์หน้านี้'); return; }
+      google.script.run.withSuccessHandler(function(result) {
+        if (!result || !result.success) { showCustomAlert(result && result.message || 'สร้างลิงก์แชร์ไม่สำเร็จ', 'แชร์หน้านี้'); return; }
+        try {
+          var url = buildPortalShareUrl('', scope + '/' + view);
+          url = new URL(url);
+          url.searchParams.set('aceShare', result.shareId);
+          var lang = acePortalLanguage || 'th';
+          var labels = { th:'แชร์จาก ' + result.from + ' → หน้า ' + result.page, en:'Shared by ' + result.from + ' → ' + result.page, zh:'由 ' + result.from + ' 分享 → ' + result.page };
+          var shareText = labels[lang] || labels.th;
+          var done = function() { showPortalToast('ACE Content Portal', shareText, 'success'); };
+          if (navigator.share) {
+            navigator.share({ title:shareText, text:shareText, url:url.toString() }).then(done).catch(function(error) {
+              if (error && error.name === 'AbortError') return;
+              copyFallback(shareText + '\n' + url.toString(), done);
+            });
+          } else if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(shareText + '\n' + url.toString()).then(done).catch(function() { copyFallback(shareText + '\n' + url.toString(), done); });
+          } else copyFallback(shareText + '\n' + url.toString(), done);
+        } catch (error) { showCustomAlert('สร้างลิงก์แชร์ไม่สำเร็จ กรุณาลองใหม่', 'แชร์หน้านี้'); }
+      }).withFailureHandler(function() { showCustomAlert('เชื่อมต่อเพื่อสร้างลิงก์แชร์ไม่สำเร็จ', 'แชร์หน้านี้'); })
+        .createPortalShareLink(token, scope, view, clientIpAddress, clientDeviceInfo);
     }
 
     // ---------------- A4: report errors to the server ----------------

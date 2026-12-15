@@ -1294,7 +1294,8 @@ function recordUserActivity(sessionToken, ipAddress, activityKey, targetLabel, d
     VIEW_VJ_MAPPING_DETAIL: 'เปิดรายละเอียด User Mapping ของ VJ',
     VJ_MAPPING_TAB: 'เปิดแท็บข้อมูล VJ Mapping',
     VIEW_USER_GIFT_PROFILE: 'เปิดประวัติของขวัญ USER',
-    USER_GIFT_PERIOD: 'เลือกช่วงประวัติของขวัญ USER'
+    USER_GIFT_PERIOD: 'เลือกช่วงประวัติของขวัญ USER',
+    SHARED_PAGE_OPENED: 'เปิดลิงก์หน้าที่แชร์'
   };
   var key = cleanStr_(activityKey);
   if (!Object.prototype.hasOwnProperty.call(labels, key)) return { success: false, message: 'ไม่รู้จักกิจกรรมที่ต้องการบันทึก' };
@@ -2532,6 +2533,63 @@ function savePortalContentForAdmin(input, sessionToken, ipAddress, deviceInfo) {
     return { success: true, content: getPortalLoginContent(), message: 'บันทึกการตั้งค่าหน้าเข้าสู่ระบบแล้ว' };
   } catch (err) {
     return { success: false, message: 'บันทึกการตั้งค่าไม่สำเร็จ กรุณาลองใหม่' };
+  }
+}
+
+// Share links identify a destination inside the portal. The opaque ID is only
+// attribution metadata; recipients still need to sign in and pass normal RBAC.
+var ACE_PORTAL_SHARE_TTL_SECONDS_ = 21600;
+var ACE_PORTAL_SHARE_LABELS_ = {
+  overall:'ภาพรวม', team:'รายทีม', teamSummary:'สรุปทีม', individual:'รายบุคคล', kpiCompare:'เปรียบเทียบ KPI', kpiReport:'รายงาน KPI', dailyReview:'ตรวจยอดรายวัน', opSummary:'สรุปงาน OP', staffReport:'รายงาน VJ', attendance:'บันทึกเวลา', summary:'สรุปเข้างาน', annCreate:'สร้างประกาศ', annStats:'สถิติประกาศ', logs:'ประวัติ Log', userMap:'User Mapping', assistantSummary:'สรุปข้อมูลผู้ช่วย', employeeHistory:'ประวัติพนักงาน', accountSound:'Account Sound', tiktokLive:'TikTok LIVE', leaveRequests:'คำขอลา', vjRanking:'อันดับ VJ', perf:'ผลงานส่วนตัว', att:'เวลาเข้างาน', ann:'ประกาศ', ranking:'อันดับ', shifts:'ตารางกะ', profile:'โปรไฟล์', leave:'คำขอลา', myAccount:'บัญชีของฉัน'
+};
+
+function aceValidatePortalShareTarget_(sessionToken, session, scope, view, ipAddress) {
+  scope = cleanStr_(scope); view = cleanStr_(view);
+  if (scope === 'admin' && session.userType === 'ADMIN') {
+    var auth = requireAdminView_(sessionToken, ipAddress, view);
+    return auth.success ? { success:true, scope:scope, view:view } : { success:false, message:auth.message || 'ไม่มีสิทธิ์เปิดหน้านี้' };
+  }
+  var vjViews = ['perf','att','ann','userMap','assistantSummary'];
+  if (scope === 'vj' && session.userType === 'VJ' && vjViews.indexOf(view) >= 0) return { success:true, scope:scope, view:view };
+  return { success:false, message:'ลิงก์นี้ไม่ตรงกับ Role หรือหน้าที่อนุญาต' };
+}
+
+function createPortalShareLink(sessionToken, scope, view, ipAddress, deviceInfo) {
+  var auth = requireSession_(sessionToken, null, ipAddress);
+  if (!auth.success) return auth;
+  var target = aceValidatePortalShareTarget_(sessionToken, auth.session, scope, view, ipAddress);
+  if (!target.success) return target;
+  try {
+    var shareId = Utilities.getUuid().replace(/-/g, '');
+    var page = ACE_PORTAL_SHARE_LABELS_[target.view] || target.view;
+    CacheService.getScriptCache().put('ACE_PORTAL_SHARE_' + shareId, JSON.stringify({ fromType:auth.session.userType, from:auth.session.userName, scope:target.scope, view:target.view, page:page }), ACE_PORTAL_SHARE_TTL_SECONDS_);
+    writeLog_(auth.session.userType, auth.session.userName, 'PAGE_LINK_SHARED', 'แชร์จาก ' + auth.session.userName + ' ไปหน้า ' + page, ipAddress, cleanStr_(deviceInfo).slice(0, 120));
+    return { success:true, shareId:shareId, from:auth.session.userName, page:page, scope:target.scope, view:target.view };
+  } catch (err) {
+    aceLog_('Create portal share link failed: ' + err.toString());
+    return { success:false, message:'สร้างลิงก์แชร์ไม่สำเร็จ กรุณาลองใหม่' };
+  }
+}
+
+function recordPortalShareOpen(sessionToken, shareId, scope, view, ipAddress, deviceInfo) {
+  var auth = requireSession_(sessionToken, null, ipAddress);
+  if (!auth.success) return auth;
+  shareId = cleanStr_(shareId).replace(/[^a-f0-9]/gi, '').slice(0, 64);
+  var raw = shareId ? CacheService.getScriptCache().get('ACE_PORTAL_SHARE_' + shareId) : '';
+  if (!raw) return { success:false, message:'ลิงก์แชร์หมดอายุหรือไม่ถูกต้อง' };
+  var record;
+  try { record = JSON.parse(raw); } catch (ignore) { return { success:false, message:'ข้อมูลลิงก์แชร์ไม่ถูกต้อง' }; }
+  if (record.scope !== cleanStr_(scope) || record.view !== cleanStr_(view)) return { success:false, message:'ลิงก์นี้ชี้ไปคนละหน้ากับที่ร้องขอ' };
+  var target = aceValidatePortalShareTarget_(sessionToken, auth.session, record.scope, record.view, ipAddress);
+  if (!target.success) return target;
+  try {
+    var page = ACE_PORTAL_SHARE_LABELS_[record.view] || record.view;
+    var activity = recordUserActivity(sessionToken, ipAddress, 'SHARED_PAGE_OPENED', 'แชร์จาก ' + cleanStr_(record.from) + ' → หน้า ' + page, deviceInfo);
+    if (!activity.success) return activity;
+    return { success:true, from:record.from, page:page };
+  } catch (err) {
+    aceLog_('Record portal share open failed: ' + err.toString());
+    return { success:false, message:'บันทึกการเปิดลิงก์แชร์ไม่สำเร็จ' };
   }
 }
 

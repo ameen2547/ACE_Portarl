@@ -1053,7 +1053,8 @@ function recordUserActivity(sessionToken, ipAddress, activityKey, targetLabel, d
     VIEW_VJ_MAPPING_DETAIL: 'เปิดรายละเอียด User Mapping ของ VJ',
     VJ_MAPPING_TAB: 'เปิดแท็บข้อมูล VJ Mapping',
     VIEW_USER_GIFT_PROFILE: 'เปิดประวัติของขวัญ USER',
-    USER_GIFT_PERIOD: 'เลือกช่วงประวัติของขวัญ USER'
+    USER_GIFT_PERIOD: 'เลือกช่วงประวัติของขวัญ USER',
+    SHARED_PAGE_OPENED: 'เปิดลิงก์หน้าที่แชร์'
   };
   var key = cleanStr_(activityKey);
   if (!Object.prototype.hasOwnProperty.call(labels, key)) return { success: false, message: 'ไม่รู้จักกิจกรรมที่ต้องการบันทึก' };

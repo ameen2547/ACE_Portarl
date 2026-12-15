@@ -1508,6 +1508,53 @@
     html { scroll-behavior:auto; }
     body.ace-session *,body.ace-session *::before,body.ace-session *::after { scroll-behavior:auto!important; animation-duration:.01ms!important; animation-iteration-count:1!important; transition-duration:.01ms!important; }
   }
+  /* Use the available desktop width to keep the signed-in toolbar on one compact row. */
+  @media(min-width:1024px) {
+    body.ace-session > header#aceTopbar {
+      box-sizing:border-box;
+      width:100%;
+      max-width:none;
+      align-items:center;
+      gap:.55rem;
+      padding:.45rem .7rem;
+      margin-bottom:.75rem;
+    }
+    body.ace-session > header#aceTopbar > div:first-child {
+      flex:0 0 auto;
+      width:auto;
+      gap:.55rem;
+      padding:.45rem .7rem;
+      border-radius:1rem;
+    }
+    body.ace-session > header#aceTopbar > div:first-child img { height:1.8rem; }
+    body.ace-session > header#aceTopbar > div:first-child h1 { font-size:.9rem; }
+    body.ace-session > header#aceTopbar > div:first-child p { font-size:.62rem; }
+    body.ace-session > header#aceTopbar > div:last-child {
+      flex:1 1 auto;
+      width:auto;
+      min-width:0;
+      flex-wrap:wrap;
+      align-items:center;
+      justify-content:flex-end;
+      gap:.35rem;
+    }
+    body.ace-session > header#aceTopbar > div:last-child > * { min-width:0; }
+    body.ace-session > header#aceTopbar #clientDeviceDetails {
+      display:block;
+      max-width:min(25vw,22rem);
+      overflow:hidden;
+      text-overflow:ellipsis;
+      white-space:nowrap;
+    }
+    body.ace-session > header#aceTopbar #systemClockBadge { min-width:0; padding:.4rem .6rem; }
+    body.ace-session > header#aceTopbar #systemVersionButton,
+    body.ace-session > header#aceTopbar #monthSelectorControls,
+    body.ace-session > header#aceTopbar #attendancePortalLink { padding:.4rem .65rem; }
+  }
+  body.ace-session #aceSharePageButton { display:inline-flex!important; }
+  @media(max-width:767px) {
+    body.ace-session > header#aceTopbar #aceSharePageButton { grid-column:1/-1; width:100%; min-height:2.3rem; }
+  }
 </style>
 
   <style id="ace-dark-mode">

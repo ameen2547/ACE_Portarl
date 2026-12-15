@@ -12,15 +12,13 @@ on:
       version:
         description: 'Version number, e.g. 1.0.1'
         required: true
-        default: '1.4.1'
+        default: '1.4.2'
       notes:
         description: 'มีอะไรใหม่ (แสดงในแอปตอนแจ้งอัปเดต) ใช้ ; คั่นแต่ละข้อ'
         required: false
         default: 'ปรับปรุงการทำงานและแก้ไขข้อผิดพลาด'
   push:
     tags: ['desktop-v*']
-    branches: ['claude/project-thread-djs88b', 'claude/project-thread-q34sis', 'claude/project-thread-1svnat']
-    paths: ['desktop/**', '.github/workflows/desktop-build.yml']
 
 permissions:
   contents: write

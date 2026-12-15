@@ -9,6 +9,13 @@ const PORTAL_URL = process.env.ACE_PORTAL_URL ||
 // The web portal blocks desktop browsers and lets only this app in. It recognises the app by this
 // query flag (and the UA token below). Older app versions send neither and see the "update" gate.
 const APP_URL = PORTAL_URL + (PORTAL_URL.indexOf('?') < 0 ? '?' : '&') + 'aceapp=desktop';
+function isPortalDeploymentUrl(url) {
+  try {
+    const base = new URL(PORTAL_URL);
+    const target = new URL(url);
+    return target.origin === base.origin && target.pathname === base.pathname;
+  } catch (e) { return false; }
+}
 // Custom link (aceportal://open) so the "เปิดแอป" button on the web gate can launch this app.
 const PROTOCOL = 'aceportal';
 
@@ -64,6 +71,9 @@ function createWindow() {
   });
   win.webContents.setUserAgent(CHROME_UA);
   win.webContents.setWindowOpenHandler(({ url }) => {
+    // Deep links to this portal stay in the existing app window, so a shared
+    // page link never creates a second portal window or leaves the current app.
+    if (isPortalDeploymentUrl(url)) { win.loadURL(url); return { action: 'deny' }; }
     if (IN_APP.test(url)) return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true } };
     if (/^https?:|^mailto:/i.test(url)) shell.openExternal(url);
     return { action: 'deny' };
