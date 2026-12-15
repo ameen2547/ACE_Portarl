@@ -16504,8 +16504,19 @@ function deleteUserMapRow(rowIndex) {
     var aceCallCache_ = {};
 
     function aceSnapshotStorage_() {
-      if (typeof isAceDesktopClient_ === 'function' && isAceDesktopClient_()) { try { return localStorage; } catch (ignoreDesktop) {} }
-      // ใช้ที่เก็บเดียวกับเซสชัน: ถ้าเซสชันไม่จำในเครื่อง (ปิดแท็บแล้วหาย) แดชบอร์ดก็เช่นกัน
+      // Desktop keeps personal dashboard data across launches only when the user
+      // explicitly opted in to a persistent, server-issued session.
+      var desktopClient = false;
+      try { desktopClient = typeof isAceDesktopClient_ === 'function' && isAceDesktopClient_(); } catch (ignoreDetect) {}
+      if (desktopClient) {
+        try {
+          var desktopSession = JSON.parse(localStorage.getItem('ace_session') || 'null');
+          if (desktopSession && desktopSession.persistent === true && desktopSession.token) return localStorage;
+        } catch (ignoreDesktop) {}
+        try { return sessionStorage; } catch (ignoreDesktopSession) { return null; }
+      }
+      // Use the same store as a persisted session; otherwise discard the snapshot
+      // when this browser tab closes.
       try { if (localStorage.getItem('ace_session')) return localStorage; } catch (ignore) {}
       try { return sessionStorage; } catch (ignore) { return null; }
     }
