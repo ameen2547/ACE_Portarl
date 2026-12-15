@@ -1840,6 +1840,7 @@
           👑 Admin เข้าสู่ระบบ
         </button>
       </div>
+      <label id="aceDesktopRememberWrap" class="hidden mb-4 flex items-start gap-2 rounded-xl border border-indigo-100 bg-indigo-50/70 p-3 text-xs text-slate-700"><input id="aceDesktopRememberToggle" type="checkbox" class="mt-0.5 h-4 w-4 accent-indigo-600"><span><strong id="aceDesktopRememberTitle" class="block">จำการเข้าสู่ระบบบนเครื่องนี้</strong><span id="aceDesktopRememberHelp" class="mt-0.5 block text-[11px] font-normal text-slate-500">เก็บ session ที่เซิร์ฟเวอร์ออกให้ในโปรไฟล์แอป เพื่อเปิดข้อมูลแคชได้เร็วขึ้นจนกว่า session จะหมดอายุ</span></span></label>
       <div id="loginBootstrapStatus" class="hidden mb-4 rounded-xl border px-3 py-2 text-xs" role="status" aria-live="polite"></div>
 
       <!-- VJ Login Form -->
@@ -3063,6 +3064,12 @@
           <h4 id="adminPermissionTitle" class="font-bold text-slate-800">🛡️ กำหนดสิทธิ์ Admin รายบัญชี</h4>
           <p class="mt-1 text-xs text-slate-500">กำหนดหน้าและทีมที่ Admin แต่ละบัญชีเข้าถึงได้ การจำกัดทีมจะคำนวณสรุปจากทีมที่อนุญาตเท่านั้น</p>
         </div>
+        <section class="rounded-xl border border-emerald-200 bg-white p-4 space-y-3" aria-labelledby="adminAccountCreateTitle">
+          <div><h5 id="adminAccountCreateTitle" class="font-bold text-slate-800">➕ เพิ่มบัญชี Admin / OP</h5><p class="mt-1 text-[11px] text-slate-500">สร้างบัญชี Admin พื้นฐาน แล้วเลือก Custom Role เช่น “OP” เพื่อจำกัดหน้าและขอบเขตการใช้งาน</p></div>
+          <div class="grid gap-3 md:grid-cols-3"><label class="text-xs font-bold text-slate-700">ชื่อบัญชี<input id="adminAccountCreateName" maxlength="80" autocomplete="off" class="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3" placeholder="ชื่อผู้ใช้ Admin"></label><label class="text-xs font-bold text-slate-700">รหัสผ่านเริ่มต้น<input id="adminAccountCreatePin" type="password" minlength="6" maxlength="128" autocomplete="new-password" class="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3" placeholder="อย่างน้อย 6 ตัวอักษร"></label><label class="text-xs font-bold text-slate-700">กำหนด Role<select id="adminAccountCreateRole" class="mt-1 min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3"><option value="">ใช้สิทธิ์พื้นฐาน Admin</option></select></label></div>
+          <p class="rounded-lg bg-amber-50 p-2.5 text-[11px] text-amber-900">บัญชีใหม่ไม่สามารถเป็น Super Admin ได้ รหัสผ่านจะถูกจัดเก็บในชีต Admins ตามรูปแบบบัญชีเดิม ควรใช้รหัสเฉพาะบัญชีนี้</p>
+          <div class="flex flex-wrap items-center gap-3"><button type="button" onclick="createAdminPortalAccountUi()" class="min-h-10 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-700">สร้างบัญชี</button><span id="adminAccountCreateStatus" role="status" aria-live="polite" class="text-xs text-slate-600"></span></div>
+        </section>
         <div class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_220px] gap-3">
           <label class="text-xs font-bold text-slate-700">บัญชี Admin
             <select id="adminPermissionAccount" onchange="selectAdminPermissionAccount()" class="mt-1 w-full rounded-xl border border-slate-200 bg-white p-3"></select>
@@ -6453,8 +6460,14 @@
       document.querySelectorAll('input[placeholder],textarea[placeholder],select[title],button[title],[aria-label],[data-label]').forEach(localizePortalNode);
       ['aceLanguageSelectTop','aceLanguageSelectLogin'].forEach(function(id){var select=document.getElementById(id);if(select)select.value=acePortalLanguage;});
       document.body.setAttribute('data-ace-language',acePortalLanguage);
+      var rememberWrap=document.getElementById('aceDesktopRememberWrap'), rememberTitle=document.getElementById('aceDesktopRememberTitle'), rememberHelp=document.getElementById('aceDesktopRememberHelp');
+      if(rememberWrap)rememberWrap.classList.toggle('hidden',!isAceDesktopClient_());
+      if(rememberTitle)rememberTitle.textContent=({th:'จำการเข้าสู่ระบบบนเครื่องนี้',en:'Remember this desktop sign-in',zh:'在此桌面设备上记住登录'})[acePortalLanguage];
+      if(rememberHelp)rememberHelp.textContent=({th:'เก็บ session ที่เซิร์ฟเวอร์ออกให้ในโปรไฟล์แอป เพื่อเปิดข้อมูลแคชได้เร็วขึ้นจนกว่า session จะหมดอายุ ผู้ใช้เครื่องที่เข้าถึงโปรไฟล์แอปได้อาจใช้บัญชีนี้ได้',en:'Keep the server-issued session in this app profile so cached data opens faster until it expires. Anyone with access to this app profile may use this account.',zh:'在应用配置中保存服务器签发的会话，以便更快打开缓存数据，直到会话过期。能够访问此应用配置的人可能使用此账号。'})[acePortalLanguage];
       aceEnsureUiTranslations_(acePortalLanguage);
     }
+
+    function isAceDesktopClient_(){return !!window.ACE_IS_DESKTOP_APP||/ACEPortalDesktop\//i.test(navigator.userAgent||'');}
 
     function setPortalLanguage(language) { applyPortalLanguage(language); saveAceUserPreferences_(); }
 
@@ -6892,7 +6905,8 @@
       var now = Date.now();
       var deviceType = isMobilePortalClient() ? 'mobile' : 'desktop';
       var defaultTtlMs = deviceType === 'mobile' ? 6 * 60 * 60 * 1000 : 20 * 60 * 1000;
-      var record = { type: type, username: username, token: token, employeeId: type === 'vj' ? String(employeeId || '') : '', deviceType: deviceType, ttlMs: Number(expiresInSeconds) > 0 ? Number(expiresInSeconds) * 1000 : defaultTtlMs, lastActivityAt: now, persistent: deviceType === 'mobile' };
+      var rememberDesktop = deviceType === 'desktop' && isAceDesktopClient_() && !!(document.getElementById('aceDesktopRememberToggle')||{}).checked;
+      var record = { type: type, username: username, token: token, employeeId: type === 'vj' ? String(employeeId || '') : '', deviceType: deviceType, ttlMs: Number(expiresInSeconds) > 0 ? Number(expiresInSeconds) * 1000 : defaultTtlMs, lastActivityAt: now, persistent: deviceType === 'mobile' || rememberDesktop };
       try {
         if (record.persistent) {
           localStorage.setItem('ace_session', JSON.stringify(record));
@@ -6918,6 +6932,7 @@
       // missing the optional revocation endpoint or the network call fails.
       try { localStorage.removeItem('ace_session'); } catch (e) {}
       try { sessionStorage.removeItem('ace_session'); } catch (e) {}
+      window.ACE_SESSION_PERMISSION_STAMP='';
 
       if (token && typeof google !== 'undefined' && google.script && google.script.run) {
         var runner = google.script.run;
@@ -6952,8 +6967,10 @@
 
     function writeStoredPortalSession_(record) {
       if (!record || !record.token) return;
-      var storage = record.persistent ? localStorage : sessionStorage;
-      try { storage.setItem('ace_session', JSON.stringify(record)); } catch (ignore) {}
+      try {
+        if(record.persistent){localStorage.setItem('ace_session',JSON.stringify(record));sessionStorage.removeItem('ace_session');}
+        else{sessionStorage.setItem('ace_session',JSON.stringify(record));localStorage.removeItem('ace_session');}
+      } catch (ignore) {}
     }
 
     var aceLastSessionHeartbeatAt_ = 0;
@@ -7029,11 +7046,11 @@
     }
 
     function checkAndAutoLogin() {
-      // Only server-issued tokens persist on mobile; no password/PIN is ever
-      // stored in browser storage. The server validates role and expiry on each call.
+      // Desktop persistence is an explicit opt-in. Only server-issued sessions
+      // are saved; passwords and PINs are never stored. Validate before cache use.
       var persistent = null, saved = '';
       try { persistent = JSON.parse(localStorage.getItem('ace_session') || 'null'); } catch (e) {}
-      if (isMobilePortalClient() && persistent && ['vj', 'admin'].indexOf(persistent.type) >= 0 && persistent.persistent === true && persistent.username && /^[a-f0-9]{64}$/i.test(persistent.token || '')) saved = JSON.stringify(persistent);
+      if ((isMobilePortalClient() || isAceDesktopClient_()) && persistent && ['vj', 'admin'].indexOf(persistent.type) >= 0 && persistent.persistent === true && persistent.username && /^[a-f0-9]{64}$/i.test(persistent.token || '')) saved = JSON.stringify(persistent);
       else { try { localStorage.removeItem('ace_session'); } catch (ignore) {} }
       if (!saved) { try { saved = sessionStorage.getItem('ace_session') || ''; } catch (ignoreSession) {} }
       if (!saved) return;
@@ -7046,7 +7063,9 @@
           clearSession();
           return;
         }
-        if (session.type === 'vj' && session.username && session.token) {
+        var resume = function(validated) {
+          if(validated&&validated.permissionStamp)window.ACE_SESSION_PERMISSION_STAMP=validated.permissionStamp;
+          if (session.type === 'vj' && session.username && session.token) {
           currentSessionVJ = session.username;
           currentSessionToken = session.token;
           aceApplyLoginPreferences_('vj',session.username);
@@ -7055,7 +7074,7 @@
             vjSel.value = session.username;
             submitVJLogin(true);
           }
-        } else if (session.type === 'admin' && session.username && session.token) {
+          } else if (session.type === 'admin' && session.username && session.token) {
           currentAdminUser = session.username;
           currentAdminToken = session.token;
           aceApplyLoginPreferences_('admin',session.username);
@@ -7064,9 +7083,19 @@
             admSel.value = session.username;
             submitAdminLogin(true);
           }
-        } else {
+          } else {
           clearSession();
+          }
+        };
+        if(isAceDesktopClient_()&&session.persistent===true){
+          google.script.run.withSuccessHandler(function(result){
+            if(result&&result.success){resume(result);return;}
+            clearSession();
+          }).withFailureHandler(function(){clearSession();showPortalToast('ACE Content Portal','ตรวจสอบ session ไม่สำเร็จ กรุณาเข้าสู่ระบบใหม่','error');})
+            .validatePortalSession(session.token,session.type==='admin'?'ADMIN':'VJ',clientIpAddress,sessionDeviceType);
+          return;
         }
+        resume(null);
       } catch (e) {
         clearSession();
       }
@@ -7312,6 +7341,7 @@
       // แสดงข้อมูลล่าสุดที่เคยโหลดไว้ทันทีตอนกลับเข้าเว็บ แล้วอัปเดตเมื่อเซิร์ฟเวอร์ตอบ
       var renderedFromSnapshot = false;
       var applyVjResult = function(res, fromCache) {
+            if(res.permissionStamp)window.ACE_SESSION_PERMISSION_STAMP=res.permissionStamp;
             currentSessionVJ = vjName;
             currentSessionToken = res.sessionToken || currentSessionToken;
             // Prevent a stale Admin identity from leaking Admin navigation into a VJ session.
@@ -8464,6 +8494,7 @@
       // แสดงแดชบอร์ดล่าสุดที่เคยโหลดไว้ทันทีตอนกลับเข้าเว็บ แล้วอัปเดตเมื่อเซิร์ฟเวอร์ตอบ
       var renderedFromSnapshot = false;
       var applyAdminResult = function(res, fromCache) {
+            if(res.permissionStamp)window.ACE_SESSION_PERMISSION_STAMP=res.permissionStamp;
             currentAdminUser = admName;
             currentAdminEmployeeId = res.adminEmployeeId || '';
             currentAdminToken = res.sessionToken || currentAdminToken;
@@ -8724,6 +8755,7 @@
         if(!res||!res.success){if(status)status.textContent=(res&&res.message)||'โหลดการตั้งค่าสิทธิ์ไม่สำเร็จ';return;}
         adminPermissionSettingsCache=res;
         var assigned=document.getElementById('adminPermissionRole');if(assigned){assigned.replaceChildren(new Option('ใช้สิทธิ์พื้นฐานของบัญชี',''));(res.roles||[]).forEach(function(role){assigned.add(new Option(role.name,role.id));});}
+        var createRole=document.getElementById('adminAccountCreateRole');if(createRole){createRole.replaceChildren(new Option('ใช้สิทธิ์พื้นฐาน Admin',''));(res.roles||[]).forEach(function(role){createRole.add(new Option(role.name+' · จำกัดสิทธิ์ตาม Role',role.id));});}
         var rolePicker=document.getElementById('customRoleSelect');if(rolePicker){rolePicker.replaceChildren(new Option('สร้าง Role ใหม่',''));(res.roles||[]).forEach(function(role){rolePicker.add(new Option(role.name,role.id));});}
         var select=document.getElementById('adminPermissionAccount');
         select.replaceChildren();
@@ -8755,6 +8787,16 @@
       var vjScoped=document.getElementById('adminPermissionVjScoped');if(vjScoped)vjScoped.checked=!!record.vjScoped;
       document.querySelectorAll('[data-permission-vj]').forEach(function(el){el.checked=(record.allowedVjs||[]).some(function(key){return key.toLowerCase()===el.dataset.permissionVj.toLowerCase();});});
       toggleAdminPermissionOptions();
+    }
+    function createAdminPortalAccountUi(){
+      var status=document.getElementById('adminAccountCreateStatus'),name=document.getElementById('adminAccountCreateName').value.trim(),pin=document.getElementById('adminAccountCreatePin').value,roleId=document.getElementById('adminAccountCreateRole').value;
+      if(!name){if(status)status.textContent='กรุณาระบุชื่อบัญชี';return;}
+      if(pin.length<6){if(status)status.textContent='รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร';return;}
+      if(!window.confirm('สร้างบัญชี Admin '+name+(roleId?' พร้อม Role ที่เลือก':' ด้วยสิทธิ์พื้นฐาน')+' ใช่หรือไม่?'))return;
+      if(status)status.textContent='กำลังสร้างบัญชี...';
+      google.script.run.withSuccessHandler(function(res){if(status)status.textContent=(res&&res.message)||'สร้างบัญชีไม่สำเร็จ';if(res&&res.success){document.getElementById('adminAccountCreateName').value='';document.getElementById('adminAccountCreatePin').value='';loadAdminPermissionSettings();}})
+        .withFailureHandler(function(){if(status)status.textContent='เชื่อมต่อเพื่อสร้างบัญชีไม่สำเร็จ';})
+        .createAdminPortalAccount({name:name,pin:pin,roleId:roleId},currentAdminToken,clientIpAddress,clientDeviceInfo);
     }
     function renderAdminPermissionOverview(res){
       var tbody=document.getElementById('adminPermissionOverviewTbody');if(!tbody)return;tbody.replaceChildren();
@@ -16439,6 +16481,8 @@ function deleteUserMapRow(rowIndex) {
       if (!record || !record.data || record.type !== type) return false;
       if (String(record.user || '').toLowerCase() !== String(user || '').toLowerCase()) return false;
       if (month && record.month !== month) return false;
+      var expectedStamp=String(window.ACE_SESSION_PERMISSION_STAMP||'');
+      if(expectedStamp&&String(record.permissionStamp||'')!==expectedStamp)return false;
       var age = now - Number(record.savedAt || 0);
       return age >= 0 && age <= ACE_SNAPSHOT_MAX_AGE_MS_;
     }
@@ -16447,6 +16491,7 @@ function deleteUserMapRow(rowIndex) {
     var aceCallCache_ = {};
 
     function aceSnapshotStorage_() {
+      if (typeof isAceDesktopClient_ === 'function' && isAceDesktopClient_()) { try { return localStorage; } catch (ignoreDesktop) {} }
       // ใช้ที่เก็บเดียวกับเซสชัน: ถ้าเซสชันไม่จำในเครื่อง (ปิดแท็บแล้วหาย) แดชบอร์ดก็เช่นกัน
       try { if (localStorage.getItem('ace_session')) return localStorage; } catch (ignore) {}
       try { return sessionStorage; } catch (ignore) { return null; }
@@ -16470,7 +16515,7 @@ function deleteUserMapRow(rowIndex) {
         if (!res || !res.success) return;
         var copy = {};
         Object.keys(res).forEach(function(k) { if (k !== 'sessionToken' && k.indexOf('__ace') !== 0) copy[k] = res[k]; });
-        var text = JSON.stringify({ type: type, user: user, month: month || res.month || '', savedAt: Date.now(), data: copy });
+        var text = JSON.stringify({ type: type, user: user, month: month || res.month || '', permissionStamp:res.permissionStamp||window.ACE_SESSION_PERMISSION_STAMP||'', savedAt: Date.now(), data: copy });
         aceClearDashboardSnapshot_();
         if (text.length > ACE_SNAPSHOT_MAX_CHARS_) return;
         var store = aceSnapshotStorage_();

@@ -17,6 +17,7 @@
       // แสดงข้อมูลล่าสุดที่เคยโหลดไว้ทันทีตอนกลับเข้าเว็บ แล้วอัปเดตเมื่อเซิร์ฟเวอร์ตอบ
       var renderedFromSnapshot = false;
       var applyVjResult = function(res, fromCache) {
+            if(res.permissionStamp)window.ACE_SESSION_PERMISSION_STAMP=res.permissionStamp;
             currentSessionVJ = vjName;
             currentSessionToken = res.sessionToken || currentSessionToken;
             // Prevent a stale Admin identity from leaking Admin navigation into a VJ session.

@@ -44,6 +44,8 @@
       if (!record || !record.data || record.type !== type) return false;
       if (String(record.user || '').toLowerCase() !== String(user || '').toLowerCase()) return false;
       if (month && record.month !== month) return false;
+      var expectedStamp=String(window.ACE_SESSION_PERMISSION_STAMP||'');
+      if(expectedStamp&&String(record.permissionStamp||'')!==expectedStamp)return false;
       var age = now - Number(record.savedAt || 0);
       return age >= 0 && age <= ACE_SNAPSHOT_MAX_AGE_MS_;
     }
@@ -52,6 +54,7 @@
     var aceCallCache_ = {};
 
     function aceSnapshotStorage_() {
+      if (typeof isAceDesktopClient_ === 'function' && isAceDesktopClient_()) { try { return localStorage; } catch (ignoreDesktop) {} }
       // ใช้ที่เก็บเดียวกับเซสชัน: ถ้าเซสชันไม่จำในเครื่อง (ปิดแท็บแล้วหาย) แดชบอร์ดก็เช่นกัน
       try { if (localStorage.getItem('ace_session')) return localStorage; } catch (ignore) {}
       try { return sessionStorage; } catch (ignore) { return null; }
@@ -75,7 +78,7 @@
         if (!res || !res.success) return;
         var copy = {};
         Object.keys(res).forEach(function(k) { if (k !== 'sessionToken' && k.indexOf('__ace') !== 0) copy[k] = res[k]; });
-        var text = JSON.stringify({ type: type, user: user, month: month || res.month || '', savedAt: Date.now(), data: copy });
+        var text = JSON.stringify({ type: type, user: user, month: month || res.month || '', permissionStamp:res.permissionStamp||window.ACE_SESSION_PERMISSION_STAMP||'', savedAt: Date.now(), data: copy });
         aceClearDashboardSnapshot_();
         if (text.length > ACE_SNAPSHOT_MAX_CHARS_) return;
         var store = aceSnapshotStorage_();

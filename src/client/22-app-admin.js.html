@@ -14,6 +14,7 @@
       // แสดงแดชบอร์ดล่าสุดที่เคยโหลดไว้ทันทีตอนกลับเข้าเว็บ แล้วอัปเดตเมื่อเซิร์ฟเวอร์ตอบ
       var renderedFromSnapshot = false;
       var applyAdminResult = function(res, fromCache) {
+            if(res.permissionStamp)window.ACE_SESSION_PERMISSION_STAMP=res.permissionStamp;
             currentAdminUser = admName;
             currentAdminEmployeeId = res.adminEmployeeId || '';
             currentAdminToken = res.sessionToken || currentAdminToken;
@@ -274,6 +275,7 @@
         if(!res||!res.success){if(status)status.textContent=(res&&res.message)||'โหลดการตั้งค่าสิทธิ์ไม่สำเร็จ';return;}
         adminPermissionSettingsCache=res;
         var assigned=document.getElementById('adminPermissionRole');if(assigned){assigned.replaceChildren(new Option('ใช้สิทธิ์พื้นฐานของบัญชี',''));(res.roles||[]).forEach(function(role){assigned.add(new Option(role.name,role.id));});}
+        var createRole=document.getElementById('adminAccountCreateRole');if(createRole){createRole.replaceChildren(new Option('ใช้สิทธิ์พื้นฐาน Admin',''));(res.roles||[]).forEach(function(role){createRole.add(new Option(role.name+' · จำกัดสิทธิ์ตาม Role',role.id));});}
         var rolePicker=document.getElementById('customRoleSelect');if(rolePicker){rolePicker.replaceChildren(new Option('สร้าง Role ใหม่',''));(res.roles||[]).forEach(function(role){rolePicker.add(new Option(role.name,role.id));});}
         var select=document.getElementById('adminPermissionAccount');
         select.replaceChildren();
@@ -305,6 +307,16 @@
       var vjScoped=document.getElementById('adminPermissionVjScoped');if(vjScoped)vjScoped.checked=!!record.vjScoped;
       document.querySelectorAll('[data-permission-vj]').forEach(function(el){el.checked=(record.allowedVjs||[]).some(function(key){return key.toLowerCase()===el.dataset.permissionVj.toLowerCase();});});
       toggleAdminPermissionOptions();
+    }
+    function createAdminPortalAccountUi(){
+      var status=document.getElementById('adminAccountCreateStatus'),name=document.getElementById('adminAccountCreateName').value.trim(),pin=document.getElementById('adminAccountCreatePin').value,roleId=document.getElementById('adminAccountCreateRole').value;
+      if(!name){if(status)status.textContent='กรุณาระบุชื่อบัญชี';return;}
+      if(pin.length<6){if(status)status.textContent='รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร';return;}
+      if(!window.confirm('สร้างบัญชี Admin '+name+(roleId?' พร้อม Role ที่เลือก':' ด้วยสิทธิ์พื้นฐาน')+' ใช่หรือไม่?'))return;
+      if(status)status.textContent='กำลังสร้างบัญชี...';
+      google.script.run.withSuccessHandler(function(res){if(status)status.textContent=(res&&res.message)||'สร้างบัญชีไม่สำเร็จ';if(res&&res.success){document.getElementById('adminAccountCreateName').value='';document.getElementById('adminAccountCreatePin').value='';loadAdminPermissionSettings();}})
+        .withFailureHandler(function(){if(status)status.textContent='เชื่อมต่อเพื่อสร้างบัญชีไม่สำเร็จ';})
+        .createAdminPortalAccount({name:name,pin:pin,roleId:roleId},currentAdminToken,clientIpAddress,clientDeviceInfo);
     }
     function renderAdminPermissionOverview(res){
       var tbody=document.getElementById('adminPermissionOverviewTbody');if(!tbody)return;tbody.replaceChildren();

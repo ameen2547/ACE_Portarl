@@ -384,6 +384,24 @@ function requireAdminView_(sessionToken, ipAddress, viewKey) {
   return {success:true,session:auth.session,policy:policy,isSuperAdmin:false};
 }
 
+function getAceSessionPermissionStamp_(userType, userName, employeeId, team) {
+  var identity={type:cleanStr_(userType).toUpperCase(),user:normalizeAdminPermissionKey_(userName)};
+  if(identity.type==='ADMIN'){
+    var context=getAdminSecurityContext_(userName), policy=readAdminPermissionPolicy_(userName);
+    identity.role=context.role;identity.employeeId=cleanStr_(context.employeeId);
+    identity.policy={custom:!!policy.custom,views:policy.allowedViews||[],subViews:policy.allowedSubViews||[],teams:policy.allowedTeams||[],vjScoped:!!policy.vjScoped,vjs:policy.allowedVjs||[]};
+  } else { identity.employeeId=cleanStr_(employeeId);identity.team=cleanStr_(team); }
+  var digest=Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,JSON.stringify(identity));
+  return digest.map(function(byte){var value=(byte+256)%256;return ('0'+value.toString(16)).slice(-2);}).join('');
+}
+
+/** Validate a remembered desktop session before showing any local dashboard snapshot. */
+function validatePortalSession(sessionToken, userType, ipAddress, deviceType) {
+  var type=cleanStr_(userType).toUpperCase();if(type!=='ADMIN'&&type!=='VJ')return {success:false,message:'ไม่รู้จักประเภทบัญชี'};
+  var auth=requireSession_(sessionToken,type,ipAddress,deviceType);if(!auth.success)return auth;
+  return {success:true,userName:auth.session.userName,userType:auth.session.userType,employeeId:auth.session.employeeId||'',team:auth.session.team||'',permissionStamp:getAceSessionPermissionStamp_(auth.session.userType,auth.session.userName,auth.session.employeeId,auth.session.team)};
+}
+
 function requireAdminSubview_(sessionToken, ipAddress, viewKey, subViewKey) {
   var auth=requireAdminView_(sessionToken,ipAddress,viewKey);
   if(!auth.success)return auth;
@@ -432,6 +450,32 @@ function getAdminPermissionSettings(sessionToken, ipAddress) {
     vjOptions.sort(function(a,b){return a.team.localeCompare(b.team)||a.name.localeCompare(b.name);});
     return {success:true,admins:admins,roles:getAceCustomRoles_(),views:ACE_ADMIN_VIEW_KEYS_.filter(function(k){return ['password','portalContent','version'].indexOf(k)<0;}),subViews:ACE_ADMIN_SUBVIEW_KEYS_,teams:Object.keys(teamSet).sort(),vjs:vjOptions};
   } catch(e) { return {success:false,message:'โหลดการตั้งค่าสิทธิ์ไม่สำเร็จ'}; }
+}
+
+/** Create a base Admin account and optionally assign a restrictive custom role. */
+function createAdminPortalAccount(payload, sessionToken, ipAddress, deviceInfo) {
+  var auth=requireSuperAdminSession_(sessionToken,ipAddress); if(!auth.success)return auth;
+  var input=payload&&typeof payload==='object'?payload:{}, name=cleanStr_(input.name).trim(), pin=cleanStr_(input.pin), roleId=cleanStr_(input.roleId).trim();
+  if(!name || name.length>80 || /[\r\n\t]/.test(name))return {success:false,message:'กรุณาระบุชื่อบัญชีไม่เกิน 80 ตัวอักษร'};
+  if(pin.length<6 || pin.length>128)return {success:false,message:'รหัสผ่านต้องมี 6–128 ตัวอักษร'};
+  if(roleId && !getAceCustomRoles_().some(function(role){return role.id===roleId;}))return {success:false,message:'ไม่พบบทบาทที่เลือก'};
+  var lock=LockService.getScriptLock(); if(!lock.tryLock(5000))return {success:false,message:'มีการจัดการบัญชีพร้อมกัน กรุณาลองใหม่'};
+  try {
+    var ss=SpreadsheetApp.getActiveSpreadsheet(), sheet=aceSheetByName_(ss,'Admins')||aceSheetByName_(ss,'admins')||aceSheetByName_(ss,'ADMINS');
+    if(!sheet || sheet.getLastRow()<1)return {success:false,message:'ไม่พบชีต Admins หรือหัวตารางบัญชี'};
+    var lastColumn=sheet.getLastColumn(), headers=sheet.getRange(1,1,1,lastColumn).getDisplayValues()[0], nameIdx=0,pinIdx=1,roleIdx=-1;
+    headers.forEach(function(value,index){var key=cleanStr_(value).toUpperCase().replace(/[\s_-]+/g,'');if(['NAME','ADMINNAME','ADMIN','USERNAME','ชื่อ'].indexOf(key)>=0)nameIdx=index;if(['PIN','PASSWORD','PASSCODE','รหัสผ่าน'].indexOf(key)>=0)pinIdx=index;if(['ROLE','ADMINROLE','ACCESSLEVEL','PERMISSION','สิทธิ์','ระดับสิทธิ์'].indexOf(key)>=0)roleIdx=index;});
+    if(nameIdx>=lastColumn || pinIdx>=lastColumn)return {success:false,message:'หัวตารางชีต Admins ต้องมีคอลัมน์ชื่อบัญชีและรหัสผ่าน'};
+    var rows=sheet.getLastRow()>1?sheet.getRange(2,1,sheet.getLastRow()-1,lastColumn).getDisplayValues():[];
+    if(rows.some(function(row){return normalizeAdminPermissionKey_(row[nameIdx])===normalizeAdminPermissionKey_(name);}))return {success:false,message:'มีชื่อบัญชีนี้แล้ว'};
+    var row=new Array(lastColumn).fill('');row[nameIdx]=name;row[pinIdx]=pin;if(roleIdx>=0)row[roleIdx]='ADMIN';
+    sheet.getRange(sheet.getLastRow()+1,1,1,lastColumn).setValues([row]);
+    if(roleId){var assignments=getAceAdminRoleAssignments_();assignments[normalizeAdminPermissionKey_(name)]=roleId;PropertiesService.getScriptProperties().setProperty(ACE_ADMIN_ROLE_ASSIGNMENTS_PROPERTY_,JSON.stringify(assignments));}
+    aceTouchSheet_(sheet);
+    writeLog_('ADMIN',auth.session.userName,'ADMIN_ACCOUNT_CREATED','สร้างบัญชี Admin '+name+(roleId?' และกำหนด Custom Role '+(getAceCustomRoles_().filter(function(role){return role.id===roleId;})[0]||{}).name:''),ipAddress,deviceInfo);
+    return {success:true,name:name,message:'สร้างบัญชี '+name+' แล้ว'+(roleId?' พร้อมกำหนด Role':'')};
+  } catch(err) { aceLog_('Create Admin account failed: '+cleanStr_(err&&err.message));return {success:false,message:'สร้างบัญชีไม่สำเร็จ กรุณาตรวจรูปแบบหัวตาราง Admins'}; }
+  finally { lock.releaseLock(); }
 }
 
 function saveAdminPermissionSettings(payload, sessionToken, ipAddress, deviceInfo) {

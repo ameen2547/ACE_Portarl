@@ -193,8 +193,14 @@
       document.querySelectorAll('input[placeholder],textarea[placeholder],select[title],button[title],[aria-label],[data-label]').forEach(localizePortalNode);
       ['aceLanguageSelectTop','aceLanguageSelectLogin'].forEach(function(id){var select=document.getElementById(id);if(select)select.value=acePortalLanguage;});
       document.body.setAttribute('data-ace-language',acePortalLanguage);
+      var rememberWrap=document.getElementById('aceDesktopRememberWrap'), rememberTitle=document.getElementById('aceDesktopRememberTitle'), rememberHelp=document.getElementById('aceDesktopRememberHelp');
+      if(rememberWrap)rememberWrap.classList.toggle('hidden',!isAceDesktopClient_());
+      if(rememberTitle)rememberTitle.textContent=({th:'จำการเข้าสู่ระบบบนเครื่องนี้',en:'Remember this desktop sign-in',zh:'在此桌面设备上记住登录'})[acePortalLanguage];
+      if(rememberHelp)rememberHelp.textContent=({th:'เก็บ session ที่เซิร์ฟเวอร์ออกให้ในโปรไฟล์แอป เพื่อเปิดข้อมูลแคชได้เร็วขึ้นจนกว่า session จะหมดอายุ ผู้ใช้เครื่องที่เข้าถึงโปรไฟล์แอปได้อาจใช้บัญชีนี้ได้',en:'Keep the server-issued session in this app profile so cached data opens faster until it expires. Anyone with access to this app profile may use this account.',zh:'在应用配置中保存服务器签发的会话，以便更快打开缓存数据，直到会话过期。能够访问此应用配置的人可能使用此账号。'})[acePortalLanguage];
       aceEnsureUiTranslations_(acePortalLanguage);
     }
+
+    function isAceDesktopClient_(){return !!window.ACE_IS_DESKTOP_APP||/ACEPortalDesktop\//i.test(navigator.userAgent||'');}
 
     function setPortalLanguage(language) { applyPortalLanguage(language); saveAceUserPreferences_(); }
 
@@ -632,7 +638,8 @@
       var now = Date.now();
       var deviceType = isMobilePortalClient() ? 'mobile' : 'desktop';
       var defaultTtlMs = deviceType === 'mobile' ? 6 * 60 * 60 * 1000 : 20 * 60 * 1000;
-      var record = { type: type, username: username, token: token, employeeId: type === 'vj' ? String(employeeId || '') : '', deviceType: deviceType, ttlMs: Number(expiresInSeconds) > 0 ? Number(expiresInSeconds) * 1000 : defaultTtlMs, lastActivityAt: now, persistent: deviceType === 'mobile' };
+      var rememberDesktop = deviceType === 'desktop' && isAceDesktopClient_() && !!(document.getElementById('aceDesktopRememberToggle')||{}).checked;
+      var record = { type: type, username: username, token: token, employeeId: type === 'vj' ? String(employeeId || '') : '', deviceType: deviceType, ttlMs: Number(expiresInSeconds) > 0 ? Number(expiresInSeconds) * 1000 : defaultTtlMs, lastActivityAt: now, persistent: deviceType === 'mobile' || rememberDesktop };
       try {
         if (record.persistent) {
           localStorage.setItem('ace_session', JSON.stringify(record));
@@ -658,6 +665,7 @@
       // missing the optional revocation endpoint or the network call fails.
       try { localStorage.removeItem('ace_session'); } catch (e) {}
       try { sessionStorage.removeItem('ace_session'); } catch (e) {}
+      window.ACE_SESSION_PERMISSION_STAMP='';
 
       if (token && typeof google !== 'undefined' && google.script && google.script.run) {
         var runner = google.script.run;
@@ -692,8 +700,10 @@
 
     function writeStoredPortalSession_(record) {
       if (!record || !record.token) return;
-      var storage = record.persistent ? localStorage : sessionStorage;
-      try { storage.setItem('ace_session', JSON.stringify(record)); } catch (ignore) {}
+      try {
+        if(record.persistent){localStorage.setItem('ace_session',JSON.stringify(record));sessionStorage.removeItem('ace_session');}
+        else{sessionStorage.setItem('ace_session',JSON.stringify(record));localStorage.removeItem('ace_session');}
+      } catch (ignore) {}
     }
 
     var aceLastSessionHeartbeatAt_ = 0;
@@ -769,11 +779,11 @@
     }
 
     function checkAndAutoLogin() {
-      // Only server-issued tokens persist on mobile; no password/PIN is ever
-      // stored in browser storage. The server validates role and expiry on each call.
+      // Desktop persistence is an explicit opt-in. Only server-issued sessions
+      // are saved; passwords and PINs are never stored. Validate before cache use.
       var persistent = null, saved = '';
       try { persistent = JSON.parse(localStorage.getItem('ace_session') || 'null'); } catch (e) {}
-      if (isMobilePortalClient() && persistent && ['vj', 'admin'].indexOf(persistent.type) >= 0 && persistent.persistent === true && persistent.username && /^[a-f0-9]{64}$/i.test(persistent.token || '')) saved = JSON.stringify(persistent);
+      if ((isMobilePortalClient() || isAceDesktopClient_()) && persistent && ['vj', 'admin'].indexOf(persistent.type) >= 0 && persistent.persistent === true && persistent.username && /^[a-f0-9]{64}$/i.test(persistent.token || '')) saved = JSON.stringify(persistent);
       else { try { localStorage.removeItem('ace_session'); } catch (ignore) {} }
       if (!saved) { try { saved = sessionStorage.getItem('ace_session') || ''; } catch (ignoreSession) {} }
       if (!saved) return;
@@ -786,7 +796,9 @@
           clearSession();
           return;
         }
-        if (session.type === 'vj' && session.username && session.token) {
+        var resume = function(validated) {
+          if(validated&&validated.permissionStamp)window.ACE_SESSION_PERMISSION_STAMP=validated.permissionStamp;
+          if (session.type === 'vj' && session.username && session.token) {
           currentSessionVJ = session.username;
           currentSessionToken = session.token;
           aceApplyLoginPreferences_('vj',session.username);
@@ -795,7 +807,7 @@
             vjSel.value = session.username;
             submitVJLogin(true);
           }
-        } else if (session.type === 'admin' && session.username && session.token) {
+          } else if (session.type === 'admin' && session.username && session.token) {
           currentAdminUser = session.username;
           currentAdminToken = session.token;
           aceApplyLoginPreferences_('admin',session.username);
@@ -804,9 +816,19 @@
             admSel.value = session.username;
             submitAdminLogin(true);
           }
-        } else {
+          } else {
           clearSession();
+          }
+        };
+        if(isAceDesktopClient_()&&session.persistent===true){
+          google.script.run.withSuccessHandler(function(result){
+            if(result&&result.success){resume(result);return;}
+            clearSession();
+          }).withFailureHandler(function(){clearSession();showPortalToast('ACE Content Portal','ตรวจสอบ session ไม่สำเร็จ กรุณาเข้าสู่ระบบใหม่','error');})
+            .validatePortalSession(session.token,session.type==='admin'?'ADMIN':'VJ',clientIpAddress,sessionDeviceType);
+          return;
         }
+        resume(null);
       } catch (e) {
         clearSession();
       }
