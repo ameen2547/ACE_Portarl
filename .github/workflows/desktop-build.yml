@@ -46,6 +46,10 @@ jobs:
           cache: npm
           cache-dependency-path: desktop/package-lock.json
       - run: npm ci
+      - name: Generate ACE desktop icons
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ../scripts/generate-desktop-icons.ps1
       - name: Set version
         shell: bash
         run: |
