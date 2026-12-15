@@ -16,6 +16,18 @@ function isPortalDeploymentUrl(url) {
     return target.origin === base.origin && target.pathname === base.pathname;
   } catch (e) { return false; }
 }
+function isPortalContentUrl(url) {
+  try {
+    const target = new URL(url);
+    return target.protocol === 'https:' && target.hostname === 'script.googleusercontent.com' && target.pathname.startsWith('/macros/');
+  } catch (e) { return false; }
+}
+function isGoogleAuthUrl(url) {
+  try {
+    const target = new URL(url);
+    return target.protocol === 'https:' && (target.hostname === 'accounts.google.com' || target.hostname === 'oauth2.googleapis.com');
+  } catch (e) { return false; }
+}
 function portalTargetFromProtocol(raw) {
   try {
     const link = new URL(raw);
@@ -40,7 +52,7 @@ const IN_APP = /^https:\/\/([a-z0-9-]+\.)*(google\.com|googleusercontent\.com|gs
 // Splash shown instantly while the portal loads behind it (Apps Script pages take a few seconds).
 function splashHtml() {
   let logo = '';
-  try { logo = 'data:image/png;base64,' + require('fs').readFileSync(require('path').join(__dirname, 'assets', 'logo.png')).toString('base64'); } catch (e) {}
+  try { logo = 'data:image/svg+xml;base64,' + require('fs').readFileSync(require('path').join(__dirname, 'assets', 'app-logo.svg')).toString('base64'); } catch (e) {}
   return 'data:text/html;charset=utf-8,' + encodeURIComponent('<!doctype html><html><body style="margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;' +
     'background:radial-gradient(ellipse at 30% 10%,#4c1d95,#1e0b3a 50%,#0b0614);color:#ede9fe;font-family:Segoe UI,Tahoma,sans-serif;-webkit-app-region:drag">' +
     (logo ? '<img src="' + logo + '" style="width:110px;height:110px;border-radius:26px;box-shadow:0 0 40px rgba(139,92,246,.6);animation:p 1.4s ease-in-out infinite">' : '') +
@@ -94,14 +106,19 @@ function createWindow() {
   win.webContents.setWindowOpenHandler(({ url }) => {
     // Deep links to this portal stay in the existing app window, so a shared
     // page link never creates a second portal window or leaves the current app.
-    if (isPortalDeploymentUrl(url)) { win.loadURL(url); return { action: 'deny' }; }
-    if (IN_APP.test(url)) return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true } };
+    if (isPortalDeploymentUrl(url) || isPortalContentUrl(url)) { win.loadURL(url); return { action: 'deny' }; }
+    // Google sign-in and Drive pickers may use a popup, but cannot replace the portal window.
+    if (isGoogleAuthUrl(url) || IN_APP.test(url)) return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true } };
     if (/^https?:|^mailto:/i.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
-  win.webContents.on('will-navigate', (ev, url) => {
-    if (!IN_APP.test(url)) { ev.preventDefault(); if (/^https?:/i.test(url)) shell.openExternal(url); }
-  });
+  const guardPortalNavigation = (ev, url) => {
+    if (isPortalDeploymentUrl(url) || isPortalContentUrl(url) || isGoogleAuthUrl(url)) return;
+    ev.preventDefault();
+    if (/^https?:|^mailto:/i.test(url)) shell.openExternal(url);
+  };
+  win.webContents.on('will-navigate', guardPortalNavigation);
+  win.webContents.on('will-redirect', guardPortalNavigation);
   // Show the portal as soon as its page (and the app frame inside it) has painted; never wait more than 12 s.
   let shown = false;
   const reveal = () => { if (shown || win.isDestroyed()) return; shown = true; perf.startupMs = Date.now() - APP_START; win.show(); if (!splash.isDestroyed()) splash.close(); };

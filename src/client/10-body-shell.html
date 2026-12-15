@@ -7,7 +7,7 @@
   <div id="aceSidebarBackdrop" onclick="toggleAceSidebar(false)"></div>
   <aside id="aceSidebar" aria-label="เมนูหลัก">
     <div class="ace-brand-row px-5 pt-5 pb-4 border-b border-white/10 flex items-center justify-between gap-3">
-      <div class="ace-sidebar-brand-block flex items-center gap-3 min-w-0"><img src="https://i.postimg.cc/brCBjNLY/424dd7460a4a5bc4c2f6af9bf82404f6.png" alt="ACE" class="ace-brand-logo w-10 h-10 object-contain flex-none"><div class="ace-brand-label min-w-0"><div class="font-extrabold text-white whitespace-nowrap">ACE Content</div><div class="text-[10px] text-slate-400">CONTENT PORTAL</div></div></div>
+      <div class="ace-sidebar-brand-block flex items-center gap-3 min-w-0"><img src="https://i.postimg.cc/brCBjNLY/424dd7460a4a5bc4c2f6af9bf82404f6.png" alt="ACE Live Tracking" class="ace-app-logo ace-brand-logo w-10 h-10 object-contain flex-none"><div class="ace-brand-label min-w-0"><div class="font-extrabold text-white whitespace-nowrap">ACE Content</div><div class="text-[10px] text-slate-400">CONTENT PORTAL</div></div></div>
       <button type="button" class="ace-drawer-close h-10 w-10 flex-none place-items-center rounded-xl border border-white/10 bg-white/5 text-lg font-bold text-white hover:bg-white/10" onclick="toggleAceSidebar(false)" aria-label="ปิดเมนู" title="ปิดเมนู">×</button>
       <button id="aceSidebarToggle" type="button" onclick="toggleAceSidebar()" aria-label="ยุบหรือขยายเมนู" title="ยุบหรือขยายเมนู">«</button>
     </div>
@@ -63,7 +63,7 @@
     <div
       class="flex items-center gap-3 bg-white px-5 py-3 rounded-2xl shadow-sm border border-slate-200/80 w-full sm:w-auto justify-between sm:justify-start">
       <div class="flex items-center gap-3">
-        <img src="https://i.postimg.cc/brCBjNLY/424dd7460a4a5bc4c2f6af9bf82404f6.png" alt="ACE Content Logo" class="h-8 w-auto object-contain">
+        <img src="https://i.postimg.cc/brCBjNLY/424dd7460a4a5bc4c2f6af9bf82404f6.png" alt="ACE Live Tracking" class="ace-app-logo h-8 w-auto object-contain">
         <div class="border-l border-slate-200 pl-3">
           <div class="flex flex-wrap items-center gap-2"><h1 class="font-bold text-slate-800 text-base leading-tight">ACE LIVE Tracking</h1><span id="clientDeviceBadge" class="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-1 text-[10px] font-extrabold text-sky-800" aria-live="polite">กำลังตรวจสอบอุปกรณ์…</span></div>
           <p class="text-slate-400 text-xs font-medium">ระบบตรวจสอบข้อมูล VJ/MC & เวลาเข้างาน</p>
@@ -142,7 +142,7 @@
     <div class="ace-login-card">
       <aside class="ace-login-intro">
         <div class="ace-login-season-decoration" aria-hidden="true"><span></span><span></span><span></span></div>
-        <div class="ace-login-brand"><div class="ace-login-brand-icon"><img src="https://i.postimg.cc/brCBjNLY/424dd7460a4a5bc4c2f6af9bf82404f6.png" alt="ACE Content Portal"></div><div><div id="portalLoginBrandTitle" class="font-extrabold text-sm">ACE Content Portal</div><div id="portalLoginBrandSubtitle" class="text-[10px] text-white/75">ระบบจัดการข้อมูล VJ, MC และทีมงาน ACE</div></div></div>
+        <div class="ace-login-brand"><div class="ace-login-brand-icon"><img src="https://i.postimg.cc/brCBjNLY/424dd7460a4a5bc4c2f6af9bf82404f6.png" alt="ACE Live Tracking" class="ace-app-logo"></div><div><div id="portalLoginBrandTitle" class="font-extrabold text-sm">ACE Content Portal</div><div id="portalLoginBrandSubtitle" class="text-[10px] text-white/75">ระบบจัดการข้อมูล VJ, MC และทีมงาน ACE</div></div></div>
         <div id="portalLoginWelcome" class="ace-login-announcement">📣 ยินดีต้อนรับ · ข้อมูลทีมและรายงานสำคัญอยู่ที่นี่</div>
         <div class="mt-4"><span id="portalLoginBadge" class="rounded-full bg-white/15 px-3 py-1 text-[10px] font-bold">ศูนย์กลางข้อมูลทีม ACE</span></div>
         <div class="ace-login-intro-copy mt-6"><h1 id="portalLoginHeading" class="text-2xl font-extrabold leading-snug">จัดการทีมและติดตามผลงานได้ครบในที่เดียว</h1><p id="portalLoginDescription" class="mt-3 text-sm leading-relaxed text-white/75">เข้าถึงข้อมูล VJ / MC, User Mapping, ของขวัญ และรายงานการทำงานได้สะดวก</p></div>
@@ -152,7 +152,7 @@
       <div class="ace-login-form-panel"><div class="ace-login-form-inner">
 
       <div class="mb-3 flex items-center justify-between gap-2"><button type="button" onclick="openAceUserGuide()" class="min-h-10 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-[11px] font-bold text-indigo-700">📖 คู่มือการใช้งาน</button><label class="flex min-h-10 items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-[10px] font-bold text-slate-500 shadow-sm"><span aria-hidden="true">🌐</span><span class="sr-only">เลือกภาษา</span><select id="aceLanguageSelectLogin" onchange="setPortalLanguage(this.value)" class="cursor-pointer bg-transparent text-xs font-bold text-slate-700 outline-none"><option value="th">ไทย</option><option value="en">English</option><option value="zh">中文</option></select></label></div>
-      <div class="ace-login-form-brand"><img src="https://i.postimg.cc/brCBjNLY/424dd7460a4a5bc4c2f6af9bf82404f6.png" alt="โลโก้ ACE"><h2>เข้าสู่ระบบ</h2><p>กรอกข้อมูลบัญชีและรหัสผ่านเพื่อเข้าใช้งาน</p></div>
+      <div class="ace-login-form-brand"><img src="https://i.postimg.cc/brCBjNLY/424dd7460a4a5bc4c2f6af9bf82404f6.png" alt="โลโก้ ACE Live Tracking" class="ace-app-logo"><h2>เข้าสู่ระบบ</h2><p>กรอกข้อมูลบัญชีและรหัสผ่านเพื่อเข้าใช้งาน</p></div>
 
       <div class="ace-login-tabs flex w-full mb-6" role="group" aria-label="เลือกประเภทบัญชี">
         <button id="tabVjBtn" aria-pressed="true" onclick="switchLoginTab('vj')" class="w-1/2 py-2.5 font-bold text-xs transition-all bg-indigo-600 text-white shadow-md">

@@ -29,7 +29,11 @@ export async function assemble(target) {
   const names = (await readdir(dir)).filter(name => name.endsWith(target.ext)).sort();
   if (!names.length) throw new Error('No ' + target.ext + ' files in ' + target.dir);
   const parts = await Promise.all(names.map(name => readFile(path.join(dir, name), 'utf8')));
-  const source = parts.join('');
+  let source = parts.join('');
+  if (target.dir === 'src/client' && source.includes('__ACE_APP_LOGO_DATA_URI__')) {
+    const logo = await readFile(path.join(projectRoot, 'desktop', 'assets', 'app-logo.svg'));
+    source = source.replaceAll('__ACE_APP_LOGO_DATA_URI__', 'data:image/svg+xml;base64,' + logo.toString('base64'));
+  }
   return { names, source, content: target.minify ? minifyClient(source) : source };
 }
 

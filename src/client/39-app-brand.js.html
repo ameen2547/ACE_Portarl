@@ -1,0 +1,12 @@
+<script>
+  window.ACE_APP_LOGO_DATA_URI = '__ACE_APP_LOGO_DATA_URI__';
+  (function() {
+    var logo = window.ACE_APP_LOGO_DATA_URI || '';
+    if (!logo) return;
+    document.querySelectorAll('img.ace-app-logo').forEach(function(image) { image.src = logo; });
+    var favicon = document.getElementById('aceAppFavicon');
+    var touchIcon = document.getElementById('aceAppTouchIcon');
+    if (favicon) favicon.href = logo;
+    if (touchIcon) touchIcon.href = logo;
+  })();
+</script>

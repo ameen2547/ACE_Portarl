@@ -202,6 +202,19 @@
 
     function isAceDesktopClient_(){return !!window.ACE_IS_DESKTOP_APP||/ACEPortalDesktop\//i.test(navigator.userAgent||'');}
 
+    // Keep the portal page in place when a generic external anchor is clicked.
+    // Electron routes those targets to the system browser; normal browsers use a tab.
+    document.addEventListener('click',function(event){
+      var link=event.target&&event.target.closest?event.target.closest('a[href]'):null;
+      if(!link||link.hasAttribute('download'))return;
+      var href=String(link.getAttribute('href')||'').trim();
+      if(!href||/^(#|javascript:|mailto:|tel:|aceportal:)/i.test(href))return;
+      try{
+        var target=new URL(href,window.location.href),sameApp=target.origin===window.location.origin||(/^https:\/\/script\.google\.com\/macros\/s\/AKfycbykXi_svLi7BmHsHn4p8gUjuMp6qF5ZPfv0kdpTzV_YpHpg9IxuwPrzEAf-B3fNqY1C\/exec(?:$|[?#])/i.test(target.href));
+        if(!sameApp&&(!link.target||link.target==='_self'||link.target==='_top')){link.target='_blank';link.rel=(link.rel?link.rel+' ':'')+'noopener noreferrer';}
+      }catch(ignoreLink){}
+    },true);
+
     function setPortalLanguage(language) { applyPortalLanguage(language); saveAceUserPreferences_(); }
 
     // Preferences are scoped to both the signed-in account and this browser installation.
@@ -730,16 +743,19 @@
         if (!record || !record.token) return;
         var ttl = sessionLifetimeMs_(record.deviceType || (isMobilePortalClient() ? 'mobile' : 'desktop'), record);
         var lastActivity = Number(record.lastActivityAt || 0);
-        if (lastActivity && Date.now() - lastActivity >= ttl) {
+        var pageVisible = document.visibilityState !== 'hidden';
+        if (!pageVisible && lastActivity && Date.now() - lastActivity >= ttl) {
           var wasAdmin = record.type === 'admin';
           clearSession();
           if (wasAdmin) logoutAdmin(); else logoutVJ();
           showPortalToast('ACE Content Portal', 'เซสชันหมดอายุเนื่องจากไม่มีการใช้งาน กรุณาเข้าสู่ระบบใหม่', 'error');
           return;
         }
-        // Keep the server-side idle clock aligned with actual user activity.
-        // Hidden/idle tabs do not send heartbeats and will expire normally.
-        if (document.visibilityState === 'hidden' || !lastActivity || Date.now() - lastActivity > 4 * 60 * 1000) return;
+        // Keep an open, visible portal session alive while a user is reading.
+        // Hidden windows still expire under the configured idle policy.
+        if (!pageVisible) return;
+        record.lastActivityAt=Date.now();
+        writeStoredPortalSession_(record);
         if (Date.now() - aceLastSessionHeartbeatAt_ < 4 * 60 * 1000) return;
         var token = record.token;
         aceLastSessionHeartbeatAt_ = Date.now();
@@ -758,22 +774,19 @@
                 showAccountBlockedModal_(Object.assign({}, result.blockedInfo || {}, { code: result.code }));
                 return;
               } else if (result && result.success === false) {
-                clearSession();
-                currentSessionVJ = '';
-                var expiredDashboard = document.getElementById('personalDashboardSection');
-                var expiredLogin = document.getElementById('loginSection');
-                if (expiredDashboard) { expiredDashboard.classList.add('hidden'); expiredDashboard.hidden = true; }
-                if (expiredLogin) { expiredLogin.classList.remove('hidden'); expiredLogin.hidden = false; }
-                if (result.code === 'LOCKED') showAccountBlockedModal_({code:'LOCKED',reason:result.message||'บัญชีหรือเครือข่ายนี้ถูกผู้ดูแลระบบระงับสิทธิ์'});
-                else showPortalToast('ACE Content Portal', 'เซสชันหมดอายุหรือไม่มีสิทธิ์ กรุณาเข้าสู่ระบบใหม่', 'error');
-                return;
+                if(result.code==='LOCKED'){clearSession();currentSessionVJ='';logoutVJ();showAccountBlockedModal_({code:'LOCKED',reason:result.message||'บัญชีหรือเครือข่ายนี้ถูกผู้ดูแลระบบระงับสิทธิ์'});return;}
               }
             }
+            if(result&&result.success===false){var expiredType=record.type;clearSession();if(expiredType==='admin')logoutAdmin();else logoutVJ();showPortalToast('ACE Content Portal','เซสชันหมดอายุหรือไม่มีสิทธิ์ กรุณาเข้าสู่ระบบใหม่','error');return;}
             if (result && result.success && Number(result.expiresInSeconds) > 0) {
+              window.aceSessionHeartbeatWarningShown_=false;
               var latest = readStoredPortalSession_();
               if (latest && latest.token === token) { latest.ttlMs = Number(result.expiresInSeconds) * 1000; writeStoredPortalSession_(latest); }
             }
-          }).withFailureHandler(function() {}).touchSession(token, clientIpAddress, record.deviceType || 'desktop');
+          }).withFailureHandler(function() {
+            aceLastSessionHeartbeatAt_=Date.now()-3*60*1000;
+            if(!window.aceSessionHeartbeatWarningShown_){window.aceSessionHeartbeatWarningShown_=true;showPortalToast('ACE Content Portal','การเชื่อมต่อสะดุด · กำลังลองต่ออายุเซสชันอีกครั้ง','error');}
+          }).touchSession(token, clientIpAddress, record.deviceType || 'desktop');
         }
       }, 60 * 1000);
     }

@@ -1,7 +1,7 @@
 {
   "name": "ace-content-portal-desktop",
   "productName": "ACE Content Portal",
-  "version": "1.4.3",
+  "version": "1.4.4",
   "private": true,
   "description": "Desktop window for the ACE Content Portal",
   "main": "main.js",
@@ -16,7 +16,7 @@
     "productName": "ACE Content Portal",
     "artifactName": "ACE-Portal-Setup.${ext}",
     "directories": { "buildResources": "build" },
-    "files": ["main.js", "updater.js", "package.json", "assets/logo.png"],
+    "files": ["main.js", "updater.js", "package.json", "assets/logo.png", "assets/app-logo.svg"],
     "win": { "target": "nsis" },
     "nsis": { "artifactName": "ACE-Portal-Setup.exe", "oneClick": true, "runAfterFinish": true, "createStartMenuShortcut": true, "perMachine": false, "createDesktopShortcut": true, "shortcutName": "ACE Content Portal" },
     "mac": { "target": "dmg", "category": "public.app-category.productivity", "identity": null },
