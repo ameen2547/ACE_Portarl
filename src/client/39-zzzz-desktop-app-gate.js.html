@@ -13,7 +13,14 @@
     #aceAppGate p{margin:0;font-size:14px;line-height:1.6;color:#ddd6fe}
     #aceAppGate .g-open{display:block;margin:22px 0 10px;padding:14px;border-radius:14px;font-weight:800;font-size:16px;color:#fff;text-decoration:none;
       background:linear-gradient(90deg,#7c3aed,#a855f7);box-shadow:0 10px 30px rgba(124,58,237,.45)}
-    #aceAppGate .g-share{display:none;margin:16px 0 0;padding:11px 14px;border:1px solid rgba(196,181,253,.3);border-radius:12px;background:rgba(255,255,255,.07);font-size:13px;font-weight:700;line-height:1.55;color:#ede9fe}
+    #aceAppGate .g-share{display:none;margin:16px 0 0;padding:13px 14px;border:1px solid rgba(196,181,253,.3);border-radius:16px;background:rgba(255,255,255,.07);font-size:13px;line-height:1.45;color:#ede9fe;text-align:left}
+    #aceAppGate .g-share-head{display:flex;align-items:center;gap:9px;margin-bottom:7px;font-weight:800;color:#fff}
+    #aceAppGate .g-share-head-icon{display:grid;place-items:center;width:30px;height:30px;border-radius:10px;background:rgba(167,139,250,.2);font-size:15px}
+    #aceAppGate .g-share-row{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid rgba(196,181,253,.15)}
+    #aceAppGate .g-share-icon{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:11px;background:rgba(255,255,255,.08);font-size:15px}
+    #aceAppGate .g-share-copy{display:grid;min-width:0;gap:2px}
+    #aceAppGate .g-share-label{font-size:10px;color:#c4b5fd}
+    #aceAppGate .g-share-value{overflow-wrap:anywhere;font-size:12px;font-weight:800;color:#fff}
     #aceAppGate .g-row{display:flex;gap:10px;margin:12px 0}
     #aceAppGate .g-dl{flex:1;padding:14px 10px;border-radius:14px;font-weight:700;font-size:14px;color:#fff;text-decoration:none;
       background:rgba(255,255,255,.06);border:1px solid rgba(196,181,253,.3)}
@@ -65,11 +72,35 @@
         en: { language:'Language',title:'Opening ACE Content Portal…',description:'On computers, use the desktop app. On phones, the website works in your browser.',system:'Desktop website · Latest ACE Desktop app',open:'Open app',install:'If the app does not open, it may not be installed or may need an update. Download it below.',windows:'Download for Windows',mac:'Download for Mac',macHelp:'Mac: If it will not open, right-click the app and choose “Open”. <a href="'+dl+'ACE-Portal-Mac-Intel.dmg" target="_blank" rel="noopener">Download for Intel Mac</a>',code:'Web access code (ask your admin)',verify:'Verify code',web:'Use the website (admin code required)',updated:'Last updated',shared:'Shared by {from} · opens {page}',checking:'Checking...',invalid:'Invalid code' },
         zh: { language:'语言',title:'正在打开 ACE Content Portal…',description:'电脑请使用桌面应用。手机可直接通过浏览器使用网站。',system:'电脑网页 · ACE 桌面应用最新版本',open:'打开应用',install:'如果应用无法打开，可能尚未安装或版本较旧。请在下方下载。',windows:'下载 Windows 版',mac:'下载 Mac 版',macHelp:'Mac：如果无法打开，请右键点击应用并选择“打开”。<a href="'+dl+'ACE-Portal-Mac-Intel.dmg" target="_blank" rel="noopener">下载 Intel Mac 版</a>',code:'网页访问码（请向管理员索取）',verify:'验证访问码',web:'使用网页（需要管理员提供访问码）',updated:'最近更新',shared:'由 {from} 分享 · 前往 {page}',checking:'正在验证…',invalid:'访问码无效' }
       };
+      Object.assign(gateText.th,{shareTitle:'รายละเอียดลิงก์ที่แชร์',fromLabel:'แชร์โดย',destinationLabel:'หน้าปลายทาง',accountLabel:'ประเภทบัญชี',adminRole:'ผู้ดูแลระบบ',vjRole:'VJ / MC'});
+      Object.assign(gateText.en,{shareTitle:'Shared link details',fromLabel:'Shared by',destinationLabel:'Destination page',accountLabel:'Account role',adminRole:'Admin',vjRole:'VJ / MC'});
+      Object.assign(gateText.zh,{shareTitle:'分享链接详情',fromLabel:'分享者',destinationLabel:'目标页面',accountLabel:'账号角色',adminRole:'管理员',vjRole:'VJ / MC'});
+      var gatePageLabels={
+        en:{overall:'Overview',team:'Team report',teamSummary:'Team summary',individual:'Individual report',kpiCompare:'KPI comparison',kpiReport:'KPI report',dailyReview:'Daily totals review',opSummary:'OP team summary',staffReport:'VJ report',attendance:'Attendance',summary:'Attendance summary',annCreate:'Announcements',annStats:'Announcement statistics',logs:'Activity log',userMap:'User Mapping',assistantSummary:'Assistant summary',employeeHistory:'Employee history',accountSound:'Account sound',tiktokLive:'TikTok LIVE',leaveRequests:'Leave requests',vjRanking:'VJ ranking',perf:'My performance',att:'My attendance',ann:'Announcements',ranking:'Ranking',shifts:'Shift schedule',profile:'My profile',leave:'Leave requests',myAccount:'My account'},
+        zh:{overall:'总览',team:'团队报告',teamSummary:'团队汇总',individual:'个人报告',kpiCompare:'KPI 对比',kpiReport:'KPI 报告',dailyReview:'每日业绩核对',opSummary:'OP 团队汇总',staffReport:'VJ 报告',attendance:'考勤记录',summary:'考勤汇总',annCreate:'公告管理',annStats:'公告统计',logs:'活动记录',userMap:'用户映射',assistantSummary:'助手汇总',employeeHistory:'员工记录',accountSound:'账号音效',tiktokLive:'TikTok LIVE',leaveRequests:'请假申请',vjRanking:'VJ 排名',perf:'个人业绩',att:'个人考勤',ann:'公告',ranking:'排名',shifts:'排班',profile:'个人资料',leave:'请假申请',myAccount:'我的账号'}
+      };
       var sharePreview = null;
       function renderSharePreview() {
         var box = gate.querySelector('#aceGateShareInfo');
         if (!sharePreview || !sharePreview.from || !sharePreview.page) { box.style.display = 'none'; return; }
-        box.textContent = gate.aceGateText.shared.replace('{from}', sharePreview.from).replace('{page}', sharePreview.page);
+        var t=gate.aceGateText,language=gate.querySelector('#aceGateLanguage').value||'th';
+        var pageLabel=(gatePageLabels[language]||{})[sharePreview.view]||sharePreview.page;
+        box.replaceChildren();
+        var heading=document.createElement('div');heading.className='g-share-head';
+        var headingIcon=document.createElement('span');headingIcon.className='g-share-head-icon';headingIcon.textContent='🔗';
+        var headingText=document.createElement('span');headingText.textContent=t.shareTitle;
+        heading.appendChild(headingIcon);heading.appendChild(headingText);box.appendChild(heading);
+        function addShareRow(icon,label,value){
+          var row=document.createElement('div');row.className='g-share-row';
+          var symbol=document.createElement('span');symbol.className='g-share-icon';symbol.textContent=icon;
+          var copy=document.createElement('span');copy.className='g-share-copy';
+          var caption=document.createElement('span');caption.className='g-share-label';caption.textContent=label;
+          var detail=document.createElement('span');detail.className='g-share-value';detail.textContent=value;
+          copy.appendChild(caption);copy.appendChild(detail);row.appendChild(symbol);row.appendChild(copy);box.appendChild(row);
+        }
+        addShareRow('👤',t.fromLabel,sharePreview.from);
+        addShareRow('📍',t.destinationLabel,pageLabel);
+        addShareRow('🛡️',t.accountLabel,sharePreview.scope==='admin'?t.adminRole:t.vjRole);
         box.style.display = 'block';
       }
       function setGateLanguage(language) {
@@ -82,7 +113,7 @@
         gate.querySelector('#aceAppGateTitle').textContent = t.title;
         gate.querySelector('#aceGateDescription').textContent = t.description;
         var systemInfo=gate.querySelector('#aceGateSystemInfo'), os=/Windows/i.test(ua)?'Windows':(/Macintosh|Mac OS/i.test(ua)?'macOS':'Linux');
-        systemInfo.textContent=t.system+' · '+os+' · v1.4.4';
+        systemInfo.textContent=t.system+' · '+os+' · v1.4.5';
         gate.querySelector('#aceGateOpen').textContent = t.open;
         gate.querySelector('#aceGateInstallHelp').textContent = t.install;
         gate.querySelector('#aceGateWindows').textContent = t.windows;

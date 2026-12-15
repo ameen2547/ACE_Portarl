@@ -1,24 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="ACE Live Tracking">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="ACE Content Portal">
   <defs>
-    <linearGradient id="ace" x1="0" y1="1" x2="1" y2="0">
+    <linearGradient id="aceMark" x1=".12" y1=".9" x2=".9" y2=".08">
       <stop offset="0" stop-color="#f472d0"/>
-      <stop offset=".52" stop-color="#8b5cf6"/>
+      <stop offset=".48" stop-color="#9b5cf6"/>
       <stop offset="1" stop-color="#38bdf8"/>
     </linearGradient>
-    <radialGradient id="bg" cx="28%" cy="14%" r="100%">
-      <stop offset="0" stop-color="#4c1d95"/>
+    <radialGradient id="aceTile" cx="28%" cy="12%" r="94%">
+      <stop offset="0" stop-color="#34205f"/>
       <stop offset="1" stop-color="#10071f"/>
     </radialGradient>
-    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
-      <feGaussianBlur stdDeviation="9" result="blur"/>
+    <filter id="aceGlow" x="-45%" y="-45%" width="190%" height="190%">
+      <feGaussianBlur stdDeviation="11" result="blur"/>
       <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
     </filter>
   </defs>
-  <rect x="12" y="12" width="488" height="488" rx="112" fill="url(#bg)" stroke="#c4b5fd" stroke-opacity=".42" stroke-width="4"/>
-  <circle cx="256" cy="225" r="144" fill="#fff" fill-opacity=".025" stroke="#c4b5fd" stroke-opacity=".14" stroke-width="2"/>
-  <path d="M148 316 249 119q7-14 15 0l100 197" fill="none" stroke="url(#ace)" stroke-width="31" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow)"/>
-  <path d="M192 251h116" fill="none" stroke="url(#ace)" stroke-width="24" stroke-linecap="round"/>
-  <path d="M343 174c-24-19-52-30-87-30" fill="none" stroke="#d8b4fe" stroke-opacity=".8" stroke-width="8" stroke-linecap="round"/>
-  <text x="256" y="394" text-anchor="middle" fill="#fff" font-family="Arial, sans-serif" font-size="64" font-weight="700" letter-spacing="14">ACE</text>
-  <text x="256" y="434" text-anchor="middle" fill="#c4b5fd" font-family="Arial, sans-serif" font-size="16" font-weight="700" letter-spacing="6">LIVE TRACKING</text>
+  <rect x="12" y="12" width="488" height="488" rx="112" fill="url(#aceTile)" stroke="#c4b5fd" stroke-opacity=".56" stroke-width="5"/>
+  <rect x="34" y="34" width="444" height="444" rx="94" fill="none" stroke="#a78bfa" stroke-opacity=".14" stroke-width="2"/>
+  <circle cx="256" cy="213" r="151" fill="#fff" fill-opacity=".025" stroke="#c4b5fd" stroke-opacity=".12" stroke-width="2"/>
+  <path d="M151 302 239 132c7-14 27-14 34 0l88 170" fill="none" stroke="url(#aceMark)" stroke-width="31" stroke-linecap="round" stroke-linejoin="round" filter="url(#aceGlow)"/>
+  <path d="M193 247h126" fill="none" stroke="url(#aceMark)" stroke-width="24" stroke-linecap="round"/>
+  <path d="M292 153c14 5 27 14 39 27" fill="none" stroke="#e9d5ff" stroke-opacity=".9" stroke-width="8" stroke-linecap="round"/>
+  <text x="256" y="388" text-anchor="middle" fill="#fff" font-family="Arial, sans-serif" font-size="59" font-weight="800" letter-spacing="13">ACE</text>
+  <path d="M169 406h174" fill="none" stroke="#c4b5fd" stroke-opacity=".42" stroke-width="2"/>
+  <text x="256" y="436" text-anchor="middle" fill="#d8b4fe" font-family="Arial, sans-serif" font-size="15" font-weight="700" letter-spacing="4.6">CONTENT PORTAL</text>
 </svg>
