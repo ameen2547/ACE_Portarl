@@ -31,7 +31,81 @@ function aceRegisterSession_(token, session) {
     list.push(token);
     if (list.length > ACE_SESSION_INDEX_MAX_) list = list.slice(list.length - ACE_SESSION_INDEX_MAX_);
     CacheService.getScriptCache().put(key, JSON.stringify(list), ACE_SESSION_INDEX_TTL_);
+    aceRegisterGlobalSession_(token);
   } finally { if (locked) lock.releaseLock(); }
+}
+
+// ---------- รายการเซสชันทั้งระบบ (สำหรับแอดมินดูว่าใครออนไลน์ / กำลังทำอะไร) ----------
+var ACE_SESSION_ALL_KEY_ = 'ACE_SESS_ALL_V1';
+var ACE_SESSION_ALL_MAX_ = 400;
+var ACE_ACTIVITY_ONLINE_MS_ = 3 * 60 * 1000;
+
+function aceRegisterGlobalSession_(token) {
+  var cache = CacheService.getScriptCache();
+  var list = aceReadSessionIndex_(ACE_SESSION_ALL_KEY_).filter(function(t) { return t && t !== token; });
+  if (list.length >= ACE_SESSION_ALL_MAX_ / 2) {
+    var alive = cache.getAll(list.map(function(t) { return 'ACE_SESSION_' + t; }));
+    list = list.filter(function(t) { return alive['ACE_SESSION_' + t]; });
+  }
+  list.push(token);
+  if (list.length > ACE_SESSION_ALL_MAX_) list = list.slice(list.length - ACE_SESSION_ALL_MAX_);
+  cache.put(ACE_SESSION_ALL_KEY_, JSON.stringify(list), ACE_SESSION_INDEX_TTL_);
+}
+
+/** หน้าเว็บรายงานหน้าที่กำลังเปิดอยู่ (เรียกเมื่อเปลี่ยนหน้า และทุก ~1 นาทีขณะเปิดหน้าจอ) ใช้แค่ CacheService */
+function reportAceActivity(view, label, sessionToken, isDesktopApp, deviceTypeHint) {
+  try {
+    var token = cleanStr_(sessionToken);
+    var s = readSession_(token, null, deviceTypeHint);
+    if (!s) return { success: false };
+    var v = cleanStr_(view).slice(0, 40), l = cleanStr_(label).slice(0, 80), now = Date.now();
+    var app = isDesktopApp ? 'app' : (s.deviceType === 'mobile' ? 'mobile' : 'browser');
+    if (s.currentView === v && s.currentViewLabel === l && s.client === app && now - (Number(s.seenAt) || 0) < 50000) return { success: true };
+    if (!s.seenAt) {
+      var lock = LockService.getScriptLock(), locked = false;
+      try { locked = lock.tryLock(1500); } catch (ignore) {}
+      try { if (locked) aceRegisterGlobalSession_(token); } finally { if (locked) lock.releaseLock(); }
+    }
+    if (s.currentView !== v) s.viewSince = now;
+    s.currentView = v; s.currentViewLabel = l; s.client = app; s.seenAt = now; s.lastActivityAt = now;
+    CacheService.getScriptCache().put('ACE_SESSION_' + token, JSON.stringify(s), sessionTtlSeconds_(s.deviceType));
+    return { success: true };
+  } catch (err) { return { success: false }; }
+}
+
+function getAllActiveSessionsForAdmin(sessionToken, ipAddress) {
+  return aceSafeEndpoint_('โหลดเซสชันทั้งหมด', function() {
+    var auth = requireAdminView_(sessionToken, ipAddress, 'accessControl');
+    if (!auth.success) return auth;
+    var cache = CacheService.getScriptCache();
+    var tokens = aceReadSessionIndex_(ACE_SESSION_ALL_KEY_);
+    var raw = tokens.length ? cache.getAll(tokens.map(function(t) { return 'ACE_SESSION_' + t; })) : {};
+    var now = Date.now(), me = cleanStr_(sessionToken), out = [], alive = [];
+    var fmt = function(ms) { return ms ? Utilities.formatDate(new Date(ms), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm') : ''; };
+    tokens.forEach(function(t) {
+      var text = raw['ACE_SESSION_' + t];
+      if (!text) return;
+      var s; try { s = JSON.parse(text); } catch (err) { return; }
+      if (!s || !s.userName) return;
+      var last = Number(s.lastActivityAt || s.issuedAt) || 0;
+      if (!last || now - last >= sessionTtlSeconds_(s.deviceType) * 1000) return;
+      alive.push(t);
+      if (s.userType === 'ADMIN' && !auth.isSuperAdmin) return;
+      if (s.userType === 'VJ' && auth.policy && auth.policy.custom && !adminTeamAllowed_(auth.policy, s.team)) return;
+      var seen = Number(s.seenAt) || 0;
+      out.push({
+        id: aceSessionRef_(t), current: t === me, userType: s.userType, userName: s.userName, team: s.team || '',
+        device: s.device || '', deviceType: s.deviceType || 'desktop', client: s.client || '', ip: s.lastIp || s.ip || '',
+        view: s.currentView || '', viewLabel: s.currentViewLabel || '', viewSince: fmt(Number(s.viewSince) || 0),
+        online: !!seen && now - seen < ACE_ACTIVITY_ONLINE_MS_, idleMinutes: Math.floor((now - Math.max(seen, last)) / 60000),
+        signedInAt: fmt(Number(s.issuedAt) || 0), lastActiveAt: fmt(Math.max(seen, last)), _sort: Math.max(seen, last)
+      });
+    });
+    if (alive.length !== tokens.length) { try { cache.put(ACE_SESSION_ALL_KEY_, JSON.stringify(alive), ACE_SESSION_INDEX_TTL_); } catch (ignore) {} }
+    out.sort(function(a, b) { return (b.online ? 1 : 0) - (a.online ? 1 : 0) || b._sort - a._sort; });
+    out.forEach(function(o) { delete o._sort; });
+    return { success: true, sessions: out, onlineCount: out.filter(function(o) { return o.online; }).length, generatedAt: fmt(now) };
+  });
 }
 
 /** รายการเซสชันที่ยังใช้งานได้ของผู้ใช้ (ใหม่สุดก่อน) */

@@ -1,0 +1,202 @@
+  <script>
+  // ⚡ ตรวจสอบ performance: เก็บเวลาโหลดหน้า เวลาไป-กลับของคำขอ งาน JS ที่ค้าง หน่วยความจำ
+  // และข้อมูลจากแอปเดสก์ท็อป (ถ้าเปิดผ่านแอป) แล้วส่งสรุปไปเซิร์ฟเวอร์ทุก 5 นาที
+  (function acePerfMonitor() {
+    var SLOW_MS = 3000, FLUSH_MS = 5 * 60 * 1000;
+    var calls = {}, longTaskMs = 0, firstDataMs = null, pageSent = false;
+    var bootAt = (window.performance && performance.timeOrigin) || Date.now();
+    var isApp = /ACEPortalDesktop\//.test(navigator.userAgent || '') || /[?&]aceapp=desktop/.test(location.search || '') || !!window.__aceDesktopPerf;
+    var platform = function() {
+      if (isApp || window.__aceDesktopPerf) return 'app';
+      return (window.matchMedia && matchMedia('(max-width: 767px)').matches) || /Mobi|Android|iPhone/i.test(navigator.userAgent || '') ? 'mobile' : 'web';
+    };
+    // ประวัติในเครื่องนี้ (ไว้ดูในแผง "เครื่องนี้")
+    var local = { calls: {}, since: Date.now() };
+
+    window.acePerfRecord = function(fn, ms, failed) {
+      fn = String(fn || '?');
+      [calls, local.calls].forEach(function(map) {
+        var r = map[fn] || (map[fn] = { n: 0, ms: 0, max: 0, err: 0, slow: 0 });
+        r.n++; r.ms += ms; if (ms > r.max) r.max = ms; if (failed) r.err++; if (ms >= SLOW_MS) r.slow++;
+      });
+      if (firstDataMs === null && !failed) firstDataMs = Math.round(Date.now() - bootAt);
+    };
+
+    try {
+      if (window.PerformanceObserver && PerformanceObserver.supportedEntryTypes && PerformanceObserver.supportedEntryTypes.indexOf('longtask') >= 0) {
+        new PerformanceObserver(function(list) { list.getEntries().forEach(function(e) { longTaskMs += e.duration; }); }).observe({ type: 'longtask', buffered: true });
+      }
+    } catch (ignore) {}
+
+    function pageMetrics() {
+      var nav = null;
+      try { nav = performance.getEntriesByType('navigation')[0]; } catch (ignore) {}
+      var out = {};
+      if (nav) {
+        if (nav.loadEventEnd > 0) out.load = Math.round(nav.loadEventEnd);
+        if (nav.domContentLoadedEventEnd > 0) out.domReady = Math.round(nav.domContentLoadedEventEnd);
+      }
+      if (firstDataMs !== null) out.firstData = firstDataMs;
+      out.longTaskMs = Math.round(longTaskMs);
+      if (performance.memory && performance.memory.usedJSHeapSize) out.heapMB = Math.round(performance.memory.usedJSHeapSize / 1048576);
+      return out;
+    }
+    window.acePerfLocalSnapshot = function() { return { platform: platform(), page: pageMetrics(), calls: local.calls, since: local.since, app: window.__aceDesktopPerf || null }; };
+
+    function token() {
+      try { return (typeof currentSessionToken !== 'undefined' && currentSessionToken) || (typeof currentAdminToken !== 'undefined' && currentAdminToken) || ''; } catch (e) { return ''; }
+    }
+    function flush() {
+      var t = token();
+      if (!t || !window.google || !google.script || !google.script.run) return;
+      var hasCalls = Object.keys(calls).length > 0;
+      if (!hasCalls && pageSent) return;
+      var payload = { platform: platform(), calls: calls, page: pageSent ? { longTaskMs: Math.round(longTaskMs) } : pageMetrics(), app: null };
+      var app = window.__aceDesktopPerf;
+      if (app) payload.app = pageSent ? { memoryMB: app.memoryMB, cpuPercent: app.cpuPercent, version: app.version } : app;
+      calls = {}; longTaskMs = 0; pageSent = true;
+      try { google.script.run.withFailureHandler(function() {}).aceReportClientPerf(t, payload); } catch (ignore) {}
+    }
+    setInterval(flush, FLUSH_MS);
+    setTimeout(flush, 60000);
+    document.addEventListener('visibilitychange', function() { if (document.visibilityState === 'hidden') flush(); });
+
+    // ---------------- แผงแอดมิน ----------------
+    var el = function(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined && text !== null) n.textContent = text; return n; };
+    var fmtMs = function(ms) { ms = Number(ms) || 0; return ms >= 1000 ? (ms / 1000).toFixed(ms >= 10000 ? 0 : 1) + ' วิ' : Math.round(ms) + ' ms'; };
+    var tone = function(ms, ok, warn) { return ms <= ok ? 'text-emerald-700' : (ms <= warn ? 'text-amber-600' : 'text-rose-600'); };
+    var PLATFORM_LABEL = { web: '💻 เว็บ', mobile: '📱 มือถือ', app: '🖥️ แอป' };
+    var METRIC_LABEL = { load: 'โหลดหน้าเสร็จ', domReady: 'DOM พร้อม', firstData: 'ได้ข้อมูลแรก', longTaskMs: 'JS ค้าง (รวม)', heapMB: 'หน่วยความจำ JS', startupMs: 'เปิดแอปจนเห็นหน้า', firstPaintMs: 'แอปโหลดหน้าเสร็จ', memoryMB: 'หน่วยความจำแอป', cpuPercent: 'CPU แอป' };
+    var metricText = function(key, v) { return key === 'heapMB' || key === 'memoryMB' ? Math.round(v) + ' MB' : (key === 'cpuPercent' ? Math.round(v) + '%' : fmtMs(v)); };
+
+    function table(title, rows, emptyText) {
+      var wrap = el('div', 'rounded-2xl border border-slate-100 p-3');
+      wrap.appendChild(el('p', 'pb-2 text-[11px] font-extrabold text-slate-600', title));
+      if (!rows || !rows.length) { wrap.appendChild(el('p', 'text-[11px] text-slate-400', emptyText || 'ยังไม่มีข้อมูล')); return wrap; }
+      var box = el('div', 'overflow-x-auto custom-scrollbar');
+      var t = el('table', 'w-full border-collapse text-left text-[11px]');
+      t.setAttribute('data-no-mobile-table', '1');
+      var head = el('tr', 'border-b border-slate-200 text-slate-500');
+      ['ฟังก์ชัน', 'ครั้ง', 'เฉลี่ย', 'สูงสุด', 'ช้า', 'ล้มเหลว'].forEach(function(h, i) { head.appendChild(el('th', 'p-1.5' + (i ? ' text-right' : ''), h)); });
+      t.appendChild(head);
+      rows.forEach(function(r) {
+        var tr = el('tr', 'border-b border-slate-50');
+        tr.appendChild(el('td', 'p-1.5 font-semibold text-slate-700 break-all', r.name));
+        tr.appendChild(el('td', 'p-1.5 text-right', String(r.count)));
+        tr.appendChild(el('td', 'p-1.5 text-right font-bold ' + tone(r.avgMs, 1500, 4000), fmtMs(r.avgMs)));
+        tr.appendChild(el('td', 'p-1.5 text-right ' + tone(r.maxMs, 4000, 10000), fmtMs(r.maxMs)));
+        tr.appendChild(el('td', 'p-1.5 text-right ' + (r.slow ? 'text-amber-600 font-bold' : 'text-slate-400'), String(r.slow)));
+        tr.appendChild(el('td', 'p-1.5 text-right ' + (r.errors ? 'text-rose-600 font-bold' : 'text-slate-400'), String(r.errors)));
+        t.appendChild(tr);
+      });
+      box.appendChild(t); wrap.appendChild(box);
+      return wrap;
+    }
+    function card(label, value, sub, cls) {
+      var c = el('div', 'rounded-2xl bg-violet-50 px-3 py-2');
+      c.appendChild(el('p', 'text-[10px] font-bold text-violet-500', label));
+      c.appendChild(el('p', 'text-lg font-extrabold ' + (cls || 'text-violet-900'), value));
+      if (sub) c.appendChild(el('p', 'truncate text-[10px] text-violet-400', sub));
+      return c;
+    }
+
+    function renderLocal(box) {
+      var snap = window.acePerfLocalSnapshot();
+      var wrap = el('div', 'rounded-2xl border border-slate-100 p-3');
+      wrap.appendChild(el('p', 'pb-2 text-[11px] font-extrabold text-slate-600', '🧑‍💻 เครื่องนี้ (' + (PLATFORM_LABEL[snap.platform] || snap.platform) + ') ตั้งแต่เปิดหน้า'));
+      var grid = el('div', 'grid grid-cols-2 gap-2 sm:grid-cols-4');
+      Object.keys(snap.page).forEach(function(k) { grid.appendChild(card(METRIC_LABEL[k] || k, metricText(k, snap.page[k]))); });
+      if (snap.app) ['startupMs', 'firstPaintMs', 'memoryMB', 'cpuPercent'].forEach(function(k) { if (snap.app[k] !== undefined && snap.app[k] !== null) grid.appendChild(card(METRIC_LABEL[k], metricText(k, snap.app[k]), k === 'memoryMB' ? 'แอปเวอร์ชัน ' + (snap.app.version || '-') : '')); });
+      wrap.appendChild(grid);
+      if (!snap.app && snap.platform !== 'app') wrap.appendChild(el('p', 'mt-1 text-[10px] text-slate-400', 'ข้อมูลแอปเดสก์ท็อป (CPU/หน่วยความจำ/เวลาเปิดแอป) จะแสดงเมื่อเปิดผ่านแอป ACE Portal เวอร์ชัน 1.0.5 ขึ้นไป'));
+      box.appendChild(wrap);
+      var rows = Object.keys(snap.calls).map(function(k) { var r = snap.calls[k]; return { name: k, count: r.n, avgMs: Math.round(r.ms / r.n), maxMs: Math.round(r.max), slow: r.slow, errors: r.err }; }).sort(function(a, b) { return b.avgMs - a.avgMs; }).slice(0, 15);
+      box.appendChild(table('⏱️ คำขอจากเครื่องนี้ (ช้าสุดก่อน)', rows));
+    }
+
+    function render(res) {
+      var box = document.getElementById('sysToolPanelPerf');
+      if (!box) return;
+      box.replaceChildren();
+      var head = el('div', 'flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between');
+      var titles = el('div');
+      titles.appendChild(el('h4', 'text-sm font-extrabold text-slate-800', '⚡ ตรวจสอบ Performance'));
+      titles.appendChild(el('p', 'mt-1 text-[11px] text-slate-500', 'เซิร์ฟเวอร์ (Apps Script) · หน้าเว็บของผู้ใช้ · แอปเดสก์ท็อป ย้อนหลัง ' + ((res && res.windowHours) || 6) + ' ชม. (ช้า = เกิน ' + fmtMs((res && res.slowMs) || SLOW_MS) + ')'));
+      head.appendChild(titles);
+      var btns = el('div', 'flex flex-wrap gap-2');
+      var reload = el('button', 'min-h-10 rounded-xl border border-slate-200 bg-white px-4 text-xs font-bold text-slate-700 hover:bg-slate-50', 'รีเฟรช');
+      reload.type = 'button'; reload.addEventListener('click', loadPerformanceReport);
+      var clear = el('button', 'min-h-10 rounded-xl border border-rose-200 px-4 text-xs font-bold text-rose-700 hover:bg-rose-50', 'ล้างสถิติ');
+      clear.type = 'button';
+      clear.addEventListener('click', function() {
+        if (!window.confirm('ล้างสถิติ performance ทั้งหมด?')) return;
+        aceCall_('clearPerformanceStatsForAdmin', [currentAdminToken, clientIpAddress], function() { loadPerformanceReport(); }, 'sysPerfStatus', 'กำลังล้าง…');
+      });
+      btns.appendChild(reload); btns.appendChild(clear); head.appendChild(btns);
+      box.appendChild(head);
+      var status = el('p', 'text-[11px] text-slate-500'); status.id = 'sysPerfStatus'; status.setAttribute('aria-live', 'polite');
+      box.appendChild(status);
+      if (!res) { status.textContent = 'กำลังโหลด…'; renderLocal(box); return; }
+      if (res.success === false) { status.textContent = res.message || 'โหลดไม่สำเร็จ'; renderLocal(box); return; }
+      status.textContent = 'อัปเดต ' + res.generatedAt;
+
+      // 1) เซิร์ฟเวอร์ตอนนี้
+      var probe = el('div', 'rounded-2xl border border-slate-100 p-3');
+      probe.appendChild(el('p', 'pb-2 text-[11px] font-extrabold text-slate-600', '🖥️ เซิร์ฟเวอร์ตอนนี้ (วัดสด)'));
+      var pg = el('div', 'grid grid-cols-2 gap-2 sm:grid-cols-4');
+      (res.probes || []).forEach(function(p) { pg.appendChild(card(p.label, p.ok ? fmtMs(p.ms) : 'ผิดพลาด', p.note, p.ok ? tone(p.ms, 300, 1500) : 'text-rose-600')); });
+      probe.appendChild(pg); box.appendChild(probe);
+
+      // 2) ภาพรวมรายชั่วโมง (แท่ง CSS)
+      var tl = res.timeline || [];
+      var max = Math.max.apply(null, tl.map(function(h) { return Math.max(h.serverAvgMs, h.clientAvgMs); }).concat([1]));
+      var chart = el('div', 'rounded-2xl border border-slate-100 p-3');
+      chart.appendChild(el('p', 'pb-2 text-[11px] font-extrabold text-slate-600', '📊 เวลาเฉลี่ยรายชั่วโมง (ม่วง = เซิร์ฟเวอร์ประมวลผล, ฟ้า = ผู้ใช้รอทั้งหมด)'));
+      var bars = el('div', 'flex h-24 items-end gap-3');
+      tl.forEach(function(h) {
+        var col = el('div', 'flex flex-1 flex-col items-center gap-1');
+        var pair = el('div', 'flex h-20 w-full items-end justify-center gap-1');
+        [[h.serverAvgMs, 'bg-violet-500', 'เซิร์ฟเวอร์ ' + fmtMs(h.serverAvgMs) + ' · ' + h.serverCalls + ' ครั้ง'], [h.clientAvgMs, 'bg-sky-400', 'ผู้ใช้รอ ' + fmtMs(h.clientAvgMs) + ' · ' + h.clientCalls + ' ครั้ง']].forEach(function(b) {
+          var bar = el('div', 'w-3 rounded-t ' + b[1]); bar.style.height = Math.max(2, Math.round(b[0] / max * 100)) + '%'; bar.title = h.hour + ' · ' + b[2]; pair.appendChild(bar);
+        });
+        col.appendChild(pair); col.appendChild(el('span', 'text-[9px] text-slate-400', h.hour));
+        bars.appendChild(col);
+      });
+      chart.appendChild(bars); box.appendChild(chart);
+
+      // 3) หน้าเว็บ/แอป แยกตามแพลตฟอร์ม
+      var plat = el('div', 'rounded-2xl border border-slate-100 p-3');
+      var pf = res.platforms || {};
+      plat.appendChild(el('p', 'pb-2 text-[11px] font-extrabold text-slate-600', '🌐 หน้าเว็บและแอปของผู้ใช้ · รายงานจาก ' + Object.keys(pf).map(function(k) { return (PLATFORM_LABEL[k] || k) + ' ' + pf[k]; }).join(' · ')));
+      var mg = el('div', 'grid grid-cols-2 gap-2 sm:grid-cols-4');
+      (res.page || []).slice().sort(function(a, b) { return a.name < b.name ? -1 : 1; }).forEach(function(m) {
+        var parts = m.name.split(':'), key = parts[1];
+        mg.appendChild(card((PLATFORM_LABEL[parts[0]] || parts[0]) + ' · ' + (METRIC_LABEL[key] || key), metricText(key, m.avgMs), 'สูงสุด ' + metricText(key, m.maxMs) + ' · ' + m.count + ' ครั้ง'));
+      });
+      if (!(res.page || []).length) mg.appendChild(el('p', 'text-[11px] text-slate-400', 'ยังไม่มีรายงานจากผู้ใช้ (ส่งทุก 5 นาทีหลังเข้าสู่ระบบ)'));
+      plat.appendChild(mg);
+      var av = res.appVersions || {};
+      if (Object.keys(av).length) plat.appendChild(el('p', 'mt-1 text-[10px] text-slate-500', 'แอปเดสก์ท็อปที่ใช้งาน: ' + Object.keys(av).map(function(k) { return 'v' + k + ' (' + av[k] + ')'; }).join(', ')));
+      box.appendChild(plat);
+
+      var grid = el('div', 'grid gap-3 lg:grid-cols-2');
+      grid.appendChild(table('⏳ ผู้ใช้รอแต่ละคำขอ (ไป-กลับ รวมเครือข่าย)', res.calls, 'ยังไม่มีรายงานจากผู้ใช้'));
+      grid.appendChild(table('⚙️ เวลาประมวลผลฝั่งเซิร์ฟเวอร์', res.server, 'ยังไม่มีข้อมูล'));
+      box.appendChild(grid);
+      renderLocal(box);
+    }
+
+    window.loadPerformanceReport = function() {
+      render(null);
+      aceCall_('getPerformanceReportForAdmin', [currentAdminToken, clientIpAddress], function(res, failed) { render(failed ? { success: false, message: (res && res.message) || 'โหลดไม่สำเร็จ' } : res); });
+    };
+    if (typeof switchSystemToolsPanel === 'function') {
+      var previous = switchSystemToolsPanel;
+      switchSystemToolsPanel = function(panel) {
+        var result = previous.apply(this, arguments);
+        if (panel === 'perf') window.loadPerformanceReport();
+        return result;
+      };
+    }
+  })();
+  </script>
