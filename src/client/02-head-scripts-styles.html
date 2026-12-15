@@ -616,7 +616,7 @@
     :root { --ace-navy:#0d1527; --ace-indigo:#4f46e5; --ace-line:#e2e8f0; --ace-muted:#64748b; }
     body { background:#f3f6fb!important; color:#172033; }
     body.ace-session > header { position:sticky; top:0; z-index:45; padding:.65rem .9rem; margin:0 0 1.25rem; background:rgba(243,246,251,.92); border-bottom:1px solid rgba(203,213,225,.7); backdrop-filter:blur(14px); }
-    body.ace-session > header > div:first-child { display:none; }
+    body.ace-session > header > div:first-child { display:flex; }
     body.ace-session > header > div:last-child { justify-content:flex-end; }
     #aceSidebar { border-right:1px solid rgba(255,255,255,.07); background:linear-gradient(180deg,#101a2e 0%,#0d1527 48%,#0a1120 100%); }
     #aceSidebar .ace-brand-row { min-height:78px; padding-top:1rem; padding-bottom:1rem; background:rgba(255,255,255,.018); }
@@ -658,7 +658,8 @@
     @media(max-width:767px) {
       body.ace-session > header { padding:.4rem .55rem; margin-bottom:.8rem; }
       body.ace-session > header > div:last-child { justify-content:flex-start; gap:.4rem; }
-      body.ace-session > header #clientDeviceBadge, body.ace-session > header > div:last-child > div:first-child { display:none; }
+      body.ace-session > header > div:first-child #clientDeviceBadge { display:inline-flex!important; }
+      body.ace-session > header > div:last-child > div:first-child { display:none; }
       body.ace-session main { padding:0 .65rem 1.5rem; }
       #aceSidebar .ace-group-title { padding-top:.65rem; }
     }
@@ -1303,7 +1304,6 @@
     /* 📱 Compact phone toolbar (all signed-in users): 3 short rows instead of 6 tall ones */
     @media(max-width:767px) {
       body.ace-session > header#aceTopbar > div:last-child { display:grid!important; grid-template-columns:minmax(0,1fr) auto auto!important; gap:.4rem!important; }
-      body.ace-session > header#aceTopbar div:has(> #clientDeviceBadge),
       body.ace-session > header#aceTopbar #systemClockBadge,
       body.ace-session > header#aceTopbar #autoRefreshControls { display:none!important; }
       body.ace-session > header#aceTopbar > div:last-child > label { grid-column:1; min-height:2.5rem; }

@@ -1,7 +1,7 @@
 {
   "name": "ace-content-portal-desktop",
   "productName": "ACE Content Portal",
-  "version": "1.0.5",
+  "version": "1.4.1",
   "private": true,
   "description": "Desktop window for the ACE Content Portal",
   "main": "main.js",

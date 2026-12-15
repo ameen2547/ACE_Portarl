@@ -302,6 +302,10 @@ function requireSuperAdminSession_(sessionToken, ipAddress) {
 var ACE_ADMIN_PERMISSION_HEADERS_ = ['Admin_Username', 'Rule_Type', 'Rule_Key', 'Allowed', 'Updated_By', 'Updated_At'];
 var ACE_ADMIN_VIEW_KEYS_ = ['overall','team','teamSummary','individual','kpiCompare','kpiReport','dailyReview','opSummary','staffReport','version','portalContent','accessControl','password','attendance','summary','annCreate','annStats','logs','userMap','assistantSummary','employeeHistory','accountSound','tiktokLive','legacyCompetition','pkSeason','leaveRequests','systemTools','vjRanking'];
 var ACE_ADMIN_SUBVIEW_KEYS_ = ['userMap.overview','userMap.accounts','userMap.teams','userMap.history','userMap.gifts','userMap.manage','logs.records','attendance.records','attendance.manage','summary.attendance','dailyReview.records','opSummary.teams','kpiReport.summary','staffReport.summary','annCreate.create','annStats.analytics','team.profiles','team.manage','team.summary','overall.kpi','overall.rankings','individual.profiles','accountSound.records','tiktokLive.report'];
+var ACE_CUSTOM_ROLES_PROPERTY_ = 'ACE_ADMIN_CUSTOM_ROLES_V1';
+var ACE_ADMIN_ROLE_ASSIGNMENTS_PROPERTY_ = 'ACE_ADMIN_ROLE_ASSIGNMENTS_V1';
+function getAceCustomRoles_() { try { var v=JSON.parse(PropertiesService.getScriptProperties().getProperty(ACE_CUSTOM_ROLES_PROPERTY_)||'[]'); return Array.isArray(v)?v:[]; } catch(ignore) { return []; } }
+function getAceAdminRoleAssignments_() { try { var v=JSON.parse(PropertiesService.getScriptProperties().getProperty(ACE_ADMIN_ROLE_ASSIGNMENTS_PROPERTY_)||'{}'); return v&&typeof v==='object'?v:{}; } catch(ignore) { return {}; } }
 
 function normalizeAdminPermissionKey_(value) {
   return cleanStr_(value).normalize ? cleanStr_(value).normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase() : cleanStr_(value).trim().replace(/\s+/g, ' ').toLowerCase();
@@ -318,7 +322,7 @@ function getOrCreateAdminPermissionsSheet_(ss) {
   return sheet;
 }
 
-function readAdminPermissionPolicy_(adminName, ss) {
+function readAdminPermissionPolicy_(adminName, ss, includeAssignedRole) {
   var normalizedName = normalizeAdminPermissionKey_(adminName);
   var policy = { custom: false, vjScoped: false, allowedViews: ACE_ADMIN_VIEW_KEYS_.slice(), allowedSubViews: ACE_ADMIN_SUBVIEW_KEYS_.slice(), hasSubViewRules:false, allowedTeams: [], allowedVjs: [], viewMap: Object.create(null), subViewMap:Object.create(null), teamMap: Object.create(null), vjMap: Object.create(null) };
   if (!normalizedName) return policy;
@@ -353,6 +357,15 @@ function readAdminPermissionPolicy_(adminName, ss) {
       var crossTeamViews=['logs','accessControl','password','version','portalContent','annCreate','annStats'];
       policy.allowedViews=policy.allowedViews.filter(function(key){return crossTeamViews.indexOf(key)<0;});
     }
+  }
+  var assignedId=includeAssignedRole===false?'':getAceAdminRoleAssignments_()[normalizedName];
+  var assignedRole=getAceCustomRoles_().filter(function(r){return r.id===assignedId;})[0];
+  if(assignedRole){
+    policy.custom=true;
+    policy.allowedViews=policy.allowedViews.filter(function(k){return assignedRole.views.indexOf(k)>=0;});
+    policy.allowedSubViews=(policy.allowedSubViews||[]).filter(function(k){return assignedRole.subViews.indexOf(k)>=0 && policy.allowedViews.indexOf(k.split('.')[0])>=0;});
+    policy.hasSubViewRules=true;
+    policy.assignedRoleId=assignedRole.id; policy.assignedRoleName=assignedRole.name;
   }
   return policy;
 }
@@ -408,7 +421,7 @@ function getAdminPermissionSettings(sessionToken, ipAddress) {
   try {
     var ss=SpreadsheetApp.getActiveSpreadsheet(), context=getAdminSecurityContext_('',ss,false);
     var admins=context.admins.filter(function(a){return a.name && !isSuperAdminRole_(a.role);}).map(function(a){
-      var p=readAdminPermissionPolicy_(a.name,ss); return {name:a.name,role:a.role||'ADMIN',custom:p.custom,vjScoped:p.vjScoped,allowedViews:p.allowedViews.filter(function(k){return ['password','portalContent','version'].indexOf(k)<0;}),allowedSubViews:p.allowedSubViews,hasSubViewRules:p.hasSubViewRules,allowedTeams:p.allowedTeams,allowedVjs:p.allowedVjs};
+      var p=readAdminPermissionPolicy_(a.name,ss,false), assignedId=getAceAdminRoleAssignments_()[normalizeAdminPermissionKey_(a.name)], assignedRole=getAceCustomRoles_().filter(function(r){return r.id===assignedId;})[0]; return {name:a.name,role:a.role||'ADMIN',custom:p.custom,assignedRoleId:assignedId||'',assignedRoleName:assignedRole?assignedRole.name:'',vjScoped:p.vjScoped,allowedViews:p.allowedViews.filter(function(k){return ['password','portalContent','version'].indexOf(k)<0;}),allowedSubViews:p.allowedSubViews,hasSubViewRules:p.hasSubViewRules,allowedTeams:p.allowedTeams,allowedVjs:p.allowedVjs};
     });
     var currentTeams=getCurrentTeamNameMap_(ss);
     var months=getAvailableMonths_(), data=months.length?getAllMonthData_(months[0]):{list:[]}, teamSet=Object.create(null);
@@ -417,7 +430,7 @@ function getAdminPermissionSettings(sessionToken, ipAddress) {
     var vjOptions=Object.keys(vjOptionMap).map(function(k){return vjOptionMap[k];});
     if(currentTeams)Object.keys(currentTeams).forEach(function(key){teamSet[currentTeams[key]]=true;});
     vjOptions.sort(function(a,b){return a.team.localeCompare(b.team)||a.name.localeCompare(b.name);});
-    return {success:true,admins:admins,views:ACE_ADMIN_VIEW_KEYS_.filter(function(k){return ['password','portalContent','version'].indexOf(k)<0;}),subViews:ACE_ADMIN_SUBVIEW_KEYS_,teams:Object.keys(teamSet).sort(),vjs:vjOptions};
+    return {success:true,admins:admins,roles:getAceCustomRoles_(),views:ACE_ADMIN_VIEW_KEYS_.filter(function(k){return ['password','portalContent','version'].indexOf(k)<0;}),subViews:ACE_ADMIN_SUBVIEW_KEYS_,teams:Object.keys(teamSet).sort(),vjs:vjOptions};
   } catch(e) { return {success:false,message:'โหลดการตั้งค่าสิทธิ์ไม่สำเร็จ'}; }
 }
 
@@ -428,6 +441,8 @@ function saveAdminPermissionSettings(payload, sessionToken, ipAddress, deviceInf
   var ss=SpreadsheetApp.getActiveSpreadsheet(), context=getAdminSecurityContext_('',ss,false);
   var matches=context.admins.filter(function(a){return normalizeAdminPermissionKey_(a.name)===normalizeAdminPermissionKey_(target);});
   if(matches.length!==1 || isSuperAdminRole_(matches[0].role))return {success:false,message:'ไม่พบบัญชี Admin เป้าหมาย หรือบัญชีนี้เป็น Super Admin'};
+  var roleId=cleanStr_(input.roleId).trim(), assignments=getAceAdminRoleAssignments_();
+  if(roleId && !getAceCustomRoles_().some(function(r){return r.id===roleId;}))return {success:false,message:'ไม่พบบทบาทที่เลือก'};
   var views=Array.isArray(input.views)?input.views.map(String):[], teams=Array.isArray(input.teams)?input.teams.map(function(t){return cleanStr_(t).trim();}):[], vjs=Array.isArray(input.vjs)?input.vjs.map(function(v){return cleanStr_(v).trim();}):[], vjScoped=input.vjScoped===true;
   var subViews=Array.isArray(input.subViews)?input.subViews.map(String):[];
   if(views.some(function(v){return ACE_ADMIN_VIEW_KEYS_.indexOf(v)<0;}))return {success:false,message:'พบเมนูที่ไม่รองรับ'};
@@ -458,12 +473,44 @@ function saveAdminPermissionSettings(payload, sessionToken, ipAddress, deviceInf
     }
     if(last>1)sheet.getRange(2,1,last-1,6).clearContent();
     if(kept.length)sheet.getRange(2,1,kept.length,6).setValues(kept);
+    if(roleId)assignments[normalizeAdminPermissionKey_(matches[0].name)]=roleId;else delete assignments[normalizeAdminPermissionKey_(matches[0].name)];
+    PropertiesService.getScriptProperties().setProperty(ACE_ADMIN_ROLE_ASSIGNMENTS_PROPERTY_,JSON.stringify(assignments));
     // เดิมลบคีย์แคชรุ่น V2 ซึ่งไม่ตรงกับคีย์ที่ใช้จริง สิทธิ์ใหม่จึงยังไม่มีผลทันที
     aceTouchSheet_(sheet);
     writeLog_('ADMIN',by,'ADMIN_PERMISSION_UPDATED','ปรับสิทธิ์ Admin '+matches[0].name+' เป็น '+mode+' (เมนู '+views.length+', ทีม '+teams.length+')',ipAddress,deviceInfo);
     return {success:true,message:'บันทึกสิทธิ์ของ '+matches[0].name+' แล้ว'};
   } catch(e) { return {success:false,message:'บันทึกสิทธิ์ไม่สำเร็จ'}; }
   finally { lock.releaseLock(); }
+}
+
+function saveAceCustomRole(payload, sessionToken, ipAddress, deviceInfo) {
+  var auth=requireSuperAdminSession_(sessionToken,ipAddress); if(!auth.success)return auth;
+  var input=payload&&typeof payload==='object'?payload:{}, name=cleanStr_(input.name).trim().slice(0,60), id=cleanStr_(input.id).trim();
+  if(!name)return {success:false,message:'กรุณาระบุชื่อ Role'};
+  var blocked=['password','portalContent','version','loginTracker','systemTools'];
+  var views=Array.isArray(input.views)?input.views.map(String):[], subViews=Array.isArray(input.subViews)?input.subViews.map(String):[];
+  if(views.some(function(v){return ACE_ADMIN_VIEW_KEYS_.indexOf(v)<0||blocked.indexOf(v)>=0;}))return {success:false,message:'Role นี้มีหน้าที่สงวนไว้สำหรับ Super Admin'};
+  if(subViews.some(function(v){return ACE_ADMIN_SUBVIEW_KEYS_.indexOf(v)<0||blocked.indexOf(v.split('.')[0])>=0||views.indexOf(v.split('.')[0])<0;}))return {success:false,message:'รายการหน้าย่อยไม่ถูกต้อง หรือยังไม่ได้เลือกหน้าหลัก'};
+  var roles=getAceCustomRoles_();
+  if(roles.some(function(r){return r.id!==id&&normalizeAdminPermissionKey_(r.name)===normalizeAdminPermissionKey_(name);}))return {success:false,message:'มีชื่อ Role นี้แล้ว'};
+  if(!id)id=Utilities.getUuid();
+  var existing=roles.filter(function(r){return r.id===id;})[0];
+  var role={id:id,name:name,views:views,subViews:subViews,updatedAt:Utilities.formatDate(new Date(),'Asia/Bangkok','yyyy-MM-dd HH:mm:ss')};
+  if(existing)roles=roles.map(function(r){return r.id===id?role:r;});else roles.push(role);
+  PropertiesService.getScriptProperties().setProperty(ACE_CUSTOM_ROLES_PROPERTY_,JSON.stringify(roles));
+  writeLog_('ADMIN',auth.session.userName,'ADMIN_CUSTOM_ROLE_SAVED','บันทึก Role '+name+' · '+views.length+' หน้า',ipAddress,deviceInfo);
+  return {success:true,role:role,message:'บันทึก Role '+name+' แล้ว'};
+}
+
+function deleteAceCustomRole(roleId, sessionToken, ipAddress, deviceInfo) {
+  var auth=requireSuperAdminSession_(sessionToken,ipAddress); if(!auth.success)return auth;
+  var id=cleanStr_(roleId).trim(), roles=getAceCustomRoles_(), role=roles.filter(function(r){return r.id===id;})[0];
+  if(!role)return {success:false,message:'ไม่พบ Role'};
+  PropertiesService.getScriptProperties().setProperty(ACE_CUSTOM_ROLES_PROPERTY_,JSON.stringify(roles.filter(function(r){return r.id!==id;})));
+  var assignments=getAceAdminRoleAssignments_();Object.keys(assignments).forEach(function(k){if(assignments[k]===id)delete assignments[k];});
+  PropertiesService.getScriptProperties().setProperty(ACE_ADMIN_ROLE_ASSIGNMENTS_PROPERTY_,JSON.stringify(assignments));
+  writeLog_('ADMIN',auth.session.userName,'ADMIN_CUSTOM_ROLE_DELETED','ลบ Role '+role.name,ipAddress,deviceInfo);
+  return {success:true,message:'ลบ Role '+role.name+' แล้ว'};
 }
 
 var ACE_PORTAL_CONTENT_KEY_ = 'ACE_PORTAL_LOGIN_CONTENT_V1';
