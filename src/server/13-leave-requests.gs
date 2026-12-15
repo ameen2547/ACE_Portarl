@@ -52,9 +52,13 @@ function aceReadLeaveRequests_(fresh) {
 
 /** ห่อ endpoint: Error ที่ไม่คาดคิดถูกบันทึก และผู้ใช้ได้ข้อความภาษาไทยแทนหน้าจอค้าง */
 function aceSafeEndpoint_(label, work) {
+  var started = Date.now();
   try {
-    return work();
+    var result = work();
+    try { aceRecordServerPerf_(label, Date.now() - started, !!(result && result.success === false)); } catch (ignore) {}
+    return result;
   } catch (err) {
+    try { aceRecordServerPerf_(label, Date.now() - started, true); } catch (ignore) {}
     aceCaptureServerError_(err, label);
     return { success: false, message: label + 'ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง' };
   }

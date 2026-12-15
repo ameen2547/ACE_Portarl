@@ -66,7 +66,7 @@
         }
       };
       // Background calls that should not flash the bar.
-      var QUIET_CALLS = { touchSession: 1, translatePortalUiBatch: 1, recordAnnouncementRead: 1, warmPortalCache: 1, recordModuleUsage: 1, recordUserActivity: 1, recordInterfaceActivity: 1 };
+      var QUIET_CALLS = { touchSession: 1, translatePortalUiBatch: 1, recordAnnouncementRead: 1, warmPortalCache: 1, recordModuleUsage: 1, recordUserActivity: 1, recordInterfaceActivity: 1, aceReportClientPerf: 1 };
       var TRANSIENT_RETRY_DELAYS = [800, 2000, 4000];
       var isTransientServerError = function (error) {
         var text = String(error && error.message ? error.message : error || '');
@@ -85,13 +85,16 @@
             if (prop === 'withUserObject') return function (obj) { return proxyRunner(root, { s: state.s, f: state.f, u: obj, hasU: true }); };
             return function () {
               var tracked = !QUIET_CALLS[prop];
-              var finished = false;
+              var finished = false, perfStart = Date.now(), perfDone = false;
+              // ⚡ จับเวลาไป-กลับของทุกคำขอ (ดูได้ที่ เครื่องมือระบบ > Performance)
+              var perf = function (failed) { if (perfDone || QUIET_CALLS[prop] || prop === 'aceReportClientPerf') return; perfDone = true; try { if (window.acePerfRecord) window.acePerfRecord(prop, Date.now() - perfStart, failed); } catch (ignore) {} };
               var finish = function () { if (tracked && !finished) { finished = true; window.aceProgress.done(); } };
               var args = Array.prototype.slice.call(arguments);
               var attempt = 0;
               var send = function () {
                 var runner = target.withSuccessHandler(function () {
                   finish();
+                  perf(false);
                   if (typeof state.s === 'function') return state.s.apply(this, arguments);
                 }).withFailureHandler(function (error) {
                   // Google sometimes fails to load the script before our code runs
@@ -102,6 +105,7 @@
                     return;
                   }
                   finish();
+                  perf(true);
                   try { if (window.aceReportServerFailure) window.aceReportServerFailure(prop, error); } catch (ignore) {}
                   if (typeof state.f === 'function') return state.f.apply(this, arguments);
                   console.error(prop + ' failed:', error);
