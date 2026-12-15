@@ -16,6 +16,17 @@ function isPortalDeploymentUrl(url) {
     return target.origin === base.origin && target.pathname === base.pathname;
   } catch (e) { return false; }
 }
+function portalTargetFromProtocol(raw) {
+  try {
+    const link = new URL(raw);
+    if (link.protocol !== PROTOCOL + ':' || link.hostname !== 'open') return null;
+    const target = link.searchParams.get('url');
+    if (!target || !isPortalDeploymentUrl(target)) return null;
+    const parsed = new URL(target);
+    parsed.searchParams.set('aceapp', 'desktop');
+    return parsed.toString();
+  } catch (e) { return null; }
+}
 // Custom link (aceportal://open) so the "เปิดแอป" button on the web gate can launch this app.
 const PROTOCOL = 'aceportal';
 
@@ -37,6 +48,16 @@ function splashHtml() {
     '<style>@keyframes p{50%{transform:scale(1.06)}}</style></body></html>');
 }
 let mainWin = null;
+let pendingPortalUrl = null;
+function navigateToPortalTarget(url) {
+  const target = portalTargetFromProtocol(url);
+  if (!target) return false;
+  if (!mainWin || mainWin.isDestroyed()) { pendingPortalUrl = target; return true; }
+  if (mainWin.isMinimized()) mainWin.restore();
+  mainWin.loadURL(target);
+  mainWin.focus();
+  return true;
+}
 
 // ⚡ Performance ของแอป: เวลาเปิด, หน่วยความจำ, CPU ส่งให้หน้าเว็บ (แผง เครื่องมือระบบ > Performance)
 const perf = { startupMs: null, firstPaintMs: null, memoryMB: null, cpuPercent: null, version: app.getVersion(), platform: process.platform };
@@ -90,7 +111,9 @@ function createWindow() {
   win.webContents.on('did-frame-finish-load', () => { if (perf.firstPaintMs == null) perf.firstPaintMs = Date.now() - APP_START; setTimeout(pushMetrics, 500); });
   setTimeout(reveal, 12000);
   win.on('closed', () => { if (!splash.isDestroyed()) splash.close(); mainWin = null; });
-  win.loadURL(APP_URL);
+  const initialUrl = pendingPortalUrl || APP_URL;
+  pendingPortalUrl = null;
+  win.loadURL(initialUrl);
 }
 // Keep loading at full speed even while the window is hidden behind the splash.
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
@@ -99,10 +122,15 @@ app.commandLine.appendSwitch('disable-background-timer-throttling');
 if (process.defaultApp && process.argv.length >= 2) app.setAsDefaultProtocolClient(PROTOCOL, process.execPath, [require('path').resolve(process.argv[1])]);
 else app.setAsDefaultProtocolClient(PROTOCOL);
 // Mac delivers aceportal:// links here; just bring the window up.
-app.on('open-url', (ev) => { ev.preventDefault(); const w = mainWin; if (w) { if (w.isMinimized()) w.restore(); w.focus(); } });
+app.on('open-url', (ev, url) => { ev.preventDefault(); if (!navigateToPortalTarget(url)) { const w = mainWin; if (w) { if (w.isMinimized()) w.restore(); w.focus(); } } });
 
 if (!app.requestSingleInstanceLock()) app.quit();
-app.on('second-instance', () => { const w = mainWin; if (w) { if (w.isMinimized()) w.restore(); w.focus(); } });
+app.on('second-instance', (event, argv) => {
+  const protocolUrl = (argv || []).find((arg) => /^aceportal:\/\//i.test(arg));
+  if (!protocolUrl || !navigateToPortalTarget(protocolUrl)) { const w = mainWin; if (w) { if (w.isMinimized()) w.restore(); w.focus(); } }
+});
+const startupProtocolUrl = process.argv.find((arg) => /^aceportal:\/\//i.test(arg));
+if (startupProtocolUrl) pendingPortalUrl = portalTargetFromProtocol(startupProtocolUrl);
 app.whenReady().then(() => {
   const help = { label: 'ช่วยเหลือ', submenu: [
     { label: 'ตรวจหาอัปเดต…', click: () => updater.check(true) },

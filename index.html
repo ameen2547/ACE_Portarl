@@ -19855,6 +19855,7 @@ function deleteUserMapRow(rowIndex) {
     #aceAppGate p{margin:0;font-size:14px;line-height:1.6;color:#ddd6fe}
     #aceAppGate .g-open{display:block;margin:22px 0 10px;padding:14px;border-radius:14px;font-weight:800;font-size:16px;color:#fff;text-decoration:none;
       background:linear-gradient(90deg,#7c3aed,#a855f7);box-shadow:0 10px 30px rgba(124,58,237,.45)}
+    #aceAppGate .g-share{display:none;margin:16px 0 0;padding:11px 14px;border:1px solid rgba(196,181,253,.3);border-radius:12px;background:rgba(255,255,255,.07);font-size:13px;font-weight:700;line-height:1.55;color:#ede9fe}
     #aceAppGate .g-row{display:flex;gap:10px;margin:12px 0}
     #aceAppGate .g-dl{flex:1;padding:14px 10px;border-radius:14px;font-weight:700;font-size:14px;color:#fff;text-decoration:none;
       background:rgba(255,255,255,.06);border:1px solid rgba(196,181,253,.3)}
@@ -19881,6 +19882,7 @@ function deleteUserMapRow(rowIndex) {
           '<img src="data:image/jpeg;base64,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" alt="ACE">' +
           '<h1 id="aceAppGateTitle">กำลังเปิดแอป ACE Content Portal...</h1>' +
           '<p id="aceGateDescription">บนคอมพิวเตอร์ ระบบเปิดใช้งานผ่านแอปเดสก์ท็อปเท่านั้น (บนมือถือยังใช้ผ่านเบราว์เซอร์ได้ตามปกติ)</p>' +
+          '<div class="g-share" id="aceGateShareInfo"></div>' +
           '<a class="g-open" id="aceGateOpen" href="aceportal://open" target="_top">เปิดแอป</a>' +
           '<small id="aceGateInstallHelp">ถ้าแอปไม่เปิด แสดงว่ายังไม่ได้ติดตั้ง (หรือยังเป็นเวอร์ชันเก่า) ดาวน์โหลดด้านล่าง</small>' +
           '<div class="g-row">' +
@@ -19900,10 +19902,17 @@ function deleteUserMapRow(rowIndex) {
       document.documentElement.style.overflow = 'hidden';
 
       var gateText = {
-        th: { language:'ภาษา',title:'กำลังเปิดแอป ACE Content Portal...',description:'บนคอมพิวเตอร์ ระบบเปิดใช้งานผ่านแอปเดสก์ท็อปเท่านั้น (บนมือถือยังใช้ผ่านเบราว์เซอร์ได้ตามปกติ)',open:'เปิดแอป',install:'ถ้าแอปไม่เปิด แสดงว่ายังไม่ได้ติดตั้ง (หรือยังเป็นเวอร์ชันเก่า) ดาวน์โหลดด้านล่าง',windows:'ดาวน์โหลดสำหรับ Windows',mac:'ดาวน์โหลดสำหรับ Mac',macHelp:'Mac: ถ้าเปิดไม่ได้ ให้คลิกขวาที่แอป แล้วเลือก "เปิด" · Mac รุ่น Intel <a href="'+dl+'ACE-Portal-Mac-Intel.dmg" target="_blank" rel="noopener">ดาวน์โหลดที่นี่</a>',code:'รหัสใช้งานผ่านเว็บ (ขอจากแอดมิน)',verify:'ยืนยันรหัส',web:'ใช้งานผ่านเว็บ (มีรหัสจากแอดมิน)',updated:'อัปเดตล่าสุด',checking:'กำลังตรวจสอบ...',invalid:'รหัสไม่ถูกต้อง' },
-        en: { language:'Language',title:'Opening ACE Content Portal…',description:'On computers, use the desktop app. On phones, the website works in your browser.',open:'Open app',install:'If the app does not open, it may not be installed or may need an update. Download it below.',windows:'Download for Windows',mac:'Download for Mac',macHelp:'Mac: If it will not open, right-click the app and choose “Open”. <a href="'+dl+'ACE-Portal-Mac-Intel.dmg" target="_blank" rel="noopener">Download for Intel Mac</a>',code:'Web access code (ask your admin)',verify:'Verify code',web:'Use the website (admin code required)',updated:'Last updated',checking:'Checking...',invalid:'Invalid code' },
-        zh: { language:'语言',title:'正在打开 ACE Content Portal…',description:'电脑请使用桌面应用。手机可直接通过浏览器使用网站。',open:'打开应用',install:'如果应用无法打开，可能尚未安装或版本较旧。请在下方下载。',windows:'下载 Windows 版',mac:'下载 Mac 版',macHelp:'Mac：如果无法打开，请右键点击应用并选择“打开”。<a href="'+dl+'ACE-Portal-Mac-Intel.dmg" target="_blank" rel="noopener">下载 Intel Mac 版</a>',code:'网页访问码（请向管理员索取）',verify:'验证访问码',web:'使用网页（需要管理员提供访问码）',updated:'最近更新',checking:'正在验证…',invalid:'访问码无效' }
+        th: { language:'ภาษา',title:'กำลังเปิดแอป ACE Content Portal...',description:'บนคอมพิวเตอร์ ระบบเปิดใช้งานผ่านแอปเดสก์ท็อปเท่านั้น (บนมือถือยังใช้ผ่านเบราว์เซอร์ได้ตามปกติ)',open:'เปิดแอป',install:'ถ้าแอปไม่เปิด แสดงว่ายังไม่ได้ติดตั้ง (หรือยังเป็นเวอร์ชันเก่า) ดาวน์โหลดด้านล่าง',windows:'ดาวน์โหลดสำหรับ Windows',mac:'ดาวน์โหลดสำหรับ Mac',macHelp:'Mac: ถ้าเปิดไม่ได้ ให้คลิกขวาที่แอป แล้วเลือก "เปิด" · Mac รุ่น Intel <a href="'+dl+'ACE-Portal-Mac-Intel.dmg" target="_blank" rel="noopener">ดาวน์โหลดที่นี่</a>',code:'รหัสใช้งานผ่านเว็บ (ขอจากแอดมิน)',verify:'ยืนยันรหัส',web:'ใช้งานผ่านเว็บ (มีรหัสจากแอดมิน)',updated:'อัปเดตล่าสุด',shared:'ลิงก์นี้แชร์โดย {from} และพาไปหน้า {page}',checking:'กำลังตรวจสอบ...',invalid:'รหัสไม่ถูกต้อง' },
+        en: { language:'Language',title:'Opening ACE Content Portal…',description:'On computers, use the desktop app. On phones, the website works in your browser.',open:'Open app',install:'If the app does not open, it may not be installed or may need an update. Download it below.',windows:'Download for Windows',mac:'Download for Mac',macHelp:'Mac: If it will not open, right-click the app and choose “Open”. <a href="'+dl+'ACE-Portal-Mac-Intel.dmg" target="_blank" rel="noopener">Download for Intel Mac</a>',code:'Web access code (ask your admin)',verify:'Verify code',web:'Use the website (admin code required)',updated:'Last updated',shared:'Shared by {from} · opens {page}',checking:'Checking...',invalid:'Invalid code' },
+        zh: { language:'语言',title:'正在打开 ACE Content Portal…',description:'电脑请使用桌面应用。手机可直接通过浏览器使用网站。',open:'打开应用',install:'如果应用无法打开，可能尚未安装或版本较旧。请在下方下载。',windows:'下载 Windows 版',mac:'下载 Mac 版',macHelp:'Mac：如果无法打开，请右键点击应用并选择“打开”。<a href="'+dl+'ACE-Portal-Mac-Intel.dmg" target="_blank" rel="noopener">下载 Intel Mac 版</a>',code:'网页访问码（请向管理员索取）',verify:'验证访问码',web:'使用网页（需要管理员提供访问码）',updated:'最近更新',shared:'由 {from} 分享 · 前往 {page}',checking:'正在验证…',invalid:'访问码无效' }
       };
+      var sharePreview = null;
+      function renderSharePreview() {
+        var box = gate.querySelector('#aceGateShareInfo');
+        if (!sharePreview || !sharePreview.from || !sharePreview.page) { box.style.display = 'none'; return; }
+        box.textContent = gate.aceGateText.shared.replace('{from}', sharePreview.from).replace('{page}', sharePreview.page);
+        box.style.display = 'block';
+      }
       function setGateLanguage(language) {
         language = gateText[language] ? language : 'th';
         try { localStorage.setItem('ACE_PORTAL_LANGUAGE', language); } catch (e) {}
@@ -19924,6 +19933,7 @@ function deleteUserMapRow(rowIndex) {
         gate.querySelector('#aceGateUpdatedLabel').textContent = t.updated;
         gate.setAttribute('lang', document.documentElement.lang);
         gate.aceGateText = t;
+        renderSharePreview();
       }
       var initialGateLanguage = 'th';
       try { initialGateLanguage = localStorage.getItem('ACE_PORTAL_LANGUAGE') || 'th'; } catch (e) {}
@@ -19935,6 +19945,17 @@ function deleteUserMapRow(rowIndex) {
       try {
         google.script.url.getLocation(function(loc) {
           var p = (loc && loc.parameter) || {};
+          var shareId = String(p.aceShare || '').replace(/[^a-f0-9]/gi, '').slice(0, 64);
+          var target = new URL('https://script.google.com/macros/s/AKfycbykXi_svLi7BmHsHn4p8gUjuMp6qF5ZPfv0kdpTzV_YpHpg9IxuwPrzEAf-B3fNqY1C/exec');
+          target.searchParams.set('aceapp', 'desktop');
+          if (shareId) {
+            target.searchParams.set('aceShare', shareId);
+            if (loc && loc.hash) target.hash = String(loc.hash).replace(/^#/, '');
+            google.script.run.withSuccessHandler(function(result) {
+              if (result && result.success) { sharePreview = result; renderSharePreview(); }
+            }).getPortalSharePreview(shareId);
+          }
+          gate.querySelector('#aceGateOpen').href = 'aceportal://open?url=' + encodeURIComponent(target.toString());
           if (p.aceapp === 'desktop') { window.ACE_IS_DESKTOP_APP = true; openGate(); }
           if (p.mode === 'dev') openGate();
           // ลิงก์ /exec?web=<รหัสที่แอดมินตั้ง> เข้าผ่านเว็บบนคอมได้ (เปลี่ยนรหัสเมื่อไร ลิงก์เดิมใช้ไม่ได้ทันที)

@@ -780,6 +780,18 @@ function createPortalShareLink(sessionToken, scope, view, ipAddress, deviceInfo)
   }
 }
 
+// Limited unauthenticated lookup used only by the desktop handoff screen.
+// Opening the destination still requires login and normal role authorization.
+function getPortalSharePreview(shareId) {
+  shareId = cleanStr_(shareId).replace(/[^a-f0-9]/gi, '').slice(0, 64);
+  var raw = shareId ? CacheService.getScriptCache().get('ACE_PORTAL_SHARE_' + shareId) : '';
+  if (!raw) return { success:false };
+  try {
+    var record = JSON.parse(raw);
+    return { success:true, from:cleanStr_(record.from), page:cleanStr_(record.page), scope:cleanStr_(record.scope), view:cleanStr_(record.view) };
+  } catch (ignore) { return { success:false }; }
+}
+
 function recordPortalShareOpen(sessionToken, shareId, scope, view, ipAddress, deviceInfo) {
   var auth = requireSession_(sessionToken, null, ipAddress);
   if (!auth.success) return auth;
