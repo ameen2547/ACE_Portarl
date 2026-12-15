@@ -60,7 +60,9 @@
           var grid = document.getElementById('aceMoreMenuGrid');
           if (!grid) return result;
           var items = getAceMoreMenuItems();
-          var buttons = Array.prototype.slice.call(grid.children);
+          // The base menu may insert category heading nodes between items.
+          // Select actual menu tiles so headings do not break the group pass.
+          var buttons = Array.prototype.slice.call(grid.querySelectorAll('.ace-more-menu-item'));
           if (!buttons.length || buttons.length !== items.length) return result;
           var groups = bucket_(buttons.map(function(b, i) { return { key: items[i].view || items[i].action, node: b }; }));
           grid.classList.remove('grid', 'grid-cols-2', 'gap-2');

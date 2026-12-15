@@ -19880,7 +19880,9 @@ function deleteUserMapRow(rowIndex) {
           var grid = document.getElementById('aceMoreMenuGrid');
           if (!grid) return result;
           var items = getAceMoreMenuItems();
-          var buttons = Array.prototype.slice.call(grid.children);
+          // The base menu may insert category heading nodes between items.
+          // Select actual menu tiles so headings do not break the group pass.
+          var buttons = Array.prototype.slice.call(grid.querySelectorAll('.ace-more-menu-item'));
           if (!buttons.length || buttons.length !== items.length) return result;
           var groups = bucket_(buttons.map(function(b, i) { return { key: items[i].view || items[i].action, node: b }; }));
           grid.classList.remove('grid', 'grid-cols-2', 'gap-2');
@@ -20031,6 +20033,7 @@ function deleteUserMapRow(rowIndex) {
     .ace-more-menu-group-title { display:flex!important; align-items:center; gap:.6rem; color:#6d28d9!important; font-size:.8rem!important; font-weight:900!important; margin:.35rem 0 .55rem .1rem!important; }
     .ace-more-menu-group-title::after { content:''; flex:1; height:1px; background:#ddd6fe; }
     .ace-more-menu-group > .grid { grid-template-columns:repeat(3,minmax(0,1fr))!important; gap:.55rem!important; }
+    @media(max-width:480px) { .ace-more-menu-group > .grid { grid-template-columns:repeat(2,minmax(0,1fr))!important; } }
     .ace-more-menu-item { flex-direction:column!important; justify-content:flex-start!important; text-align:center!important; gap:.45rem!important; min-height:6rem!important; padding:.75rem .35rem!important; border:1px solid #ede9fe!important; border-radius:1.15rem!important; background:#fff!important; color:#2e1065!important; font-size:.68rem!important; box-shadow:0 2px 8px rgba(76,29,149,.05); }
     .ace-more-menu-item:hover, .ace-more-menu-item:focus-visible { background:#f5f3ff!important; outline:2px solid #a78bfa; }
     .ace-more-menu-icon { width:2.6rem!important; height:2.6rem!important; display:flex!important; align-items:center; justify-content:center; border-radius:.85rem; background:#ede9fe; font-size:1.2rem!important; }
