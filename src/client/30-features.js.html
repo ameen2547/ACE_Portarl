@@ -325,6 +325,30 @@
     function copyAcePageLink() {
       shareCurrentPortalPage();
     }
+    function aceConfirmPortalShare_(details, onConfirm) {
+      var lang = acePortalLanguage || 'th';
+      var words = {
+        th:{title:'ตรวจสอบลิงก์ก่อนแชร์',sub:'โปรดตรวจสอบข้อมูลปลายทางก่อนยืนยัน',from:'แชร์โดย',page:'หน้าที่จะเปิด',role:'ขอบเขตบัญชี',link:'ลิงก์แชร์',admin:'ผู้ดูแลระบบ',vj:'VJ / MC',confirm:'ยืนยันและแชร์',cancel:'ยกเลิก',copy:'คัดลอกลิงก์'},
+        en:{title:'Review link before sharing',sub:'Check the destination details before you continue.',from:'Shared by',page:'Destination page',role:'Account scope',link:'Share link',admin:'Admin',vj:'VJ / MC',confirm:'Confirm and share',cancel:'Cancel',copy:'Copy link'},
+        zh:{title:'分享前确认链接',sub:'请先确认链接目标信息。',from:'分享者',page:'目标页面',role:'账户范围',link:'分享链接',admin:'管理员',vj:'VJ / MC',confirm:'确认并分享',cancel:'取消',copy:'复制链接'}
+      };
+      var t=words[lang]||words.th, old=document.getElementById('aceShareConfirmOverlay');
+      if(old) old.remove();
+      var overlay=document.createElement('div');overlay.id='aceShareConfirmOverlay';overlay.setAttribute('role','presentation');
+      overlay.style.cssText='position:fixed;inset:0;z-index:2147482500;display:grid;place-items:center;padding:18px;background:rgba(13,8,25,.68);backdrop-filter:blur(8px)';
+      var card=document.createElement('section');card.setAttribute('role','dialog');card.setAttribute('aria-modal','true');card.setAttribute('aria-labelledby','aceShareConfirmTitle');
+      card.style.cssText='box-sizing:border-box;width:min(100%,480px);max-height:calc(100dvh - 36px);overflow:auto;padding:26px;border:1px solid #e5ddf7;border-radius:24px;background:linear-gradient(155deg,#fff 0%,#faf8ff 100%);color:#1e1b2e;box-shadow:0 28px 90px rgba(15,8,35,.35);font:inherit';
+      var title=document.createElement('h2');title.id='aceShareConfirmTitle';title.textContent='🔗  '+t.title;title.style.cssText='margin:0;font-size:20px;font-weight:850;color:#24133f';card.appendChild(title);
+      var sub=document.createElement('p');sub.textContent=t.sub;sub.style.cssText='margin:7px 0 18px;color:#706983;font-size:13px';card.appendChild(sub);
+      var panel=document.createElement('div');panel.style.cssText='padding:4px 15px;border:1px solid #e9e3f5;border-radius:17px;background:#fff';card.appendChild(panel);
+      function row(icon,label,value,mono){var item=document.createElement('div');item.style.cssText='display:grid;grid-template-columns:34px minmax(0,1fr);gap:10px;align-items:start;padding:12px 0;border-bottom:1px solid #f0edf5';var badge=document.createElement('span');badge.textContent=icon;badge.style.cssText='display:grid;place-items:center;width:32px;height:32px;border-radius:11px;background:#f2ecff';var copy=document.createElement('div');var caption=document.createElement('div');caption.textContent=label;caption.style.cssText='font-size:11px;color:#807990;font-weight:650';var val=document.createElement('div');val.textContent=value;val.style.cssText='margin-top:3px;font-size:14px;font-weight:800;color:#28213a;overflow-wrap:anywhere'+(mono?';font-family:ui-monospace,monospace;font-size:11px;font-weight:600;color:#675b7d':'');copy.append(caption,val);item.append(badge,copy);panel.appendChild(item);}
+      row('👤',t.from,details.from||'—');row('📍',t.page,details.page||'—');row('🛡️',t.role,details.scope==='admin'?t.admin:t.vj);row('🔗',t.link,details.url,true);
+      var actions=document.createElement('div');actions.style.cssText='display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin-top:18px';
+      var cancel=document.createElement('button');cancel.type='button';cancel.textContent=t.cancel;cancel.style.cssText='min-height:46px;border:1px solid #ddd6e9;border-radius:13px;background:#fff;color:#514866;font:inherit;font-weight:750;cursor:pointer';
+      var confirm=document.createElement('button');confirm.type='button';confirm.textContent=(navigator.share?'↗  ':'✓  ')+t.confirm;confirm.style.cssText='min-height:46px;border:0;border-radius:13px;background:linear-gradient(100deg,#7c3aed,#a855f7);color:#fff;font:inherit;font-weight:800;box-shadow:0 8px 22px rgba(124,58,237,.25);cursor:pointer';
+      cancel.onclick=function(){overlay.remove();};confirm.onclick=function(){overlay.remove();onConfirm();};actions.append(cancel,confirm);card.appendChild(actions);overlay.appendChild(card);
+      overlay.onclick=function(ev){if(ev.target===overlay)overlay.remove();};overlay.onkeydown=function(ev){if(ev.key==='Escape')overlay.remove();};document.body.appendChild(overlay);confirm.focus();
+    }
     function shareCurrentPortalPage() {
       var scope = currentAdminUser && !currentSessionVJ ? 'admin' : (currentSessionVJ ? 'vj' : '');
       if (!scope) { showCustomAlert('กรุณาเข้าสู่ระบบก่อนแชร์หน้า', 'แชร์หน้านี้'); return; }
@@ -341,14 +365,16 @@
           var labels = { th:'แชร์จาก ' + result.from + ' → หน้า ' + result.page, en:'Shared by ' + result.from + ' → ' + result.page, zh:'由 ' + result.from + ' 分享 → ' + result.page };
           var shareText = labels[lang] || labels.th;
           var done = function() { showPortalToast('ACE Content Portal', shareText, 'success'); };
-          if (navigator.share) {
-            navigator.share({ title:shareText, text:shareText, url:url.toString() }).then(done).catch(function(error) {
-              if (error && error.name === 'AbortError') return;
-              copyFallback(shareText + '\n' + url.toString(), done);
-            });
-          } else if (navigator.clipboard && navigator.clipboard.writeText) {
-            navigator.clipboard.writeText(shareText + '\n' + url.toString()).then(done).catch(function() { copyFallback(shareText + '\n' + url.toString(), done); });
-          } else copyFallback(shareText + '\n' + url.toString(), done);
+          aceConfirmPortalShare_({from:result.from,page:result.page,scope:scope,url:url.toString()},function(){
+            if (navigator.share) {
+              navigator.share({ title:shareText, text:shareText, url:url.toString() }).then(done).catch(function(error) {
+                if (error && error.name === 'AbortError') return;
+                copyFallback(shareText + '\n' + url.toString(), done);
+              });
+            } else if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(shareText + '\n' + url.toString()).then(done).catch(function() { copyFallback(shareText + '\n' + url.toString(), done); });
+            } else copyFallback(shareText + '\n' + url.toString(), done);
+          });
         } catch (error) { showCustomAlert('สร้างลิงก์แชร์ไม่สำเร็จ กรุณาลองใหม่', 'แชร์หน้านี้'); }
       }).withFailureHandler(function() { showCustomAlert('เชื่อมต่อเพื่อสร้างลิงก์แชร์ไม่สำเร็จ', 'แชร์หน้านี้'); })
         .createPortalShareLink(token, scope, view, clientIpAddress, clientDeviceInfo);
