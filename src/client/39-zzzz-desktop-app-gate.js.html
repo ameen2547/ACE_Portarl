@@ -27,6 +27,50 @@
     #aceAppGate .g-dl:hover,#aceAppGate .g-open:hover{filter:brightness(1.12)}
     #aceAppGate small{display:block;font-size:12px;color:#c4b5fd;line-height:1.6}
     #aceAppGate small a{color:#e9d5ff}
+    /* Refined share handoff layout: stronger hierarchy, roomier details, and
+       bounded scrolling so the complete card stays usable on short screens. */
+    #aceAppGate{padding:clamp(14px,3vh,30px);background:
+      radial-gradient(ellipse at 50% 0%,rgba(124,58,237,.34),transparent 42%),
+      radial-gradient(ellipse at 8% 38%,rgba(76,29,149,.72),transparent 48%),
+      linear-gradient(145deg,#1e0b3a 0%,#10071f 58%,#080510 100%);}
+    #aceAppGate .g-card{position:relative;isolation:isolate;width:min(100%,520px);max-height:calc(100dvh - 36px);overflow:auto;overscroll-behavior:contain;
+      padding:clamp(24px,4vw,38px);border-radius:28px;background:linear-gradient(155deg,rgba(39,20,70,.97),rgba(22,11,40,.96));
+      border:1px solid rgba(196,181,253,.32);box-shadow:0 32px 96px rgba(0,0,0,.48),inset 0 1px rgba(255,255,255,.07);scrollbar-width:thin;scrollbar-color:rgba(196,181,253,.35) transparent;}
+    #aceAppGate .g-card::before{content:'';position:absolute;z-index:-1;top:-145px;left:50%;width:330px;height:220px;transform:translateX(-50%);border-radius:50%;background:rgba(139,92,246,.16);filter:blur(58px);pointer-events:none}
+    #aceAppGate .g-language{position:relative;margin:-12px 0 18px}
+    #aceAppGate .g-language select{min-height:38px;padding:8px 30px 8px 12px;border-radius:12px;cursor:pointer}
+    #aceAppGate img{width:88px;height:88px;border-radius:23px;box-shadow:0 0 0 5px rgba(167,139,250,.09),0 0 42px rgba(139,92,246,.48)}
+    #aceAppGate h1{margin:20px 0 9px;font-size:clamp(21px,2.2vw,25px);line-height:1.25;letter-spacing:-.025em}
+    #aceAppGate p{max-width:430px;margin:0 auto;font-size:14px;line-height:1.7;color:#d9d1ef}
+    #aceAppGate .g-system{max-width:100%;margin-top:17px;padding:8px 13px;border-color:rgba(196,181,253,.28);background:rgba(167,139,250,.11);font-size:11px;line-height:1.45}
+    #aceAppGate .g-share{margin-top:17px;padding:15px 17px;border-color:rgba(196,181,253,.26);border-radius:19px;
+      background:linear-gradient(145deg,rgba(255,255,255,.095),rgba(255,255,255,.045));box-shadow:inset 0 1px rgba(255,255,255,.045)}
+    #aceAppGate .g-share-head{gap:11px;margin-bottom:10px;font-size:14px}
+    #aceAppGate .g-share-head-icon{width:34px;height:34px;border:1px solid rgba(196,181,253,.17);border-radius:12px;background:rgba(139,92,246,.22)}
+    #aceAppGate .g-share-row{gap:12px;padding:10px 0;border-color:rgba(196,181,253,.13)}
+    #aceAppGate .g-share-icon{width:36px;height:36px;border:1px solid rgba(196,181,253,.11);border-radius:12px;background:rgba(255,255,255,.07)}
+    #aceAppGate .g-share-copy{gap:3px}
+    #aceAppGate .g-share-label{font-size:10px;letter-spacing:.025em;color:#c7b8e8}
+    #aceAppGate .g-share-value{font-size:14px;line-height:1.35;color:#fff;overflow-wrap:anywhere}
+    #aceAppGate .g-open{position:relative;margin:20px 0 10px;padding:15px;border:1px solid rgba(255,255,255,.12);border-radius:15px;
+      background:linear-gradient(105deg,#7c3aed,#9333ea 52%,#a855f7);box-shadow:0 12px 32px rgba(124,58,237,.32);transition:transform .18s,filter .18s,box-shadow .18s}
+    #aceAppGate .g-open:hover{transform:translateY(-1px);box-shadow:0 16px 36px rgba(124,58,237,.4)}
+    #aceAppGate .g-dl{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:11px 12px;border-radius:14px;
+      background:rgba(255,255,255,.055);transition:background .18s,border-color .18s,transform .18s}
+    #aceAppGate .g-dl:hover{transform:translateY(-1px);border-color:rgba(216,180,254,.52);background:rgba(167,139,250,.13)}
+    #aceAppGate #aceGateWindows::before{content:'⊞';font-size:18px;line-height:1;color:#ddd6fe}
+    #aceAppGate #aceGateMac::before{content:'●';font-size:13px;line-height:1;color:#ddd6fe}
+    #aceAppGate small{font-size:12px;line-height:1.7;color:#c9bfe0}
+    #aceAppGate a:focus-visible,#aceAppGate select:focus-visible,#aceAppGate input:focus-visible{outline:3px solid #c4b5fd;outline-offset:3px}
+    @media(max-width:520px){
+      #aceAppGate{align-items:flex-start;padding:max(10px,env(safe-area-inset-top)) 12px max(10px,env(safe-area-inset-bottom))}
+      #aceAppGate .g-card{max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 20px);padding:22px 18px;border-radius:22px}
+      #aceAppGate .g-row{gap:8px}
+      #aceAppGate .g-dl{min-height:46px;padding:9px 7px;font-size:12px}
+      #aceAppGate .g-share{padding:12px 13px}
+    }
+    @media(max-width:360px){#aceAppGate .g-row{flex-direction:column}#aceAppGate .g-dl{width:100%;box-sizing:border-box}}
+    @media(prefers-reduced-motion:reduce){#aceAppGate *,#aceAppGate *::before,#aceAppGate *::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
   </style>
   <script>
     (function() {
