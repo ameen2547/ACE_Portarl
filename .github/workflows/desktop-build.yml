@@ -53,7 +53,7 @@ jobs:
       - name: Generate ACE macOS icon
         if: runner.os == 'macOS'
         shell: bash
-        run: ../scripts/generate-macos-icon.sh
+        run: bash ../scripts/generate-macos-icon.sh
       - name: Set version
         shell: bash
         run: |
