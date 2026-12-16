@@ -12,7 +12,7 @@ on:
       version:
         description: 'Version number, e.g. 1.0.1'
         required: true
-        default: '1.4.5'
+        default: '1.4.6'
       notes:
         description: 'มีอะไรใหม่ (แสดงในแอปตอนแจ้งอัปเดต) ใช้ ; คั่นแต่ละข้อ'
         required: false
@@ -50,6 +50,10 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: ../scripts/generate-desktop-icons.ps1
+      - name: Generate ACE macOS icon
+        if: runner.os == 'macOS'
+        shell: bash
+        run: ../scripts/generate-macos-icon.sh
       - name: Set version
         shell: bash
         run: |
