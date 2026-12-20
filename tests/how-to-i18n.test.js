@@ -31,6 +31,7 @@ test('numbers, dates, units and export labels are translated', () => {
   assert.match(t('ส่งออกรายบุคคลเป็น PDF', 'en'), /^Export .+ as PDF$/);
   assert.equal(t('ทำงาน 6 · ลาออก 0', 'en').match(/[\u0E00-\u0E7F]/), null);
   assert.equal(t('ห้อง Room 2 · ทีม Bravo', 'en'), 'Room Room 2 · Team Bravo');
+  assert.equal(THAI.test(t('ภาพรวม KPI และผลงาน VJ · กราฟและกล่องสรุปปรับตามคำค้นปัจจุบัน', 'en')), false);
   assert.equal(t('24 คน', 'th'), '24 คน');
 });
 

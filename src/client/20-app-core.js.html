@@ -188,9 +188,10 @@
         if(!/[\u0E00-\u0E7F]/.test(part))return part;
         var m=part.match(/^(\s*[^\u0E00-\u0E7F\w(]*)([\u0E00-\u0E7F][^:]*?)(:?)(\s+)(.+)$/),word=m&&(map[m[2]+m[3]]||(map[m[2]]&&map[m[2]]+m[3]));
         if(word&&(m[3]||/^[A-Za-z\d]/.test(m[5]))){
-          // A value that is not fully known is probably typed by a person: keep it as typed.
+          // After "label:", a value that is not fully known is probably typed by a person: keep it as typed.
           var value=aceTranslateNumbers_(aceTranslatePhrases_(m[5],language),language);
-          return m[1]+word+m[4]+(/[\u0E00-\u0E7F]/.test(value)?m[5]:value);
+          var known=!/[\u0E00-\u0E7F]/.test(value);
+          if(known||m[3])return m[1]+word+m[4]+(known?value:m[5]);
         }
         return aceTranslatePhrases_(part,language);
       }).join(' · ');
