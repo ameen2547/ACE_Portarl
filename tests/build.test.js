@@ -9,7 +9,13 @@ const root = path.resolve(__dirname, '..');
 
 function assemble(dir, ext) {
   const full = path.join(root, dir);
-  return fs.readdirSync(full).filter(name => name.endsWith(ext)).sort().map(name => fs.readFileSync(path.join(full, name), 'utf8')).join('');
+  let source = fs.readdirSync(full).filter(name => name.endsWith(ext)).sort().map(name => fs.readFileSync(path.join(full, name), 'utf8')).join('');
+  // Same logo substitution as scripts/build.mjs
+  if (dir === 'src/client' && source.includes('__ACE_APP_LOGO_DATA_URI__')) {
+    const logo = fs.readFileSync(path.join(root, 'desktop', 'assets', 'app-logo.svg'));
+    source = source.split('__ACE_APP_LOGO_DATA_URI__').join('data:image/svg+xml;base64,' + logo.toString('base64'));
+  }
+  return source;
 }
 
 // code.gs and index.html are generated from src/ so Apps Script still gets

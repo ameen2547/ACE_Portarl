@@ -56,7 +56,9 @@ function appsScriptGlobals(overrides) {
     },
     Utilities: {
       formatDate: formatAppsScriptDate,
-      newBlob: text => ({ getBytes: () => Buffer.from(String(text), 'utf8') })
+      newBlob: text => ({ getBytes: () => Buffer.from(String(text), 'utf8') }),
+      DigestAlgorithm: { SHA_256: 'sha256' },
+      computeDigest: (alg, text) => Array.from(require('node:crypto').createHash('sha256').update(String(text)).digest()).map(b => (b > 127 ? b - 256 : b))
     }
   }, overrides || {});
 }

@@ -16679,7 +16679,7 @@ function deleteUserMapRow(rowIndex) {
       if (!record || !record.data || record.type !== type) return false;
       if (String(record.user || '').toLowerCase() !== String(user || '').toLowerCase()) return false;
       if (month && record.month !== month) return false;
-      var expectedStamp=String(window.ACE_SESSION_PERMISSION_STAMP||'');
+      var expectedStamp=String((typeof window!=='undefined'&&window.ACE_SESSION_PERMISSION_STAMP)||'');
       if(expectedStamp&&String(record.permissionStamp||'')!==expectedStamp)return false;
       var age = now - Number(record.savedAt || 0);
       return age >= 0 && age <= ACE_SNAPSHOT_MAX_AGE_MS_;
