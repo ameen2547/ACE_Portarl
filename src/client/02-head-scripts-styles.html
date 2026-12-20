@@ -1420,6 +1420,7 @@
   body.ace-session main { color:var(--ace-text); }
   /* Restore high contrast for headings/values on intentionally dark KPI cards.
      The legacy global h1-h3 rule otherwise overrides Tailwind's text-white. */
+  body.ace-session main #annBannerSlide h2 { color:#fff; }
   body.ace-session main [class*="from-slate-900"] :is(h1,h2,h3) { color:#fff!important; }
   body.ace-session main [class*="from-slate-900"] #myRankDesc { color:#e0e7ff!important; }
   body.ace-session main [class*="from-indigo-600"] :is(h1,h2,h3) { color:#fff!important; }
