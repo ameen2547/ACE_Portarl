@@ -19685,6 +19685,283 @@ function deleteUserMapRow(rowIndex) {
   </script>
   <script>
     // =====================================================================
+    // 🧠 ACE OPERATIONS HUB V2.1 · Smart KPI & Predictive Analytics
+    // หน้าต่างแยก (modal) อ่านอย่างเดียว ไม่แตะหน้าเดิม เปิดจากเมนูแอดมิน "Smart KPI"
+    // แท็บ: ผู้บริหาร / KPI รายคน / พยากรณ์ / ความเสี่ยง / ข้อมูลหาย-ยอดศูนย์ / อันดับ / สัดส่วน / แนวโน้ม / ตรวจข้อมูล
+    // =====================================================================
+    var ACE_SK_TABS_ = [['exec', '🏛️ ผู้บริหาร'], ['kpi', '🎯 KPI รายคน'], ['forecast', '🔮 พยากรณ์'], ['risk', '🚨 ความเสี่ยง'], ['missing', '🕳️ ข้อมูลหาย/ยอด 0'], ['rank', '🏅 Productivity'], ['contrib', '🧩 สัดส่วน'], ['trend', '📈 แนวโน้ม'], ['parity', '🧪 ตรวจข้อมูล']];
+    var ACE_SK_RISK_ = { achieved: ['ถึงเป้าแล้ว', '#047857', '#d1fae5'], ontrack: ['ตามแผน', '#0369a1', '#e0f2fe'], watch: ['เฝ้าระวัง', '#a16207', '#fef9c3'], atrisk: ['เสี่ยง', '#c2410c', '#ffedd5'], critical: ['วิกฤต', '#be123c', '#ffe4e6'], na: ['ไม่มีเป้า/ข้อมูล', '#475569', '#f1f5f9'] };
+    var aceSk_ = { tab: 'exec', data: null, busy: false, error: '', month: '', q: '', team: '' };
+
+    function aceSkAllowed_() {
+      if (typeof currentAdminUser === 'undefined' || !currentAdminUser || (typeof currentSessionVJ !== 'undefined' && currentSessionVJ)) return false;
+      if (typeof currentAdminRole !== 'undefined' && currentAdminRole === 'SUPER_ADMIN') return true;
+      var views = (typeof currentAdminAllowedViews !== 'undefined' && currentAdminAllowedViews) || [];
+      if (!views.length) return true;
+      return ['smartKpi', 'overall', 'team', 'individual', 'kpiReport', 'staffReport'].some(function(v) { return views.indexOf(v) >= 0; });
+    }
+    function aceSkEsc_(v) { return String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, function(ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]; }); }
+    function aceSkN_(n) { return n === null || n === undefined || !isFinite(n) ? 'N/A' : Math.round(Number(n)).toLocaleString(); }
+    function aceSkP_(n) { return n === null || n === undefined || !isFinite(n) ? 'N/A' : Number(n).toLocaleString(undefined, { maximumFractionDigits: 1 }) + '%'; }
+    function aceSkRisk_(key) { var r = ACE_SK_RISK_[key] || ACE_SK_RISK_.na; return '<span class="ace-sk-chip" style="color:' + r[1] + ';background:' + r[2] + '">' + r[0] + '</span>'; }
+    function aceSkToken_() { return (typeof currentAdminToken !== 'undefined' && currentAdminToken) || (typeof currentSessionToken !== 'undefined' ? currentSessionToken : ''); }
+
+    function openAceSmartKpi(tab) {
+      var modal = document.getElementById('aceSkModal');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'aceSkModal'; modal.className = 'ace-sk-overlay';
+        modal.setAttribute('role', 'dialog'); modal.setAttribute('aria-modal', 'true'); modal.setAttribute('aria-labelledby', 'aceSkTitle');
+        modal.onclick = function(ev) { if (ev.target === modal) closeAceSmartKpi(); };
+        modal.addEventListener('keydown', function(ev) { if (ev.key === 'Escape') closeAceSmartKpi(); });
+        document.body.appendChild(modal);
+      }
+      if (tab) aceSk_.tab = tab;
+      if (!aceSk_.month) { var sel = document.getElementById('monthSelect'); aceSk_.month = sel && sel.value ? sel.value : ''; }
+      modal.classList.remove('hidden');
+      document.body.classList.add('overflow-hidden');
+      renderAceSmartKpi_();
+      aceSkLoad_();
+    }
+    function closeAceSmartKpi() {
+      var modal = document.getElementById('aceSkModal'); if (modal) modal.classList.add('hidden');
+      document.body.classList.remove('overflow-hidden');
+    }
+    function aceSkLoad_() {
+      var token = aceSkToken_();
+      if (!token) { aceSk_.error = 'กรุณาเข้าสู่ระบบแอดมินก่อน'; renderAceSmartKpi_(); return; }
+      aceSk_.busy = true; aceSk_.error = ''; renderAceSmartKpi_();
+      aceCall_('getSmartKpiAnalytics', [aceSk_.month, token, clientIpAddress], function(res, failed) {
+        aceSk_.busy = false;
+        if (failed || !res || !res.success) { aceSk_.error = (res && res.message) || 'โหลดข้อมูลไม่สำเร็จ'; renderAceSmartKpi_(); return; }
+        aceSk_.data = res; aceSk_.month = res.month; renderAceSmartKpi_();
+      });
+    }
+    function aceSkToggleFlag_() {
+      var d = aceSk_.data; if (!d || !d.canToggle) return;
+      var next = !(d.flag && d.flag.enabled);
+      if (!window.confirm(next ? 'เปิด Smart KPI ให้แอดมินทุกคนที่มีสิทธิ์?' : 'ปิด Smart KPI ชั่วคราว (Super Admin ยังเห็นอยู่)?')) return;
+      aceCall_('setSmartKpiFeatureFlag', [next, aceSkToken_(), clientIpAddress, clientDeviceInfo], function(res, failed) {
+        if (failed || !res || !res.success) return;
+        d.flag = res.flag; renderAceSmartKpi_();
+      });
+    }
+
+    function aceSkRows_() {
+      var d = aceSk_.data; if (!d) return [];
+      var q = aceSk_.q.toLowerCase(), team = aceSk_.team;
+      return d.result.rows.filter(function(r) { return (!team || r.team === team) && (!q || String(r.vjName).toLowerCase().indexOf(q) >= 0); });
+    }
+    function aceSkCard_(label, value, sub, tone) {
+      return '<div class="ace-sk-card"' + (tone ? ' style="border-color:' + tone + '"' : '') + '><div class="ace-sk-card-l">' + aceSkEsc_(label) + '</div><div class="ace-sk-card-v">' + value + '</div>' + (sub ? '<div class="ace-sk-card-s">' + sub + '</div>' : '') + '</div>';
+    }
+    function aceSkTable_(head, rows) {
+      if (!rows.length) return '<p class="ace-sk-empty">ไม่มีรายการ</p>';
+      return '<div class="ace-sk-tablewrap"><table class="ace-sk-table"><thead><tr>' + head.map(function(h) { return '<th>' + aceSkEsc_(h) + '</th>'; }).join('') + '</tr></thead><tbody>' + rows.join('') + '</tbody></table></div>';
+    }
+    function aceSkBar_(pct, color) {
+      var w = pct === null || !isFinite(pct) ? 0 : Math.max(0, Math.min(100, pct));
+      return '<div class="ace-sk-bar"><span style="width:' + w + '%;background:' + (color || '#7c3aed') + '"></span></div>';
+    }
+    function aceSkSpark_(values) {
+      var vals = (values || []).map(function(v) { return v === null ? null : Number(v); });
+      var max = Math.max.apply(null, vals.filter(function(v) { return v !== null; }).concat([1]));
+      return '<div class="ace-sk-spark" aria-hidden="true">' + vals.map(function(v, i) {
+        if (v === null) return '<i class="ace-sk-miss" title="วันที่ ' + (i + 1) + ': ไม่มีข้อมูล"></i>';
+        return '<i title="วันที่ ' + (i + 1) + ': ' + aceSkN_(v) + '" style="height:' + Math.max(4, Math.round(v / max * 100)) + '%"></i>';
+      }).join('') + '</div>';
+    }
+
+    function aceSkTab_(key) {
+      var d = aceSk_.data, res = d.result, org = res.org, rows = aceSkRows_();
+      if (key === 'exec') {
+        var riskOrder = ['achieved', 'ontrack', 'watch', 'atrisk', 'critical', 'na'];
+        return '<div class="ace-sk-grid">' +
+          aceSkCard_('ยอดจริง (MTD)', aceSkN_(org.actual), org.people + ' คน · มีเป้า ' + org.peopleWithTarget + ' คน') +
+          aceSkCard_('เป้ารวม', aceSkN_(org.target), org.noTargetPeople ? org.noTargetPeople + ' คนไม่มีเป้าใน KPI_Targets' : 'ทุกคนมีเป้า') +
+          aceSkCard_('ควรได้ ณ วันนี้', aceSkN_(org.expectedToDate), 'ปิดยอด ' + res.closedDays + '/' + res.daysInMonth + ' วัน') +
+          aceSkCard_('KPI Achievement', aceSkP_(org.achievementPct), aceSkBar_(org.achievementPct)) +
+          aceSkCard_('Pace เทียบเวลา', aceSkP_(org.pacePct), org.pacePct !== null && org.pacePct < 100 ? 'ช้ากว่าแผน' : 'ตามแผน/เร็วกว่า', org.pacePct !== null && org.pacePct < 85 ? '#fb7185' : '') +
+          aceSkCard_('คาดการณ์สิ้นเดือน (Base)', aceSkN_(org.forecast.base), aceSkP_(org.forecastPct) + ' ของเป้า') +
+          aceSkCard_('ต้องทำเพิ่มต่อวัน', aceSkN_(org.requiredDaily), 'เหลือ ' + res.remainingDays + ' วัน (รวมวันนี้)') +
+          aceSkCard_('Top 20% ทำยอด', aceSkP_(org.top20SharePct), org.top20Count + ' คนแรก') +
+          '</div><h4 class="ace-sk-h">สถานะความเสี่ยงทั้งองค์กร</h4><div class="ace-sk-risk-row">' +
+          riskOrder.map(function(k) { return '<button type="button" class="ace-sk-riskbtn" data-sk-risk="' + k + '">' + aceSkRisk_(k) + '<b>' + (org.risk[k] || 0) + '</b></button>'; }).join('') + '</div>' +
+          '<h4 class="ace-sk-h">ยอดรวมรายวันขององค์กร</h4>' + aceSkSpark_(org.daily) +
+          '<h4 class="ace-sk-h">สรุปรายทีม</h4>' + aceSkTable_(['ทีม', 'คน', 'ยอดจริง', 'เป้า', 'Achv.', 'Pace', 'คาดการณ์', 'สัดส่วน', 'ข้อมูลครบ', 'วิกฤต/เสี่ยง'], res.teams.map(function(t) {
+            return '<tr><td><b>' + aceSkEsc_(t.team) + '</b></td><td>' + t.people + '</td><td>' + aceSkN_(t.actual) + '</td><td>' + aceSkN_(t.target || null) + '</td><td>' + aceSkP_(t.achievementPct) + '</td><td>' + aceSkP_(t.pacePct) + '</td><td>' + aceSkP_(t.forecastPct) + '</td><td>' + aceSkP_(t.sharePct) + '</td><td>' + aceSkP_(t.coveragePct) + '</td><td>' + (t.risk.critical + t.risk.atrisk) + '</td></tr>';
+          })) +
+          '<h4 class="ace-sk-h">สิ่งที่ควรทำวันนี้</h4><ul class="ace-sk-list">' +
+          (org.risk.critical ? '<li>มี ' + org.risk.critical + ' คนอยู่ในระดับวิกฤต ดูแท็บ “ความเสี่ยง”</li>' : '') +
+          (org.zeroStreakPeople ? '<li>' + org.zeroStreakPeople + ' คนยอด 0 ติดกัน ≥ 3 วัน ตรวจสอบว่าได้ LIVE หรือไม่</li>' : '') +
+          (org.missingPeople ? '<li>' + org.missingPeople + ' คนมีวันที่ไม่มีข้อมูล ตัวเลขจึงเป็นค่าเบื้องต้น (provisional)</li>' : '') +
+          (org.noTargetPeople ? '<li>' + org.noTargetPeople + ' คนยังไม่มีเป้าใน KPI_Targets</li>' : '') +
+          '<li>ข้อสรุปเป็นข้อเสนอแนะ ให้หัวหน้าทีมตรวจสอบก่อนตัดสินใจ</li></ul>';
+      }
+      if (key === 'kpi') return aceSkTable_(['VJ', 'ทีม', 'ยอดจริง', 'เป้า', 'ควรได้วันนี้', 'Achv.', 'Pace', 'ขาดอีก', 'ต้องทำ/วัน', 'เฉลี่ย/วัน', 'สถานะ'], rows.map(function(r) {
+        return '<tr><td><b>' + aceSkEsc_(r.vjName) + '</b>' + (r.provisional ? ' <span class="ace-sk-prov" title="ข้อมูลไม่ครบ">เบื้องต้น</span>' : '') + '</td><td>' + aceSkEsc_(r.team) + '</td><td>' + aceSkN_(r.actual) + '</td><td>' + aceSkN_(r.target) + '</td><td>' + aceSkN_(r.expectedToDate) + '</td><td>' + aceSkP_(r.achievementPct) + aceSkBar_(r.achievementPct) + '</td><td>' + aceSkP_(r.pacePct) + '</td><td>' + aceSkN_(r.gap) + '</td><td>' + (r.requiredImpossible ? 'หมดเวลา' : aceSkN_(r.requiredDaily)) + '</td><td>' + aceSkN_(r.avgDaily) + '</td><td>' + aceSkRisk_(r.risk) + '</td></tr>';
+      }));
+      if (key === 'forecast') return '<p class="ace-sk-note">สูตร: ยอดจริง + อัตรารายวัน × วันที่เหลือ · Conservative = ควอไทล์ที่ 25 ของยอดรายวันที่ปิดแล้ว · Base = (ค่าเฉลี่ยทั้งเดือน + ค่าเฉลี่ย 7 วันล่าสุด) ÷ 2 · Optimistic = ควอไทล์ที่ 75 · ไม่นับวันไม่มีข้อมูล</p>' +
+        '<div class="ace-sk-grid">' + aceSkCard_('Conservative', aceSkN_(org.forecast.conservative), org.target ? aceSkP_(org.forecast.conservative / org.target * 100) : '') + aceSkCard_('Base', aceSkN_(org.forecast.base), aceSkP_(org.forecastPct)) + aceSkCard_('Optimistic', aceSkN_(org.forecast.optimistic), org.target ? aceSkP_(org.forecast.optimistic / org.target * 100) : '') + '</div>' +
+        aceSkTable_(['VJ', 'ทีม', 'ยอดจริง', 'Conservative', 'Base', 'Optimistic', 'เป้า', 'Base/เป้า', 'ข้อมูลครบ'], rows.slice().sort(function(a, b) { return (a.forecastPct === null ? 1e9 : a.forecastPct) - (b.forecastPct === null ? 1e9 : b.forecastPct); }).map(function(r) {
+          return '<tr><td><b>' + aceSkEsc_(r.vjName) + '</b></td><td>' + aceSkEsc_(r.team) + '</td><td>' + aceSkN_(r.actual) + '</td><td>' + aceSkN_(r.forecast.conservative) + '</td><td><b>' + aceSkN_(r.forecast.base) + '</b></td><td>' + aceSkN_(r.forecast.optimistic) + '</td><td>' + aceSkN_(r.target) + '</td><td>' + aceSkP_(r.forecastPct) + '</td><td>' + aceSkP_(r.coveragePct) + '</td></tr>';
+        }));
+      if (key === 'risk') {
+        var order = { critical: 0, atrisk: 1, watch: 2, ontrack: 3, achieved: 4, na: 5 };
+        return '<p class="ace-sk-note">เกณฑ์: วิกฤต = Pace &lt; 60% และคาดการณ์ &lt; 75% ของเป้า · เสี่ยง = Pace 60–85% · เฝ้าระวัง = Pace 85–100% หรือคาดการณ์ ≥ 95% · ตามแผน = Pace ≥ 100% และคาดการณ์ถึงเป้า</p>' +
+          aceSkTable_(['สถานะ', 'VJ', 'ทีม', 'Pace', 'คาดการณ์/เป้า', 'เหตุผล'], rows.filter(function(r) { return aceSk_.riskFilter ? r.risk === aceSk_.riskFilter : r.risk !== 'na' && r.risk !== 'achieved' && r.risk !== 'ontrack' || r.currentZeroStreak >= 3; }).sort(function(a, b) { return order[a.risk] - order[b.risk] || (a.pacePct || 0) - (b.pacePct || 0); }).map(function(r) {
+            return '<tr><td>' + aceSkRisk_(r.risk) + '</td><td><b>' + aceSkEsc_(r.vjName) + '</b></td><td>' + aceSkEsc_(r.team) + '</td><td>' + aceSkP_(r.pacePct) + '</td><td>' + aceSkP_(r.forecastPct) + '</td><td>' + aceSkEsc_(r.riskReasons.join(' · ')) + '</td></tr>';
+          })) + (aceSk_.riskFilter ? '<button type="button" class="ace-sk-btn" data-sk-risk="">แสดงเฉพาะกลุ่มที่ต้องดูแล</button>' : '');
+      }
+      if (key === 'missing') return '<p class="ace-sk-note">“ไม่มีข้อมูล” = ช่องว่างหรือ “-” (ไม่ถูกนับเป็น 0) · “ยอด 0” = กรอกเลข 0 จริง · นับเฉพาะวันที่ปิดยอดแล้ว</p>' +
+        aceSkTable_(['VJ', 'ทีม', 'วันไม่มีข้อมูล', 'วันยอด 0', '0 ติดกันล่าสุด', '0 ติดกันสูงสุด', 'ข้อมูลครบ', 'รายวัน'], rows.filter(function(r) { return r.missingDays.length || r.zeroDays.length; }).sort(function(a, b) { return (b.currentZeroStreak - a.currentZeroStreak) || (b.missingDays.length - a.missingDays.length); }).map(function(r) {
+          return '<tr><td><b>' + aceSkEsc_(r.vjName) + '</b></td><td>' + aceSkEsc_(r.team) + '</td><td>' + (r.missingDays.length ? aceSkEsc_(r.missingDays.join(', ')) : '-') + '</td><td>' + (r.zeroDays.length ? aceSkEsc_(r.zeroDays.join(', ')) : '-') + '</td><td>' + (r.currentZeroStreak >= 3 ? '<b style="color:#be123c">' + r.currentZeroStreak + '</b>' : r.currentZeroStreak) + '</td><td>' + r.maxZeroStreak + '</td><td>' + aceSkP_(r.coveragePct) + '</td><td>' + aceSkSpark_(r.daily) + '</td></tr>';
+        }));
+      if (key === 'rank') return '<p class="ace-sk-note">Productivity Score (0–100) = 50% ความสำเร็จเทียบเป้า (สูงสุด 150%) + 30% อันดับยอดเฉลี่ยต่อวันที่มียอด + 20% ความสม่ำเสมอ (วันที่มียอด ÷ วันที่ปิดแล้ว) · คนไม่มีเป้า = 60% ค่าเฉลี่ย + 40% ความสม่ำเสมอ · ไม่เปลี่ยนอันดับเดิมของหน้า “อันดับ VJ”</p>' +
+        aceSkTable_(['#', 'VJ', 'ทีม', 'Score', 'Achv.', 'เฉลี่ย/วันที่มียอด', 'สม่ำเสมอ', 'ยอดจริง'], rows.slice().sort(function(a, b) { return a.productivityRank - b.productivityRank; }).map(function(r) {
+          return '<tr><td>' + r.productivityRank + '</td><td><b>' + aceSkEsc_(r.vjName) + '</b></td><td>' + aceSkEsc_(r.team) + '</td><td><b>' + aceSkEsc_(r.productivityScore) + '</b>' + aceSkBar_(r.productivityScore, '#0ea5e9') + '</td><td>' + aceSkP_(r.achievementPct) + '</td><td>' + aceSkN_(r.avgPerActiveDay) + '</td><td>' + aceSkP_(r.consistencyPct) + '</td><td>' + aceSkN_(r.actual) + '</td></tr>';
+        }));
+      if (key === 'contrib') return '<div class="ace-sk-grid">' + aceSkCard_('Top 20% ทำยอด', aceSkP_(org.top20SharePct), org.top20Count + ' คน จาก ' + org.people) + '</div><h4 class="ace-sk-h">สัดส่วนรายทีม</h4>' +
+        res.teams.map(function(t) { return '<div class="ace-sk-contrib"><span>' + aceSkEsc_(t.team) + '</span>' + aceSkBar_(t.sharePct, '#a855f7') + '<b>' + aceSkP_(t.sharePct) + '</b></div>'; }).join('') +
+        '<h4 class="ace-sk-h">สัดส่วนรายคน (สะสม)</h4>' + aceSkTable_(['VJ', 'ทีม', 'ยอดจริง', 'สัดส่วน', 'สะสม'], d.result.contribution.filter(function(c) { return (!aceSk_.team || c.team === aceSk_.team) && (!aceSk_.q || String(c.vjName).toLowerCase().indexOf(aceSk_.q.toLowerCase()) >= 0); }).map(function(c) {
+          return '<tr><td><b>' + aceSkEsc_(c.vjName) + '</b></td><td>' + aceSkEsc_(c.team) + '</td><td>' + aceSkN_(c.actual) + '</td><td>' + aceSkP_(c.sharePct) + '</td><td>' + aceSkP_(c.cumulativePct) + '</td></tr>';
+        }));
+      if (key === 'trend') {
+        var t = res.trend;
+        if (!t) return '<p class="ace-sk-empty">ไม่พบชีตเดือนก่อนหน้า จึงยังเทียบแนวโน้มไม่ได้</p>';
+        return '<div class="ace-sk-grid">' + aceSkCard_('เดือนนี้ (MTD ถึงวันที่ ' + t.dayCut + ')', aceSkN_(t.currentMtdTotal)) + aceSkCard_(aceSkEsc_(d.prevMonth) + ' (ช่วงเดียวกัน)', aceSkN_(t.prevMtdTotal)) + aceSkCard_('เปลี่ยนแปลง', aceSkP_(t.momPct), '', t.momPct !== null && t.momPct < 0 ? '#fb7185' : '#34d399') + '</div>' +
+          aceSkTable_(['VJ', 'ทีม', 'เดือนนี้', 'เดือนก่อน (ช่วงเดียวกัน)', 'เปลี่ยนแปลง', 'รายวันเดือนนี้'], rows.slice().sort(function(a, b) { return (a.momPct === null ? 1e9 : a.momPct) - (b.momPct === null ? 1e9 : b.momPct); }).map(function(r) {
+            return '<tr><td><b>' + aceSkEsc_(r.vjName) + '</b></td><td>' + aceSkEsc_(r.team) + '</td><td>' + aceSkN_(r.actual) + '</td><td>' + (r.prevMtd === null || r.prevMtd === undefined ? 'ไม่มีข้อมูล' : aceSkN_(r.prevMtd)) + '</td><td style="color:' + (r.momPct < 0 ? '#be123c' : '#047857') + '">' + aceSkP_(r.momPct) + '</td><td>' + aceSkSpark_(r.daily) + '</td></tr>';
+          }));
+      }
+      if (key === 'parity') return '<p class="ace-sk-note">เทียบคอลัมน์ “Monthly” ในชีตเดือน กับผลรวมยอดรายวัน (Data Parity) ระบบไม่แก้ค่าใดๆ แค่รายงานความต่าง · ไม่ตรง ' + d.parityCount + ' คน</p>' +
+        aceSkTable_(['VJ', 'ทีม', 'Monthly (เดิม)', 'รวมรายวัน', 'ต่าง'], (d.parity || []).map(function(p) { return '<tr><td><b>' + aceSkEsc_(p.vjName) + '</b></td><td>' + aceSkEsc_(p.team) + '</td><td>' + aceSkN_(p.legacyMonthly) + '</td><td>' + aceSkN_(p.dailySum) + '</td><td>' + aceSkN_(p.diff) + '</td></tr>'; }));
+      return '';
+    }
+
+    function renderAceSmartKpi_() {
+      var modal = document.getElementById('aceSkModal'); if (!modal) return;
+      var d = aceSk_.data;
+      var months = d ? d.months : [];
+      var teams = d ? d.result.teams.map(function(t) { return t.team; }) : [];
+      var body = aceSk_.error ? '<div class="ace-sk-error">' + aceSkEsc_(aceSk_.error) + '</div>' : (!d ? '<p class="ace-sk-empty">กำลังวิเคราะห์ข้อมูล…</p>' : aceSkTab_(aceSk_.tab));
+      var meta = d ? d.meta : null;
+      modal.innerHTML = '<div class="ace-sk-panel">' +
+        '<div class="ace-sk-head"><div><h3 id="aceSkTitle">🧠 Smart KPI &amp; Predictive Analytics</h3><p>ACE Operations Hub V2.1 · อ่านอย่างเดียว ไม่เปลี่ยนสูตร KPI เดิม</p></div><button type="button" class="ace-sk-x" data-sk-close aria-label="ปิด">✕</button></div>' +
+        '<div class="ace-sk-tools"><select data-sk-month aria-label="เดือน">' + (months.length ? months : [aceSk_.month || '']).map(function(m) { return '<option' + (m === aceSk_.month ? ' selected' : '') + '>' + aceSkEsc_(m) + '</option>'; }).join('') + '</select>' +
+        '<select data-sk-team aria-label="ทีม"><option value="">ทุกทีม</option>' + teams.map(function(t) { return '<option' + (t === aceSk_.team ? ' selected' : '') + '>' + aceSkEsc_(t) + '</option>'; }).join('') + '</select>' +
+        '<input data-sk-q type="search" placeholder="ค้นหา VJ" value="' + aceSkEsc_(aceSk_.q) + '">' +
+        '<button type="button" class="ace-sk-btn" data-sk-reload>' + (aceSk_.busy ? 'กำลังโหลด…' : '↻ รีเฟรช') + '</button>' +
+        '<button type="button" class="ace-sk-btn" data-sk-csv' + (d ? '' : ' disabled') + '>⬇ CSV</button>' +
+        (d && d.canToggle ? '<button type="button" class="ace-sk-btn" data-sk-flag>' + (d.flag && d.flag.enabled ? '🟢 เปิดใช้ (กดเพื่อปิด)' : '⚪ ปิดอยู่ (กดเพื่อเปิด)') + '</button>' : '') + '</div>' +
+        '<div class="ace-sk-tabs" role="tablist">' + ACE_SK_TABS_.map(function(t) { return '<button type="button" role="tab" aria-selected="' + (t[0] === aceSk_.tab) + '" class="' + (t[0] === aceSk_.tab ? 'on' : '') + '" data-sk-tab="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' +
+        '<div class="ace-sk-body">' + body + '</div>' +
+        (meta ? '<div class="ace-sk-meta">ขอบเขต: ' + aceSkEsc_(meta.scope) + ' · ช่วง: ' + aceSkEsc_(meta.period) + ' · หน่วย: ' + aceSkEsc_(meta.unit) + ' · แหล่งข้อมูล: ' + aceSkEsc_(meta.source) + ' · กฎ: ' + aceSkEsc_(meta.ruleVersion) + ' · ณ ' + aceSkEsc_(meta.snapshotAt) + ' (' + aceSkEsc_(meta.timezone) + ')' + (meta.provisional ? ' · <b>ค่าเบื้องต้น (provisional)</b>' : '') + '</div>' : '') +
+        '</div>';
+      aceSkBind_(modal);
+    }
+    function aceSkBind_(modal) {
+      modal.querySelectorAll('[data-sk-close]').forEach(function(b) { b.onclick = closeAceSmartKpi; });
+      modal.querySelectorAll('[data-sk-tab]').forEach(function(b) { b.onclick = function() { aceSk_.tab = b.getAttribute('data-sk-tab'); aceSk_.riskFilter = ''; renderAceSmartKpi_(); }; });
+      modal.querySelectorAll('[data-sk-risk]').forEach(function(b) { b.onclick = function() { aceSk_.riskFilter = b.getAttribute('data-sk-risk'); aceSk_.tab = 'risk'; renderAceSmartKpi_(); }; });
+      var m = modal.querySelector('[data-sk-month]'); if (m) m.onchange = function() { aceSk_.month = m.value; aceSk_.team = ''; aceSkLoad_(); };
+      var t = modal.querySelector('[data-sk-team]'); if (t) t.onchange = function() { aceSk_.team = t.value; renderAceSmartKpi_(); };
+      var q = modal.querySelector('[data-sk-q]'); if (q) q.onchange = function() { aceSk_.q = q.value; renderAceSmartKpi_(); };
+      var r = modal.querySelector('[data-sk-reload]'); if (r) r.onclick = aceSkLoad_;
+      var f = modal.querySelector('[data-sk-flag]'); if (f) f.onclick = aceSkToggleFlag_;
+      var c = modal.querySelector('[data-sk-csv]'); if (c) c.onclick = aceSkCsv_;
+    }
+    function aceSkCsv_() {
+      var d = aceSk_.data; if (!d) return;
+      var head = ['VJ', 'Team', 'Actual', 'Target', 'ExpectedToDate', 'AchievementPct', 'PacePct', 'Gap', 'RequiredDaily', 'AvgDaily', 'ForecastConservative', 'ForecastBase', 'ForecastOptimistic', 'Risk', 'CoveragePct', 'MissingDays', 'ZeroDays', 'ProductivityScore', 'ProductivityRank', 'MoMPct'];
+      var lines = [head.join(',')].concat(aceSkRows_().map(function(r) {
+        return [r.vjName, r.team, r.actual, r.target, r.expectedToDate, r.achievementPct, r.pacePct, r.gap, r.requiredDaily, r.avgDaily, r.forecast.conservative, r.forecast.base, r.forecast.optimistic, r.risk, r.coveragePct, r.missingDays.join(' '), r.zeroDays.join(' '), r.productivityScore, r.productivityRank, r.momPct].map(function(v) {
+          var s = v === null || v === undefined ? '' : String(v);
+          if (/^[=+\-@]/.test(s) && !/^-?\d/.test(s)) s = "'" + s; // กันสูตรใน Excel
+          return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+        }).join(',');
+      }));
+      lines.push('# ' + [d.meta.scope, d.meta.period, d.meta.unit, d.meta.ruleVersion, d.meta.snapshotAt].join(' | '));
+      var blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+      var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'ACE_SmartKPI_' + String(d.month).replace(/\s+/g, '_') + '.csv';
+      document.body.appendChild(a); a.click(); setTimeout(function() { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    }
+
+    // ---------- เชื่อมเข้าเมนูเดิมแบบไม่แก้ฟังก์ชันเดิม (wrapper) ----------
+    (function() {
+      if (typeof switchAdminTab === 'function') {
+        var prevSwitch = switchAdminTab;
+        switchAdminTab = function(tab) {
+          if (tab === 'smartKpi') { if (aceSkAllowed_()) openAceSmartKpi(); return; }
+          return prevSwitch.apply(this, arguments);
+        };
+      }
+      if (typeof getAceMoreMenuItems === 'function') {
+        var prevMore = getAceMoreMenuItems;
+        getAceMoreMenuItems = function() {
+          var items = prevMore.apply(this, arguments);
+          if (aceSkAllowed_()) items.splice(Math.max(0, items.length - 2), 0, { icon: '🧠', label: 'Smart KPI · พยากรณ์ยอด', view: 'smartKpi' });
+          return items;
+        };
+      }
+      if (typeof renderAceSidebar === 'function') {
+        var prevSidebar = renderAceSidebar;
+        renderAceSidebar = function() {
+          var out = prevSidebar.apply(this, arguments);
+          var nav = document.getElementById('aceSidebarNav');
+          if (nav && aceSkAllowed_() && !nav.querySelector('[data-view="smartKpi"]')) {
+            var b = document.createElement('button'); b.type = 'button'; b.className = 'ace-nav-btn'; b.dataset.view = 'smartKpi'; b.title = 'Smart KPI · พยากรณ์ยอด'; b.setAttribute('aria-label', b.title);
+            var icon = document.createElement('span'); icon.className = 'ace-nav-icon inline-block w-7'; icon.setAttribute('aria-hidden', 'true'); icon.textContent = '🧠';
+            var label = document.createElement('span'); label.className = 'ace-nav-label'; label.textContent = 'Smart KPI · พยากรณ์ยอด';
+            b.appendChild(icon); b.appendChild(label);
+            b.onclick = function() { openAceSmartKpi(); if (typeof toggleAceSidebar === 'function') toggleAceSidebar(false); };
+            var anchor = nav.querySelector('[data-view="kpiReport"]');
+            if (anchor && anchor.nextSibling) nav.insertBefore(b, anchor.nextSibling); else nav.appendChild(b);
+          }
+          return out;
+        };
+      }
+    })();
+  </script>
+  <style>
+    .ace-sk-overlay { position:fixed; inset:0; z-index:125; display:flex; align-items:center; justify-content:center; background:rgba(15,23,42,.62); padding:.75rem; }
+    .ace-sk-overlay.hidden { display:none; }
+    .ace-sk-panel { background:#fff; color:#1e1b2e; width:min(1180px,100%); max-height:94vh; display:flex; flex-direction:column; border-radius:1.25rem; overflow:hidden; box-shadow:0 30px 80px rgba(46,16,101,.35); }
+    .ace-sk-head { display:flex; justify-content:space-between; gap:1rem; padding:1rem 1.25rem; background:linear-gradient(135deg,#4c1d95,#7c3aed 55%,#c026d3); color:#fff; }
+    .ace-sk-head h3 { font-weight:900; font-size:1.1rem; margin:0; } .ace-sk-head p { margin:.15rem 0 0; font-size:.72rem; opacity:.85; }
+    .ace-sk-x { background:rgba(255,255,255,.18); border-radius:999px; width:2.1rem; height:2.1rem; font-weight:900; color:#fff; }
+    .ace-sk-tools { display:flex; flex-wrap:wrap; gap:.45rem; padding:.7rem 1.25rem; border-bottom:1px solid #ede9fe; }
+    .ace-sk-tools select, .ace-sk-tools input { border:1px solid #ddd6fe; border-radius:.7rem; padding:.35rem .6rem; font-size:.8rem; font-weight:700; background:#fff; color:inherit; }
+    .ace-sk-btn { border:1px solid #ddd6fe; border-radius:.7rem; padding:.35rem .7rem; font-size:.78rem; font-weight:800; background:#f5f3ff; color:#5b21b6; }
+    .ace-sk-btn[disabled] { opacity:.5; }
+    .ace-sk-tabs { display:flex; gap:.3rem; overflow-x:auto; padding:.55rem 1.25rem; border-bottom:1px solid #ede9fe; }
+    .ace-sk-tabs button { white-space:nowrap; border-radius:999px; padding:.35rem .8rem; font-size:.76rem; font-weight:800; color:#6b6185; background:#faf5ff; }
+    .ace-sk-tabs button.on { background:#6d28d9; color:#fff; }
+    .ace-sk-body { padding:1rem 1.25rem; overflow:auto; flex:1; }
+    .ace-sk-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:.6rem; }
+    .ace-sk-card { border:1px solid #ede9fe; border-left-width:4px; border-left-color:#a78bfa; border-radius:.9rem; padding:.65rem .8rem; background:#fdfcff; }
+    .ace-sk-card-l { font-size:.68rem; font-weight:800; color:#7c7189; } .ace-sk-card-v { font-size:1.2rem; font-weight:900; margin-top:.15rem; } .ace-sk-card-s { font-size:.68rem; color:#7c7189; margin-top:.2rem; }
+    .ace-sk-h { font-size:.8rem; font-weight:900; margin:1rem 0 .45rem; color:#4c1d95; }
+    .ace-sk-risk-row { display:flex; flex-wrap:wrap; gap:.4rem; } .ace-sk-riskbtn { display:flex; gap:.4rem; align-items:center; border:1px solid #ede9fe; border-radius:.8rem; padding:.3rem .55rem; background:#fff; font-size:.8rem; }
+    .ace-sk-chip { display:inline-block; border-radius:999px; padding:.1rem .5rem; font-size:.68rem; font-weight:800; white-space:nowrap; }
+    .ace-sk-prov { font-size:.6rem; font-weight:800; color:#a16207; background:#fef9c3; border-radius:999px; padding:0 .35rem; }
+    .ace-sk-tablewrap { overflow:auto; border:1px solid #ede9fe; border-radius:.9rem; }
+    .ace-sk-table { width:100%; border-collapse:collapse; font-size:.76rem; } .ace-sk-table th { position:sticky; top:0; background:#f5f3ff; text-align:left; padding:.45rem .55rem; font-weight:900; color:#5b21b6; white-space:nowrap; }
+    .ace-sk-table td { padding:.4rem .55rem; border-top:1px solid #f3f0fb; vertical-align:middle; white-space:nowrap; }
+    .ace-sk-bar { height:5px; background:#ede9fe; border-radius:99px; overflow:hidden; margin-top:3px; min-width:60px; } .ace-sk-bar span { display:block; height:100%; border-radius:99px; }
+    .ace-sk-spark { display:flex; align-items:flex-end; gap:1px; height:34px; min-width:140px; } .ace-sk-spark i { flex:1; background:#a78bfa; border-radius:1px; min-width:2px; } .ace-sk-spark i.ace-sk-miss { height:100%; background:repeating-linear-gradient(45deg,#fecdd3 0 2px,transparent 2px 4px); }
+    .ace-sk-note { font-size:.72rem; color:#6b6185; background:#faf5ff; border-radius:.7rem; padding:.5rem .7rem; margin-bottom:.6rem; }
+    .ace-sk-list { font-size:.8rem; padding-left:1.1rem; list-style:disc; } .ace-sk-list li { margin:.2rem 0; }
+    .ace-sk-contrib { display:grid; grid-template-columns:120px 1fr 60px; gap:.5rem; align-items:center; font-size:.78rem; margin:.25rem 0; }
+    .ace-sk-meta { font-size:.66rem; color:#7c7189; padding:.55rem 1.25rem; border-top:1px solid #ede9fe; background:#fdfcff; }
+    .ace-sk-empty { font-size:.85rem; color:#7c7189; padding:1rem 0; } .ace-sk-error { background:#ffe4e6; color:#be123c; border-radius:.8rem; padding:.7rem; font-weight:800; font-size:.85rem; }
+    @media (max-width:640px) { .ace-sk-overlay { padding:0; align-items:flex-end; } .ace-sk-panel { max-height:96vh; border-radius:1.1rem 1.1rem 0 0; } }
+    html.ace-dark .ace-sk-panel { background:#151a2b; color:#e5e7eb; } html.ace-dark .ace-sk-card, html.ace-dark .ace-sk-meta, html.ace-dark .ace-sk-riskbtn { background:#1c2238; border-color:#2b3350; }
+    html.ace-dark .ace-sk-table th { background:#22284a; color:#c4b5fd; } html.ace-dark .ace-sk-table td { border-color:#2b3350; } html.ace-dark .ace-sk-note, html.ace-dark .ace-sk-tabs button { background:#1c2238; color:#c7c2d6; }
+    html.ace-dark .ace-sk-tools select, html.ace-dark .ace-sk-tools input { background:#1c2238; border-color:#2b3350; }
+  </style>
+  <script>
+    // =====================================================================
     // 🔖 ตรวจสอบเวอร์ชัน
     // แสดงเวอร์ชันพอร์ทัลที่กำลังใช้ สิ่งใหม่ในแต่ละเวอร์ชัน และเวอร์ชันล่าสุดของแอป PC / Mac
     // ทุกครั้งที่ deploy ขึ้น /exec ให้เพิ่มรายการใหม่ไว้บนสุดของ ACE_PORTAL_CHANGELOG_
@@ -19850,7 +20127,7 @@ function deleteUserMapRow(rowIndex) {
     (function() {
       var ADMIN_GROUPS = [
         { title: 'ภาพรวม', keys: ['overall', 'team', 'individual', 'vjRanking', 'mgmtReport'] },
-        { title: 'ยอดและ KPI', keys: ['kpiCompare', 'kpiReport', 'staffReport', 'dailyReview', 'opSummary', 'tiktokLive', 'assistantSummary', 'pkSeason', 'legacyCompetition'] },
+        { title: 'ยอดและ KPI', keys: ['kpiCompare', 'kpiReport', 'smartKpi', 'staffReport', 'dailyReview', 'opSummary', 'tiktokLive', 'assistantSummary', 'pkSeason', 'legacyCompetition'] },
         { title: 'ตารางงานและเวลา', keys: ['shiftCalendar', 'attendance', 'leaveRequests', 'summary'] },
         { title: 'ข้อมูลพนักงาน', keys: ['employeeHistory', 'accountSound', 'userMap', 'password'] },
         { title: 'ประกาศข่าวสาร', keys: ['annCreate', 'annStats'] },
@@ -19945,7 +20222,7 @@ function deleteUserMapRow(rowIndex) {
         overall: ['📊', 'ภาพรวม'], team: ['👥', 'รายทีม'], individual: ['👤', 'รายบุคคล'], logs: ['📜', 'Log'],
         kpiCompare: ['📈', 'เทียบ KPI'], kpiReport: ['🎯', 'KPI'], staffReport: ['📑', 'รายงาน VJ'], dailyReview: ['🧾', 'ตรวจยอด'],
         opSummary: ['🧑‍💼', 'OP ทีม'], tiktokLive: ['🎥', 'LIVE'], vjRanking: ['🏅', 'อันดับ'], shiftCalendar: ['📅', 'กะงาน'],
-        mgmtReport: ['🗂️', 'ผู้บริหาร'], attendance: ['⏱️', 'เวลา'], leaveRequests: ['📝', 'ลางาน'], summary: ['📈', 'เข้างาน'],
+        mgmtReport: ['🗂️', 'ผู้บริหาร'], smartKpi: ['🧠', 'Smart KPI'], attendance: ['⏱️', 'เวลา'], leaveRequests: ['📝', 'ลางาน'], summary: ['📈', 'เข้างาน'],
         employeeHistory: ['🗂️', 'พนักงาน'], accountSound: ['🎵', 'Sound'], annCreate: ['📢', 'ประกาศ'], annStats: ['📊', 'สถิติ'],
         accessControl: ['🔒', 'ล็อก ID'], loginTracker: ['🛡️', 'Login'], version: ['⚙️', 'เวอร์ชัน'], systemTools: ['🧰', 'เครื่องมือ']
       };
