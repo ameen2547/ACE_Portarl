@@ -19087,6 +19087,333 @@ function deleteUserMapRow(rowIndex) {
     html.ace-dark .ace-lq-tools select, html.ace-dark .ace-lq-tools input, html.ace-dark .ace-lq-form input, html.ace-dark .ace-lq-form select, html.ace-dark .ace-lq-sug button, html.ace-dark .ace-lq-tablewrap { background:#1c2238; border-color:#2b3350; color:#e5e7eb; }
   </style>
   <script>
+    // =====================================================================
+    // 🏢 ACE OPERATIONS HUB V2.1 · Phase 3–6 (หน้าต่างเดียว หลายแท็บ)
+    // คำขอ/อนุมัติ · เอกสาร HR · เตรียมเงินเดือน · รับสมัครงาน · ทรัพย์สิน · ยูนิฟอร์ม · งบประมาณ
+    // · 🔔 แจ้งเตือน · 🩺 สถานะระบบ · 👥 บทบาท (Super Admin)
+    // ทุกสิทธิ์ตรวจที่เซิร์ฟเวอร์ ปุ่มที่ซ่อนในหน้านี้มีไว้เพื่อความสะดวกเท่านั้น
+    // =====================================================================
+    var ACE_HUB_ICON_ = { requests: '📝', hrdocs: '📄', payroll: '💰', recruitment: '🧑‍🎤', assets: '🎙️', uniforms: '👗', budget: '🏦', notify: '🔔', health: '🩺', roles: '👥' };
+    var ACE_HUB_STATUS_TH_ = { DRAFT: 'ร่าง', SUBMITTED: 'ส่งแล้ว', IN_REVIEW: 'กำลังพิจารณา', APPROVED: 'อนุมัติ', REJECTED: 'ไม่อนุมัติ', RETURNED: 'ส่งกลับแก้', CANCELLED: 'ยกเลิก', ISSUED: 'ออกแล้ว', ACKNOWLEDGED: 'รับทราบแล้ว', APPEALED: 'อุทธรณ์', UPHELD: 'ยืนตามเดิม', WITHDRAWN: 'ยกเลิกเอกสาร', VOID: 'โมฆะ', OPEN: 'เปิดแก้ไข', REVIEW: 'รอตรวจ', LOCKED: 'ล็อก', LINE: 'รายการ', APPLIED: 'สมัครแล้ว', SCREENING: 'คัดกรอง', AUDITION: 'ออดิชัน', INTERVIEW: 'สัมภาษณ์', OFFER: 'เสนองาน', HIRED: 'รับเข้าทำงาน', AVAILABLE: 'ว่าง', ASSIGNED: 'ถูกยืม', MAINTENANCE: 'ซ่อม', LOST: 'สูญหาย', RETIRED: 'ปลดระวาง', ACTIVE: 'ใช้งาน', CLOSED: 'ปิด' };
+    var ACE_HUB_TONE_ = { APPROVED: 'g', HIRED: 'g', ACKNOWLEDGED: 'g', AVAILABLE: 'g', LOCKED: 'i', REJECTED: 'r', LOST: 'r', CANCELLED: 'm', VOID: 'm', RETURNED: 'y', APPEALED: 'y', IN_REVIEW: 'b', SUBMITTED: 'b', REVIEW: 'b', ASSIGNED: 'b', MAINTENANCE: 'y' };
+    var ACE_HUB_PAY_TH_ = { SALARY: 'เงินเดือน', COMMISSION: 'คอมมิชชัน', KPI_BONUS: 'โบนัส KPI', QUEUE_PAY: 'ค่าคิว', OVERTIME: 'OT', ADDITIONAL: 'รายได้อื่น', DEDUCTION: 'รายการหัก' };
+    var aceHub_ = { boot: null, tab: '', list: null, sel: null, history: null, form: null, msg: '', busy: false, error: '', filter: { inbox: false, status: '' }, periodId: '', health: null, roles: null, notify: null };
+
+    function aceHubTok_() {
+      if (typeof currentSessionVJ !== 'undefined' && currentSessionVJ && typeof currentSessionToken !== 'undefined' && currentSessionToken) return currentSessionToken;
+      return (typeof currentAdminToken !== 'undefined' && currentAdminToken) || (typeof currentSessionToken !== 'undefined' ? currentSessionToken : '');
+    }
+    function aceHubE_(v) { return String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, function(ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]; }); }
+    function aceHubMoney_(minor) { return minor === null || minor === undefined ? '-' : (Number(minor) / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ฿'; }
+    function aceHubChip_(s) { return '<span class="ace-hub-chip t-' + (ACE_HUB_TONE_[s] || 'n') + '">' + aceHubE_(ACE_HUB_STATUS_TH_[s] || s) + '</span>'; }
+    function aceHubSignedIn_() { return (typeof currentAdminUser !== 'undefined' && !!currentAdminUser) || (typeof currentSessionVJ !== 'undefined' && !!currentSessionVJ); }
+
+    function openAceOpsHub(tab) {
+      var modal = document.getElementById('aceHubModal');
+      if (!modal) {
+        modal = document.createElement('div'); modal.id = 'aceHubModal'; modal.className = 'ace-hub-overlay';
+        modal.setAttribute('role', 'dialog'); modal.setAttribute('aria-modal', 'true'); modal.setAttribute('aria-labelledby', 'aceHubTitle');
+        modal.onclick = function(ev) { if (ev.target === modal) closeAceOpsHub(); };
+        modal.addEventListener('keydown', function(ev) { if (ev.key === 'Escape') closeAceOpsHub(); });
+        document.body.appendChild(modal);
+      }
+      if (tab) aceHub_.tab = tab;
+      modal.classList.remove('hidden'); document.body.classList.add('overflow-hidden');
+      aceHubRender_();
+      aceCall_('getHubBootstrap', [aceHubTok_(), clientIpAddress], function(res, failed) {
+        if (failed || !res || !res.success) { aceHub_.error = (res && res.message) || 'โหลดไม่สำเร็จ'; aceHubRender_(); return; }
+        aceHub_.boot = res; aceHub_.error = '';
+        if (!aceHub_.tab) aceHub_.tab = 'requests';
+        aceHubLoadTab_();
+      });
+    }
+    function closeAceOpsHub() { var m = document.getElementById('aceHubModal'); if (m) m.classList.add('hidden'); document.body.classList.remove('overflow-hidden'); }
+
+    function aceHubLoadTab_() {
+      var t = aceHub_.tab; aceHub_.sel = null; aceHub_.history = null; aceHub_.form = null; aceHub_.busy = true; aceHubRender_();
+      var done = function(key) { return function(res, failed) { aceHub_.busy = false; if (failed || !res || !res.success) { aceHub_.msg = (res && res.message) || 'โหลดไม่สำเร็จ'; aceHub_[key] = null; } else aceHub_[key] = res; aceHubRender_(); }; };
+      if (t === 'notify') return aceCall_('getHubNotifications', [aceHubTok_(), clientIpAddress], done('notify'));
+      if (t === 'health') return aceCall_('getHubHealth', [aceHubTok_(), clientIpAddress], done('health'));
+      if (t === 'roles') return aceCall_('getHubRoles', [aceHubTok_(), clientIpAddress], done('roles'));
+      var filter = { inbox: aceHub_.filter.inbox, status: aceHub_.filter.status };
+      if (t === 'payroll' && aceHub_.periodId) filter.periodId = aceHub_.periodId;
+      aceCall_('listHubRecords', [t, filter, aceHubTok_(), clientIpAddress], done('list'));
+    }
+    function aceHubAfter_(res, failed) {
+      if (failed || !res || !res.success) { aceHub_.msg = (res && res.message) || 'ทำรายการไม่สำเร็จ'; aceHubRender_(); return; }
+      aceHub_.msg = res.message || '✓ บันทึกแล้ว';
+      var keep = res.record ? res.record.id : '';
+      aceHubLoadTab_();
+      if (keep) setTimeout(function() { var r = aceHub_.list && aceHub_.list.records.filter(function(x) { return x.id === keep; })[0]; if (r) aceHubSelect_(r.id); }, 900);
+    }
+    function aceHubSelect_(id) {
+      var r = aceHub_.list && aceHub_.list.records.filter(function(x) { return x.id === id; })[0];
+      aceHub_.sel = r || null; aceHub_.history = null; aceHub_.form = null; aceHubRender_();
+      if (r) aceCall_('getHubRecordHistory', [r.id, aceHubTok_(), clientIpAddress], function(res) { if (res && res.success && aceHub_.sel && aceHub_.sel.id === r.id) { aceHub_.history = res.history; aceHubRender_(); } });
+    }
+    function aceHubAct_(action, extra) {
+      var r = aceHub_.sel; if (!r) return;
+      var modal = document.getElementById('aceHubModal');
+      var payload = Object.assign({ rev: r.rev }, extra || {});
+      ['reason', 'person', 'qty', 'to', 'condition'].forEach(function(k) { var el = modal.querySelector('[data-hub-in="' + k + '"]'); if (el && el.value !== '' && payload[k] === undefined) payload[k] = el.value; });
+      aceCall_('actHubRecord', [r.id, action, payload, aceHubTok_(), clientIpAddress, clientDeviceInfo], aceHubAfter_);
+    }
+    function aceHubSave_() {
+      var modal = document.getElementById('aceHubModal'), f = aceHub_.form; if (!f) return;
+      modal.querySelectorAll('[data-hub-f]').forEach(function(el) { f.values[el.getAttribute('data-hub-f')] = el.value; });
+      var payload = Object.assign({}, f.values);
+      if (f.edit) { payload.id = f.edit.id; payload.rev = f.edit.rev; }
+      aceCall_('saveHubRecord', [aceHub_.tab, payload, aceHubTok_(), clientIpAddress, clientDeviceInfo], aceHubAfter_);
+    }
+
+    // ---------- ฟอร์ม ----------
+    function aceHubFields_(tab, values) {
+      var b = aceHub_.boot || {}, people = b.people || [];
+      var peopleOpts = [['', '— เลือกชื่อ —']].concat(people.map(function(p) { return [p.name, p.name + ' · ' + p.team]; }));
+      if (tab === 'requests') {
+        var type = (b.requestTypes || []).filter(function(t) { return t.key === values.kind; })[0] || (b.requestTypes || [])[0] || { fields: [] };
+        var f = [['kind', 'ประเภทคำขอ', 'select', (b.requestTypes || []).map(function(t) { return [t.key, t.label]; })], ['title', 'หัวข้อ', 'text']];
+        if (type.fields.indexOf('date') >= 0) f.push(['date', 'วันที่', 'date']);
+        if (type.fields.indexOf('hours') >= 0) f.push(['hours', 'จำนวนชั่วโมง', 'number']);
+        if (type.fields.indexOf('clockIn') >= 0) { f.push(['clockIn', 'เวลาเข้าที่ถูกต้อง', 'time']); f.push(['clockOut', 'เวลาออกที่ถูกต้อง', 'time']); }
+        if (type.fields.indexOf('swapWith') >= 0) f.push(['swapWith', 'สลับกับ', 'text']);
+        if (type.fields.indexOf('amount') >= 0) f.push(['amount', 'จำนวนเงิน (บาท)', 'text']);
+        if (type.fields.indexOf('budgetCode') >= 0) { f.push(['budgetCode', 'รหัสงบ', 'text']); f.push(['qty', 'จำนวน', 'number']); }
+        f.push(['detail', 'รายละเอียด / เหตุผล', 'textarea']);
+        if (b.me && b.me.type === 'ADMIN') f.splice(2, 0, ['person', 'ยื่นแทน (ว่าง = ตัวเอง)', 'select', peopleOpts]);
+        return f;
+      }
+      if (tab === 'hrdocs') return [['kind', 'ประเภท', 'select', [['WARNING', 'ใบเตือน'], ['CONDUCT', 'บันทึกความประพฤติ'], ['CONTRACT', 'สัญญา'], ['CERTIFICATE', 'หนังสือรับรอง'], ['OTHER', 'อื่นๆ']]], ['person', 'พนักงาน', 'select', peopleOpts], ['title', 'ชื่อเอกสาร', 'text'], ['detail', 'รายละเอียด', 'textarea'], ['docUrl', 'ลิงก์ไฟล์ (https, สิทธิ์จำกัด)', 'text']];
+      if (tab === 'payroll') return aceHub_.periodId
+        ? [['kind', 'หมวด', 'select', (b.payCategories || []).map(function(k) { return [k, ACE_HUB_PAY_TH_[k] || k]; })], ['person', 'พนักงาน', 'select', peopleOpts], ['amount', 'จำนวนเงิน (บาท)', 'text'], ['title', 'หมายเหตุ', 'text']]
+        : [['period', 'งวด (YYYY-MM)', 'month']];
+      if (tab === 'recruitment') return [['title', 'ชื่อผู้สมัคร', 'text'], ['position', 'ตำแหน่ง', 'text'], ['channel', 'ช่องทาง', 'text'], ['referral', 'ผู้แนะนำ', 'text'], ['tiktok', 'TikTok', 'text'], ['interviewAt', 'นัดสัมภาษณ์/ออดิชัน', 'datetime-local'], ['score', 'คะแนน (0–100)', 'number'], ['notes', 'บันทึก', 'textarea']];
+      if (tab === 'assets') return [['title', 'ชื่อทรัพย์สิน', 'text'], ['assetCode', 'รหัส / QR', 'text'], ['category', 'หมวด', 'text'], ['serial', 'Serial', 'text'], ['location', 'ที่เก็บ', 'text'], ['condition', 'สภาพ', 'text']];
+      if (tab === 'uniforms') return [['title', 'ชื่อชุด', 'text'], ['size', 'ไซซ์', 'text'], ['qty', 'จำนวนเริ่มต้น', 'number'], ['condition', 'สภาพ', 'text']];
+      if (tab === 'budget') return [['code', 'รหัสงบ', 'text'], ['title', 'ชื่องบ', 'text'], ['amount', 'วงเงิน (บาท)', 'text'], ['department', 'ฝ่าย', 'text'], ['period', 'ช่วงเวลา', 'text']];
+      return [];
+    }
+    function aceHubFormHtml_() {
+      var f = aceHub_.form; if (!f) return '';
+      var fields = aceHubFields_(aceHub_.tab, f.values);
+      return '<div class="ace-hub-card"><h4>' + (f.edit ? '✏️ แก้ไข' : '➕ เพิ่มใหม่') + '</h4><div class="ace-hub-grid">' + fields.map(function(x) {
+        var v = f.values[x[0]] === undefined ? '' : f.values[x[0]];
+        var input = x[2] === 'select' ? '<select data-hub-f="' + x[0] + '">' + x[3].map(function(o) { return '<option value="' + aceHubE_(o[0]) + '"' + (String(o[0]) === String(v) ? ' selected' : '') + '>' + aceHubE_(o[1]) + '</option>'; }).join('') + '</select>'
+          : x[2] === 'textarea' ? '<textarea data-hub-f="' + x[0] + '" rows="3">' + aceHubE_(v) + '</textarea>'
+          : '<input data-hub-f="' + x[0] + '" type="' + x[2] + '" value="' + aceHubE_(v) + '">';
+        return '<label class="' + (x[2] === 'textarea' ? 'wide' : '') + '">' + aceHubE_(x[1]) + input + '</label>';
+      }).join('') + '</div><div class="ace-hub-row"><button type="button" class="ace-hub-btn p" data-hub-save>บันทึก</button><button type="button" class="ace-hub-btn" data-hub-cancel>ยกเลิก</button></div>' +
+      (aceHub_.tab === 'payroll' && !aceHub_.periodId ? '<p class="ace-hub-note">ระบบไม่คำนวณเงินเดือนเอง: HR/Finance กรอกหรือนำเข้ายอดที่ตรวจตามกฎจริงแล้ว</p>' : '') + '</div>';
+    }
+
+    // ---------- รายละเอียด + ปุ่มดำเนินการ ----------
+    function aceHubDetailHtml_() {
+      var r = aceHub_.sel; if (!r) return '';
+      var b = aceHub_.boot, manage = aceHub_.list && aceHub_.list.manage, acts = [], inputs = [];
+      var btn = function(a, label, extra) { acts.push('<button type="button" class="ace-hub-btn" data-hub-act="' + a + '"' + (extra ? " data-hub-extra='" + aceHubE_(JSON.stringify(extra)) + "'" : '') + '>' + label + '</button>'); };
+      var reason = '<input data-hub-in="reason" placeholder="เหตุผล / หมายเหตุ" maxlength="300">';
+      var peopleSel = '<select data-hub-in="person"><option value="">— ชื่อ —</option>' + (b.people || []).map(function(p) { return '<option>' + aceHubE_(p.name) + '</option>'; }).join('') + '</select>';
+      if (r.module === 'requests') {
+        var c = r.can || {};
+        if (c.edit) acts.push('<button type="button" class="ace-hub-btn" data-hub-edit>แก้ไข</button>');
+        if (c.submit) btn('SUBMIT', '📤 ส่งคำขอ');
+        if (c.approve) btn('APPROVE', '✅ อนุมัติ');
+        if (c.returnBack) btn('RETURN', '↩ ส่งกลับแก้');
+        if (c.reject) btn('REJECT', '⛔ ไม่อนุมัติ');
+        if (c.cancel) btn('CANCEL', 'ยกเลิกคำขอ');
+        if (c.selfBlocked) inputs.push('<p class="ace-hub-note">คุณเป็นผู้ยื่น จึงอนุมัติคำขอนี้เองไม่ได้</p>');
+        if (c.approve || c.reject || c.cancel) inputs.push(reason);
+      } else if (r.module === 'hrdocs') {
+        var h = r.can || {};
+        if (h.ack) btn('ACK', '✍️ รับทราบ');
+        if (h.appeal) btn('APPEAL', '📣 อุทธรณ์');
+        if (h.resolve) { btn('RESOLVE', 'ยืนตามเดิม', { upheld: true }); btn('RESOLVE', 'ยกเลิกเอกสาร', { upheld: false }); }
+        if (manage && r.status !== 'VOID') btn('VOID', 'ทำเป็นโมฆะ');
+        if (h.appeal || h.resolve || manage) inputs.push(reason);
+      } else if (r.module === 'payroll' && manage) {
+        if (r.kind === 'PERIOD') {
+          ({ OPEN: [['REVIEW', '📤 ส่งตรวจ (HR)']], REVIEW: [['APPROVE', '✅ อนุมัติ (Finance)'], ['REOPEN', '↩ เปิดแก้']], APPROVED: [['PUBLISH', '📣 เผยแพร่สลิป'], ['LOCK', '🔒 ล็อกงวด']], LOCKED: b.me.isSuperAdmin ? [['UNLOCK', 'ปลดล็อก']] : [] }[r.status] || []).forEach(function(x) { btn(x[0], x[1]); });
+          inputs.push(reason);
+        } else btn('DELETE_LINE', '🗑 ลบรายการ');
+      } else if (r.module === 'recruitment' && manage) {
+        inputs.push('<select data-hub-in="to">' + (b.candidateStages || []).map(function(s) { return '<option value="' + s + '">' + aceHubE_(ACE_HUB_STATUS_TH_[s] || s) + '</option>'; }).join('') + '</select>', reason);
+        btn('STAGE', 'ย้ายขั้นตอน');
+        acts.push('<button type="button" class="ace-hub-btn" data-hub-edit>แก้ไข / ให้คะแนน</button>');
+      } else if (r.module === 'assets' && manage) {
+        if (r.status === 'AVAILABLE') { inputs.push(peopleSel); btn('ASSIGN', '📦 ให้ยืม'); }
+        if (r.status === 'ASSIGNED') { inputs.push('<input data-hub-in="condition" placeholder="สภาพตอนคืน">'); btn('RETURN', '↩ รับคืน'); }
+        ['MAINTENANCE', 'LOST', 'RETIRED'].forEach(function(s) { if (r.status !== s) btn(s, ACE_HUB_STATUS_TH_[s]); });
+        if (r.status !== 'AVAILABLE' && r.status !== 'ASSIGNED') btn('AVAILABLE', 'กลับมาใช้งาน');
+        btn('COUNT', '🔢 ตรวจนับแล้ว'); inputs.push(reason);
+        acts.push('<button type="button" class="ace-hub-btn" data-hub-edit>แก้ไข</button>');
+      } else if (r.module === 'uniforms' && manage) {
+        inputs.push(peopleSel, '<input data-hub-in="qty" type="number" min="1" value="1" style="width:5rem">', reason);
+        btn('CHECKOUT', '📤 เบิก'); btn('RETURN', '↩ คืน'); btn('RETURN', 'แจ้งหาย', { lost: true }); btn('ADD_STOCK', '+ เพิ่มสต็อก'); btn('REMOVE_STOCK', '− ตัดสต็อก (ซัก/ซ่อม/ชำรุด)');
+      } else if (r.module === 'budget' && manage) {
+        acts.push('<button type="button" class="ace-hub-btn" data-hub-edit>แก้วงเงิน</button>'); btn('CLOSE', 'ปิดงบ'); inputs.push(reason);
+      }
+      var d = r.data || {}, rows = [];
+      var add = function(k, v) { if (v !== undefined && v !== null && v !== '') rows.push('<tr><th>' + aceHubE_(k) + '</th><td>' + v + '</td></tr>'); };
+      add('สถานะ', aceHubChip_(r.status)); add('ชื่อ', aceHubE_(r.person)); add('ทีม', aceHubE_(r.team)); add('จำนวนเงิน', r.amountMinor !== null ? aceHubMoney_(r.amountMinor) : '');
+      if (r.module === 'requests') { add('ประเภท', aceHubE_(r.typeLabel)); add('เส้นทางอนุมัติ', (d.steps || []).map(function(s, i) { return (i === r.step && (r.status === 'SUBMITTED' || r.status === 'IN_REVIEW') ? '<b>▶ ' : '') + aceHubE_(s) + (i === r.step ? '</b>' : ''); }).join(' → ')); add('เวอร์ชันเส้นทาง', aceHubE_(d.wfVersion)); add('อนุมัติแล้ว', (d.approvals || []).map(function(a) { return aceHubE_(a.role + ': ' + a.by + ' (' + a.at + ')'); }).join('<br>')); }
+      ['date', 'hours', 'clockIn', 'clockOut', 'swapWith', 'budgetCode', 'qty', 'detail', 'position', 'channel', 'referral', 'tiktok', 'interviewAt', 'notes', 'assetCode', 'category', 'serial', 'location', 'condition', 'size', 'code', 'department', 'period', 'appeal', 'resolution', 'verifyCode', 'retentionUntil', 'ackAt', 'reviewedBy', 'approvedBy', 'publishedAt'].forEach(function(k) { add(k, aceHubE_(d[k])); });
+      if (d.docUrl) add('ไฟล์', '<a href="' + aceHubE_(d.docUrl) + '" target="_blank" rel="noopener noreferrer">เปิดเอกสาร</a>');
+      if (d.scores && d.scores.length) add('คะแนน', d.scores.map(function(s) { return aceHubE_(s.by + ': ' + s.score); }).join(', ') + ' · เฉลี่ย ' + Math.round(d.scores.reduce(function(a, s) { return a + s.score; }, 0) / d.scores.length));
+      if (r.module === 'uniforms') { add('สต็อก / ถูกเบิก / ว่าง', (d.stock || 0) + ' / ' + (d.out || 0) + ' / <b>' + ((d.stock || 0) - (d.out || 0)) + '</b>'); add('ผู้ถือ', Object.keys(d.holders || {}).map(function(k) { return aceHubE_(k + ' ×' + d.holders[k]); }).join(', ')); }
+      return '<div class="ace-hub-card"><div class="ace-hub-row" style="justify-content:space-between"><h4>' + aceHubE_(r.title || r.id) + ' <small>' + aceHubE_(r.id) + '</small></h4><button type="button" class="ace-hub-btn" data-hub-close-detail>ปิด</button></div>' +
+        '<table class="ace-hub-kv">' + rows.join('') + '</table>' +
+        (inputs.length ? '<div class="ace-hub-row">' + inputs.join('') + '</div>' : '') + (acts.length ? '<div class="ace-hub-row">' + acts.join('') + '</div>' : '') +
+        (aceHub_.history ? '<details open><summary>ประวัติ (' + aceHub_.history.length + ')</summary>' + aceHub_.history.map(function(h) { return '<div class="ace-hub-note">' + aceHubE_(h.at + ' · ' + h.actor + ' · ' + h.action + (h.from || h.to ? ' (' + h.from + ' → ' + h.to + ')' : '') + (h.reason ? ' · ' + h.reason : '')) + '</div>'; }).join('') + '</details>' : '') + '</div>';
+    }
+
+    // ---------- เนื้อหาแต่ละแท็บ ----------
+    function aceHubListHtml_() {
+      var L = aceHub_.list, t = aceHub_.tab, b = aceHub_.boot; if (!L) return aceHub_.busy ? '<p class="ace-hub-note">กำลังโหลด…</p>' : '';
+      var canCreate = t === 'requests' || L.manage;
+      var top = '<div class="ace-hub-row">';
+      if (t === 'payroll' && aceHub_.periodId) top += '<button type="button" class="ace-hub-btn" data-hub-period="">‹ ทุกงวด</button>';
+      if (canCreate && !(t === 'payroll' && !L.manage)) top += '<button type="button" class="ace-hub-btn p" data-hub-new>' + (t === 'payroll' ? (aceHub_.periodId ? '+ เพิ่มรายการ' : '+ สร้างงวด') : t === 'requests' ? '+ ยื่นคำขอ' : '+ เพิ่ม') + '</button>';
+      if (t === 'requests' && b.me.type === 'ADMIN') top += '<label class="ace-hub-check"><input type="checkbox" data-hub-inbox' + (aceHub_.filter.inbox ? ' checked' : '') + '> เฉพาะที่รอฉันอนุมัติ</label>';
+      top += '</div>';
+      var recs = L.records, extra = '';
+      if (t === 'payroll') {
+        if (!aceHub_.periodId) recs = recs.filter(function(r) { return r.kind === 'PERIOD' || !L.manage; });
+        else {
+          var period = recs.filter(function(r) { return r.kind === 'PERIOD'; })[0];
+          recs = recs.filter(function(r) { return r.kind !== 'PERIOD' && r.status !== 'VOID'; });
+          if (period) extra += '<div class="ace-hub-card"><b>' + aceHubE_(period.title) + '</b> ' + aceHubChip_(period.status) + ' <button type="button" class="ace-hub-mini" data-hub-sel="' + aceHubE_(period.id) + '">จัดการงวด</button></div>';
+          if (L.summary) extra += '<div class="ace-hub-stats"><div><small>รายได้รวม</small><b>' + aceHubMoney_(L.summary.totalIncomeMinor) + '</b></div><div><small>รายการหักรวม</small><b>' + aceHubMoney_(L.summary.totalDeductionMinor) + '</b></div><div><small>สุทธิ</small><b>' + aceHubMoney_(L.summary.totalNetMinor) + '</b></div><div><small>จำนวนคน</small><b>' + L.summary.people.length + '</b></div></div>' +
+            '<table class="ace-hub-table"><thead><tr><th>พนักงาน</th><th>ทีม</th><th>รายได้</th><th>หัก</th><th>สุทธิ</th></tr></thead><tbody>' + L.summary.people.map(function(p) { return '<tr><td>' + aceHubE_(p.person) + '</td><td>' + aceHubE_(p.team) + '</td><td>' + aceHubMoney_(p.incomeMinor) + '</td><td>' + aceHubMoney_(p.deductionMinor) + '</td><td><b>' + aceHubMoney_(p.netMinor) + '</b></td></tr>'; }).join('') + '</tbody></table>';
+          if (L.manage && period && period.status === 'OPEN') extra += '<div class="ace-hub-card"><h4>📥 นำเข้ารายการ (วางจาก Excel)</h4><p class="ace-hub-note">คอลัมน์: ชื่อ, หมวด (' + (b.payCategories || []).join(' / ') + '), จำนวนเงิน (บาท), หมายเหตุ · แถวที่ซ้ำจะถูกข้าม</p><textarea data-hub-import rows="4" placeholder="VJ1,SALARY,15000,เงินเดือน ธ.ค."></textarea><div class="ace-hub-row"><button type="button" class="ace-hub-btn p" data-hub-import-go>นำเข้า</button></div></div>';
+        }
+      }
+      if (t === 'budget' && L.budgets) extra += '<table class="ace-hub-table"><thead><tr><th>รหัส</th><th>ชื่อ</th><th>วงเงิน</th><th>จองแล้ว (อนุมัติ)</th><th>รออนุมัติ</th><th>คงเหลือ</th></tr></thead><tbody>' + L.budgets.map(function(x) { return '<tr><td>' + aceHubE_(x.code) + '</td><td>' + aceHubE_(x.title) + '</td><td>' + aceHubMoney_(x.amountMinor) + '</td><td>' + aceHubMoney_(x.reservedMinor) + '</td><td>' + aceHubMoney_(x.pendingMinor) + '</td><td><b>' + aceHubMoney_(x.remainingMinor) + '</b></td></tr>'; }).join('') + '</tbody></table>';
+      var list = recs.length ? '<div class="ace-hub-list">' + recs.map(function(r) {
+        var sub = r.module === 'requests' ? (r.typeLabel + ' · ' + r.person + (r.data.date ? ' · ' + r.data.date : '')) : r.module === 'payroll' ? (r.kind === 'PERIOD' ? 'งวดเงินเดือน' : (ACE_HUB_PAY_TH_[r.kind] || r.kind) + ' · ' + r.person) : r.module === 'uniforms' ? ('ไซซ์ ' + (r.data.size || '-') + ' · ว่าง ' + ((r.data.stock || 0) - (r.data.out || 0)) + '/' + (r.data.stock || 0)) : r.module === 'assets' ? ((r.data.assetCode || '') + (r.person ? ' · ' + r.person : '')) : r.module === 'recruitment' ? ((r.data.position || '') + (r.data.interviewAt ? ' · นัด ' + r.data.interviewAt : '')) : r.module === 'budget' ? r.data.code : (r.person || '');
+        var click = t === 'payroll' && r.kind === 'PERIOD' && !aceHub_.periodId ? 'data-hub-period="' + aceHubE_(r.id) + '"' : 'data-hub-sel="' + aceHubE_(r.id) + '"';
+        return '<button type="button" class="ace-hub-item' + (aceHub_.sel && aceHub_.sel.id === r.id ? ' on' : '') + '" ' + click + '><span><b>' + aceHubE_(r.title || r.id) + '</b><small>' + aceHubE_(sub) + '</small></span><span>' + (r.amountMinor !== null && r.amountMinor !== undefined ? '<small>' + aceHubMoney_(r.amountMinor) + '</small> ' : '') + aceHubChip_(r.status) + '</span></button>';
+      }).join('') + '</div>' : '<p class="ace-hub-note">ยังไม่มีรายการ</p>';
+      return top + aceHubFormHtml_() + aceHubDetailHtml_() + extra + list;
+    }
+    function aceHubNotifyHtml_() {
+      var n = aceHub_.notify; if (!n) return '<p class="ace-hub-note">กำลังโหลด…</p>';
+      return '<div class="ace-hub-row"><button type="button" class="ace-hub-btn" data-hub-readall>อ่านทั้งหมดแล้ว</button><span class="ace-hub-note">ยังไม่อ่าน ' + n.unread + '</span></div>' + (n.items.length ? n.items.map(function(x) { return '<div class="ace-hub-notify' + (x.read ? '' : ' unread') + '"><b>' + aceHubE_(x.title) + '</b><small>' + aceHubE_(x.at) + '</small></div>'; }).join('') : '<p class="ace-hub-note">ไม่มีการแจ้งเตือน</p>');
+    }
+    function aceHubHealthHtml_() {
+      var h = aceHub_.health; if (!h) return '<p class="ace-hub-note">กำลังตรวจ…</p>';
+      var mods = Object.keys(h.byModule);
+      return '<div class="ace-hub-stats">' + mods.map(function(m) { return '<div><small>' + (ACE_HUB_ICON_[m] || '') + ' ' + aceHubE_(m) + '</small><b>' + h.byModule[m].total + '</b><small>' + Object.keys(h.byModule[m].status).map(function(s) { return aceHubE_((ACE_HUB_STATUS_TH_[s] || s) + ' ' + h.byModule[m].status[s]); }).join(' · ') + '</small></div>'; }).join('') + '</div>' +
+        '<h4 class="ace-hub-h">⏳ คำขอค้างเกิน 3 วัน (' + h.staleRequests.length + ')</h4>' + (h.staleRequests.length ? h.staleRequests.map(function(s) { return '<div class="ace-hub-note">' + aceHubE_(s.title + ' · ทีม ' + s.team + ' · รอ ' + s.waitingFor + ' ตั้งแต่ ' + s.since) + '</div>'; }).join('') : '<p class="ace-hub-note">ไม่มี</p>') +
+        '<h4 class="ace-hub-h">🏦 งบเหลือน้อยกว่า 10% (' + h.lowBudget.length + ')</h4>' + h.lowBudget.map(function(x) { return '<div class="ace-hub-note">' + aceHubE_(x.code) + ' เหลือ ' + aceHubMoney_(x.remainingMinor) + '</div>'; }).join('') +
+        '<h4 class="ace-hub-h">👗 ชุดที่ไม่มีของว่าง (' + h.lowStock.length + ')</h4>' + h.lowStock.map(function(x) { return '<div class="ace-hub-note">' + aceHubE_(x.title + ' ' + (x.size || '')) + '</div>'; }).join('') +
+        '<h4 class="ace-hub-h">🧑‍🎤 ข้อมูลผู้สมัครเกินระยะเก็บรักษา: ' + h.expiredCandidates + '</h4>' +
+        '<h4 class="ace-hub-h">🗂 จำนวนแถวในชีตใหม่</h4>' + Object.keys(h.sheetRows).map(function(k) { return '<div class="ace-hub-note">' + aceHubE_(k) + ': ' + (h.sheetRows[k] === null ? 'ยังไม่สร้าง' : h.sheetRows[k]) + '</div>'; }).join('') +
+        '<p class="ace-hub-note">Smart KPI: ' + (h.flags.smartKpi ? 'เปิด' : 'ปิด') + ' · Workflow ' + aceHubE_(h.workflowVersion) + ' · ตรวจเมื่อ ' + aceHubE_(h.checkedAt) + '</p>';
+    }
+    function aceHubRolesHtml_() {
+      var R = aceHub_.roles; if (!R) return '<p class="ace-hub-note">กำลังโหลด…</p>';
+      return '<p class="ace-hub-note">บทบาทเสริมของแอดมิน (Super Admin มีทุกบทบาทอยู่แล้ว) · HR = อนุมัติขั้น HR, เอกสาร HR, ส่งตรวจเงินเดือน · FINANCE = อนุมัติขั้นการเงิน, งบ, อนุมัติ/ล็อกเงินเดือน · RECRUITER = รับสมัครงาน · ASSET = ทรัพย์สินและยูนิฟอร์ม · TEAM_LEAD = แอดมินทุกคนเป็นอยู่แล้วตามทีมที่ดูแล</p>' +
+        '<table class="ace-hub-table"><thead><tr><th>แอดมิน</th>' + R.roleList.map(function(r) { return '<th>' + aceHubE_(r) + '</th>'; }).join('') + '<th></th></tr></thead><tbody>' + R.admins.map(function(a, i) {
+          return '<tr><td>' + aceHubE_(a.name) + '</td>' + R.roleList.map(function(r) { return '<td><input type="checkbox" aria-label="' + aceHubE_(a.name + ' ' + r) + '" data-hub-role="' + i + '" value="' + r + '"' + (a.roles.indexOf(r) >= 0 ? ' checked' : '') + '></td>'; }).join('') + '<td><button type="button" class="ace-hub-mini" data-hub-role-save="' + i + '">บันทึก</button></td></tr>';
+        }).join('') + '</tbody></table>';
+    }
+
+    function aceHubRender_() {
+      var modal = document.getElementById('aceHubModal'); if (!modal) return;
+      var b = aceHub_.boot;
+      var tabs = b ? b.modules.map(function(m) { return [m.key, m.label]; }) : [];
+      if (b) { tabs.push(['notify', 'แจ้งเตือน' + (b.unread ? ' (' + b.unread + ')' : '')]); if (b.me.type === 'ADMIN') tabs.push(['health', 'สถานะระบบ']); if (b.me.isSuperAdmin) tabs.push(['roles', 'บทบาท']); }
+      var body = aceHub_.error ? '<div class="ace-hub-err">' + aceHubE_(aceHub_.error) + '</div>' : !b ? '<p class="ace-hub-note">กำลังโหลด…</p>'
+        : aceHub_.tab === 'notify' ? aceHubNotifyHtml_() : aceHub_.tab === 'health' ? aceHubHealthHtml_() : aceHub_.tab === 'roles' ? aceHubRolesHtml_() : aceHubListHtml_();
+      modal.innerHTML = '<div class="ace-hub-panel"><div class="ace-hub-head"><div><h3 id="aceHubTitle">🏢 ACE Operations Hub</h3><p>' + (b ? aceHubE_(b.me.name) + (b.me.roles.length ? ' · บทบาท ' + aceHubE_(b.me.roles.join(', ')) : '') + (b.me.isSuperAdmin ? ' · Super Admin' : '') : 'คำขอ · HR · เงินเดือน · รับสมัคร · ทรัพย์สิน · งบ') + '</p></div><button type="button" class="ace-hub-x" data-hub-close aria-label="ปิด">✕</button></div>' +
+        '<div class="ace-hub-tabs" role="tablist">' + tabs.map(function(t) { return '<button type="button" role="tab" aria-selected="' + (t[0] === aceHub_.tab) + '" class="' + (t[0] === aceHub_.tab ? 'on' : '') + '" data-hub-tab="' + t[0] + '">' + (ACE_HUB_ICON_[t[0]] || '') + ' ' + aceHubE_(t[1]) + '</button>'; }).join('') + '</div>' +
+        (aceHub_.msg ? '<div class="ace-hub-msg" role="status">' + aceHubE_(aceHub_.msg) + '</div>' : '') +
+        '<div class="ace-hub-body">' + body + '</div></div>';
+      aceHubBind_(modal);
+    }
+    function aceHubBind_(modal) {
+      var on = function(sel, fn, ev) { modal.querySelectorAll(sel).forEach(function(el) { el.addEventListener(ev || 'click', function() { fn(el); }); }); };
+      on('[data-hub-close]', closeAceOpsHub);
+      on('[data-hub-tab]', function(el) { aceHub_.tab = el.getAttribute('data-hub-tab'); aceHub_.msg = ''; aceHub_.periodId = ''; aceHub_.list = null; aceHubLoadTab_(); });
+      on('[data-hub-sel]', function(el) { aceHubSelect_(el.getAttribute('data-hub-sel')); });
+      on('[data-hub-period]', function(el) { aceHub_.periodId = el.getAttribute('data-hub-period'); aceHubLoadTab_(); });
+      on('[data-hub-close-detail]', function() { aceHub_.sel = null; aceHubRender_(); });
+      on('[data-hub-new]', function() { var v = {}; if (aceHub_.tab === 'requests') v.kind = 'GENERAL'; if (aceHub_.tab === 'payroll' && aceHub_.periodId) { v.kind = 'SALARY'; v.periodId = aceHub_.periodId; } aceHub_.form = { values: v }; aceHub_.sel = null; aceHubRender_(); });
+      on('[data-hub-edit]', function() { var r = aceHub_.sel; if (!r) return; var v = Object.assign({}, r.data, { kind: r.kind, title: r.title, person: r.person, team: r.team }); if (r.amountMinor !== null) v.amount = (r.amountMinor / 100).toFixed(2); delete v.score; aceHub_.form = { values: v, edit: r }; aceHub_.sel = null; aceHubRender_(); });
+      on('[data-hub-cancel]', function() { aceHub_.form = null; aceHubRender_(); });
+      on('[data-hub-save]', aceHubSave_);
+      on('[data-hub-f="kind"]', function(el) { if (aceHub_.tab !== 'requests' || !aceHub_.form) return; modal.querySelectorAll('[data-hub-f]').forEach(function(x) { aceHub_.form.values[x.getAttribute('data-hub-f')] = x.value; }); aceHubRender_(); }, 'change');
+      on('[data-hub-act]', function(el) { var ex = el.getAttribute('data-hub-extra'); aceHubAct_(el.getAttribute('data-hub-act'), ex ? JSON.parse(ex) : null); });
+      on('[data-hub-inbox]', function(el) { aceHub_.filter.inbox = el.checked; aceHubLoadTab_(); }, 'change');
+      on('[data-hub-import-go]', function() { var ta = modal.querySelector('[data-hub-import]'); aceCall_('importHubPayLines', [aceHub_.periodId, ta ? ta.value : '', aceHubTok_(), clientIpAddress, clientDeviceInfo], aceHubAfter_); });
+      on('[data-hub-readall]', function() { aceCall_('markHubNotificationsRead', [[], aceHubTok_(), clientIpAddress], function() { if (aceHub_.boot) aceHub_.boot.unread = 0; aceHubLoadTab_(); }); });
+      on('[data-hub-role-save]', function(el) { var i = el.getAttribute('data-hub-role-save'), a = aceHub_.roles.admins[i]; var roles = Array.prototype.slice.call(modal.querySelectorAll('[data-hub-role="' + i + '"]')).filter(function(x) { return x.checked; }).map(function(x) { return x.value; }); aceCall_('setHubRoles', [a.name, roles, aceHubTok_(), clientIpAddress, clientDeviceInfo], function(res, failed) { aceHub_.msg = failed || !res || !res.success ? (res && res.message) || 'บันทึกไม่สำเร็จ' : '✓ บันทึกบทบาทของ ' + a.name + ' แล้ว'; aceHubLoadTab_(); }); });
+    }
+
+    // ---------- เชื่อมเข้าเมนูเดิมแบบ wrapper ----------
+    (function() {
+      if (typeof switchAdminTab === 'function') { var pa = switchAdminTab; switchAdminTab = function(tab) { if (tab === 'opsHub') { openAceOpsHub(); return; } return pa.apply(this, arguments); }; }
+      if (typeof switchVJTab === 'function') { var pv = switchVJTab; switchVJTab = function(tab) { if (tab === 'opsHub') { openAceOpsHub(); return; } return pv.apply(this, arguments); }; }
+      if (typeof getAceMoreMenuItems === 'function') {
+        var pm = getAceMoreMenuItems;
+        getAceMoreMenuItems = function() { var items = pm.apply(this, arguments); if (aceHubSignedIn_()) items.splice(Math.max(0, items.length - 2), 0, { icon: '🏢', label: 'Operations Hub · คำขอ/HR/เงินเดือน', view: 'opsHub' }); return items; };
+      }
+      if (typeof renderAceSidebar === 'function') {
+        var ps = renderAceSidebar;
+        renderAceSidebar = function() {
+          var out = ps.apply(this, arguments);
+          var nav = document.getElementById('aceSidebarNav');
+          if (nav && aceHubSignedIn_() && !nav.querySelector('[data-view="opsHub"]')) {
+            var label = 'Operations Hub · คำขอ/HR/เงินเดือน';
+            var b = document.createElement('button'); b.type = 'button'; b.className = 'ace-nav-btn'; b.dataset.view = 'opsHub'; b.title = label; b.setAttribute('aria-label', label);
+            var icon = document.createElement('span'); icon.className = 'ace-nav-icon inline-block w-7'; icon.setAttribute('aria-hidden', 'true'); icon.textContent = '🏢';
+            var text = document.createElement('span'); text.className = 'ace-nav-label'; text.textContent = label;
+            b.appendChild(icon); b.appendChild(text);
+            b.onclick = function() { openAceOpsHub(); if (typeof toggleAceSidebar === 'function') toggleAceSidebar(false); };
+            nav.appendChild(b);
+          }
+          return out;
+        };
+      }
+    })();
+  </script>
+  <style>
+    .ace-hub-overlay { position:fixed; inset:0; z-index:125; display:flex; align-items:center; justify-content:center; background:rgba(15,23,42,.62); padding:.75rem; }
+    .ace-hub-overlay.hidden { display:none; }
+    .ace-hub-panel { background:#fff; color:#1e1b2e; width:min(1150px,100%); max-height:94vh; display:flex; flex-direction:column; border-radius:1.25rem; overflow:hidden; box-shadow:0 30px 80px rgba(46,16,101,.35); }
+    .ace-hub-head { flex-shrink:0; display:flex; justify-content:space-between; gap:1rem; padding:1rem 1.25rem; background:linear-gradient(135deg,#0f172a,#4c1d95 55%,#a21caf); color:#fff; }
+    .ace-hub-head h3 { font-weight:900; font-size:1.1rem; margin:0; } .ace-hub-head p { margin:.15rem 0 0; font-size:.72rem; opacity:.85; }
+    .ace-hub-x { border:0; background:rgba(255,255,255,.18); border-radius:999px; width:2.1rem; height:2.1rem; font-weight:900; color:#fff; flex-shrink:0; }
+    .ace-hub-tabs { flex-shrink:0; display:flex; gap:.3rem; overflow-x:auto; padding:.55rem 1.25rem; border-bottom:1px solid #ede9fe; }
+    .ace-hub-tabs button { border:0; flex-shrink:0; white-space:nowrap; border-radius:999px; padding:.35rem .8rem; font-size:.76rem; font-weight:800; color:#6b6185; background:#faf5ff; }
+    .ace-hub-tabs button.on { background:#6d28d9; color:#fff; }
+    .ace-hub-msg { flex-shrink:0; padding:.45rem 1.25rem; font-size:.78rem; font-weight:700; background:#eff6ff; color:#1e3a8a; }
+    .ace-hub-body { padding:.9rem 1.25rem; overflow:auto; flex:1; }
+    .ace-hub-row { display:flex; flex-wrap:wrap; gap:.4rem; align-items:center; margin:.4rem 0; }
+    .ace-hub-btn { border:1px solid #ddd6fe; border-radius:.65rem; padding:.32rem .7rem; font-size:.76rem; font-weight:800; background:#f5f3ff; color:#5b21b6; } .ace-hub-btn.p { background:#6d28d9; color:#fff; border-color:#6d28d9; }
+    .ace-hub-mini { border:1px solid #ddd6fe; border-radius:.5rem; padding:.1rem .45rem; font-size:.68rem; font-weight:800; background:#fff; color:#5b21b6; }
+    .ace-hub-check { font-size:.76rem; font-weight:700; display:flex; gap:.3rem; align-items:center; }
+    .ace-hub-row input, .ace-hub-row select, .ace-hub-grid input, .ace-hub-grid select, .ace-hub-grid textarea, .ace-hub-card textarea { border:1px solid #ddd6fe; border-radius:.6rem; padding:.32rem .55rem; font-size:.8rem; background:#fff; color:inherit; }
+    .ace-hub-row input[data-hub-in="reason"] { flex:1; min-width:180px; } .ace-hub-card textarea { width:100%; box-sizing:border-box; }
+    .ace-hub-card { border:1px solid #ddd6fe; border-radius:1rem; padding:.8rem; margin:.5rem 0; background:#faf5ff; } .ace-hub-card h4 { font-weight:900; font-size:.88rem; margin:0; color:#4c1d95; } .ace-hub-card h4 small { color:#94a3b8; font-weight:600; font-size:.66rem; }
+    .ace-hub-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:.5rem; margin-top:.5rem; } .ace-hub-grid label { display:flex; flex-direction:column; gap:.2rem; font-size:.68rem; font-weight:800; color:#6b6185; } .ace-hub-grid .wide { grid-column:1 / -1; }
+    .ace-hub-list { display:flex; flex-direction:column; gap:.35rem; margin-top:.5rem; }
+    .ace-hub-item { display:flex; justify-content:space-between; gap:.6rem; align-items:center; text-align:left; border:1px solid #ede9fe; border-radius:.85rem; padding:.55rem .75rem; background:#fdfcff; } .ace-hub-item.on { border-color:#7c3aed; box-shadow:0 0 0 2px #ede9fe; }
+    .ace-hub-item b { display:block; font-size:.84rem; } .ace-hub-item small { color:#6b6185; font-size:.7rem; }
+    .ace-hub-chip { display:inline-block; border-radius:999px; padding:.1rem .5rem; font-size:.66rem; font-weight:800; white-space:nowrap; background:#f1f5f9; color:#475569; }
+    .ace-hub-chip.t-g { background:#d1fae5; color:#047857; } .ace-hub-chip.t-r { background:#ffe4e6; color:#be123c; } .ace-hub-chip.t-y { background:#fef9c3; color:#a16207; } .ace-hub-chip.t-b { background:#e0f2fe; color:#0369a1; } .ace-hub-chip.t-i { background:#e0e7ff; color:#3730a3; } .ace-hub-chip.t-m { background:#e2e8f0; color:#64748b; }
+    .ace-hub-kv { width:100%; font-size:.76rem; margin:.4rem 0; border-collapse:collapse; } .ace-hub-kv th { text-align:left; color:#7c7189; width:150px; padding:.2rem .4rem; vertical-align:top; } .ace-hub-kv td { padding:.2rem .4rem; }
+    .ace-hub-table { width:100%; border-collapse:collapse; font-size:.75rem; margin:.5rem 0; border:1px solid #ede9fe; } .ace-hub-table th { background:#f5f3ff; color:#5b21b6; text-align:left; padding:.4rem .5rem; } .ace-hub-table td { padding:.35rem .5rem; border-top:1px solid #f3f0fb; }
+    .ace-hub-stats { display:grid; grid-template-columns:repeat(auto-fill,minmax(160px,1fr)); gap:.5rem; margin:.5rem 0; } .ace-hub-stats > div { border:1px solid #ede9fe; border-radius:.85rem; padding:.55rem .7rem; background:#fdfcff; } .ace-hub-stats small { display:block; color:#7c7189; font-size:.66rem; font-weight:700; } .ace-hub-stats b { font-size:1.05rem; }
+    .ace-hub-notify { border:1px solid #ede9fe; border-radius:.8rem; padding:.5rem .7rem; margin:.3rem 0; font-size:.8rem; } .ace-hub-notify.unread { border-color:#a78bfa; background:#faf5ff; } .ace-hub-notify small { display:block; color:#94a3b8; font-size:.66rem; }
+    .ace-hub-h { font-size:.8rem; font-weight:900; color:#4c1d95; margin:.9rem 0 .3rem; }
+    .ace-hub-note { font-size:.72rem; color:#6b6185; margin:.2rem 0; } .ace-hub-err { background:#ffe4e6; color:#be123c; border-radius:.8rem; padding:.7rem; font-weight:800; font-size:.85rem; }
+    @media (max-width:640px) { .ace-hub-overlay { padding:0; align-items:flex-end; } .ace-hub-panel { max-height:96vh; border-radius:1.1rem 1.1rem 0 0; } .ace-hub-kv th { width:105px; } }
+    html.ace-dark .ace-hub-panel { background:#151a2b; color:#e5e7eb; } html.ace-dark .ace-hub-card, html.ace-dark .ace-hub-item, html.ace-dark .ace-hub-stats > div, html.ace-dark .ace-hub-notify { background:#1c2238; border-color:#2b3350; }
+    html.ace-dark .ace-hub-row input, html.ace-dark .ace-hub-row select, html.ace-dark .ace-hub-grid input, html.ace-dark .ace-hub-grid select, html.ace-dark .ace-hub-grid textarea, html.ace-dark .ace-hub-card textarea { background:#1c2238; border-color:#2b3350; color:#e5e7eb; }
+    html.ace-dark .ace-hub-table th { background:#22284a; color:#c4b5fd; } html.ace-dark .ace-hub-tabs button { background:#1c2238; color:#c7c2d6; }
+  </style>
+  <script>
   // ⚡ ตรวจสอบ performance: เก็บเวลาโหลดหน้า เวลาไป-กลับของคำขอ งาน JS ที่ค้าง หน่วยความจำ
   // และข้อมูลจากแอปเดสก์ท็อป (ถ้าเปิดผ่านแอป) แล้วส่งสรุปไปเซิร์ฟเวอร์ทุก 5 นาที
   (function acePerfMonitor() {
@@ -20446,7 +20773,7 @@ function deleteUserMapRow(rowIndex) {
         { title: 'ภาพรวม', keys: ['overall', 'team', 'individual', 'vjRanking', 'mgmtReport'] },
         { title: 'ยอดและ KPI', keys: ['kpiCompare', 'kpiReport', 'smartKpi', 'staffReport', 'dailyReview', 'opSummary', 'tiktokLive', 'assistantSummary', 'pkSeason', 'legacyCompetition'] },
         { title: 'ตารางงานและเวลา', keys: ['shiftCalendar', 'liveQueue', 'attendance', 'leaveRequests', 'summary'] },
-        { title: 'ข้อมูลพนักงาน', keys: ['employeeHistory', 'accountSound', 'userMap', 'password'] },
+        { title: 'ข้อมูลพนักงาน', keys: ['opsHub', 'employeeHistory', 'accountSound', 'userMap', 'password'] },
         { title: 'ประกาศข่าวสาร', keys: ['annCreate', 'annStats'] },
         { title: 'ระบบและความปลอดภัย', keys: ['accessControl', 'loginTracker', 'version', 'portalContent', 'logs', 'systemTools'] },
         { title: 'บัญชีและแอป', keys: ['myAccount', 'desktopInstall', 'versionCheck', 'install', 'theme', 'logout'] }
@@ -20454,7 +20781,7 @@ function deleteUserMapRow(rowIndex) {
       var VJ_GROUPS = [
         { title: 'ภาพรวม', keys: ['perf', 'dailyTarget', 'ranking', 'pkSeason', 'assistantSummary'] },
         { title: 'ตารางงานและเวลา', keys: ['shifts', 'liveQueue', 'att', 'leave'] },
-        { title: 'ข้อมูลของฉัน', keys: ['profile', 'userMap', 'ann'] },
+        { title: 'ข้อมูลของฉัน', keys: ['profile', 'opsHub', 'userMap', 'ann'] },
         { title: 'บัญชีและแอป', keys: ['myAccount', 'desktopInstall', 'versionCheck', 'install', 'theme', 'logout'] }
       ];
       var OTHER_TITLE = 'อื่นๆ';
@@ -20539,7 +20866,7 @@ function deleteUserMapRow(rowIndex) {
         overall: ['📊', 'ภาพรวม'], team: ['👥', 'รายทีม'], individual: ['👤', 'รายบุคคล'], logs: ['📜', 'Log'],
         kpiCompare: ['📈', 'เทียบ KPI'], kpiReport: ['🎯', 'KPI'], staffReport: ['📑', 'รายงาน VJ'], dailyReview: ['🧾', 'ตรวจยอด'],
         opSummary: ['🧑‍💼', 'OP ทีม'], tiktokLive: ['🎥', 'LIVE'], vjRanking: ['🏅', 'อันดับ'], shiftCalendar: ['📅', 'กะงาน'],
-        mgmtReport: ['🗂️', 'ผู้บริหาร'], smartKpi: ['🧠', 'Smart KPI'], liveQueue: ['🗓️', 'คิว LIVE'], attendance: ['⏱️', 'เวลา'], leaveRequests: ['📝', 'ลางาน'], summary: ['📈', 'เข้างาน'],
+        mgmtReport: ['🗂️', 'ผู้บริหาร'], smartKpi: ['🧠', 'Smart KPI'], liveQueue: ['🗓️', 'คิว LIVE'], opsHub: ['🏢', 'Hub'], attendance: ['⏱️', 'เวลา'], leaveRequests: ['📝', 'ลางาน'], summary: ['📈', 'เข้างาน'],
         employeeHistory: ['🗂️', 'พนักงาน'], accountSound: ['🎵', 'Sound'], annCreate: ['📢', 'ประกาศ'], annStats: ['📊', 'สถิติ'],
         accessControl: ['🔒', 'ล็อก ID'], loginTracker: ['🛡️', 'Login'], version: ['⚙️', 'เวอร์ชัน'], systemTools: ['🧰', 'เครื่องมือ']
       };
