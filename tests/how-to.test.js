@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.join(__dirname, '..');
-const src = fs.readFileSync(path.join(root, 'src/client/42-how-to.js.html'), 'utf8');
+const src = fs.readFileSync(path.join(root, 'src/client/43-how-to-shots.js.html'), 'utf8');
 
 test('how-to: every page has TH/EN/ZH with the same number of steps and an existing screenshot', () => {
   const m = src.match(/var PAGES = (\[[\s\S]*?\n      \]);/);

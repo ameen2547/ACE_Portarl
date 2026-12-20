@@ -1,0 +1,322 @@
+  <script>
+    // 📘 How-to: step-by-step guide with real screenshots for every main page (TH / EN / ZH).
+    // Screenshots live in docs/how-to/shots (made-up data) and load lazily from jsDelivr,
+    // so they add nothing to the Apps Script file size. Opened from the 📘 button in the header,
+    // from the user guide window, or with openAceHowTo(viewKey).
+    (function() {
+      var SHOT_BASE = 'https://cdn.jsdelivr.net/gh/ameen2547/ACE_Portarl@58a2f36b11a7c5b806683ac6ab9b4e5a336923d9/docs/how-to/shots/';
+      var UI = {
+        th: { title: '📘 วิธีใช้งานทีละขั้น', admin: 'แอดมิน (คอมพิวเตอร์)', vj: 'VJ / MC (มือถือ)', start: 'เริ่มต้น', prev: '◀ ก่อนหน้า', next: 'ถัดไป ▶', open: 'เปิดหน้านี้', close: 'ปิด', search: 'ค้นหาหน้า…', lang: 'ภาษา', steps: 'ขั้นตอน', note: 'ภาพตัวอย่างใช้ข้อมูลสมมติ เมนูที่เห็นจริงขึ้นกับสิทธิ์ของบัญชี', zoom: 'แตะภาพเพื่อขยาย', loading: 'กำลังโหลดภาพ…', noimg: 'โหลดภาพไม่ได้ (ตรวจอินเทอร์เน็ต)' },
+        en: { title: '📘 Step-by-step How-to', admin: 'Admin (computer)', vj: 'VJ / MC (phone)', start: 'Getting started', prev: '◀ Previous', next: 'Next ▶', open: 'Open this page', close: 'Close', search: 'Search pages…', lang: 'Language', steps: 'Steps', note: 'Screenshots use made-up data. The menus you see depend on your account permissions.', zoom: 'Tap the picture to enlarge', loading: 'Loading picture…', noimg: 'Could not load picture (check internet)' },
+        zh: { title: '📘 分步使用指南', admin: '管理员（电脑）', vj: 'VJ / MC（手机）', start: '开始使用', prev: '◀ 上一页', next: '下一页 ▶', open: '打开此页面', close: '关闭', search: '搜索页面…', lang: '语言', steps: '步骤', note: '截图使用虚构数据。实际可见菜单取决于账号权限。', zoom: '点击图片放大', loading: '正在加载图片…', noimg: '无法加载图片（请检查网络）' }
+      };
+      // [key, group, shot file, {th:[title, step...], en:[...], zh:[...]}]
+      var PAGES = [
+        ['login', 's', 'login.jpg', {
+          th: ['เข้าสู่ระบบ', 'เลือกแท็บ VJ/MC หรือ Admin', 'เลือกชื่อบัญชีของคุณจากรายการ', 'กรอก PIN / รหัสผ่าน แล้วกดเข้าสู่ระบบ', 'เปลี่ยนภาษาได้จากตัวเลือกภาษามุมบน'],
+          en: ['Sign in', 'Choose the VJ/MC or Admin tab', 'Pick your account from the list', 'Enter your PIN / password and press Sign in', 'Change the language from the selector at the top'],
+          zh: ['登录', '选择 VJ/MC 或 Admin 标签', '从列表中选择您的账号', '输入 PIN / 密码并点击登录', '可在顶部语言选项切换语言'] }],
+        ['overall', 'a', 'admin-overall.jpg', {
+          th: ['ยอดทั้งหมด', 'เลือกเดือนที่ช่องเดือนด้านบน', 'ดูยอดรวม เป้า และ % ความสำเร็จของทั้งองค์กร', 'กดการ์ดทีมเพื่อเจาะดูรายละเอียด'],
+          en: ['Overall', 'Choose the month at the top', 'See company total, target and % achieved', 'Tap a team card to drill down'],
+          zh: ['总览', '在顶部选择月份', '查看公司总业绩、目标和完成率', '点击团队卡片查看详情'] }],
+        ['team', 'a', 'admin-team.jpg', {
+          th: ['รายทีม', 'เลือกทีมที่ต้องการ', 'เปรียบเทียบยอดและเป้าของแต่ละทีม', 'ส่งออก PDF / Excel จากแถบส่งออก'],
+          en: ['Team', 'Choose a team', 'Compare results and targets per team', 'Export PDF / Excel from the export bar'],
+          zh: ['团队', '选择团队', '比较各团队业绩和目标', '通过导出栏导出 PDF / Excel'] }],
+        ['individual', 'a', 'admin-individual.jpg', {
+          th: ['รายบุคคล', 'ค้นหาหรือเลือกชื่อ VJ', 'ดูยอดรายวัน เป้า และแนวโน้มของคนนั้น', 'ใช้ข้อมูลนี้คุยกับ VJ เรื่องเป้าหมาย'],
+          en: ['Individual', 'Search or pick a VJ', 'See daily results, target and trend', 'Use it to discuss goals with the VJ'],
+          zh: ['个人', '搜索或选择 VJ', '查看每日业绩、目标和趋势', '据此与 VJ 讨论目标'] }],
+        ['vjRanking', 'a', 'admin-vjRanking.jpg', {
+          th: ['อันดับ VJ ประจำเดือน', 'เลือกเดือน', 'ดู 3 อันดับแรกและรายชื่อทั้งหมด (หน้าละ 20 คน)', 'กดชื่อเพื่อดูรายละเอียด'],
+          en: ['Monthly VJ ranking', 'Choose the month', 'See the top 3 and the full list (20 per page)', 'Tap a name for details'],
+          zh: ['VJ 月度排名', '选择月份', '查看前三名和完整列表（每页 20 人）', '点击姓名查看详情'] }],
+        ['mgmtReport', 'a', 'admin-mgmtReport.jpg', {
+          th: ['รายงานสรุปผู้บริหาร', 'เลือกแบบรายเดือนหรือรายวัน และทีม', 'ตรวจตัวเลขในรายงาน', 'กด PDF หรือ Excel เพื่อดาวน์โหลด'],
+          en: ['Management report', 'Choose monthly or daily, and a team', 'Check the figures', 'Press PDF or Excel to download'],
+          zh: ['管理层报告', '选择月报或日报及团队', '核对报告数据', '点击 PDF 或 Excel 下载'] }],
+        ['kpiCompare', 'a', 'admin-kpiCompare.jpg', {
+          th: ['เปรียบเทียบ KPI', 'เลือกเดือนที่ต้องการเทียบ', 'ดูกราฟเทียบเดือนต่อเดือน', 'ดูทีมหรือคนที่ขึ้น/ลงมากที่สุด'],
+          en: ['KPI compare', 'Choose the months to compare', 'See the month-over-month chart', 'Spot the biggest risers and fallers'],
+          zh: ['KPI 对比', '选择要对比的月份', '查看环比图表', '找出涨跌最大的团队或人员'] }],
+        ['kpiReport', 'a', 'admin-kpiReport.jpg', {
+          th: ['สรุปและรายงาน KPI', 'เลือกเดือนและทีม', 'ดูการ์ดสรุป KPI และ Top performers', 'ส่งออกรายงานเมื่อพร้อม'],
+          en: ['KPI summary & report', 'Choose month and team', 'Review KPI cards and top performers', 'Export the report when ready'],
+          zh: ['KPI 汇总与报告', '选择月份和团队', '查看 KPI 卡片和优秀人员', '准备好后导出报告'] }],
+        ['smartKpi', 'a', 'admin-smartKpi.jpg', {
+          th: ['🧠 Smart KPI', 'เปิดจากเมนู ยอดและ KPI → Smart KPI', 'แท็บผู้บริหาร: ยอดจริง ควรได้วันนี้ และพยากรณ์สิ้นเดือน', 'แท็บความเสี่ยง: ดูคนที่ วิกฤต/เสี่ยง แล้ววางแผนช่วย', 'กด CSV เพื่อส่งออก (อ่านอย่างเดียว ไม่แก้ข้อมูล)'],
+          en: ['🧠 Smart KPI', 'Open from KPI menu → Smart KPI', 'Executive tab: actual, expected today and month-end forecast', 'Risk tab: find critical/at-risk people and plan support', 'Press CSV to export (read-only, no data changed)'],
+          zh: ['🧠 Smart KPI', '从 KPI 菜单 → Smart KPI 打开', '管理层标签：实际业绩、今日应达和月末预测', '风险标签：找出危急/风险人员并制定帮扶计划', '点击 CSV 导出（只读，不修改数据）'] }],
+        ['staffReport', 'a', 'admin-staffReport.jpg', {
+          th: ['รายงาน VJ', 'เลือกเดือนและทีม', 'ดูตารางยอดของ VJ ทุกคน', 'ส่งออก Excel เพื่อใช้ต่อ'],
+          en: ['VJ report', 'Choose month and team', 'See every VJ’s results', 'Export to Excel'],
+          zh: ['VJ 报表', '选择月份和团队', '查看所有 VJ 的业绩', '导出 Excel'] }],
+        ['dailyReview', 'a', 'admin-dailyReview.jpg', {
+          th: ['ตรวจยอดรายวัน', 'เลือกวันที่', 'ดูคนที่ยอดต่ำกว่าเกณฑ์ (สีแดง)', 'ติดตามและบันทึกการช่วยเหลือ'],
+          en: ['Daily review', 'Choose the date', 'See people below the minimum (red)', 'Follow up and note actions'],
+          zh: ['每日核对', '选择日期', '查看低于标准的人员（红色）', '跟进并记录措施'] }],
+        ['opSummary', 'a', 'admin-opSummary.jpg', {
+          th: ['สรุปงาน OP รายทีม', 'เลือกทีม', 'ดูสรุปงานของทีมงาน OP', 'ส่งออกรายงาน'],
+          en: ['OP team summary', 'Choose a team', 'Review the OP team summary', 'Export the report'],
+          zh: ['OP 团队汇总', '选择团队', '查看 OP 团队工作汇总', '导出报告'] }],
+        ['pkSeason', 'b', 'admin-pkSeason.jpg', {
+          th: ['⚔️ แข่ง PK', 'เปิดจากเมนูแข่ง PK', 'ดูกติกา ตารางแข่ง และตารางคะแนน', 'แอดมินจัดการรอบแข่งและส่งออกผลได้'],
+          en: ['⚔️ PK competition', 'Open from the PK menu', 'See rules, schedule and standings', 'Admins manage rounds and export results'],
+          zh: ['⚔️ PK 比赛', '从 PK 菜单打开', '查看规则、赛程和积分榜', '管理员可管理轮次并导出结果'] }],
+        ['shiftCalendar', 'a', 'admin-shiftCalendar.jpg', {
+          th: ['📅 ปฏิทินกะงาน', 'เลือกเดือนและทีม', 'กดวันที่เพื่อจัดกะหรือวันหยุดให้ VJ', 'เพิ่มวันหยุด/การแจ้งเตือนของทีม'],
+          en: ['📅 Shift calendar', 'Choose month and team', 'Tap a date to set shifts or days off', 'Add holidays/reminders for the team'],
+          zh: ['📅 班次日历', '选择月份和团队', '点击日期安排班次或休息日', '添加团队假日/提醒'] }],
+        ['liveQueue', 'a', 'admin-liveQueue.jpg', {
+          th: ['🗓️ คิว LIVE', 'กด "เพิ่มคิว" เลือกวัน ห้อง เวลา', 'กด "เสนอชื่อที่ว่าง" แล้วเลือกคน (ระบบเตือนคิวชน/ลา/วันหยุด)', 'เลือกคิวแล้วกด ประกาศ ให้ VJ เห็น', 'หลังทำงาน กด ตรวจและยืนยัน'],
+          en: ['🗓️ LIVE queue', 'Press "Add slot" and choose date, room, time', 'Press "Suggest available people" and pick one (conflicts/leave are flagged)', 'Select slots and Publish so VJs can see them', 'After work, press Check and confirm'],
+          zh: ['🗓️ 直播排班', '点击“添加排班”，选择日期、房间、时间', '点击“推荐空闲人员”并选择（会提示冲突/请假）', '选择排班后发布，VJ 才能看到', '工作结束后点击“检查并确认”'] }],
+        ['attendance', 'a', 'admin-attendance.jpg', {
+          th: ['บันทึกเวลา', 'เลือกเดือนและทีม', 'ดูเวลาเข้า-ออกของแต่ละคน', 'ตรวจคนที่มาสายหรือขาด'],
+          en: ['Attendance', 'Choose month and team', 'See each person’s clock-in/out', 'Check late or missing days'],
+          zh: ['考勤', '选择月份和团队', '查看每人的上下班时间', '检查迟到或缺勤'] }],
+        ['leaveRequests', 'a', 'admin-leaveRequests.jpg', {
+          th: ['คำขอลางาน', 'ดูคำขอที่รออนุมัติ', 'กดอนุมัติ หรือ ปฏิเสธ (ใส่เหตุผล)', 'วันลาที่อนุมัติจะขึ้นในบันทึกเวลาอัตโนมัติ'],
+          en: ['Leave requests', 'See pending requests', 'Approve, or Reject with a reason', 'Approved leave shows in attendance automatically'],
+          zh: ['请假申请', '查看待审批申请', '批准，或填写原因后拒绝', '已批准的请假会自动显示在考勤中'] }],
+        ['opsHub', 'b', 'admin-opsHub.jpg', {
+          th: ['🏢 Operations Hub', 'เลือกแท็บ: คำขอ, เอกสาร HR, เงินเดือน, รับสมัคร, ทรัพย์สิน, ยูนิฟอร์ม, งบ', 'กด "เพิ่มใหม่" เพื่อยื่นคำขอหรือสร้างรายการ', 'ผู้อนุมัติแต่ละขั้นกด อนุมัติ / ส่งกลับแก้ (ผู้ยื่นอนุมัติเองไม่ได้)', 'ดูกระดิ่งแจ้งเตือนในแท็บแจ้งเตือน'],
+          en: ['🏢 Operations Hub', 'Pick a tab: Requests, HR docs, Payroll, Recruitment, Assets, Uniforms, Budget', 'Press "Add new" to submit or create an item', 'Each approver presses Approve / Send back (submitters cannot self-approve)', 'Check the Notifications tab'],
+          zh: ['🏢 Operations Hub', '选择标签：申请、HR 文件、薪资、招聘、资产、制服、预算', '点击“新增”提交申请或创建项目', '各级审批人点击批准/退回修改（申请人不能自批）', '在通知标签查看提醒'] }],
+        ['employeeHistory', 'a', 'admin-employeeHistory.jpg', {
+          th: ['ประวัติพนักงาน', 'ค้นหาชื่อพนักงาน', 'ดูประวัติการทำงานและสถานะ', 'แก้ไขเฉพาะช่องที่ได้รับสิทธิ์'],
+          en: ['Employee history', 'Search an employee', 'See work history and status', 'Edit only the fields you are allowed to'],
+          zh: ['员工历史', '搜索员工', '查看工作历史和状态', '仅编辑有权限的字段'] }],
+        ['userMap', 'b', 'admin-userMap.jpg', {
+          th: ['User Mapping', 'เลือกเดือนและชื่อ VJ', 'ดูรายชื่อผู้ให้ของขวัญและยอดเพชร', 'ใช้ค้นหาเพื่อหา user ที่ต้องการ'],
+          en: ['User Mapping', 'Choose month and VJ', 'See gifters and diamond totals', 'Use search to find a user'],
+          zh: ['User Mapping', '选择月份和 VJ', '查看送礼用户和钻石数', '使用搜索查找用户'] }],
+        ['password', 'a', 'admin-password.jpg', {
+          th: ['รหัสผ่านและประวัติ (Super Admin)', 'ค้นหาบัญชี', 'ดูหรือรีเซ็ต PIN ของบัญชี', 'ดูประวัติการเปลี่ยนรหัส'],
+          en: ['Passwords & history (Super Admin)', 'Search an account', 'View or reset its PIN', 'See the change history'],
+          zh: ['密码与历史（Super Admin）', '搜索账号', '查看或重置 PIN', '查看修改历史'] }],
+        ['annCreate', 'a', 'admin-annCreate.jpg', {
+          th: ['สร้างประกาศ', 'กรอกหัวข้อและเนื้อหา', 'เลือกทีมที่จะเห็น และวันหมดอายุ', 'กดเผยแพร่'],
+          en: ['Create announcement', 'Enter title and content', 'Choose teams and expiry date', 'Press Publish'],
+          zh: ['创建公告', '填写标题和内容', '选择可见团队和到期日', '点击发布'] }],
+        ['annStats', 'a', 'admin-annStats.jpg', {
+          th: ['สถิติประกาศ', 'เลือกประกาศ', 'ดูว่าใครอ่านแล้ว/ยังไม่อ่าน', 'ติดตามคนที่ยังไม่อ่าน'],
+          en: ['Announcement stats', 'Choose an announcement', 'See who has read it and who has not', 'Follow up with non-readers'],
+          zh: ['公告统计', '选择公告', '查看已读/未读人员', '跟进未读人员'] }],
+        ['loginTracker', 'a', 'admin-loginTracker.jpg', {
+          th: ['ติดตาม Login & คุมสิทธิ์', 'ดูการเข้าสู่ระบบล่าสุด', 'สร้าง/แก้ไข Role และเลือกหน้าที่เข้าได้', 'กำหนด Role ให้แอดมินแต่ละคน'],
+          en: ['Login tracking & permissions', 'Review recent sign-ins', 'Create/edit roles and choose allowed pages', 'Assign roles to each admin'],
+          zh: ['登录跟踪与权限', '查看最近登录', '创建/编辑角色并选择可访问页面', '为每位管理员分配角色'] }],
+        ['systemTools', 'a', 'admin-systemTools.jpg', {
+          th: ['🧰 เครื่องมือระบบ', 'ดูข้อผิดพลาดของระบบ', 'ตั้งค่าสำรองข้อมูลและรายงานอีเมล', 'ดูสถานะระบบและประสิทธิภาพ'],
+          en: ['🧰 System tools', 'Review system errors', 'Set up backups and email reports', 'Check health and performance'],
+          zh: ['🧰 系统工具', '查看系统错误', '设置备份和邮件报告', '查看系统状态和性能'] }],
+        ['myAccount', 'a', 'admin-myAccount.jpg', {
+          th: ['จัดการบัญชี', 'ดูอุปกรณ์ที่กำลังเข้าสู่ระบบ', 'ออกจากระบบอุปกรณ์ที่ไม่รู้จัก', 'ตั้งค่า 2FA (แอดมิน)'],
+          en: ['Manage account', 'See devices signed in', 'Sign out unknown devices', 'Set up 2FA (admins)'],
+          zh: ['管理账号', '查看已登录设备', '退出未知设备', '设置双重验证（管理员）'] }],
+        ['perf', 'v', 'vj-perf.jpg', {
+          th: ['ยอดของฉัน', 'หลังเข้าสู่ระบบจะเห็นหน้านี้ก่อน', 'ดูยอดเดือนนี้ เป้า และความคืบหน้า', 'ดูว่าต้องทำเพิ่มวันละเท่าไรเพื่อถึงเป้า'],
+          en: ['My results', 'You see this page right after signing in', 'Check this month’s results, target and progress', 'See how much per day you need to reach the target'],
+          zh: ['我的业绩', '登录后首先看到此页面', '查看本月业绩、目标和进度', '查看每天还需完成多少才能达标'] }],
+        ['dailyTarget', 'v', 'vj-dailyTarget.jpg', {
+          th: ['เป้ารายวัน', 'ดูคะแนนขั้นต่ำของวันนี้ (แดง/เขียว)', 'ทำกิจกรรมตามรายการ', 'กลับมาเช็กว่าผ่านเกณฑ์แล้วหรือยัง'],
+          en: ['Daily target', 'See today’s minimum score (red/green)', 'Do the listed activities', 'Check back to see if you passed'],
+          zh: ['每日目标', '查看今日最低分（红/绿）', '完成列出的活动', '回来查看是否达标'] }],
+        ['ranking', 'v', 'vj-ranking.jpg', {
+          th: ['อันดับ VJ', 'ดูอันดับของคุณในเดือนนี้', 'ดู 3 อันดับแรก', 'ยอดเพชรของคนอื่นจะไม่แสดง'],
+          en: ['VJ ranking', 'See your rank this month', 'See the top 3', 'Other people’s diamonds are hidden'],
+          zh: ['VJ 排名', '查看您本月的排名', '查看前三名', '不显示他人的钻石数'] }],
+        ['shifts', 'v', 'vj-shifts.jpg', {
+          th: ['📅 ตารางงานของฉัน', 'เปิดจากเมนูตารางงานและเวลา', 'ดูกะและวันหยุดที่แอดมินจัดให้', 'ดูวันหยุดและการแจ้งเตือนของทีม'],
+          en: ['📅 My schedule', 'Open from Schedule & time', 'See shifts and days off set by admins', 'See team holidays and reminders'],
+          zh: ['📅 我的排班', '从“排班与时间”打开', '查看管理员安排的班次和休息日', '查看团队假日和提醒'] }],
+        ['liveQueue', 'v', 'vj-liveQueue.jpg', {
+          th: ['🗓️ คิว LIVE ของฉัน', 'เปิดจากเมนูตารางงานและเวลา → คิว LIVE', 'ดูวัน เวลา และห้องของคิวที่ประกาศแล้ว', 'ถ้าติดธุระ แจ้งแอดมินให้หาคนแทน'],
+          en: ['🗓️ My LIVE queue', 'Open Schedule & time → LIVE queue', 'See date, time and room of published slots', 'If you can’t make it, tell an admin to find a replacement'],
+          zh: ['🗓️ 我的直播排班', '打开“排班与时间”→ 直播排班', '查看已发布排班的日期、时间和房间', '如有事无法出勤，请告知管理员安排替补'] }],
+        ['att', 'v', 'vj-att.jpg', {
+          th: ['เวลาเข้าออก', 'ดูเวลาเข้า-ออกงานของคุณ', 'ตรวจวันที่ลืมสแกน', 'ถ้าเวลาผิด ยื่นคำขอแก้เวลาใน Operations Hub'],
+          en: ['Attendance', 'See your clock-in/out times', 'Check days you forgot to scan', 'If a time is wrong, request a correction in Operations Hub'],
+          zh: ['考勤', '查看您的上下班时间', '检查忘记打卡的日期', '时间有误时，在 Operations Hub 提交更正申请'] }],
+        ['leave', 'v', 'vj-leave.jpg', {
+          th: ['ลางาน', 'เลือกประเภทการลาและวันที่', 'ใส่เหตุผล แล้วกดส่ง', 'ติดตามสถานะ ยกเลิกได้ระหว่างรออนุมัติ'],
+          en: ['Leave', 'Choose leave type and dates', 'Add a reason and submit', 'Track status; cancel while pending'],
+          zh: ['请假', '选择请假类型和日期', '填写原因并提交', '跟踪状态，待审批时可取消'] }],
+        ['profile', 'v', 'vj-profile.jpg', {
+          th: ['โปรไฟล์ของฉัน', 'ดูข้อมูลของคุณ', 'แก้ไขได้เฉพาะอีเมลและแนะนำตัว', 'รูปโปรไฟล์มาจาก TikTok ID อัตโนมัติ'],
+          en: ['My profile', 'See your details', 'Only email and bio can be edited', 'Your picture comes from your TikTok ID'],
+          zh: ['我的资料', '查看个人信息', '仅可编辑邮箱和简介', '头像自动取自 TikTok ID'] }],
+        ['opsHub', 'v', 'vj-opsHub.jpg', {
+          th: ['🏢 Operations Hub (VJ)', 'แท็บคำขอ: กด เพิ่มใหม่ เพื่อขอ OT / เบิกค่าใช้จ่าย / แก้เวลา', 'แท็บเอกสาร HR: กด รับทราบ หรือ อุทธรณ์', 'แท็บเงินเดือน: ดูสลิปที่เผยแพร่แล้ว'],
+          en: ['🏢 Operations Hub (VJ)', 'Requests tab: press Add new for OT / expense / time correction', 'HR docs tab: Acknowledge or Appeal', 'Payroll tab: see published payslips'],
+          zh: ['🏢 Operations Hub（VJ）', '申请标签：点击新增申请加班/报销/更正时间', 'HR 文件标签：确认或申诉', '薪资标签：查看已发布的工资单'] }],
+        ['userMap', 'v', 'vj-userMap.jpg', {
+          th: ['User Mapping ของฉัน', 'เลือกเดือน', 'ดูผู้ให้ของขวัญของคุณและยอดเพชร', 'ใช้วางแผนดูแลแฟนคลับ'],
+          en: ['My User Mapping', 'Choose the month', 'See your gifters and diamonds', 'Plan how to look after fans'],
+          zh: ['我的 User Mapping', '选择月份', '查看您的送礼用户和钻石', '规划粉丝维护'] }],
+        ['ann', 'v', 'vj-ann.jpg', {
+          th: ['ประกาศข่าวสาร', 'อ่านประกาศล่าสุด', 'กดอ่านเพื่อบันทึกว่าอ่านแล้ว', 'ประกาศสำคัญจะแสดงด้านบน'],
+          en: ['Announcements', 'Read the latest announcements', 'Open one to mark it read', 'Important ones stay on top'],
+          zh: ['公告', '阅读最新公告', '打开即标记为已读', '重要公告置顶显示'] }],
+        ['myAccount', 'v', 'vj-myAccount.jpg', {
+          th: ['จัดการบัญชี', 'ดูอุปกรณ์ที่เข้าสู่ระบบ', 'ออกจากระบบอุปกรณ์อื่น', 'ลืม PIN ให้ติดต่อแอดมิน'],
+          en: ['Manage account', 'See devices signed in', 'Sign out other devices', 'Forgot your PIN? Contact an admin'],
+          zh: ['管理账号', '查看已登录设备', '退出其他设备', '忘记 PIN 请联系管理员'] }]
+      ];
+      var state = { i: 0, q: '' };
+      var lastView = { a: '', v: '' };
+
+      function lang_() { var l = (typeof acePortalLanguage !== 'undefined' && acePortalLanguage) || 'th'; return UI[l] ? l : 'th'; }
+      function isVj_() { return typeof currentSessionVJ !== 'undefined' && !!currentSessionVJ; }
+      function esc_(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function(c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+      function groupOk_(g) { return g === 's' || g === 'b' || (isVj_() ? g === 'v' : g === 'a'); }
+      function visible_() {
+        var out = [];
+        PAGES.forEach(function(p, idx) {
+          if (!groupOk_(p[1]) && (typeof currentAdminUser !== 'undefined' && currentAdminUser || isVj_())) return;
+          var t = p[3][lang_()] || p[3].th;
+          if (state.q && (t.join(' ') + ' ' + p[3].th.join(' ')).toLowerCase().indexOf(state.q.toLowerCase()) < 0) return;
+          if (p[1] === 'b' && isVj_() && PAGES.some(function(o) { return o[1] === 'v' && o[0] === p[0]; })) return;
+          out.push(idx);
+        });
+        if (isVj_()) out.sort(function(a, b) { return vjRank_(PAGES[a]) - vjRank_(PAGES[b]); });
+        return out;
+      }
+      var VJ_ORDER = ['login', 'perf', 'dailyTarget', 'ranking', 'pkSeason', 'shifts', 'liveQueue', 'att', 'leave', 'profile', 'opsHub', 'userMap', 'ann', 'myAccount'];
+      function vjRank_(p) { var i = VJ_ORDER.indexOf(p[0]); return i < 0 ? 99 : i; }
+      function css_() {
+        if (document.getElementById('aceHowToStyle')) return;
+        var s = document.createElement('style'); s.id = 'aceHowToStyle';
+        s.textContent = '#aceHowTo{position:fixed;inset:0;z-index:2147483646;display:flex;align-items:center;justify-content:center;background:rgba(15,8,30,.72);padding:8px;font-family:inherit}' +
+          '#aceHowTo .ht-win{display:flex;flex-direction:column;width:min(1180px,100%);height:min(94dvh,940px);background:#f8f7fc;color:#1d1430;border-radius:18px;overflow:hidden;box-shadow:0 25px 70px #0006}' +
+          '#aceHowTo .ht-head{display:flex;gap:8px;align-items:center;padding:12px 14px;background:linear-gradient(90deg,#4c1d95,#7c3aed);color:#fff;flex-wrap:wrap}' +
+          '#aceHowTo .ht-head h2{flex:1;margin:0;font-size:18px;font-weight:800;min-width:160px}' +
+          '#aceHowTo select,#aceHowTo input,#aceHowTo button{font:inherit;font-size:14px;min-height:38px;border-radius:10px;box-sizing:border-box}' +
+          '#aceHowTo .ht-head select{background:#fff;color:#1d1430;border:0;padding:0 8px}#aceHowTo .ht-x{background:#ffffff22;color:#fff;border:1px solid #ffffff55;padding:0 14px;cursor:pointer}' +
+          '#aceHowTo .ht-body{flex:1;display:flex;min-height:0}#aceHowTo .ht-list{width:270px;flex-shrink:0;border-right:1px solid #e4def0;overflow:auto;padding:10px;background:#fff}' +
+          '#aceHowTo .ht-list input{width:100%;border:1px solid #d9d1e8;padding:0 10px;margin-bottom:8px}#aceHowTo .ht-g{font-size:11px;font-weight:800;color:#7c3aed;margin:10px 4px 4px;text-transform:uppercase}' +
+          '#aceHowTo .ht-item{display:block;width:100%;text-align:left;border:0;background:none;padding:7px 10px;cursor:pointer;color:#1d1430}#aceHowTo .ht-item:hover{background:#f3eefe}#aceHowTo .ht-item.on{background:#7c3aed;color:#fff;font-weight:700}' +
+          '#aceHowTo .ht-main{flex:1;overflow:auto;padding:16px 18px;min-width:0}#aceHowTo .ht-main h3{margin:0 0 8px;font-size:22px;font-weight:800}' +
+          '#aceHowTo .ht-shot{display:block;width:100%;max-height:52dvh;object-fit:contain;object-position:top;background:#1e0b3a;border-radius:12px;border:1px solid #d9d1e8;cursor:zoom-in}' +
+          '#aceHowTo .ht-shot.m{max-width:340px;margin:0 auto}#aceHowTo .ht-cap{font-size:12px;color:#6b6380;margin:4px 0 12px;text-align:center}' +
+          '#aceHowTo ol{margin:0;padding:0;list-style:none;counter-reset:s}#aceHowTo ol li{counter-increment:s;display:flex;gap:10px;align-items:flex-start;background:#fff;border:1px solid #e4def0;border-radius:12px;padding:10px 12px;margin-bottom:8px}' +
+          '#aceHowTo ol li::before{content:counter(s);flex-shrink:0;width:26px;height:26px;border-radius:50%;background:#7c3aed;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;font-size:13px}' +
+          '#aceHowTo .ht-nav{display:flex;gap:8px;justify-content:space-between;margin-top:12px;flex-wrap:wrap}#aceHowTo .ht-nav button{border:1px solid #d9d1e8;background:#fff;color:#1d1430;padding:0 14px;cursor:pointer}#aceHowTo .ht-nav .ht-go{background:#7c3aed;color:#fff;border-color:#7c3aed}' +
+          '#aceHowTo .ht-note{font-size:12px;color:#6b6380;margin-top:10px}' +
+          '#aceHowToZoom{position:fixed;inset:0;z-index:2147483647;background:#0b0614f2;display:flex;align-items:flex-start;justify-content:center;overflow:auto;cursor:zoom-out}#aceHowToZoom img{max-width:100%;height:auto}' +
+          '@media(max-width:760px){#aceHowTo{padding:0}#aceHowTo .ht-win{height:100dvh;border-radius:0}#aceHowTo .ht-body{flex-direction:column}#aceHowTo .ht-list{width:auto;max-height:30dvh;border-right:0;border-bottom:1px solid #e4def0}#aceHowTo .ht-main{padding:12px}#aceHowTo .ht-main h3{font-size:18px}}';
+        document.head.appendChild(s);
+      }
+      function render_() {
+        var root = document.getElementById('aceHowTo'); if (!root) return;
+        var L = lang_(), u = UI[L], vis = visible_();
+        if (vis.indexOf(state.i) < 0 && vis.length) state.i = vis[0];
+        root.querySelector('.ht-head h2').textContent = u.title;
+        root.querySelector('.ht-lang-l').textContent = u.lang;
+        root.querySelector('.ht-head select').value = L;
+        root.querySelector('.ht-x').textContent = u.close;
+        var search = root.querySelector('.ht-list input'); search.placeholder = u.search;
+        var list = root.querySelector('.ht-items'), html = '', lastG = '';
+        vis.forEach(function(idx) {
+          var p = PAGES[idx], g = p[1] === 's' ? 's' : (p[1] === 'v' ? 'v' : (p[1] === 'b' && isVj_() ? 'v' : 'a'));
+          if (g !== lastG) { html += '<div class="ht-g">' + esc_(g === 's' ? u.start : (g === 'v' ? u.vj : u.admin)) + '</div>'; lastG = g; }
+          html += '<button type="button" class="ht-item' + (idx === state.i ? ' on' : '') + '" data-ht="' + idx + '">' + esc_((p[3][L] || p[3].th)[0]) + '</button>';
+        });
+        list.innerHTML = html;
+        var main = root.querySelector('.ht-main');
+        if (!vis.length) { main.innerHTML = ''; return; }
+        var p = PAGES[state.i], t = p[3][L] || p[3].th, mobile = /^vj-/.test(p[2]) || (p[1] === 'b' && isVj_());
+        var shot = p[2];
+        if (p[1] === 'b' && isVj_()) shot = shot.replace(/^admin-/, 'vj-');
+        var pos = vis.indexOf(state.i);
+        var canOpen = p[0] !== 'login';
+        main.innerHTML = '<h3>' + esc_(t[0]) + '</h3>' +
+          '<img class="ht-shot' + (mobile ? ' m' : '') + '" alt="' + esc_(t[0]) + '" loading="lazy" src="' + esc_(SHOT_BASE + shot) + '">' +
+          '<div class="ht-cap">' + esc_(u.zoom) + '</div>' +
+          '<div style="font-weight:800;margin-bottom:6px">' + esc_(u.steps) + '</div><ol>' + t.slice(1).map(function(s) { return '<li><span>' + esc_(s) + '</span></li>'; }).join('') + '</ol>' +
+          '<div class="ht-nav"><button type="button" data-ht-nav="-1"' + (pos <= 0 ? ' disabled' : '') + '>' + esc_(u.prev) + '</button>' +
+          (canOpen ? '<button type="button" class="ht-go" data-ht-open>' + esc_(u.open) + '</button>' : '') +
+          '<button type="button" data-ht-nav="1"' + (pos >= vis.length - 1 ? ' disabled' : '') + '>' + esc_(u.next) + '</button></div>' +
+          '<div class="ht-note">' + esc_(u.note) + '</div>';
+        var img = main.querySelector('.ht-shot');
+        img.onerror = function() { var c = main.querySelector('.ht-cap'); if (c) c.textContent = u.noimg; img.style.display = 'none'; };
+        img.onclick = function() { var z = document.createElement('div'); z.id = 'aceHowToZoom'; z.setAttribute('data-no-translate', ''); z.innerHTML = '<img alt="" src="' + esc_(img.src) + '">'; z.onclick = function() { z.remove(); }; document.body.appendChild(z); };
+        var on = list.querySelector('.ht-item.on'); if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest' });
+        main.scrollTop = 0;
+      }
+      function openPage_(p) {
+        close_();
+        try {
+          if (p[1] === 'v' || (p[1] === 'b' && isVj_())) { if (typeof switchVJTab === 'function') switchVJTab(p[0]); }
+          else if (typeof switchAdminTab === 'function') switchAdminTab(p[0]);
+        } catch (e) {}
+      }
+      function close_() { var r = document.getElementById('aceHowTo'); if (r) r.remove(); var z = document.getElementById('aceHowToZoom'); if (z) z.remove(); }
+      function open_(key) {
+        css_(); close_();
+        if (typeof closeAceUserGuide === 'function') { try { closeAceUserGuide(); } catch (e) {} }
+        var want = key || (isVj_() ? lastView.v : lastView.a) || '';
+        state.q = ''; state.i = 0;
+        var vis = visible_();
+        for (var k = 0; k < vis.length; k++) { if (PAGES[vis[k]][0] === want) { state.i = vis[k]; break; } }
+        var root = document.createElement('div'); root.id = 'aceHowTo'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('data-no-translate', '');
+        root.innerHTML = '<section class="ht-win"><header class="ht-head"><h2></h2><label style="font-size:13px;font-weight:700"><span class="ht-lang-l"></span> <select aria-label="Language"><option value="th">ไทย</option><option value="en">English</option><option value="zh">中文</option></select></label><button type="button" class="ht-x"></button></header>' +
+          '<div class="ht-body"><nav class="ht-list"><input type="search"><div class="ht-items"></div></nav><main class="ht-main"></main></div></section>';
+        document.body.appendChild(root);
+        root.addEventListener('click', function(e) {
+          if (e.target === root) return close_();
+          var it = e.target.closest('[data-ht]'); if (it) { state.i = +it.getAttribute('data-ht'); return render_(); }
+          var nv = e.target.closest('[data-ht-nav]'); if (nv) { var v = visible_(), pos = v.indexOf(state.i) + (+nv.getAttribute('data-ht-nav')); if (v[pos] != null) { state.i = v[pos]; render_(); } return; }
+          if (e.target.closest('[data-ht-open]')) return openPage_(PAGES[state.i]);
+          if (e.target.closest('.ht-x')) return close_();
+        });
+        root.querySelector('.ht-head select').onchange = function() { if (typeof setPortalLanguage === 'function') setPortalLanguage(this.value); else window.acePortalLanguage = this.value; render_(); };
+        root.querySelector('.ht-list input').oninput = function() { state.q = this.value; render_(); };
+        render_();
+        root.querySelector('.ht-x').focus();
+      }
+      window.openAceHowTo = open_;
+      window.closeAceHowTo = close_;
+      window.ACE_HOW_TO_PAGES_ = PAGES;
+
+      document.addEventListener('keydown', function(e) {
+        var r = document.getElementById('aceHowTo'); if (!r) return;
+        var z = document.getElementById('aceHowToZoom');
+        if (e.key === 'Escape') { if (z) z.remove(); else close_(); }
+        if (!z && (e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !(e.target && /INPUT|SELECT/.test(e.target.tagName))) {
+          var v = visible_(), pos = v.indexOf(state.i) + (e.key === 'ArrowRight' ? 1 : -1); if (v[pos] != null) { state.i = v[pos]; render_(); }
+        }
+      });
+
+      // Remember the page the person is on, so the how-to opens on it.
+      if (typeof switchAdminTab === 'function') { var prevA = switchAdminTab; switchAdminTab = function(tab) { lastView.a = tab; return prevA.apply(this, arguments); }; }
+      if (typeof switchVJTab === 'function') { var prevV = switchVJTab; switchVJTab = function(tab) { lastView.v = tab; return prevV.apply(this, arguments); }; }
+
+      // Entry points: a 📘 button next to the existing guide button, and one inside the guide window.
+      function addHeaderButton_() {
+        var guideBtn = document.getElementById('aceUserGuideButton');
+        if (!guideBtn || document.getElementById('aceHowToButton')) return;
+        var b = guideBtn.cloneNode(false);
+        b.id = 'aceHowToButton'; b.removeAttribute('onclick'); b.innerHTML = '<span aria-hidden="true">📘</span><span>How-to</span>';
+        b.setAttribute('aria-label', 'How-to'); b.title = 'How-to';
+        b.addEventListener('click', function() { open_(); });
+        guideBtn.parentNode.insertBefore(b, guideBtn.nextSibling);
+      }
+      if (typeof openAceUserGuide === 'function') {
+        var prevGuide = openAceUserGuide;
+        openAceUserGuide = function() {
+          var r = prevGuide.apply(this, arguments);
+          var printBtn = document.getElementById('aceUserGuidePrint');
+          if (printBtn && !document.getElementById('aceUserGuideHowTo')) {
+            var b = document.createElement('button'); b.type = 'button'; b.id = 'aceUserGuideHowTo'; b.className = printBtn.className;
+            b.textContent = '📘 How-to'; b.onclick = function() { open_(); };
+            printBtn.parentNode.insertBefore(b, printBtn);
+          }
+          return r;
+        };
+      }
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', addHeaderButton_); else addHeaderButton_();
+    })();
+  </script>

@@ -292,7 +292,8 @@
       var li = aceEl_('li', 'flex items-start gap-2 rounded-2xl px-3 py-2 ' + (holiday ? 'bg-rose-50' : 'bg-violet-50'));
       li.appendChild(aceEl_('span', 'flex-none text-base', holiday ? '🎌' : '⏰'));
       var text = aceEl_('div', 'min-w-0 flex-1');
-      text.appendChild(aceEl_('p', 'text-xs font-extrabold ' + (holiday ? 'text-rose-800' : 'text-violet-800'), (holiday ? 'วันหยุด: ' : '') + e.title));
+      var eventTitle = aceEl_('p', 'text-xs font-extrabold ' + (holiday ? 'text-rose-800' : 'text-violet-800'), holiday ? 'วันหยุด: ' : '');
+      var eventName = aceEl_('span', '', e.title); eventName.setAttribute('data-no-translate', ''); eventTitle.appendChild(eventName); text.appendChild(eventTitle);
       text.appendChild(aceEl_('p', 'text-[11px] text-slate-600', aceEventWhen_(e, withDate)));
       if (e.detail) text.appendChild(aceEl_('p', 'mt-0.5 whitespace-pre-line text-[11px] text-slate-700', e.detail));
       li.appendChild(text);
