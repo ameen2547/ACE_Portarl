@@ -1,0 +1,179 @@
+  <script>
+    // Step-by-step how-to topics shown at the top of the user guide (41-user-guide).
+    // who: all | vj | admin | super. open: the menu key of the page, per account type.
+    // Each language is [title, step, step, ...]. Button names match the translated interface.
+    var ACE_HOWTO_TOPICS_ = [
+      {id:'signin',icon:'🔑',who:'all',
+        th:['เข้าสู่ระบบ','เลือกแท็บ VJ/MC หรือแอดมิน ให้ตรงกับบัญชีของคุณ','เลือกชื่อ แล้วกรอก PIN (VJ/MC) หรือรหัสผ่าน (แอดมิน)','ถ้าเปิดยืนยันตัวตน 2 ชั้นไว้ ให้กรอกรหัส 6 หลักจากแอป Authenticator','เข้าไม่ได้: อ่านสาเหตุที่หน้าจอแจ้ง แล้วติดต่อแอดมิน'],
+        en:['Sign in','Choose the VJ/MC or Admin tab that matches your account','Select your name, then enter your PIN (VJ/MC) or password (admin)','If two-step verification is on, enter the 6-digit code from your Authenticator app','If you cannot sign in, read the reason on screen and contact an admin'],
+        zh:['登录','选择与您账号对应的 VJ/MC 或管理员标签','选择姓名，然后输入 PIN（VJ/MC）或密码（管理员）','如已开启两步验证，请输入 Authenticator 应用中的 6 位验证码','无法登录时，请查看屏幕上的原因并联系管理员']},
+      {id:'language',icon:'🌐',who:'all',
+        th:['เปลี่ยนภาษา ไทย / อังกฤษ / จีน','กดตัวเลือก 🌐 ที่หน้าเข้าสู่ระบบ หรือที่แถบด้านบนหลังเข้าสู่ระบบ','เลือก ไทย, English หรือ 中文 หน้าจอเปลี่ยนทันที','ระบบจำภาษาไว้ในเครื่องนี้ ชื่อคนและข้อมูลที่พิมพ์เองจะไม่ถูกแปล'],
+        en:['Change language: Thai / English / Chinese','Use the 🌐 selector on the sign-in page, or in the top bar after signing in','Choose ไทย, English or 中文. The screen changes at once','The choice is remembered on this device. Names and text typed by people are not translated'],
+        zh:['切换语言：泰语 / 英语 / 中文','在登录页或登录后的顶栏使用 🌐 选择器','选择 ไทย、English 或 中文，界面立即切换','系统会在此设备上记住选择。姓名和人工输入的内容不会翻译']},
+      {id:'install',icon:'📲',who:'all',
+        th:['ติดตั้งเป็นแอปบนมือถือหรือคอมพิวเตอร์','มือถือ: เปิด "เพิ่มเติม" แล้วเลือก "วิธีติดตั้งบนมือถือ"','คอมพิวเตอร์: เปิดเมนู "ติดตั้งบน PC / Mac" แล้วดาวน์โหลดไฟล์ของระบบที่ใช้','ทำตามขั้นตอนบนหน้าจอ แล้วเปิดจากไอคอน ACE'],
+        en:['Install as an app on a phone or computer','Phone: open "More" and choose the mobile installation guide','Computer: open the "Install on PC / Mac" menu and download the file for your system','Follow the steps on screen, then open the portal from the ACE icon'],
+        zh:['在手机或电脑上安装为应用','手机：打开“更多”，选择手机安装说明','电脑：打开“在 PC / Mac 上安装”菜单，下载对应系统的文件','按屏幕步骤操作，然后从 ACE 图标打开']},
+      {id:'account',icon:'🔐',who:'all',open:{admin:'myAccount',vj:'myAccount'},
+        th:['ดูแลบัญชีและอุปกรณ์ของฉัน','เปิดเมนู "จัดการบัญชี"','ตรวจรายการอุปกรณ์ที่เข้าสู่ระบบอยู่','ถ้าไม่รู้จักเครื่องไหน ให้สั่งออกจากระบบเครื่องนั้น แล้วเปลี่ยนรหัสหรือแจ้งแอดมิน'],
+        en:['Look after my account and devices','Open "Manage account"','Check the list of signed-in devices','If you do not recognise a device, sign it out, then change your password or tell an admin'],
+        zh:['管理我的账号和设备','打开“管理账号”','检查已登录的设备列表','若有不认识的设备，请将其退出，然后更改密码或通知管理员']},
+      {id:'myresult',icon:'📊',who:'vj',open:{vj:'perf'},
+        th:['ดูยอดและเป้าหมายของฉัน','เปิดเมนู "Dashboard / KPI"','เลือกเดือนที่ต้องการ','ดูยอดปัจจุบัน เป้าหมาย และยอดที่ต้องทำต่อวัน','แถบเข้มคือยอดตอนนี้ แถบอ่อนคือยอดที่คาดว่าจะได้สิ้นเดือน ไม่ใช่การรับประกัน'],
+        en:['See my results and target','Open "Dashboard / KPI"','Choose a month','Check your current total, target, and the amount needed per day','The dark bar is your total now; the light bar is the month-end estimate, not a guarantee'],
+        zh:['查看我的业绩和目标','打开“Dashboard / KPI”','选择月份','查看当前业绩、目标和每日所需业绩','深色条为当前业绩，浅色条为月末预计，不作保证']},
+      {id:'myshift',icon:'📅',who:'vj',open:{vj:'shifts'},
+        th:['ดูตารางกะของฉัน','เปิดเมนู "ปฏิทินกะงาน"','เลือกเดือน แล้วดู "ตารางงานของฉัน"','แตะวันในปฏิทินเพื่อดูว่าใครทำงานกะไหน และมีกิจกรรมอะไร'],
+        en:['See my shifts','Open the shift calendar','Choose a month and look at "My schedule"','Tap a day to see who works each shift and any events'],
+        zh:['查看我的班次','打开班次日历','选择月份并查看“我的排班”','点击日期可查看各班次人员和活动']},
+      {id:'myleave',icon:'📝',who:'vj',open:{vj:'leave'},
+        th:['ยื่นลาหรือสลับกะ','เปิดหน้า "ลา / สลับกะ"','เลือกประเภทการลา วันเริ่ม และวันสิ้นสุด ถ้าสลับกะให้เลือกคนที่สลับด้วย','เขียนเหตุผล แล้วกด "ส่งคำขอ"','ดูผลที่ "คำขอของฉัน" ยกเลิกได้ขณะที่ยังรออนุมัติ'],
+        en:['Request leave or a shift swap','Open the leave / shift swap page','Choose the type, start date and end date. For a swap, choose the other person','Write a reason and submit the request','See the result under "My requests". You can cancel while it is still pending'],
+        zh:['申请请假或换班','打开请假 / 换班页面','选择类型、开始日期和结束日期；换班时请选择对方','填写原因并提交申请','在“我的申请”查看结果，待审批期间可取消']},
+      {id:'myqueue',icon:'🗓️',who:'vj',open:{vj:'liveQueue'},
+        th:['ดูคิว LIVE ของฉัน','เปิดเมนู "คิว LIVE ของฉัน"','ดูวัน เวลา และห้องของแต่ละคิว','ถ้าไปไม่ได้ ให้ยื่นคำขอสลับคิวใน Operations Hub'],
+        en:['See my LIVE queue','Open "My LIVE queue"','Check the date, time and room of each queue','If you cannot attend, submit a queue swap request in Operations Hub'],
+        zh:['查看我的 LIVE 排班','打开我的 LIVE 排班','查看每个排班的日期、时间和房间','若无法出席，请在 Operations Hub 提交调换排班申请']},
+      {id:'request',icon:'🏢',who:'all',open:{admin:'opsHub',vj:'opsHub'},
+        th:['ยื่นคำขอใน Operations Hub (OT, เบิกเงิน, ซื้อของ ฯลฯ)','เปิด Operations Hub แล้วเลือกแท็บ "คำขอและอนุมัติ"','กด "+ ยื่นคำขอ" เลือกประเภท แล้วกรอกรายละเอียด','บันทึก คำขอจะเป็น "ร่าง"','เปิดคำขอนั้น แล้วกด "ส่งคำขอ" เพื่อเริ่มการอนุมัติ','ถ้าสถานะเป็น "ส่งกลับแก้" ให้แก้ไขแล้วส่งใหม่'],
+        en:['Submit a request in Operations Hub (OT, expenses, purchases, etc.)','Open Operations Hub and choose the "Requests & approvals" tab','Click "+ New request", choose the type and fill in the details','Save. The request becomes a draft','Open that request and submit it to start the approval','If its status is "Returned", edit it and submit again'],
+        zh:['在 Operations Hub 提交申请（加班、报销、采购等）','打开 Operations Hub，选择申请与审批标签','点击新建申请，选择类型并填写详情','保存后申请为草稿','打开该申请并提交，开始审批','若状态为退回，请修改后重新提交']},
+      {id:'hrdoc',icon:'📄',who:'vj',open:{vj:'opsHub'},
+        th:['รับทราบเอกสาร HR และดูสลิป','เปิด Operations Hub แล้วเลือกแท็บ "เอกสาร HR"','เปิดเอกสาร อ่านให้ครบ แล้วกด "รับทราบ"','ถ้าไม่เห็นด้วย กด "อุทธรณ์" และระบุเหตุผล','สลิปที่เผยแพร่แล้วอยู่ในแท็บ "เตรียมเงินเดือน"'],
+        en:['Acknowledge HR documents and view payslips','Open Operations Hub and choose the "HR documents" tab','Open the document, read it, then acknowledge it','If you disagree, appeal and give a reason','Released payslips are in the payroll tab'],
+        zh:['确认 HR 文件并查看工资单','打开 Operations Hub，选择 HR 文件标签','打开并阅读文件，然后确认知悉','如有异议，请申诉并填写原因','已发布的工资单位于薪资标签']},
+      {id:'kpireport',icon:'🎯',who:'admin',open:{admin:'kpiReport'},
+        th:['ดูและส่งออกรายงาน KPI','เปิดเมนู "สรุปและรายงาน KPI"','เลือกเดือนและทีม','ดูอันดับทีมและอันดับ VJ/MC เทียบกับเป้า','ตรวจตัวกรองอีกครั้ง แล้วส่งออกเป็น PDF, Excel หรือ Word'],
+        en:['View and export the KPI report','Open the KPI summary and report page','Choose a month and team','Compare team and VJ/MC ranks with their targets','Check the filters again, then export as PDF, Excel or Word'],
+        zh:['查看并导出 KPI 报表','打开 KPI 汇总与报表页面','选择月份和团队','对比团队及 VJ/MC 排名与目标','再次确认筛选条件，然后导出为 PDF、Excel 或 Word']},
+      {id:'smartkpi',icon:'🧠',who:'admin',open:{admin:'smartKpi'},
+        th:['หาคนที่เสี่ยงไม่ถึงเป้าด้วย Smart KPI','เปิดเมนู "Smart KPI"','แท็บ "ผู้บริหาร" แสดงภาพรวมและสิ่งที่ควรทำวันนี้','แท็บ "ความเสี่ยง" แสดงคนที่ช้ากว่าแผนพร้อมเหตุผล','แท็บ "ข้อมูลหาย/ยอด 0" ใช้ตรวจว่าตัวเลขครบหรือยัง','ผลพยากรณ์เป็นข้อเสนอแนะ ให้ตรวจสอบก่อนตัดสินใจ'],
+        en:['Find people at risk of missing their target with Smart KPI','Open "Smart KPI"','The Executive tab shows the overview and what to do today','The Risk tab lists people behind plan, with reasons','Use the missing/zero data tab to check that the figures are complete','Forecasts are suggestions. Check them before deciding'],
+        zh:['用 Smart KPI 找出可能未达标的人员','打开“Smart KPI”','管理层标签显示总览和今日建议','风险标签列出落后于计划的人员及原因','用缺失/零业绩标签检查数据是否完整','预测仅供参考，请核实后再决定']},
+      {id:'daily',icon:'🧾',who:'admin',open:{admin:'dailyReview'},
+        th:['ตรวจยอดรายวัน','เปิดเมนู "ตรวจยอดรายวัน"','เลือกวันที่และทีม','ยอดสีแดงต่ำกว่าขั้นต่ำ สีเขียวถึงแล้ว','ตั้งยอดขั้นต่ำและกิจกรรมได้ที่ "ตั้งเป้ารายวันและกิจกรรม"'],
+        en:['Review daily results','Open the daily review page','Choose a date and team','Red totals are below the minimum; green totals have reached it','Set the minimum and activities under "Daily target and activities"'],
+        zh:['核对每日业绩','打开每日核对页面','选择日期和团队','红色低于最低业绩，绿色为已达到','可在“每日目标与活动设置”中设定最低业绩和活动']},
+      {id:'shift',icon:'📅',who:'admin',open:{admin:'shiftCalendar'},
+        th:['จัดกะงาน','เปิดเมนู "ปฏิทินกะงาน" แล้วเลื่อนไปที่ "จัดตารางงาน VJ"','เลือก VJ ช่วงวันที่ และวันในสัปดาห์','เลือกหรือพิมพ์กะ เช่น 18:00-22:00 แล้วบันทึก','"ล้าง" คือกลับไปใช้กะปกติจากชีตรายชื่อ'],
+        en:['Schedule shifts','Open the shift calendar and go to the VJ scheduling form','Choose VJs, a date range and weekdays','Choose or type a shift such as 18:00-22:00, then save','"Clear" returns to the normal shift in the staff sheet'],
+        zh:['安排班次','打开班次日历并前往 VJ 排班表单','选择 VJ、日期范围和星期','选择或输入班次（如 18:00-22:00）并保存','“清除”会恢复名单工作表中的正常班次']},
+      {id:'livequeue',icon:'🗓️',who:'admin',open:{admin:'liveQueue'},
+        th:['จัดคิว LIVE','เปิดเมนู "คิว LIVE · จัดตาราง MC" แล้วกด "+ เพิ่ม" ในวันที่ต้องการ','กรอกเวลา ชื่อ และห้อง หรือกด "เสนอชื่อที่ว่าง"','ถ้ามี "คิวชน" ให้แก้เวลา คน หรือห้องก่อนบันทึก','เลือกคิว แล้วกด "ประกาศ" เพื่อให้ VJ/MC เห็น','หลัง LIVE กด "ทำงานแล้ว" แล้ว "ตรวจและยืนยัน"'],
+        en:['Schedule the LIVE queue','Open the LIVE queue page and add a queue on the day you need','Enter the time, name and room, or ask for available people','If there is a conflict, change the time, person or room before saving','Select queues and publish them so VJs/MCs can see them','After the LIVE, mark them as worked, then check and confirm'],
+        zh:['安排 LIVE 排班','打开 LIVE 排班页面，在所需日期添加排班','填写时间、姓名和房间，或让系统推荐空闲人员','如有冲突，请先修改时间、人员或房间再保存','选择排班并发布，VJ/MC 即可看到','直播结束后标记为已完成，然后检查并确认']},
+      {id:'leave',icon:'📝',who:'admin',open:{admin:'leaveRequests'},
+        th:['อนุมัติคำขอลาและสลับกะ','เปิดเมนู "คำขอลางาน"','เลือกแท็บ "รออนุมัติ" แล้วอ่านวันที่และเหตุผล','กดอนุมัติ หรือไม่อนุมัติพร้อมเหตุผล','ผู้ยื่นจะเห็นผลในหน้าของตัวเอง'],
+        en:['Approve leave and shift swaps','Open the leave requests page','Choose the pending tab and read the dates and reason','Approve, or reject with a reason','The person sees the result on their own page'],
+        zh:['审批请假和换班','打开请假申请页面','选择待审批标签并查看日期和原因','批准，或填写原因后拒绝','申请人会在自己的页面看到结果']},
+      {id:'approve',icon:'✅',who:'admin',open:{admin:'opsHub'},
+        th:['อนุมัติคำขอใน Operations Hub','เปิด Operations Hub แท็บ "คำขอและอนุมัติ"','ติ๊ก "เฉพาะที่รอฉันอนุมัติ" แล้วเปิดคำขอ','เลือกอนุมัติ ส่งกลับแก้ หรือไม่อนุมัติ และระบุเหตุผลเมื่อไม่อนุมัติ','อนุมัติคำขอของตัวเองไม่ได้ และบางคำขอต้องผ่านหลายขั้น'],
+        en:['Approve Operations Hub requests','Open Operations Hub, "Requests & approvals" tab','Show only requests waiting for you, then open one','Approve, return or reject it. Give a reason when you do not approve','You cannot approve your own request, and some need several steps'],
+        zh:['审批 Operations Hub 申请','打开 Operations Hub 的申请与审批标签','仅显示待您审批的申请，然后打开','批准、退回或拒绝；不批准时请填写原因','不能批准自己的申请，部分申请需要多级审批']},
+      {id:'attendance',icon:'⏱️',who:'admin',open:{admin:'attendance'},
+        th:['บันทึกและแก้เวลาเข้างาน','เปิดเมนู "บันทึกเวลา" แล้วเลือกเดือนและทีม','นำเข้าหลายรายการด้วย "อัปโหลด Excel/CSV"','แก้ทีละรายการด้วย "กรอก/แก้ไขเวลา"','ดูสรุปวันสายและขาดที่เมนู "สรุปเข้างาน"'],
+        en:['Record and correct attendance','Open the attendance page and choose a month and team','Import many records by uploading an Excel/CSV file','Correct one record with the enter/edit time button','See late and absent totals in the attendance summary'],
+        zh:['记录和更正考勤','打开考勤页面，选择月份和团队','上传 Excel/CSV 文件可批量导入','使用填写/编辑时间按钮更正单条记录','在考勤汇总中查看迟到和缺勤统计']},
+      {id:'announce',icon:'📢',who:'admin',open:{admin:'annCreate'},
+        th:['สร้างประกาศและดูว่าใครอ่านแล้ว','เปิดเมนู "สร้างประกาศ"','กรอกหัวข้อ เนื้อหา และรูป แล้วกดดูตัวอย่างแบนเนอร์','ตรวจให้ถูกต้อง แล้วกด "โพสต์ประกาศข่าวสาร" ทุกคนจะเห็นทันที','ดูรายชื่อผู้อ่านที่เมนู "สถิติประกาศ"'],
+        en:['Post an announcement and see who read it','Open the create announcement page','Enter a title, text and image, then preview the banner','Check it and post. Everyone sees it immediately','See who has read it in announcement statistics'],
+        zh:['发布公告并查看阅读情况','打开创建公告页面','填写标题、内容和图片，然后预览横幅','确认无误后发布，所有人会立即看到','在公告统计中查看已读名单']},
+      {id:'pk',icon:'⚔️',who:'admin',open:{admin:'pkSeason'},
+        th:['จัดการแข่ง PK','เปิดเมนู "แข่ง PK" แล้วเข้าโหมดแก้ไข','เพิ่มรายชื่อในแท็บ "ผู้เข้าแข่ง" ก่อน','จัดตารางแข่งเอง หรือใช้ปุ่มสุ่มจับคู่','กรอกคะแนนและตั้งสถานะ "จบแล้ว" อันดับจะคำนวณให้เอง','VJ จะยังไม่เห็นข้อมูลขณะที่สถานะซีซันเป็น "ร่าง"'],
+        en:['Run the PK competition','Open the PK competition and turn on editing','Add names in the "Competitors" tab first','Make the schedule yourself or use the random draw','Enter scores and set matches to "Finished"; standings are calculated for you','VJs cannot see anything while the season status is "Draft"'],
+        zh:['管理 PK 赛事','打开 PK 赛事并进入编辑模式','先在参赛选手标签中添加姓名','自行安排赛程或使用随机配对','填写得分并将比赛设为已结束，排名会自动计算','赛季状态为草稿时，VJ 看不到内容']},
+      {id:'permission',icon:'🛡️',who:'super',open:{admin:'accessControl'},
+        th:['สร้างบัญชีแอดมินและกำหนดสิทธิ์','เปิดเมนู "ล็อก ID / IP" แล้วไปที่ "กำหนดสิทธิ์ Admin รายบัญชี"','สร้าง Role และเลือกหน้าที่ใช้ได้ แล้วดู Preview','สร้างบัญชี หรือเลือกบัญชีเดิม แล้วกำหนด Role','Role จำกัดสิทธิ์ได้เท่านั้น เพิ่มเกินสิทธิ์พื้นฐานไม่ได้'],
+        en:['Create admin accounts and set permissions','Open the ID / IP lock page and go to per-account admin permissions','Create a role, choose its pages, and check the preview','Create an account or choose an existing one, then assign the role','A role can only restrict access; it cannot exceed the base permissions'],
+        zh:['创建管理员账号并设置权限','打开 ID / IP 锁定页面，前往各账号管理员权限','创建角色、选择可用页面并查看预览','创建账号或选择现有账号，然后分配角色','角色只能限制权限，不能超出基础权限']},
+      {id:'health',icon:'🧰',who:'super',open:{admin:'systemTools'},
+        th:['ดูแลระบบและสำรองข้อมูล','เปิดเมนู "เครื่องมือระบบ"','แท็บ "สุขภาพระบบ": ถ้ามี trigger ขาด ให้กดติดตั้ง','แท็บ "สำรองข้อมูล": ตั้งการสำรองทุกคืน หรือกดสำรองตอนนี้','แท็บ "Error ของระบบ": ตรวจรายการใหม่ก่อนล้าง'],
+        en:['Maintain the system and back up data','Open "System tools"','System health tab: if a trigger is missing, install it','Backup tab: set a nightly backup or back up now','System errors tab: review new entries before clearing them'],
+        zh:['维护系统并备份数据','打开“系统工具”','系统健康标签：如缺少触发器，请安装','备份标签：设置每晚备份或立即备份','系统错误标签：清除前请先查看新记录']}
+    ];
+    var ACE_HOWTO_TEXT_ = {
+      th:{heading:'วิธีใช้ทีละขั้นตอน',search:'ค้นหาวิธีใช้ เช่น ลา, คิว, รายงาน',open:'เปิดหน้านี้',empty:'ไม่พบหัวข้อที่ค้นหา ลองใช้คำอื่น',all:'ทั้งหมด',vj:'VJ / MC',admin:'แอดมิน',overview:'ภาพรวมตาม Role',filter:'เลือกประเภทบัญชี'},
+      en:{heading:'Step-by-step how-to',search:'Search, e.g. leave, queue, report',open:'Open this page',empty:'No matching topic. Try another word.',all:'All',vj:'VJ / MC',admin:'Admin',overview:'Overview by role',filter:'Choose account type'},
+      zh:{heading:'分步操作指南',search:'搜索，例如：请假、排班、报表',open:'打开此页面',empty:'未找到相关主题，请尝试其他关键词',all:'全部',vj:'VJ / MC',admin:'管理员',overview:'按角色概览',filter:'选择账号类型'}
+    };
+    var aceHowto_ = {query:'',who:''};
+
+    function aceHowtoAccount_() {
+      if (typeof currentSessionVJ !== 'undefined' && currentSessionVJ) return 'vj';
+      if (typeof currentAdminUser !== 'undefined' && currentAdminUser) return 'admin';
+      return '';
+    }
+    // A topic can open its page only when that page is in the signed-in account's own menu.
+    function aceHowtoCanOpen_(view) {
+      if (!view || !aceHowtoAccount_()) return false;
+      if (document.querySelector('#aceSidebarNav [data-view="' + view + '"]')) return true;
+      return typeof getAceMoreMenuItems === 'function' && getAceMoreMenuItems().some(function(item) { return item.view === view || item.action === view; });
+    }
+    function aceHowtoOpenPage_(view) {
+      closeAceUserGuide();
+      if (view === 'pkSeason' && typeof openAcePkSeason === 'function') openAcePkSeason();
+      else if (aceHowtoAccount_() === 'vj') switchVJTab(view);
+      else switchAdminTab(view);
+    }
+    function aceHowtoVisible_(language) {
+      var account = aceHowtoAccount_(), who = aceHowto_.who || account, query = aceHowto_.query.trim().toLocaleLowerCase();
+      var isSuper = typeof currentAdminRole !== 'undefined' && currentAdminRole === 'SUPER_ADMIN';
+      return ACE_HOWTO_TOPICS_.filter(function(topic) {
+        if (who && who !== 'all' && topic.who !== 'all' && topic.who !== who && !(who === 'admin' && topic.who === 'super' && (isSuper || !account))) return false;
+        return !query || topic[language].join(' ').toLocaleLowerCase().indexOf(query) !== -1;
+      });
+    }
+    function renderAceHowto_(language) {
+      var host = document.getElementById('aceUserGuideHowto'); if (!host) return;
+      var text = ACE_HOWTO_TEXT_[language] || ACE_HOWTO_TEXT_.th, account = aceHowtoAccount_(), who = aceHowto_.who || account || 'all';
+      document.getElementById('aceHowtoHeading').textContent = text.heading;
+      document.getElementById('aceUserGuideOverview').textContent = text.overview;
+      var search = document.getElementById('aceHowtoSearch'); search.placeholder = text.search; search.setAttribute('aria-label', text.search);
+      var chips = document.getElementById('aceHowtoChips'); chips.setAttribute('aria-label', text.filter); chips.replaceChildren();
+      ['all', 'vj', 'admin'].forEach(function(key) {
+        var chip = document.createElement('button'); chip.type = 'button'; chip.textContent = text[key];
+        chip.setAttribute('aria-pressed', String(who === key));
+        chip.onclick = function() { aceHowto_.who = key; renderAceHowto_(language); var on = chips.querySelector('[aria-pressed="true"]'); if (on) on.focus(); };
+        chips.appendChild(chip);
+      });
+      var topics = aceHowtoVisible_(language); host.replaceChildren();
+      topics.forEach(function(topic) {
+        var copy = topic[language] || topic.th, item = document.createElement('details'); item.className = 'ace-howto-item'; item.dataset.howto = topic.id;
+        if (aceHowto_.query.trim() && topics.length <= 3) item.open = true;
+        var head = document.createElement('summary'), icon = document.createElement('span'), title = document.createElement('span');
+        icon.textContent = topic.icon; icon.setAttribute('aria-hidden', 'true'); title.textContent = copy[0]; head.append(icon, title);
+        var list = document.createElement('ol');
+        copy.slice(1).forEach(function(step) { var li = document.createElement('li'); li.textContent = step; list.appendChild(li); });
+        item.append(head, list);
+        var view = topic.open && topic.open[account];
+        if (aceHowtoCanOpen_(view)) {
+          var go = document.createElement('button'); go.type = 'button'; go.className = 'ace-howto-open'; go.textContent = text.open + ' →';
+          go.onclick = function() { aceHowtoOpenPage_(view); }; item.appendChild(go);
+        }
+        host.appendChild(item);
+      });
+      if (!topics.length) { var empty = document.createElement('p'); empty.className = 'ace-howto-empty'; empty.textContent = text.empty; host.appendChild(empty); }
+    }
+  </script>
+  <style>
+    #aceUserGuideOverlay #aceUserGuideClose { flex:0 0 44px; min-width:44px; min-height:44px; }
+    #aceUserGuideOverlay .ace-howto { margin-bottom:1.25rem; }
+    #aceUserGuideOverlay .ace-howto h3, #aceUserGuideOverview { font-size:1rem; font-weight:800; margin:0 0 .6rem; }
+    #aceUserGuideOverlay .ace-howto-tools { display:flex; flex-wrap:wrap; gap:.5rem; margin-bottom:.75rem; }
+    #aceHowtoSearch { flex:1 1 220px; min-width:0; min-height:44px; border:1px solid #cbd5e1; border-radius:12px; padding:.5rem .8rem; font-size:16px; background:#fff; color:#172033; }
+    #aceHowtoChips { display:flex; gap:.35rem; }
+    #aceHowtoChips button { min-height:44px; border:1px solid #cbd5e1; border-radius:12px; padding:.4rem .8rem; font-size:.8rem; font-weight:700; background:#fff; color:#475569; }
+    #aceHowtoChips button[aria-pressed="true"] { background:#4f46e5; border-color:#4f46e5; color:#fff; }
+    #aceUserGuideHowto { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr)); gap:.6rem; align-items:start; }
+    .ace-howto-item { border:1px solid #e2e8f0; border-radius:14px; background:#fff; padding:0 .9rem; }
+    .ace-howto-item summary { display:flex; gap:.6rem; align-items:center; min-height:48px; padding:.5rem 0; font-size:.88rem; font-weight:700; cursor:pointer; list-style:none; }
+    .ace-howto-item summary::-webkit-details-marker { display:none; }
+    .ace-howto-item summary::after { content:'+'; margin-left:auto; color:#4f46e5; font-weight:800; } .ace-howto-item[open] summary::after { content:'−'; }
+    .ace-howto-item ol { list-style:decimal; margin:0 0 .8rem; padding-left:1.4rem; font-size:.84rem; line-height:1.65; color:#334155; } .ace-howto-item li { padding-left:.2rem; margin-bottom:.25rem; }
+    .ace-howto-item li::marker { color:#4f46e5; font-weight:800; }
+    .ace-howto-open { min-height:44px; margin:0 0 .9rem; border:0; border-radius:12px; padding:.5rem 1rem; background:#4f46e5; color:#fff; font-size:.82rem; font-weight:700; }
+    .ace-howto-empty { font-size:.85rem; color:#475569; padding:.6rem 0; }
+    #aceHowtoSearch:focus-visible, #aceHowtoChips button:focus-visible, .ace-howto-item summary:focus-visible, .ace-howto-open:focus-visible { outline:3px solid #a5b4fc; outline-offset:2px; }
+    @media print { .ace-howto-tools, .ace-howto-open, .ace-howto-item summary::after { display:none !important; } .ace-howto-item { break-inside:avoid; } }
+  </style>

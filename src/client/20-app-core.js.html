@@ -79,7 +79,7 @@
     // Short strings (4 chars or fewer) match whole text only, so they never rewrite parts of longer Thai words.
     var aceLanguageExactOnly=Object.create(null);
     (function(){var known=Object.create(null);aceLanguageEntries.forEach(function(e){if(Array.isArray(e))known[e[0]]=true;});
-      (typeof aceLanguageExtraEntries!=='undefined'&&Array.isArray(aceLanguageExtraEntries)?aceLanguageExtraEntries:[]).forEach(function(e){if(!Array.isArray(e)||e.length<3||known[e[0]])return;known[e[0]]=true;aceLanguageEntries.push(e);if(e[0].length<=4)aceLanguageExactOnly[e[0]]=true;});})();
+      (typeof aceLanguageExtraEntries!=='undefined'&&Array.isArray(aceLanguageExtraEntries)?aceLanguageExtraEntries:[]).forEach(function(e){if(!Array.isArray(e)||e.length<3||known[e[0]])return;known[e[0]]=true;aceLanguageEntries.push(e);if(e[0].length<=4||e[3])aceLanguageExactOnly[e[0]]=true;});})();
     aceLanguageEntries.forEach(function(entry){if(!Array.isArray(entry)||entry.length<3||typeof entry[0]!=='string')return;aceLanguageTextMap.th[entry[0]]=entry[0];aceLanguageTextMap.en[entry[0]]=entry[1];aceLanguageTextMap.zh[entry[0]]=entry[2];});
     var aceLanguageEntryOrder = aceLanguageEntries.filter(function(entry){return Array.isArray(entry)&&entry.length>=3&&typeof entry[0]==='string'&&!aceLanguageExactOnly[entry[0]];}).map(function(entry){return entry[0];}).sort(function(a,b){return b.length-a.length;});
     var aceTranslatedTextState = new WeakMap();
@@ -127,6 +127,7 @@
           if(!batch.length){aceUiTranslationAttempted[language]=true;aceUiTranslationRequests[language]=null;if(acePortalLanguage===language)applyPortalLanguage(language);resolve();return;}
           google.script.run.withSuccessHandler(function(result){
             if(result&&result.success&&result.translations)Object.keys(result.translations).forEach(function(source){var translated=result.translations[source];if(typeof translated==='string'&&translated.trim())aceUiTranslationCache[language][source]=translated;});
+            aceTranslateMemo_[language].clear();
             try{localStorage.setItem('ACE_PORTAL_UI_TRANSLATIONS_'+language.toUpperCase()+'_V1',JSON.stringify(aceUiTranslationCache[language]));}catch(ignore){}
             nextBatch();
           }).withFailureHandler(function(){nextBatch();}).translatePortalUiBatch(batch,language);
@@ -136,7 +137,66 @@
       return aceUiTranslationRequests[language];
     }
 
+    // Text built from numbers, dates and units, e.g. "24 คน", "20 ธ.ค. 2569", "ส่งออก…เป็น PDF".
+    var aceLanguageMonths_=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+    var aceLanguageUnits_={'คน':['people','人'],'เพชร':['diamonds','钻石'],'วัน':['days','天'],'นาที':['min','分钟'],'วินาที':['sec','秒'],'วิ':['s','秒'],'ชม.':['hrs','小时'],'ชั่วโมง':['hrs','小时'],'บัญชี':['accounts','个账号'],'รายการ':['items','条'],'ทีม':['teams','个团队'],'แถว':['rows','行'],'คิว':['queues','个排班'],'อันดับ':['places','名'],'แต้ม':['pts','分'],'เดือน':['months','个月'],'ครั้ง':['times','次'],'ชิ้น':['pcs','件'],'ราย':['users','位'],'ชุด':['sets','套'],'บาท':['THB','泰铢']};
+    var aceLanguageUnitPattern_=new RegExp('(\\d[\\d,.]*)\\s*('+Object.keys(aceLanguageUnits_).sort(function(a,b){return b.length-a.length;}).map(function(u){return u.replace('.','\\.');}).join('|')+')(?![\\u0E00-\\u0E7F])','g');
+    var aceLanguageMonthPattern_=new RegExp('(\\d{1,2}) ('+aceLanguageMonths_.map(function(m){return m.replace(/\./g,'\\.');}).join('|')+')(?: (\\d{4}))?','g');
+    function aceTranslateTemplate_(text,language) {
+      var zh=language==='zh',m;
+      if((m=text.match(/^(\s*)ส่งออก\s*(.+?)\s*เป็น\s*(PDF|Excel|Word|CSV)(\s*)$/)))return m[1]+(zh?'导出'+translatePortalText(m[2],language)+'为 '+m[3]:'Export '+translatePortalText(m[2],language)+' as '+m[3])+m[4];
+      if((m=text.match(/^ดูรายละเอียด VJ (.+) ทีม (.+)$/)))return zh?'查看 VJ '+m[1]+' 的详情，团队 '+m[2]:'View details of VJ '+m[1]+', team '+m[2];
+      if((m=text.match(/^ดูรายละเอียดทีม (.+) สมาชิก (\d+) คน$/)))return zh?'查看团队 '+m[1]+' 的详情，'+m[2]+' 名成员':'View details of team '+m[1]+', '+m[2]+' members';
+      return null;
+    }
+    function aceTranslateNumbers_(text,language) {
+      if(!/\d/.test(text)||!/[\u0E00-\u0E7F]/.test(text))return text;
+      var zh=language==='zh',days={'จ':['Mon','周一'],'อ':['Tue','周二'],'พ':['Wed','周三'],'พฤ':['Thu','周四'],'ศ':['Fri','周五'],'ส':['Sat','周六'],'อา':['Sun','周日']};
+      return text.replace(aceLanguageMonthPattern_,function(all,day,month,year){
+        var i=aceLanguageMonths_.indexOf(month),y=year?Number(year)-(Number(year)>2400?543:0):'';
+        return zh?(y?y+'年':'')+(i+1)+'月'+day+'日':day+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][i]+(y?' '+y:'');
+      }).replace(/(\d{1,2}:\d{2})\s*น\./g,'$1')
+        .replace(/(\d+)\s*น\./g,zh?'$1 分钟':'$1 min')
+        .replace(/^(\s*)(พฤ|อา|จ|อ|พ|ศ|ส)\.?(?=\s+\d)/,function(all,space,day){return space+days[day][zh?1:0];})
+        .replace(/รหัส(?=\s+[A-Z]*\d)/g,zh?'编号':'ID').replace(/ณ(?=\s+\d)/g,zh?'截至':'as of').replace(/โดย(?=\s+[A-Z])/g,zh?'发布者':'by').replace(/เป้า(?=\s+\d)/g,zh?'目标':'Target').replace(/กะ(?=\s+\d)/g,zh?'班次':'Shift')
+        .replace(/หน้า(?=\s+\d)/g,zh?'第':'Page').replace(/พบ(?=\s+\d)/g,zh?'找到':'Found').replace(/แสดง(?=\s+\d)/g,zh?'显示':'Showing')
+        .replace(/จาก(?=\s+\d)/g,zh?'/ 共':'of').replace(/เวลา(?=\s+\d)/g,zh?'时间':'at').replace(/เหลือ(?=\s+\d)/g,zh?'剩余':'left:').replace(/วันที่(?=\s+\d)/g,zh?'日期':'Date')
+        .replace(/อีก(?=\s+\d)/g,zh?'还差':'').replace(/งวด(?=\s+\d)/g,zh?'期间':'Period').replace(/ขั้น(?=\s+\d)/g,zh?'步骤':'step')
+        .replace(aceLanguageUnitPattern_,function(all,number,unit){return number+' '+aceLanguageUnits_[unit][zh?1:0];});
+    }
+    // Repeated strings (tables redraw often) are translated once.
+    var aceTranslateMemo_={en:new Map(),zh:new Map()};
     function translatePortalText(source, language) {
+      var text=String(source==null?'':source);
+      if(language==='th'||!/[\u0E00-\u0E7F]/.test(text))return text;
+      var memo=aceTranslateMemo_[language]||aceTranslateMemo_.en,hit=memo.get(text);
+      if(hit!==undefined)return hit;
+      var result=aceTranslateTemplate_(text,language);
+      if(result===null)result=aceTranslateNumbers_(aceTranslateSegments_(text,language),language);
+      if(memo.size>6000)memo.clear();
+      memo.set(text,result);
+      return result;
+    }
+
+    // Labels joined with " · ", each alone or followed by a value: "ทำงาน 6 · ลาออก 0", "ขอบเขต: ทั้งองค์กร".
+    var aceLanguageJoinedOrder_=aceLanguageEntryOrder.filter(function(thai){return thai.indexOf(' · ')!==-1;});
+    function aceTranslateSegments_(text,language) {
+      var map=aceLanguageTextMap[language]||aceLanguageTextMap.en;
+      if(map[text.trim()]||map[text.trim().replace(/\s+/g,' ')])return aceTranslatePhrases_(text,language);
+      aceLanguageJoinedOrder_.forEach(function(thai){if(text.indexOf(thai)!==-1)text=text.split(thai).join(map[thai]);});
+      return text.split(' · ').map(function(part){
+        if(!/[\u0E00-\u0E7F]/.test(part))return part;
+        var m=part.match(/^(\s*[^\u0E00-\u0E7F\w(]*)([\u0E00-\u0E7F][^:]*?)(:?)(\s+)(.+)$/),word=m&&(map[m[2]+m[3]]||(map[m[2]]&&map[m[2]]+m[3]));
+        if(word&&(m[3]||/^[A-Za-z\d]/.test(m[5]))){
+          // A value that is not fully known is probably typed by a person: keep it as typed.
+          var value=aceTranslateNumbers_(aceTranslatePhrases_(m[5],language),language);
+          return m[1]+word+m[4]+(/[\u0E00-\u0E7F]/.test(value)?m[5]:value);
+        }
+        return aceTranslatePhrases_(part,language);
+      }).join(' · ');
+    }
+
+    function aceTranslatePhrases_(source, language) {
       var text=String(source==null?'':source), trimmed=text.trim();
       if(!trimmed||language==='th')return text;
       var map=aceLanguageTextMap[language]||aceLanguageTextMap.en;
@@ -161,9 +221,11 @@
           var exactCellMap=aceLanguageTextMap[acePortalLanguage]||{};
           // Only translate complete known UI messages in cells (such as empty states).
           // Never run phrase replacement over actual spreadsheet values.
-          if(!exactCellMap[exactCellText]&&!(aceUiTranslationCache[acePortalLanguage]&&aceUiTranslationCache[acePortalLanguage][exactCellText]))return;
+          // A number with a unit ("24 คน") and cells of read-only system reports are interface text too.
+          var unitCell=/^[\d,.]+\s*[\u0E00-\u0E7F.]+$/.test(exactCellText)||!!parent.closest('#aceSkModal');
+          if(!unitCell&&!exactCellMap[exactCellText]&&!(aceUiTranslationCache[acePortalLanguage]&&aceUiTranslationCache[acePortalLanguage][exactCellText]))return;
         }
-        if(parent.closest('#myStageName,#aceSidebarName,#aceSidebarRole,#adminVJProfileName,#adminVJProfileFullName,#adminTeamProfileTitle,#userMapVjDetailTitle,#mappedUserGiftProfileTitle'))return;
+        if(parent.closest('#annPopupTitle,#annPopupContent,#myStageName,#aceSidebarName,#aceSidebarRole,#adminVJProfileName,#adminVJProfileFullName,#adminTeamProfileTitle,#userMapVjDetailTitle,#mappedUserGiftProfileTitle'))return;
         var state=aceTranslatedTextState.get(node);
         if(!state)state={source:node.nodeValue,last:null};
         else if(state.last!==null&&node.nodeValue!==state.last)state.source=node.nodeValue;
@@ -400,6 +462,11 @@
     }
 
     // Override Browser Native Alert Globally
+    // Browser dialogs are outside the page, so translate their text here.
+    ['confirm','prompt'].forEach(function(name){
+      var native=window[name];if(typeof native!=='function')return;
+      window[name]=function(message){var args=Array.prototype.slice.call(arguments);if(args.length)args[0]=translatePortalText(message,acePortalLanguage);return native.apply(window,args);};
+    });
     window.alert = function(msg) {
       showCustomAlert(msg);
     };
