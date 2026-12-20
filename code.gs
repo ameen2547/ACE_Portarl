@@ -11645,10 +11645,11 @@ var ACE_SMART_KPI_RULE_VERSION_ = 'smart-kpi-1.0 (calendar-day pace)';
 var ACE_SMART_KPI_ACCESS_VIEWS_ = ['smartKpi', 'overall', 'team', 'individual', 'kpiReport', 'staffReport'];
 
 function aceSmartKpiReadFlag_() {
-  var flag = { enabled: true, updatedBy: '', updatedAt: '' };
+  var flag = { enabled: true, missingTargetMode: 'na', updatedBy: '', updatedAt: '' };
   try {
     var saved = JSON.parse(aceScriptProps_().getProperty(ACE_SMART_KPI_FLAG_PROPERTY_) || '{}');
     if (saved && saved.enabled === false) flag.enabled = false;
+    if (saved && saved.missingTargetMode === 'legacy') flag.missingTargetMode = 'legacy';
     flag.updatedBy = cleanStr_(saved && saved.updatedBy);
     flag.updatedAt = cleanStr_(saved && saved.updatedAt);
   } catch (ignore) {}
@@ -11883,7 +11884,9 @@ function aceSmartKpiPeriod_(monthName, now) {
   return { year: key.year, month: key.month, daysInMonth: daysInMonth, closedDays: closed, currentDay: cmp === 0 ? bkk[2] : 0, state: cmp < 0 ? 'closed' : (cmp > 0 ? 'future' : 'current') };
 }
 
-function aceSmartKpiPeople_(month, ss, filterAuth) {
+var ACE_SMART_KPI_LEGACY_DEFAULT_TARGET_ = 100000; // ค่าเดียวกับหน้าเดิม (getAllMonthData_)
+
+function aceSmartKpiPeople_(month, ss, filterAuth, missingTargetMode) {
   var data = getAllMonthData_(month, { spreadsheet: ss });
   if (!data || data.success === false) return { error: data && data.message ? data.message : 'อ่านข้อมูลเดือนไม่สำเร็จ' };
   var kpiMap = getKPIMap_(month, ss);
@@ -11894,7 +11897,7 @@ function aceSmartKpiPeople_(month, ss, filterAuth) {
   return {
     people: list.map(function(item) {
       var key = cleanStr_(item.vjName).toLowerCase();
-      return { vjName: item.vjName, team: item.team, role: item.role, employmentStatus: item.employmentStatus, target: kpiMap[key] !== undefined ? kpiMap[key] : null, daily: item.dailyEarnings || [], workDays: item.workDays, leaveDays: item.leaveDays, legacyCurrent: item.currentDiamond };
+      return { vjName: item.vjName, team: item.team, role: item.role, employmentStatus: item.employmentStatus, target: kpiMap[key] !== undefined ? kpiMap[key] : (missingTargetMode === 'legacy' ? ACE_SMART_KPI_LEGACY_DEFAULT_TARGET_ : null), targetIsDefault: kpiMap[key] === undefined, daily: item.dailyEarnings || [], workDays: item.workDays, leaveDays: item.leaveDays, legacyCurrent: item.currentDiamond };
     })
   };
 }
@@ -11924,10 +11927,10 @@ function getSmartKpiAnalytics(selectedMonth, sessionToken, ipAddress) {
     if (!month || months.indexOf(month) < 0) return { success: false, message: 'ไม่พบชีตประจำเดือน: ' + (month || '-') };
     var period = aceSmartKpiPeriod_(month);
     if (!period) return { success: false, message: 'อ่านเดือน/ปีจากชื่อชีตไม่ได้: ' + month };
-    var cur = aceSmartKpiPeople_(month, ss, auth);
+    var cur = aceSmartKpiPeople_(month, ss, auth, flag.missingTargetMode);
     if (cur.error) return { success: false, message: cur.error };
     var prevMonth = aceSmartKpiPrevMonth_(month, ss);
-    var prev = prevMonth ? aceSmartKpiPeople_(prevMonth, ss, auth) : null;
+    var prev = prevMonth ? aceSmartKpiPeople_(prevMonth, ss, auth, flag.missingTargetMode) : null;
     var result = aceSmartKpiCompute_(cur.people, { daysInMonth: period.daysInMonth, closedDays: period.closedDays, currentDay: period.currentDay, prevPeople: prev && !prev.error ? prev.people : null });
     // Data parity: ยอดรวมรายวันเทียบกับคอลัมน์ Monthly ของหน้าเดิม (ไม่แก้ค่าเดิม แค่รายงาน)
     var parity = cur.people.map(function(p, i) {
@@ -11941,7 +11944,7 @@ function getSmartKpiAnalytics(selectedMonth, sessionToken, ipAddress) {
         scope: auth.isSuperAdmin || !(auth.policy && auth.policy.custom && auth.policy.allowedTeams && auth.policy.allowedTeams.length) ? 'ทั้งองค์กร' : 'ทีมที่มีสิทธิ์: ' + auth.policy.allowedTeams.join(', '),
         period: month + ' (' + period.daysInMonth + ' วัน · ' + (period.state === 'current' ? 'ปิดยอดแล้ว ' + period.closedDays + ' วัน + วันนี้ยังไม่ปิด' : period.state === 'closed' ? 'ปิดเดือนแล้ว' : 'ยังไม่เริ่ม') + ')',
         unit: 'เพชร (Diamonds)', source: 'ชีต "' + month + '" คอลัมน์รายวัน + KPI_Targets (อ่านอย่างเดียว)',
-        ruleVersion: ACE_SMART_KPI_RULE_VERSION_, snapshotAt: Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss'),
+        ruleVersion: ACE_SMART_KPI_RULE_VERSION_ + (flag.missingTargetMode === 'legacy' ? ' · ไม่มีเป้า=100,000' : ' · ไม่มีเป้า=N/A'), snapshotAt: Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss'),
         timezone: 'Asia/Bangkok', state: period.state, provisional: result.org.missingPeople > 0 || period.state === 'current'
       },
       result: result, parity: parity.slice(0, 200), parityCount: parity.length
@@ -11955,9 +11958,11 @@ function setSmartKpiFeatureFlag(enabled, sessionToken, ipAddress, deviceInfo) {
     var auth = aceRequireAnySession_(sessionToken, ipAddress);
     if (!auth.success) return auth;
     if (!auth.isSuperAdmin) return { success: false, message: 'เฉพาะ Super Admin เท่านั้น' };
-    var value = { enabled: !!enabled, updatedBy: auth.session.userName, updatedAt: Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm') };
+    var current = aceSmartKpiReadFlag_();
+    var opts = (enabled && typeof enabled === 'object') ? enabled : { enabled: !!enabled };
+    var value = { enabled: opts.enabled === undefined ? current.enabled : !!opts.enabled, missingTargetMode: opts.missingTargetMode === 'legacy' ? 'legacy' : (opts.missingTargetMode === 'na' ? 'na' : current.missingTargetMode), updatedBy: auth.session.userName, updatedAt: Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm') };
     aceScriptProps_().setProperty(ACE_SMART_KPI_FLAG_PROPERTY_, JSON.stringify(value));
-    writeLog_('ADMIN', auth.session.userName, 'SMART_KPI_FLAG', 'Smart KPI ' + (value.enabled ? 'เปิด' : 'ปิด'), ipAddress, deviceInfo);
+    writeLog_('ADMIN', auth.session.userName, 'SMART_KPI_FLAG', 'Smart KPI ' + (value.enabled ? 'เปิด' : 'ปิด') + ' · ไม่มีเป้า=' + (value.missingTargetMode === 'legacy' ? '100,000' : 'N/A'), ipAddress, deviceInfo);
     return { success: true, flag: value };
   });
 }

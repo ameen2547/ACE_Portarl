@@ -19741,12 +19741,19 @@ function deleteUserMapRow(rowIndex) {
       var d = aceSk_.data; if (!d || !d.canToggle) return;
       var next = !(d.flag && d.flag.enabled);
       if (!window.confirm(next ? 'เปิด Smart KPI ให้แอดมินทุกคนที่มีสิทธิ์?' : 'ปิด Smart KPI ชั่วคราว (Super Admin ยังเห็นอยู่)?')) return;
-      aceCall_('setSmartKpiFeatureFlag', [next, aceSkToken_(), clientIpAddress, clientDeviceInfo], function(res, failed) {
+      aceCall_('setSmartKpiFeatureFlag', [{ enabled: next }, aceSkToken_(), clientIpAddress, clientDeviceInfo], function(res, failed) {
         if (failed || !res || !res.success) return;
         d.flag = res.flag; renderAceSmartKpi_();
       });
     }
 
+    function aceSkSetTargetMode_(mode) {
+      var d = aceSk_.data; if (!d || !d.canToggle) return;
+      aceCall_('setSmartKpiFeatureFlag', [{ missingTargetMode: mode }, aceSkToken_(), clientIpAddress, clientDeviceInfo], function(res, failed) {
+        if (failed || !res || !res.success) return;
+        d.flag = res.flag; aceSkLoad_();
+      });
+    }
     function aceSkRows_() {
       var d = aceSk_.data; if (!d) return [];
       var q = aceSk_.q.toLowerCase(), team = aceSk_.team;
@@ -19853,6 +19860,7 @@ function deleteUserMapRow(rowIndex) {
         '<input data-sk-q type="search" placeholder="ค้นหา VJ" value="' + aceSkEsc_(aceSk_.q) + '">' +
         '<button type="button" class="ace-sk-btn" data-sk-reload>' + (aceSk_.busy ? 'กำลังโหลด…' : '↻ รีเฟรช') + '</button>' +
         '<button type="button" class="ace-sk-btn" data-sk-csv' + (d ? '' : ' disabled') + '>⬇ CSV</button>' +
+        (d && d.canToggle ? '<select data-sk-tmode aria-label="VJ ที่ไม่มีเป้า"><option value="na"' + (d.flag.missingTargetMode !== 'legacy' ? ' selected' : '') + '>ไม่มีเป้า = N/A</option><option value="legacy"' + (d.flag.missingTargetMode === 'legacy' ? ' selected' : '') + '>ไม่มีเป้า = 100,000 (แบบหน้าเดิม)</option></select>' : '') +
         (d && d.canToggle ? '<button type="button" class="ace-sk-btn" data-sk-flag>' + (d.flag && d.flag.enabled ? '🟢 เปิดใช้ (กดเพื่อปิด)' : '⚪ ปิดอยู่ (กดเพื่อเปิด)') + '</button>' : '') + '</div>' +
         '<div class="ace-sk-tabs" role="tablist">' + ACE_SK_TABS_.map(function(t) { return '<button type="button" role="tab" aria-selected="' + (t[0] === aceSk_.tab) + '" class="' + (t[0] === aceSk_.tab ? 'on' : '') + '" data-sk-tab="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' +
         '<div class="ace-sk-body">' + body + '</div>' +
@@ -19869,6 +19877,7 @@ function deleteUserMapRow(rowIndex) {
       var q = modal.querySelector('[data-sk-q]'); if (q) q.onchange = function() { aceSk_.q = q.value; renderAceSmartKpi_(); };
       var r = modal.querySelector('[data-sk-reload]'); if (r) r.onclick = aceSkLoad_;
       var f = modal.querySelector('[data-sk-flag]'); if (f) f.onclick = aceSkToggleFlag_;
+      var tm = modal.querySelector('[data-sk-tmode]'); if (tm) tm.onchange = function() { aceSkSetTargetMode_(tm.value); };
       var c = modal.querySelector('[data-sk-csv]'); if (c) c.onclick = aceSkCsv_;
     }
     function aceSkCsv_() {

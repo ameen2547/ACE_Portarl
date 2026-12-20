@@ -86,3 +86,14 @@ test('client module is wired into the admin menu and loads lazily', () => {
   assert.match(frontendSource, /getSmartKpiAnalytics/);
   assert.match(frontendSource, /'smartKpi'/);
 });
+
+test('admin can choose: missing target as N/A (default) or legacy 100,000', () => {
+  const { sim, c, token } = portal({ vjCount: 6 });
+  const kpi = sim.sheets ? null : null;
+  assert.equal(c.getSmartKpiAnalytics('DECEMBER 2026', token, IP).flag.missingTargetMode, 'na');
+  const saved = c.setSmartKpiFeatureFlag({ missingTargetMode: 'legacy' }, token, IP, 't');
+  assert.equal(saved.flag.missingTargetMode, 'legacy');
+  assert.equal(saved.flag.enabled, true, 'changing mode keeps the on/off flag');
+  const out = c.aceSmartKpiPeople_('DECEMBER 2026', sim.context.SpreadsheetApp.getActiveSpreadsheet(), null, 'legacy');
+  assert.ok(out.people.every((p) => p.target > 0));
+});
