@@ -237,3 +237,21 @@ Smart KPI **ไม่เพิ่ม trigger**
 - [x] เปลี่ยน flag เขียน log
 
 **ยังไม่ประกาศ Production Ready** จนกว่าจะผ่าน UAT กับข้อมูลจริง (ข้อ 8)
+
+---
+
+## 6. Phase 2 · คิว LIVE MC/VJ + ยืนยันคิว (ส่งมอบใน PR เดียวกัน)
+
+| ไฟล์ | ประเภท |
+|---|---|
+| `src/server/30-live-queue.gs` | ใหม่: RPC getLiveQueue, saveLiveQueue, replaceLiveQueue, setLiveQueueStatus, checkLiveQueueCompleteness, confirmLiveQueue, suggestLiveQueuePeople |
+| `src/client/39-live-queue.js.html` | ใหม่: หน้าต่าง 🗓️ คิว LIVE (แอดมินจัดคิว / VJ ดูคิวตัวเอง) |
+| `tests/live-queue.test.js` | ใหม่: 5 test |
+| `39-y-menu-groups`, `39-z-adaptive-nav` | เพิ่ม key `liveQueue` |
+
+- ชีตใหม่ `ACE_Live_Queue` สร้างเองเมื่อบันทึกคิวแรก (ไม่แก้ชีตเดิม) · 1 แถว = 1 คนใน 1 คิว
+- สถานะ: DRAFT → PUBLISHED → WORKED → CONFIRMED → LOCKED (Super Admin) · ยกเลิกยืนยันต้องมีเหตุผล · LOCKED แก้ไม่ได้ · REPLACED / CANCELLED เก็บประวัติไว้
+- ตรวจชนฝั่งเซิร์ฟเวอร์ใน LockService: คนเดียวกันซ้อนเวลา, ห้องเดียวกันมีตำแหน่งเดียวกันซ้อน (บันทึกได้ถ้ากดยืนยัน), ลาที่อนุมัติแล้ว, วันหยุดใน Shift_Calendar · ต่อกันพอดีไม่ชน · คิวข้ามเที่ยงคืนนับวันทำงานตามวันเริ่ม
+- เสนอชื่อ: hard = ไม่ชน/ไม่ลา/ไม่หยุด · soft = ทีมเดียวกัน + ชั่วโมงคิว 7 วันน้อย · แสดงเหตุผลและคนที่ไม่ว่าง · ระบบไม่บันทึกเอง
+- ยืนยันคิว: ตรวจยอดรายวัน (ชีตเดือน) + สแกนเข้างาน (Attendance) ถ้าขาดต้องใส่ Exception reason ไม่งั้นยืนยันเฉพาะที่ครบ · ทุกการกระทำเขียน log
+- ยังไม่มี: drag & drop, copy/recurring schedule, ความจุห้อง > 1, กฎเวลาพัก (ต้องได้กฎจากเจ้าของ)

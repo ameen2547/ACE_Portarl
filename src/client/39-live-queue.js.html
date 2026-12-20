@@ -1,0 +1,308 @@
+  <script>
+    // =====================================================================
+    // 🗓️ ACE OPERATIONS HUB V2.1 · Phase 2 · คิว LIVE (MC / VJ)
+    // แอดมิน: จัดคิว, ตรวจคิวชน, เสนอคนลงคิว/คนแทน, แทนคิว, เปลี่ยนสถานะ, ยืนยันคิว
+    // VJ/MC: ดูคิวของตัวเอง (ไม่เห็นคิวร่าง)
+    // =====================================================================
+    var ACE_LQ_STATUS_ = { DRAFT: ['ร่าง', '#475569', '#f1f5f9'], PUBLISHED: ['ประกาศแล้ว', '#0369a1', '#e0f2fe'], WORKED: ['ทำงานแล้ว', '#a16207', '#fef9c3'], CONFIRMED: ['ยืนยันแล้ว', '#047857', '#d1fae5'], LOCKED: ['ล็อกแล้ว', '#312e81', '#e0e7ff'], REPLACED: ['ถูกแทน', '#9f1239', '#ffe4e6'], CANCELLED: ['ยกเลิก', '#64748b', '#e2e8f0'] };
+    var ACE_LQ_TYPE_ = { FIXED: 'ประจำ', SPARE: 'สำรอง', REPLACEMENT: 'แทน' };
+    var aceLq_ = { data: null, busy: false, error: '', msg: '', start: '', days: 7, sel: {}, form: null, suggest: null, check: null, reason: '', team: '', status: '' };
+
+    function aceLqIsAdmin_() { return typeof currentAdminUser !== 'undefined' && !!currentAdminUser && !(typeof currentSessionVJ !== 'undefined' && currentSessionVJ); }
+    function aceLqToken_() {
+      if (typeof currentSessionVJ !== 'undefined' && currentSessionVJ && typeof currentSessionToken !== 'undefined' && currentSessionToken) return currentSessionToken;
+      return (typeof currentAdminToken !== 'undefined' && currentAdminToken) || (typeof currentSessionToken !== 'undefined' ? currentSessionToken : '');
+    }
+    function aceLqEsc_(v) { return String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, function(ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]; }); }
+    function aceLqToday_() { var d = new Date(Date.now() + 7 * 3600000); return d.toISOString().slice(0, 10); }
+    function aceLqAdd_(key, n) { var p = key.split('-').map(Number); var d = new Date(Date.UTC(p[0], p[1] - 1, p[2] + n)); return d.toISOString().slice(0, 10); }
+    function aceLqDow_(key) { var p = key.split('-').map(Number); return ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'][new Date(Date.UTC(p[0], p[1] - 1, p[2])).getUTCDay()]; }
+    function aceLqChip_(s) { var x = ACE_LQ_STATUS_[s] || [s, '#475569', '#f1f5f9']; return '<span class="ace-lq-chip" style="color:' + x[1] + ';background:' + x[2] + '">' + x[0] + '</span>'; }
+
+    function openAceLiveQueue() {
+      var modal = document.getElementById('aceLqModal');
+      if (!modal) {
+        modal = document.createElement('div');
+        modal.id = 'aceLqModal'; modal.className = 'ace-lq-overlay';
+        modal.setAttribute('role', 'dialog'); modal.setAttribute('aria-modal', 'true'); modal.setAttribute('aria-labelledby', 'aceLqTitle');
+        modal.onclick = function(ev) { if (ev.target === modal) closeAceLiveQueue(); };
+        modal.addEventListener('keydown', function(ev) { if (ev.key === 'Escape') closeAceLiveQueue(); });
+        document.body.appendChild(modal);
+      }
+      if (!aceLq_.start) aceLq_.start = aceLqToday_();
+      modal.classList.remove('hidden');
+      document.body.classList.add('overflow-hidden');
+      renderAceLiveQueue_();
+      aceLqLoad_();
+    }
+    function closeAceLiveQueue() {
+      var modal = document.getElementById('aceLqModal'); if (modal) modal.classList.add('hidden');
+      document.body.classList.remove('overflow-hidden');
+    }
+    function aceLqLoad_() {
+      var token = aceLqToken_();
+      if (!token) { aceLq_.error = 'กรุณาเข้าสู่ระบบก่อน'; renderAceLiveQueue_(); return; }
+      aceLq_.busy = true; aceLq_.error = ''; renderAceLiveQueue_();
+      aceCall_('getLiveQueue', [aceLq_.start, aceLqAdd_(aceLq_.start, aceLq_.days - 1), token, clientIpAddress], function(res, failed) {
+        aceLq_.busy = false;
+        if (failed || !res || !res.success) { aceLq_.error = (res && res.message) || 'โหลดคิวไม่สำเร็จ'; renderAceLiveQueue_(); return; }
+        aceLq_.data = res; aceLq_.sel = {}; renderAceLiveQueue_();
+      });
+    }
+    function aceLqSelectedIds_() { return Object.keys(aceLq_.sel).filter(function(k) { return aceLq_.sel[k]; }); }
+    function aceLqDone_(res, failed) {
+      if (failed || !res || !res.success) { aceLq_.msg = (res && res.message) || 'ทำรายการไม่สำเร็จ'; renderAceLiveQueue_(); return; }
+      var skipped = (res.skipped || []).map(function(s) { return s.id + ': ' + s.reason; });
+      aceLq_.msg = (res.message || '✓ บันทึกแล้ว') + (skipped.length ? ' · ' + skipped.slice(0, 3).join(' · ') : '') + (res.warnings && res.warnings.length ? ' · ⚠ ' + res.warnings.map(function(w) { return w.message; }).join(' · ') : '');
+      aceLq_.form = null; aceLq_.suggest = null; aceLq_.check = null;
+      aceLqLoad_();
+    }
+    function aceLqStatus_(status) {
+      var ids = aceLqSelectedIds_(); if (!ids.length) { aceLq_.msg = 'เลือกคิวก่อน'; renderAceLiveQueue_(); return; }
+      aceCall_('setLiveQueueStatus', [ids, status, aceLq_.reason, aceLqToken_(), clientIpAddress, clientDeviceInfo], aceLqDone_);
+    }
+    function aceLqCheck_() {
+      var ids = aceLqSelectedIds_(); if (!ids.length) { aceLq_.msg = 'เลือกคิวที่ทำงานแล้วก่อน'; renderAceLiveQueue_(); return; }
+      aceLq_.msg = 'กำลังตรวจยอดและการสแกน…'; renderAceLiveQueue_();
+      aceCall_('checkLiveQueueCompleteness', [ids, aceLqToken_(), clientIpAddress], function(res, failed) {
+        if (failed || !res || !res.success) { aceLq_.msg = (res && res.message) || 'ตรวจไม่สำเร็จ'; renderAceLiveQueue_(); return; }
+        aceLq_.check = res.items; aceLq_.msg = ''; renderAceLiveQueue_();
+      });
+    }
+    function aceLqConfirm_() {
+      var ids = (aceLq_.check || []).map(function(i) { return i.id; });
+      aceCall_('confirmLiveQueue', [ids, aceLq_.reason, aceLqToken_(), clientIpAddress, clientDeviceInfo], aceLqDone_);
+    }
+    function aceLqSave_(force) {
+      var f = aceLq_.form; if (!f) return;
+      var payload = Object.assign({}, f, { force: !!force });
+      if (f.replaceOf) {
+        aceCall_('replaceLiveQueue', [f.replaceOf, f.person, f.note, aceLqToken_(), clientIpAddress, clientDeviceInfo], aceLqDone_);
+        return;
+      }
+      aceCall_('saveLiveQueue', [payload, aceLqToken_(), clientIpAddress, clientDeviceInfo], function(res, failed) {
+        if (res && res.conflicts && res.conflicts.length) { f.conflicts = res.conflicts; aceLq_.msg = res.message; renderAceLiveQueue_(); return; }
+        aceLqDone_(res, failed);
+      });
+    }
+    function aceLqSuggest_() {
+      var f = aceLq_.form; if (!f) return;
+      aceLq_.suggest = { loading: true }; renderAceLiveQueue_();
+      aceCall_('suggestLiveQueuePeople', [{ date: f.date, start: f.start, end: f.end, room: f.room, team: f.team, role: f.role, excludePerson: f.replaceOf ? f.oldPerson : '', replacesId: f.replaceOf || '' }, aceLqToken_(), clientIpAddress], function(res, failed) {
+        aceLq_.suggest = failed || !res || !res.success ? { error: (res && res.message) || 'เสนอชื่อไม่สำเร็จ' } : res;
+        renderAceLiveQueue_();
+      });
+    }
+    function aceLqCsv_() {
+      var d = aceLq_.data; if (!d) return;
+      var head = ['Queue_ID', 'Date', 'Room', 'Team', 'Start', 'End', 'Person', 'Role', 'Type', 'Replaces', 'Status', 'Note', 'Conflicts'];
+      var lines = [head.join(',')].concat(aceLqRows_().map(function(q) {
+        return [q.id, q.date, q.room, q.team, q.start, q.end, q.person, q.role, q.type, q.replacesId, q.status, q.note, (q.conflicts || []).map(function(c) { return c.message; }).join(' / ')].map(function(v) {
+          var s = v === null || v === undefined ? '' : String(v);
+          if (/^[=+\-@]/.test(s)) s = "'" + s;
+          return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+        }).join(',');
+      }));
+      var blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
+      var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'ACE_LiveQueue_' + d.start + '_' + d.end + '.csv';
+      document.body.appendChild(a); a.click(); setTimeout(function() { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    }
+    function aceLqRows_() {
+      var d = aceLq_.data; if (!d) return [];
+      return d.queues.filter(function(q) { return (!aceLq_.team || q.team === aceLq_.team) && (!aceLq_.status || q.status === aceLq_.status); });
+    }
+
+    function aceLqFormHtml_() {
+      var f = aceLq_.form, d = aceLq_.data; if (!f || !d) return '';
+      var roleList = d.people.filter(function(p) { return String(p.role || '').toUpperCase().indexOf(f.role) >= 0; });
+      var opts = '<option value="">— เลือกชื่อ ' + aceLqEsc_(f.role) + ' —</option>' + roleList.map(function(p) { return '<option' + (p.stageName === f.person ? ' selected' : '') + ' value="' + aceLqEsc_(p.stageName) + '">' + aceLqEsc_(p.stageName) + ' · ' + aceLqEsc_(p.team) + '</option>'; }).join('');
+      var dis = f.replaceOf ? ' disabled' : '';
+      var html = '<div class="ace-lq-form"><h4>' + (f.replaceOf ? '🔁 แทนคิวของ ' + aceLqEsc_(f.oldPerson) : f.id ? '✏️ แก้ไขคิว' : '➕ เพิ่มคิว') + '</h4><div class="ace-lq-fgrid">' +
+        '<label>วันที่<input type="date" data-lq-f="date" value="' + aceLqEsc_(f.date) + '"' + dis + '></label>' +
+        '<label>เริ่ม<input type="time" data-lq-f="start" value="' + aceLqEsc_(f.start) + '"' + dis + '></label>' +
+        '<label>สิ้นสุด<input type="time" data-lq-f="end" value="' + aceLqEsc_(f.end) + '"' + dis + '></label>' +
+        '<label>ห้อง<input list="aceLqRooms" data-lq-f="room" value="' + aceLqEsc_(f.room) + '" placeholder="เช่น Room 1"' + dis + '></label>' +
+        '<label>ตำแหน่ง<select data-lq-f="role"' + dis + '><option' + (f.role === 'MC' ? ' selected' : '') + '>MC</option><option' + (f.role === 'VJ' ? ' selected' : '') + '>VJ</option></select></label>' +
+        '<label>ประเภท<select data-lq-f="type"' + dis + '>' + ['FIXED', 'SPARE'].map(function(t) { return '<option value="' + t + '"' + (f.type === t ? ' selected' : '') + '>' + ACE_LQ_TYPE_[t] + '</option>'; }).join('') + '</select></label>' +
+        '<label class="ace-lq-wide">ชื่อ<select data-lq-f="person">' + opts + '</select></label>' +
+        '<label class="ace-lq-wide">' + (f.replaceOf ? 'เหตุผลที่แทน (จำเป็น)' : 'หมายเหตุ') + '<input data-lq-f="note" value="' + aceLqEsc_(f.note) + '" maxlength="200"></label>' +
+        '</div><datalist id="aceLqRooms">' + (d.rooms || []).map(function(r) { return '<option value="' + aceLqEsc_(r) + '">'; }).join('') + '</datalist>' +
+        (f.date && f.start && f.end && f.end <= f.start ? '<p class="ace-lq-note">คิวนี้ข้ามเที่ยงคืน: นับเป็นวันทำงาน ' + aceLqEsc_(f.date) + '</p>' : '') +
+        (f.conflicts && f.conflicts.length ? '<div class="ace-lq-error">' + f.conflicts.map(function(c) { return '⚠ ' + aceLqEsc_(c.message); }).join('<br>') + '</div>' : '') +
+        '<div class="ace-lq-actions"><button type="button" class="ace-lq-btn primary" data-lq-save>บันทึก</button>' +
+        (f.conflicts && f.conflicts.length && f.conflicts.every(function(c) { return c.code === 'ROOM_OVERLAP'; }) ? '<button type="button" class="ace-lq-btn" data-lq-force>บันทึกทั้งที่ห้องซ้อน</button>' : '') +
+        '<button type="button" class="ace-lq-btn" data-lq-suggest>✨ เสนอชื่อที่ว่าง</button><button type="button" class="ace-lq-btn" data-lq-cancel>ยกเลิก</button></div>';
+      var s = aceLq_.suggest;
+      if (s) {
+        if (s.loading) html += '<p class="ace-lq-note">กำลังหาคนที่ว่าง…</p>';
+        else if (s.error) html += '<div class="ace-lq-error">' + aceLqEsc_(s.error) + '</div>';
+        else html += '<div class="ace-lq-sug"><b>คนที่ว่าง (เรียงตามความเหมาะสม · แอดมินเป็นผู้เลือก)</b>' + (s.suggestions.length ? s.suggestions.map(function(x) { return '<button type="button" data-lq-pick="' + aceLqEsc_(x.person) + '"><span>' + aceLqEsc_(x.person) + ' · ' + aceLqEsc_(x.team) + '</span><small>' + aceLqEsc_(x.reasons.join(' · ')) + '</small></button>'; }).join('') : '<p class="ace-lq-note">ไม่มีใครว่างช่วงนี้</p>') +
+          (s.unavailable && s.unavailable.length ? '<details><summary>ไม่ว่าง ' + s.unavailable.length + ' คน</summary>' + s.unavailable.map(function(x) { return '<div class="ace-lq-note">' + aceLqEsc_(x.person) + ': ' + aceLqEsc_(x.reasons.join(' · ')) + '</div>'; }).join('') + '</details>' : '') + '</div>';
+      }
+      return html + '</div>';
+    }
+
+    function aceLqCheckHtml_() {
+      var items = aceLq_.check; if (!items) return '';
+      var lab = { ok: '✓ ครบ', missing: '✗ ขาด', na: '— ไม่ต้องใช้', leave: '✓ ลา' };
+      var incomplete = items.filter(function(i) { return !i.complete; }).length;
+      return '<div class="ace-lq-form"><h4>✅ ตรวจก่อนยืนยันคิว</h4><div class="ace-lq-tablewrap"><table class="ace-lq-table"><thead><tr><th>คิว</th><th>ชื่อ</th><th>วันที่</th><th>สถานะ</th><th>ยอดรายวัน</th><th>สแกนเข้างาน</th></tr></thead><tbody>' +
+        items.map(function(i) { return '<tr><td>' + aceLqEsc_(i.id) + '</td><td>' + aceLqEsc_(i.person) + '</td><td>' + aceLqEsc_(i.date) + '</td><td>' + aceLqChip_(i.status) + '</td><td>' + (lab[i.kpi] || i.kpi) + '</td><td>' + (lab[i.scan] || i.scan) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+        '<p class="ace-lq-note">' + (incomplete ? incomplete + ' รายการข้อมูลไม่ครบ: ใส่เหตุผล (Exception) ในช่องเหตุผลด้านบนก่อน ไม่งั้นระบบจะยืนยันเฉพาะรายการที่ครบ' : 'ข้อมูลครบทุกรายการ') + ' · ยืนยันได้เฉพาะคิวสถานะ “ทำงานแล้ว”</p>' +
+        '<div class="ace-lq-actions"><button type="button" class="ace-lq-btn primary" data-lq-confirm>ยืนยัน ' + items.length + ' คิว</button><button type="button" class="ace-lq-btn" data-lq-cancel>ปิด</button></div></div>';
+    }
+
+    function aceLqBody_() {
+      var d = aceLq_.data;
+      if (aceLq_.error) return '<div class="ace-lq-error">' + aceLqEsc_(aceLq_.error) + '</div>';
+      if (!d) return '<p class="ace-lq-note">กำลังโหลด…</p>';
+      var rows = aceLqRows_();
+      var conflictCount = rows.filter(function(q) { return q.conflicts && q.conflicts.length; }).length;
+      var html = '';
+      if (d.isAdmin) {
+        var counts = {}; rows.forEach(function(q) { counts[q.status] = (counts[q.status] || 0) + 1; });
+        html += '<div class="ace-lq-sum">' + Object.keys(ACE_LQ_STATUS_).filter(function(k) { return counts[k]; }).map(function(k) { return aceLqChip_(k) + ' <b>' + counts[k] + '</b>'; }).join(' &nbsp; ') + (conflictCount ? ' &nbsp; <span class="ace-lq-chip" style="color:#be123c;background:#ffe4e6">⚠ คิวชน ' + conflictCount + '</span>' : '') + '</div>';
+        html += aceLqFormHtml_() + aceLqCheckHtml_();
+      }
+      var days = [];
+      for (var i = 0; i < aceLq_.days; i++) days.push(aceLqAdd_(aceLq_.start, i));
+      html += days.map(function(day) {
+        var list = rows.filter(function(q) { return q.date === day; });
+        return '<section class="ace-lq-day"><h4>' + aceLqDow_(day) + ' ' + aceLqEsc_(day) + (day === aceLqToday_() ? ' · วันนี้' : '') + ' <span>' + list.length + ' คิว</span>' + (d.isAdmin ? '<button type="button" class="ace-lq-mini" data-lq-new="' + day + '">+ เพิ่ม</button>' : '') + '</h4>' +
+          (list.length ? list.map(function(q) {
+            var dim = q.status === 'REPLACED' || q.status === 'CANCELLED';
+            return '<div class="ace-lq-row' + (dim ? ' dim' : '') + (q.conflicts && q.conflicts.length ? ' bad' : '') + '">' +
+              (d.isAdmin ? '<input type="checkbox" aria-label="เลือกคิว ' + aceLqEsc_(q.id) + '" data-lq-sel="' + aceLqEsc_(q.id) + '"' + (aceLq_.sel[q.id] ? ' checked' : '') + (dim ? ' disabled' : '') + '>' : '') +
+              '<div class="ace-lq-time">' + aceLqEsc_(q.start) + '–' + aceLqEsc_(q.end) + (q.end <= q.start ? '<small>+1 วัน</small>' : '') + '</div>' +
+              '<div class="ace-lq-main"><b>' + aceLqEsc_(q.person) + '</b> <small>' + aceLqEsc_(q.role) + ' · ' + aceLqEsc_(ACE_LQ_TYPE_[q.type] || q.type) + '</small><div class="ace-lq-sub">ห้อง ' + aceLqEsc_(q.room) + ' · ทีม ' + aceLqEsc_(q.team || '-') + (q.note ? ' · ' + aceLqEsc_(q.note) : '') + (q.exceptionReason ? ' · Exception: ' + aceLqEsc_(q.exceptionReason) : '') + '</div>' +
+              (q.conflicts && q.conflicts.length ? '<div class="ace-lq-bad">' + q.conflicts.map(function(c) { return '⚠ ' + aceLqEsc_(c.message); }).join('<br>') + '</div>' : '') + '</div>' +
+              aceLqChip_(q.status) +
+              (d.isAdmin && (q.status === 'DRAFT' || q.status === 'PUBLISHED') ? '<span class="ace-lq-rowact"><button type="button" class="ace-lq-mini" data-lq-edit="' + aceLqEsc_(q.id) + '">แก้</button><button type="button" class="ace-lq-mini" data-lq-rep="' + aceLqEsc_(q.id) + '">แทน</button></span>' : '') +
+              '</div>';
+          }).join('') : '<p class="ace-lq-empty">ไม่มีคิว</p>') + '</section>';
+      }).join('');
+      return html;
+    }
+
+    function renderAceLiveQueue_() {
+      var modal = document.getElementById('aceLqModal'); if (!modal) return;
+      var d = aceLq_.data, admin = d ? d.isAdmin : aceLqIsAdmin_();
+      var teams = d ? Object.keys(d.queues.reduce(function(m, q) { if (q.team) m[q.team] = 1; return m; }, {})).sort() : [];
+      modal.innerHTML = '<div class="ace-lq-panel">' +
+        '<div class="ace-lq-head"><div><h3 id="aceLqTitle">🗓️ ' + (admin ? 'คิว LIVE · จัดตาราง MC / VJ' : 'คิว LIVE ของฉัน') + '</h3><p>ACE Operations Hub V2.1 · Phase 2 · ตรวจคิวชนอัตโนมัติ</p></div><button type="button" class="ace-lq-x" data-lq-close aria-label="ปิด">✕</button></div>' +
+        '<div class="ace-lq-tools"><button type="button" class="ace-lq-btn" data-lq-nav="-1">‹</button><input type="date" data-lq-start value="' + aceLqEsc_(aceLq_.start) + '" aria-label="เริ่มวันที่"><button type="button" class="ace-lq-btn" data-lq-nav="1">›</button>' +
+        '<select data-lq-days aria-label="จำนวนวัน">' + [[1, 'รายวัน'], [7, 'รายสัปดาห์'], [31, 'รายเดือน']].map(function(o) { return '<option value="' + o[0] + '"' + (aceLq_.days === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select>' +
+        (admin ? '<select data-lq-team aria-label="ทีม"><option value="">ทุกทีม</option>' + teams.map(function(t) { return '<option' + (t === aceLq_.team ? ' selected' : '') + '>' + aceLqEsc_(t) + '</option>'; }).join('') + '</select>' +
+          '<select data-lq-status aria-label="สถานะ"><option value="">ทุกสถานะ</option>' + Object.keys(ACE_LQ_STATUS_).map(function(k) { return '<option value="' + k + '"' + (aceLq_.status === k ? ' selected' : '') + '>' + ACE_LQ_STATUS_[k][0] + '</option>'; }).join('') + '</select>' : '') +
+        '<button type="button" class="ace-lq-btn" data-lq-reload>' + (aceLq_.busy ? 'กำลังโหลด…' : '↻') + '</button>' +
+        (admin ? '<button type="button" class="ace-lq-btn" data-lq-csv' + (d ? '' : ' disabled') + '>⬇ CSV</button>' : '') + '</div>' +
+        (admin ? '<div class="ace-lq-tools ace-lq-bulk"><span>เลือก ' + aceLqSelectedIds_().length + ' คิว:</span>' +
+          '<button type="button" class="ace-lq-btn" data-lq-status-to="PUBLISHED">📣 ประกาศ</button><button type="button" class="ace-lq-btn" data-lq-status-to="DRAFT">↩ กลับเป็นร่าง</button><button type="button" class="ace-lq-btn" data-lq-status-to="WORKED">🎬 ทำงานแล้ว</button>' +
+          '<button type="button" class="ace-lq-btn" data-lq-check>✅ ตรวจและยืนยัน</button><button type="button" class="ace-lq-btn" data-lq-status-to="CANCELLED">🗑 ยกเลิกคิว</button><button type="button" class="ace-lq-btn" data-lq-status-to="WORKED" data-lq-undo>⟲ ยกเลิกการยืนยัน</button>' +
+          (d && d.canLock ? '<button type="button" class="ace-lq-btn" data-lq-status-to="LOCKED">🔒 Lock</button>' : '') +
+          '<input data-lq-reason placeholder="เหตุผล (ใช้กับยกเลิกยืนยัน / Exception)" value="' + aceLqEsc_(aceLq_.reason) + '" maxlength="200"></div>' : '') +
+        (aceLq_.msg ? '<div class="ace-lq-msg" role="status">' + aceLqEsc_(aceLq_.msg) + '</div>' : '') +
+        '<div class="ace-lq-body">' + aceLqBody_() + '</div></div>';
+      aceLqBind_(modal);
+    }
+    function aceLqBind_(modal) {
+      var on = function(sel, fn) { modal.querySelectorAll(sel).forEach(function(el) { el.addEventListener(el.tagName === 'INPUT' || el.tagName === 'SELECT' ? 'change' : 'click', function(ev) { fn(el, ev); }); }); };
+      on('[data-lq-close]', closeAceLiveQueue);
+      on('[data-lq-nav]', function(el) { aceLq_.start = aceLqAdd_(aceLq_.start, Number(el.getAttribute('data-lq-nav')) * aceLq_.days); aceLqLoad_(); });
+      on('[data-lq-start]', function(el) { if (el.value) { aceLq_.start = el.value; aceLqLoad_(); } });
+      on('[data-lq-days]', function(el) { aceLq_.days = Number(el.value) || 7; aceLqLoad_(); });
+      on('[data-lq-team]', function(el) { aceLq_.team = el.value; renderAceLiveQueue_(); });
+      on('[data-lq-status]', function(el) { aceLq_.status = el.value; renderAceLiveQueue_(); });
+      on('[data-lq-reload]', aceLqLoad_);
+      on('[data-lq-csv]', aceLqCsv_);
+      on('[data-lq-reason]', function(el) { aceLq_.reason = el.value; });
+      on('[data-lq-sel]', function(el) { aceLq_.sel[el.getAttribute('data-lq-sel')] = el.checked; renderAceLiveQueue_(); });
+      on('[data-lq-status-to]', function(el) { var r = modal.querySelector('[data-lq-reason]'); if (r) aceLq_.reason = r.value; aceLqStatus_(el.getAttribute('data-lq-status-to')); });
+      on('[data-lq-check]', aceLqCheck_);
+      on('[data-lq-confirm]', function() { var r = modal.querySelector('[data-lq-reason]'); if (r) aceLq_.reason = r.value; aceLqConfirm_(); });
+      on('[data-lq-new]', function(el) { aceLq_.form = { date: el.getAttribute('data-lq-new'), start: '20:00', end: '23:00', room: '', team: '', role: 'MC', type: 'FIXED', person: '', note: '' }; aceLq_.suggest = null; aceLq_.check = null; renderAceLiveQueue_(); });
+      on('[data-lq-edit]', function(el) { var q = aceLq_.data.queues.filter(function(x) { return x.id === el.getAttribute('data-lq-edit'); })[0]; if (q) { aceLq_.form = Object.assign({}, q); aceLq_.suggest = null; renderAceLiveQueue_(); } });
+      on('[data-lq-rep]', function(el) { var q = aceLq_.data.queues.filter(function(x) { return x.id === el.getAttribute('data-lq-rep'); })[0]; if (q) { aceLq_.form = Object.assign({}, q, { replaceOf: q.id, oldPerson: q.person, person: '', note: '' }); aceLq_.suggest = null; renderAceLiveQueue_(); aceLqSuggest_(); } });
+      on('[data-lq-f]', function(el) { if (!aceLq_.form) return; aceLq_.form[el.getAttribute('data-lq-f')] = el.value; aceLq_.form.conflicts = null; if (el.getAttribute('data-lq-f') === 'role') renderAceLiveQueue_(); });
+      on('[data-lq-save]', function() { aceLqSyncForm_(modal); aceLqSave_(false); });
+      on('[data-lq-force]', function() { aceLqSyncForm_(modal); aceLqSave_(true); });
+      on('[data-lq-suggest]', function() { aceLqSyncForm_(modal); aceLqSuggest_(); });
+      on('[data-lq-cancel]', function() { aceLq_.form = null; aceLq_.suggest = null; aceLq_.check = null; renderAceLiveQueue_(); });
+      on('[data-lq-pick]', function(el) { aceLqSyncForm_(modal); aceLq_.form.person = el.getAttribute('data-lq-pick'); var p = (aceLq_.data.people || []).filter(function(x) { return x.stageName === aceLq_.form.person; })[0]; if (p && !aceLq_.form.replaceOf) aceLq_.form.team = p.team; renderAceLiveQueue_(); });
+    }
+    function aceLqSyncForm_(modal) { if (!aceLq_.form) return; modal.querySelectorAll('[data-lq-f]').forEach(function(el) { if (!el.disabled) aceLq_.form[el.getAttribute('data-lq-f')] = el.value; }); }
+
+    // ---------- เชื่อมเข้าเมนูเดิมแบบ wrapper ----------
+    (function() {
+      if (typeof switchAdminTab === 'function') {
+        var prevAdmin = switchAdminTab;
+        switchAdminTab = function(tab) { if (tab === 'liveQueue') { openAceLiveQueue(); return; } return prevAdmin.apply(this, arguments); };
+      }
+      if (typeof switchVJTab === 'function') {
+        var prevVj = switchVJTab;
+        switchVJTab = function(tab) { if (tab === 'liveQueue') { openAceLiveQueue(); return; } return prevVj.apply(this, arguments); };
+      }
+      if (typeof getAceMoreMenuItems === 'function') {
+        var prevMore = getAceMoreMenuItems;
+        getAceMoreMenuItems = function() {
+          var items = prevMore.apply(this, arguments);
+          if (aceLqIsAdmin_() || (typeof currentSessionVJ !== 'undefined' && currentSessionVJ)) items.splice(Math.max(0, items.length - 2), 0, { icon: '🗓️', label: aceLqIsAdmin_() ? 'คิว LIVE · จัดตาราง MC' : 'คิว LIVE ของฉัน', view: 'liveQueue' });
+          return items;
+        };
+      }
+      if (typeof renderAceSidebar === 'function') {
+        var prevSidebar = renderAceSidebar;
+        renderAceSidebar = function() {
+          var out = prevSidebar.apply(this, arguments);
+          var nav = document.getElementById('aceSidebarNav');
+          var signedIn = aceLqIsAdmin_() || (typeof currentSessionVJ !== 'undefined' && currentSessionVJ);
+          if (nav && signedIn && !nav.querySelector('[data-view="liveQueue"]')) {
+            var label = aceLqIsAdmin_() ? 'คิว LIVE · จัดตาราง MC' : 'คิว LIVE ของฉัน';
+            var b = document.createElement('button'); b.type = 'button'; b.className = 'ace-nav-btn'; b.dataset.view = 'liveQueue'; b.title = label; b.setAttribute('aria-label', label);
+            var icon = document.createElement('span'); icon.className = 'ace-nav-icon inline-block w-7'; icon.setAttribute('aria-hidden', 'true'); icon.textContent = '🗓️';
+            var text = document.createElement('span'); text.className = 'ace-nav-label'; text.textContent = label;
+            b.appendChild(icon); b.appendChild(text);
+            b.onclick = function() { openAceLiveQueue(); if (typeof toggleAceSidebar === 'function') toggleAceSidebar(false); };
+            var anchor = nav.querySelector('[data-view="shiftCalendar"]') || nav.querySelector('[data-view="shifts"]');
+            if (anchor && anchor.nextSibling) nav.insertBefore(b, anchor.nextSibling); else nav.appendChild(b);
+          }
+          return out;
+        };
+      }
+    })();
+  </script>
+  <style>
+    .ace-lq-overlay { position:fixed; inset:0; z-index:125; display:flex; align-items:center; justify-content:center; background:rgba(15,23,42,.62); padding:.75rem; }
+    .ace-lq-overlay.hidden { display:none; }
+    .ace-lq-panel { background:#fff; color:#1e1b2e; width:min(1100px,100%); max-height:94vh; display:flex; flex-direction:column; border-radius:1.25rem; overflow:hidden; box-shadow:0 30px 80px rgba(46,16,101,.35); }
+    .ace-lq-head { flex-shrink:0; display:flex; justify-content:space-between; gap:1rem; padding:1rem 1.25rem; background:linear-gradient(135deg,#1e3a8a,#6d28d9 60%,#c026d3); color:#fff; }
+    .ace-lq-head h3 { font-weight:900; font-size:1.1rem; margin:0; } .ace-lq-head p { margin:.15rem 0 0; font-size:.72rem; opacity:.85; }
+    .ace-lq-x { border:0; background:rgba(255,255,255,.18); border-radius:999px; width:2.1rem; height:2.1rem; font-weight:900; color:#fff; flex-shrink:0; }
+    .ace-lq-tools { flex-shrink:0; display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; padding:.6rem 1.25rem; border-bottom:1px solid #ede9fe; font-size:.78rem; }
+    .ace-lq-bulk { background:#faf5ff; } .ace-lq-bulk span { font-weight:800; color:#5b21b6; }
+    .ace-lq-tools select, .ace-lq-tools input, .ace-lq-form input, .ace-lq-form select { border:1px solid #ddd6fe; border-radius:.65rem; padding:.32rem .55rem; font-size:.8rem; font-weight:700; background:#fff; color:inherit; }
+    .ace-lq-tools input[data-lq-reason] { flex:1; min-width:180px; font-weight:500; }
+    .ace-lq-btn { border:1px solid #ddd6fe; border-radius:.65rem; padding:.32rem .65rem; font-size:.76rem; font-weight:800; background:#f5f3ff; color:#5b21b6; }
+    .ace-lq-btn.primary { background:#6d28d9; color:#fff; border-color:#6d28d9; } .ace-lq-btn[disabled] { opacity:.5; }
+    .ace-lq-mini { border:1px solid #ddd6fe; border-radius:.5rem; padding:.1rem .45rem; font-size:.68rem; font-weight:800; background:#fff; color:#5b21b6; margin-left:.3rem; }
+    .ace-lq-msg { flex-shrink:0; padding:.45rem 1.25rem; font-size:.78rem; font-weight:700; background:#eff6ff; color:#1e3a8a; }
+    .ace-lq-body { padding:.9rem 1.25rem; overflow:auto; flex:1; }
+    .ace-lq-sum { font-size:.8rem; margin-bottom:.6rem; }
+    .ace-lq-day { margin-bottom:.8rem; } .ace-lq-day h4 { font-size:.82rem; font-weight:900; color:#4c1d95; margin:0 0 .35rem; display:flex; align-items:center; gap:.4rem; } .ace-lq-day h4 span { font-weight:600; color:#7c7189; font-size:.7rem; }
+    .ace-lq-row { display:flex; align-items:center; gap:.6rem; border:1px solid #ede9fe; border-radius:.85rem; padding:.5rem .7rem; margin-bottom:.35rem; background:#fdfcff; }
+    .ace-lq-row.dim { opacity:.55; } .ace-lq-row.bad { border-color:#fda4af; background:#fff1f2; }
+    .ace-lq-time { font-weight:900; font-size:.85rem; min-width:92px; } .ace-lq-time small { display:block; font-size:.6rem; color:#a16207; }
+    .ace-lq-main { flex:1; min-width:0; font-size:.82rem; } .ace-lq-main small { color:#7c7189; font-weight:700; } .ace-lq-sub { font-size:.7rem; color:#6b6185; } .ace-lq-bad { font-size:.7rem; color:#be123c; font-weight:700; margin-top:.15rem; }
+    .ace-lq-rowact { white-space:nowrap; }
+    .ace-lq-chip { display:inline-block; border-radius:999px; padding:.1rem .5rem; font-size:.66rem; font-weight:800; white-space:nowrap; }
+    .ace-lq-empty { font-size:.75rem; color:#94a3b8; margin:.1rem 0 .4rem; }
+    .ace-lq-form { border:1px solid #ddd6fe; border-radius:1rem; padding:.8rem; margin-bottom:.8rem; background:#faf5ff; } .ace-lq-form h4 { font-weight:900; font-size:.85rem; margin:0 0 .5rem; color:#4c1d95; }
+    .ace-lq-fgrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(140px,1fr)); gap:.5rem; } .ace-lq-fgrid label { display:flex; flex-direction:column; gap:.2rem; font-size:.68rem; font-weight:800; color:#6b6185; } .ace-lq-fgrid .ace-lq-wide { grid-column:span 2; }
+    .ace-lq-actions { display:flex; flex-wrap:wrap; gap:.4rem; margin-top:.6rem; }
+    .ace-lq-note { font-size:.72rem; color:#6b6185; margin:.4rem 0 0; } .ace-lq-error { background:#ffe4e6; color:#be123c; border-radius:.7rem; padding:.5rem .7rem; font-weight:700; font-size:.78rem; margin-top:.5rem; }
+    .ace-lq-sug { margin-top:.6rem; font-size:.75rem; } .ace-lq-sug button { display:block; width:100%; text-align:left; border:1px solid #ddd6fe; border-radius:.7rem; background:#fff; padding:.4rem .6rem; margin-top:.3rem; } .ace-lq-sug button span { font-weight:800; } .ace-lq-sug button small { display:block; color:#6b6185; }
+    .ace-lq-tablewrap { overflow:auto; border:1px solid #ede9fe; border-radius:.8rem; background:#fff; } .ace-lq-table { width:100%; border-collapse:collapse; font-size:.74rem; } .ace-lq-table th { background:#f5f3ff; text-align:left; padding:.4rem .5rem; color:#5b21b6; } .ace-lq-table td { padding:.35rem .5rem; border-top:1px solid #f3f0fb; white-space:nowrap; }
+    @media (max-width:640px) { .ace-lq-overlay { padding:0; align-items:flex-end; } .ace-lq-panel { max-height:96vh; border-radius:1.1rem 1.1rem 0 0; } .ace-lq-row { flex-wrap:wrap; } .ace-lq-fgrid .ace-lq-wide { grid-column:1 / -1; } }
+    html.ace-dark .ace-lq-panel { background:#151a2b; color:#e5e7eb; } html.ace-dark .ace-lq-row, html.ace-dark .ace-lq-form, html.ace-dark .ace-lq-bulk { background:#1c2238; border-color:#2b3350; }
+    html.ace-dark .ace-lq-tools select, html.ace-dark .ace-lq-tools input, html.ace-dark .ace-lq-form input, html.ace-dark .ace-lq-form select, html.ace-dark .ace-lq-sug button, html.ace-dark .ace-lq-tablewrap { background:#1c2238; border-color:#2b3350; color:#e5e7eb; }
+  </style>
