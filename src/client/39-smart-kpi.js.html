@@ -251,15 +251,15 @@
     .ace-sk-overlay { position:fixed; inset:0; z-index:125; display:flex; align-items:center; justify-content:center; background:rgba(15,23,42,.62); padding:.75rem; }
     .ace-sk-overlay.hidden { display:none; }
     .ace-sk-panel { background:#fff; color:#1e1b2e; width:min(1180px,100%); max-height:94vh; display:flex; flex-direction:column; border-radius:1.25rem; overflow:hidden; box-shadow:0 30px 80px rgba(46,16,101,.35); }
-    .ace-sk-head { display:flex; justify-content:space-between; gap:1rem; padding:1rem 1.25rem; background:linear-gradient(135deg,#4c1d95,#7c3aed 55%,#c026d3); color:#fff; }
+    .ace-sk-head { flex-shrink:0; display:flex; justify-content:space-between; gap:1rem; padding:1rem 1.25rem; background:linear-gradient(135deg,#4c1d95,#7c3aed 55%,#c026d3); color:#fff; }
     .ace-sk-head h3 { font-weight:900; font-size:1.1rem; margin:0; } .ace-sk-head p { margin:.15rem 0 0; font-size:.72rem; opacity:.85; }
-    .ace-sk-x { background:rgba(255,255,255,.18); border-radius:999px; width:2.1rem; height:2.1rem; font-weight:900; color:#fff; }
-    .ace-sk-tools { display:flex; flex-wrap:wrap; gap:.45rem; padding:.7rem 1.25rem; border-bottom:1px solid #ede9fe; }
+    .ace-sk-x { border:0; background:rgba(255,255,255,.18); border-radius:999px; width:2.1rem; height:2.1rem; font-weight:900; color:#fff; }
+    .ace-sk-tools { flex-shrink:0; display:flex; flex-wrap:wrap; gap:.45rem; padding:.7rem 1.25rem; border-bottom:1px solid #ede9fe; }
     .ace-sk-tools select, .ace-sk-tools input { border:1px solid #ddd6fe; border-radius:.7rem; padding:.35rem .6rem; font-size:.8rem; font-weight:700; background:#fff; color:inherit; }
     .ace-sk-btn { border:1px solid #ddd6fe; border-radius:.7rem; padding:.35rem .7rem; font-size:.78rem; font-weight:800; background:#f5f3ff; color:#5b21b6; }
     .ace-sk-btn[disabled] { opacity:.5; }
-    .ace-sk-tabs { display:flex; gap:.3rem; overflow-x:auto; padding:.55rem 1.25rem; border-bottom:1px solid #ede9fe; }
-    .ace-sk-tabs button { white-space:nowrap; border-radius:999px; padding:.35rem .8rem; font-size:.76rem; font-weight:800; color:#6b6185; background:#faf5ff; }
+    .ace-sk-tabs { flex-shrink:0; display:flex; gap:.3rem; overflow-x:auto; padding:.55rem 1.25rem; border-bottom:1px solid #ede9fe; }
+    .ace-sk-tabs button { border:0; flex-shrink:0; white-space:nowrap; border-radius:999px; padding:.35rem .8rem; font-size:.76rem; font-weight:800; color:#6b6185; background:#faf5ff; }
     .ace-sk-tabs button.on { background:#6d28d9; color:#fff; }
     .ace-sk-body { padding:1rem 1.25rem; overflow:auto; flex:1; }
     .ace-sk-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:.6rem; }
