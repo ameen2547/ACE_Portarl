@@ -143,6 +143,7 @@ function aceExpectedTriggers_() {
   var list = [{ handler: 'aceOnSpreadsheetChange', label: 'ล้างแคชเมื่อแทรก/ลบแถวหรือชีต (onChange)' }, { handler: ACE_LOCK_WARNING_TRIGGER_HANDLER_, label: 'อีเมลเตือนก่อนบัญชีถูกระงับ (ทุกวัน 09:00)' }];
   try { if (aceReadBackupSettings_().enabled) list.push({ handler: ACE_BACKUP_TRIGGER_HANDLER_, label: 'สำรองข้อมูลอัตโนมัติ' }); } catch (ignore) {}
   try { if (aceReadAlertSettings_().enabled) list.push({ handler: ACE_ALERT_TRIGGER_HANDLER_, label: 'แจ้งเตือนรายวัน (อีเมล/LINE)' }); } catch (ignore) {}
+  try { if (aceLineReadSettings_().digestEnabled) list.push({ handler: ACE_LINE_DIGEST_HANDLER_, label: 'สรุปรายวันส่วนตัวทาง LINE OA' }); } catch (ignore) {}
   try { if (aceReadReportSettings_().enabled) list.push({ handler: ACE_REPORT_TRIGGER_HANDLER_, label: 'ส่งรายงานทางอีเมล' }); } catch (ignore) {}
   return list;
 }
@@ -250,6 +251,8 @@ function repairSystemTriggersForAdmin(sessionToken, ipAddress, deviceInfo) {
       if (report.enabled && installed.indexOf(ACE_REPORT_TRIGGER_HANDLER_) < 0) { aceSyncDailyTrigger_(ACE_REPORT_TRIGGER_HANDLER_, true, report.hour); done.push('รายงานอีเมล: ติดตั้งแล้ว'); }
       var alerts = aceReadAlertSettings_();
       if (alerts.enabled && installed.indexOf(ACE_ALERT_TRIGGER_HANDLER_) < 0) { aceSyncDailyTrigger_(ACE_ALERT_TRIGGER_HANDLER_, true, alerts.hour); done.push('แจ้งเตือนรายวัน: ติดตั้งแล้ว'); }
+      var lineOa = aceLineReadSettings_();
+      if (lineOa.digestEnabled && installed.indexOf(ACE_LINE_DIGEST_HANDLER_) < 0) { aceSyncDailyTrigger_(ACE_LINE_DIGEST_HANDLER_, true, lineOa.digestHour); done.push('สรุปส่วนตัวทาง LINE: ติดตั้งแล้ว'); }
     } catch (err) {
       return { success: false, message: 'ติดตั้งไม่ได้: ' + aceErrorText_(err) + ' · ให้เจ้าของสคริปต์รัน aceSetupPermissions ในหน้า Apps Script 1 ครั้ง' };
     }

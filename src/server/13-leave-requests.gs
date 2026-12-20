@@ -275,6 +275,7 @@ function reviewLeaveRequestImpl_(requestId, decision, note, sessionToken, ipAddr
   } finally {
     lock.releaseLock();
   }
+  try { aceLineNotifyLeaveDecision_(request, status, note); } catch (lineErr) { aceCaptureServerError_(lineErr); }
   var result = getLeaveRequestsForAdmin({ status: 'PENDING' }, sessionToken, ipAddress);
   result.message = decision === 'APPROVE' ? 'อนุมัติแล้ว ผลจะแสดงในหน้าเวลาเข้า–ออกงาน' : 'บันทึกว่าไม่อนุมัติแล้ว';
   return result;
