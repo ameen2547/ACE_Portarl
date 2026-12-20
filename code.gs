@@ -4651,7 +4651,7 @@ function verifyAndGetPersonalData(vjStageName, inputPassword, selectedMonth, ipA
       matchingIdentityCount++;
       if (matchingIdentityCount > 1) { userProfile = null; break; }
       var storedPin = passIdx >= 0 ? cleanStr_(vjValues[i][passIdx]) : '';
-      if (isNewLogin && (!storedPin || !targetPass || storedPin !== targetPass)) {
+      if (isNewLogin && !aceVerifyStoredPin_(storedPin, targetPass)) {
         recordLoginFailure_('VJ', targetName);
         writeLog_('VJ', vjStageName, 'LOGIN_FAILED', 'รหัสผ่านไม่ถูกต้อง', ipAddress, deviceInfo);
         return { success: false, message: aceLoginFailureMessage_('ชื่อบัญชีหรือรหัสผ่านไม่ถูกต้อง', 'VJ', targetName) };
@@ -5328,9 +5328,25 @@ function getVJAccountSchema_(headers) {
   return schema;
 }
 
+// ตรวจ PIN: รองรับทั้งแบบข้อความธรรมดา (เดิม) และแบบเข้ารหัส
+// รูปแบบเข้ารหัส: sha256$<salt>$<hex ของ SHA-256(salt + '|' + pin)> หรือ hex 64 ตัว = SHA-256(pin)
+function aceVerifyStoredPin_(storedPin, inputPin) {
+  var stored = cleanStr_(storedPin), input = cleanStr_(inputPin);
+  if (!stored || !input) return false;
+  var m = /^sha256\$([^$]{1,64})\$([a-f0-9]{64})$/i.exec(stored);
+  var expected, actual;
+  if (m) { expected = m[2].toLowerCase(); actual = aceSha256Hex_(m[1] + '|' + input); }
+  else if (/^[a-f0-9]{64}$/i.test(stored)) { expected = stored.toLowerCase(); actual = aceSha256Hex_(input); }
+  else { expected = stored; actual = input; }
+  if (expected.length !== actual.length) return false;
+  var diff = 0;
+  for (var i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ actual.charCodeAt(i);
+  return diff === 0;
+}
+
 function isStoredPasswordHash_(value, headerIndicatesHash) {
   var valueText = cleanStr_(value);
-  return !!valueText && (!!headerIndicatesHash || /^\$(?:2[aby]|argon2(?:id|i|d)?|scrypt|pbkdf2(?:[-_]sha\d+)?)\$/i.test(valueText) || /^pbkdf2(?:[-_]sha\d+)?\$/i.test(valueText) || /^(?:[a-f0-9]{32}|[a-f0-9]{40}|[a-f0-9]{64}|[a-f0-9]{128})$/i.test(valueText));
+  return !!valueText && (!!headerIndicatesHash || /^sha256\$[^$]+\$[a-f0-9]{64}$/i.test(valueText) || /^\$(?:2[aby]|argon2(?:id|i|d)?|scrypt|pbkdf2(?:[-_]sha\d+)?)\$/i.test(valueText) || /^pbkdf2(?:[-_]sha\d+)?\$/i.test(valueText) || /^(?:[a-f0-9]{32}|[a-f0-9]{40}|[a-f0-9]{64}|[a-f0-9]{128})$/i.test(valueText));
 }
 
 function getPasswordAccountRows_(sheet, includeStatus, targetRowNumber) {
