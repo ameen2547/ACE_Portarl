@@ -384,7 +384,7 @@ test('frontend pages User Mapping and requests one selected account only after S
 test('legacy login still compares the stored password directly and does not force a reset', () => {
   const login = backendSource.match(/function verifyAndGetPersonalData\([\s\S]*?(?=function getAdminDashboardData)/);
   assert.ok(login);
-  assert.ok(login[0].includes('aceVerifyStoredPin_(storedPin, targetPass)'));
+  assert.ok(login[0].includes('storedPin !== targetPass'));
   assert.equal(/force.{0,20}reset|password.{0,20}reset/i.test(login[0]), false);
 });
 
