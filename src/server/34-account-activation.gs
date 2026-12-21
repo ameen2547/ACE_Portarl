@@ -171,12 +171,17 @@ function getActivationAdminSummary(sessionToken, ipAddress) {
     var policy = auth.isSuperAdmin ? null : (auth.policy || null);
     var settings = aceActivationReadSettings_();
     var map = aceActivationReadMap_();
+    var invites = Object.create(null), allProps = PropertiesService.getScriptProperties().getProperties(), now = Date.now();
+    Object.keys(allProps).forEach(function(k) {
+      if (k.indexOf(ACE_ACT_INVITE_PREFIX_) !== 0) return;
+      try { var d = JSON.parse(allProps[k]); if (Number(d.exp) > now) invites[d.key] = Utilities.formatDate(new Date(Number(d.exp)), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm'); } catch (ignore) {}
+    });
     var rows = aceReadRoster_().filter(function(p) {
       return isActiveVjStatus_(p.status) && adminTeamAllowed_(policy, p.team) && adminVjAllowed_(policy, p.stageName, p.team);
     }).map(function(p) {
       var entry = map[aceActivationKey_(p.employeeId, p.stageName)];
       var state = !entry || entry.status !== 'ACTIVATED' ? (entry ? 'RESET' : 'PENDING') : (entry.termsVersion < settings.termsVersion ? 'TERMS_OUTDATED' : 'ACTIVATED');
-      return { stageName: p.stageName, employeeId: cleanStr_(p.employeeId), team: p.team, state: state, activatedAt: entry ? entry.activatedAt : '', termsVersion: entry ? entry.termsVersion : 0 };
+      return { stageName: p.stageName, employeeId: cleanStr_(p.employeeId), team: p.team, state: state, activatedAt: entry ? entry.activatedAt : '', termsVersion: entry ? entry.termsVersion : 0, inviteExpiresAt: invites[aceActivationKey_(p.employeeId, p.stageName)] || '' };
     });
     var counts = { total: rows.length, activated: 0, pending: 0 };
     rows.forEach(function(r) { if (r.state === 'ACTIVATED') counts.activated++; else counts.pending++; });
@@ -219,5 +224,127 @@ function resetAccountActivation(employeeId, stageName, sessionToken, ipAddress, 
     var res = getActivationAdminSummary(sessionToken, ipAddress);
     res.message = 'รีเซ็ตแล้ว ' + account.stageName + ' ต้องเปิดใช้งานใหม่ตอนเข้าสู่ระบบครั้งถัดไป';
     return res;
+  });
+}
+
+// ---------- ลิงก์ / QR เปิดใช้งานครั้งแรก ----------
+// แอดมินสร้างลิงก์รายคน (ใช้ได้ครั้งเดียว อายุ 7 วัน) ส่งให้ VJ ทาง LINE/พิมพ์เป็น QR
+// VJ เปิดลิงก์ → ตรวจข้อมูล → ตั้งรหัสผ่านเอง → ยอมรับเงื่อนไข → เข้าสู่ระบบด้วยรหัสใหม่
+// เก็บเฉพาะแฮชของโทเคนใน Script Properties (โทเคนจริงอยู่ในลิงก์เท่านั้น)
+var ACE_ACT_INVITE_PREFIX_ = 'ACE_ACT_INV_';
+var ACE_ACT_INVITE_TTL_MS_ = 7 * 24 * 3600 * 1000;
+
+function aceActivationInviteUrl_(token) {
+  var url = aceWebAppUrl_();
+  if (!url) return '';
+  return url + (url.indexOf('?') >= 0 ? '&' : '?') + 'activate=' + token;
+}
+function aceActivationReadInvite_(token) {
+  var clean = cleanStr_(token).toLowerCase();
+  if (!/^[a-f0-9]{64}$/.test(clean)) return null;
+  var hash = aceSha256Hex_(clean);
+  var raw = PropertiesService.getScriptProperties().getProperty(ACE_ACT_INVITE_PREFIX_ + hash);
+  if (!raw) return null;
+  try {
+    var data = JSON.parse(raw);
+    if (!data || Number(data.exp) < Date.now()) return null;
+    data.hash = hash;
+    return data;
+  } catch (e) { return null; }
+}
+/** ลบลิงก์ที่หมดอายุ และ (ถ้าระบุ) ลิงก์เก่าของบัญชีนั้น */
+function aceActivationPruneInvites_(accountKey) {
+  var props = PropertiesService.getScriptProperties(), all = props.getProperties(), now = Date.now();
+  Object.keys(all).forEach(function(k) {
+    if (k.indexOf(ACE_ACT_INVITE_PREFIX_) !== 0) return;
+    try {
+      var d = JSON.parse(all[k]);
+      if (Number(d.exp) < now || (accountKey && d.key === accountKey)) props.deleteProperty(k);
+    } catch (e) { props.deleteProperty(k); }
+  });
+}
+function aceActivationRecord_(account, settings, entry, ipAddress, deviceInfo) {
+  var sheet = aceActivationSheet_(true);
+  var key = aceActivationKey_(account.employeeId, account.stageName);
+  var row = [key, account.employeeId, account.stageName, account.team, new Date(), settings.termsVersion, cleanStr_(ipAddress).slice(0, 60), cleanStr_(deviceInfo).slice(0, 200), 'ACTIVATED'];
+  sheet.getRange(entry ? entry.rowNumber : sheet.getLastRow() + 1, 1, 1, row.length).setValues([row]);
+  invalidateCachedSheetValues_(sheet, 'activation', ACE_ACTIVATION_HEADERS_.length);
+  if (typeof aceTouchSheet_ === 'function') aceTouchSheet_(sheet);
+}
+
+/** แอดมินสร้างลิงก์เปิดใช้งานให้ VJ หนึ่งคน (ลิงก์เก่าของคนนั้นใช้ไม่ได้ทันที) */
+function createActivationInvite(employeeId, stageName, sessionToken, ipAddress, deviceInfo) {
+  return aceSafeEndpoint_('สร้างลิงก์เปิดใช้งาน', function() {
+    var auth = requireAdminView_(sessionToken, ipAddress, 'loginTracker');
+    if (!auth.success) return auth;
+    var account = aceFindVjAccount_(stageName, employeeId, false);
+    if (!account) return { success: false, message: 'ไม่พบบัญชีนี้ (หรือพบซ้ำ) กรุณาตรวจ Stage Name / Employee ID' };
+    var policy = auth.isSuperAdmin ? null : (auth.policy || null);
+    if (!adminTeamAllowed_(policy, account.team) || !adminVjAllowed_(policy, account.stageName, account.team)) return { success: false, message: 'คุณไม่มีสิทธิ์จัดการบัญชีนี้' };
+    if (account.passIdx < 0) return { success: false, message: 'ไม่พบคอลัมน์รหัสผ่านในชีตรายชื่อ' };
+    var key = aceActivationKey_(account.employeeId, account.stageName);
+    var token = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '').toLowerCase();
+    var exp = Date.now() + ACE_ACT_INVITE_TTL_MS_;
+    aceActivationPruneInvites_(key);
+    PropertiesService.getScriptProperties().setProperty(ACE_ACT_INVITE_PREFIX_ + aceSha256Hex_(token), JSON.stringify({ key: key, stageName: account.stageName, employeeId: account.employeeId, exp: exp, by: auth.session.userName }));
+    writeLog_('ADMIN', auth.session.userName, 'ACTIVATION_INVITE', 'สร้างลิงก์เปิดใช้งานให้ ' + account.stageName + ' (หมดอายุ 7 วัน)', ipAddress, deviceInfo);
+    var url = aceActivationInviteUrl_(token);
+    return {
+      success: true, stageName: account.stageName, employeeId: account.employeeId, team: account.team,
+      token: token, url: url, expiresAt: Utilities.formatDate(new Date(exp), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm'),
+      message: url ? 'สร้างลิงก์แล้ว' : 'สร้างรหัสแล้ว แต่หา URL เว็บแอปไม่พบ (ต้องเปิดผ่าน /exec)'
+    };
+  });
+}
+
+/** VJ เปิดลิงก์: ไม่ต้องล็อกอิน คืนข้อมูลที่ต้องให้ตรวจ + เงื่อนไข */
+function checkActivationInvite(token) {
+  return aceSafeEndpoint_('ตรวจลิงก์เปิดใช้งาน', function() {
+    var invite = aceActivationReadInvite_(token);
+    if (!invite) return { success: false, code: 'INVALID', message: 'ลิงก์เปิดใช้งานไม่ถูกต้อง หมดอายุ หรือถูกใช้ไปแล้ว กรุณาขอลิงก์ใหม่จากแอดมิน' };
+    var account = aceFindVjAccount_(invite.stageName, invite.employeeId, true);
+    if (!account) return { success: false, code: 'INVALID', message: 'ไม่พบบัญชีของลิงก์นี้ กรุณาติดต่อแอดมิน' };
+    var settings = aceActivationReadSettings_();
+    return {
+      success: true,
+      profile: { stageName: account.stageName, fullName: account.fullName, team: account.team, shift: account.shift, employeeId: account.employeeId },
+      termsVersion: settings.termsVersion, termsText: settings.termsText,
+      offerLine: false, requirePinChange: true, viaInvite: true
+    };
+  });
+}
+
+/** VJ ทำขั้นตอนผ่านลิงก์: ตั้งรหัสใหม่ (บังคับ) + ยอมรับเงื่อนไข แล้วลิงก์ใช้ไม่ได้อีก */
+function completeActivationInvite(token, payload, ipAddress, deviceInfo) {
+  return aceSafeEndpoint_('เปิดใช้งานบัญชีผ่านลิงก์', function() {
+    payload = payload || {};
+    var invite = aceActivationReadInvite_(token);
+    if (!invite) return { success: false, code: 'INVALID', message: 'ลิงก์เปิดใช้งานไม่ถูกต้อง หมดอายุ หรือถูกใช้ไปแล้ว กรุณาขอลิงก์ใหม่จากแอดมิน' };
+    var settings = aceActivationReadSettings_();
+    if (payload.confirmIdentity !== true) return { success: false, code: 'IDENTITY', message: 'กรุณายืนยันว่าข้อมูลของคุณถูกต้อง' };
+    if (payload.acceptTerms !== true || Number(payload.termsVersion) !== settings.termsVersion) return { success: false, code: 'TERMS', message: 'กรุณาอ่านและยอมรับเงื่อนไขการใช้งานฉบับล่าสุด' };
+    var pinError = aceValidateNewPin_(payload.newPin, payload.confirmPin);
+    if (pinError) return { success: false, code: 'PIN', message: pinError };
+    var lock = aceTryScriptLock_(10000);
+    if (!lock) return { success: false, code: 'BUSY', message: ACE_BUSY_MESSAGE_ };
+    var account;
+    try {
+      // อ่านซ้ำภายใน lock: กันกดยืนยันซ้อนกันสองครั้ง
+      if (!aceActivationReadInvite_(token)) return { success: false, code: 'INVALID', message: 'ลิงก์นี้ถูกใช้ไปแล้ว' };
+      account = aceFindVjAccount_(invite.stageName, invite.employeeId, false);
+      if (!account || account.passIdx < 0) return { success: false, message: 'ไม่พบบัญชีหรือคอลัมน์รหัสผ่าน กรุณาติดต่อแอดมิน' };
+      if (account.passwordIsHash || isStoredPasswordHash_(account.pin, false)) return { success: false, message: 'บัญชีนี้เก็บรหัสผ่านแบบเข้ารหัส ต้องให้แอดมินตั้งใหม่' };
+      PropertiesService.getScriptProperties().deleteProperty(ACE_ACT_INVITE_PREFIX_ + invite.hash);
+      // เก็บเป็นข้อความล้วนตามที่เจ้าของระบบเลือก (แอดมินดูรหัสได้)
+      var cell = account.sheet.getRange(account.rowNumber, account.passIdx + 1);
+      if (cell.setNumberFormat) cell.setNumberFormat('@');
+      cell.setValue(String(payload.newPin));
+      invalidateCachedSheetValues_(account.sheet, 'vj_roster', 14);
+      var entry = aceActivationReadMap_()[aceActivationKey_(account.employeeId, account.stageName)];
+      aceActivationRecord_(account, settings, entry, ipAddress, deviceInfo);
+    } finally { lock.releaseLock(); }
+    clearLoginFailures_('VJ', account.stageName.toLowerCase());
+    writeLog_('VJ', account.stageName, 'ACCOUNT_ACTIVATED', 'เปิดใช้งานผ่านลิงก์/QR · ตั้งรหัสผ่านใหม่ · เงื่อนไขฉบับที่ ' + settings.termsVersion, ipAddress, deviceInfo);
+    return { success: true, stageName: account.stageName, employeeId: account.employeeId, message: 'เปิดใช้งานบัญชีเรียบร้อย เข้าสู่ระบบด้วยรหัสผ่านใหม่ได้เลย' };
   });
 }

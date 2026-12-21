@@ -79,3 +79,38 @@ test('only Super Admin can change settings; VJ tokens cannot use admin endpoints
   assert.equal(c.getActivationAdminSummary(vj.sessionToken, IP).success, false);
   assert.equal(c.resetAccountActivation('E0005', 'VJ5', vj.sessionToken, IP, 't').success, false);
 });
+
+test('activation link: admin creates one-time link, VJ sets own PIN without logging in', () => {
+  const { sim, c, admin } = portal();
+  const inv = c.createActivationInvite('E0005', 'VJ5', admin, IP, 'test');
+  assert.equal(inv.success, true, inv.message);
+  assert.match(inv.token, /^[a-f0-9]{64}$/);
+  // only the hash is stored
+  assert.ok(!JSON.stringify([...sim.props.entries ? sim.props.entries() : []]).includes(inv.token));
+  const sum = c.getActivationAdminSummary(admin, IP);
+  assert.ok(sum.rows.find(r => r.stageName === 'VJ5').inviteExpiresAt);
+  const chk = c.checkActivationInvite(inv.token);
+  assert.equal(chk.success, true, chk.message);
+  assert.equal(chk.profile.stageName, 'VJ5');
+  assert.equal(c.checkActivationInvite('f'.repeat(64)).success, false);
+  const v = chk.termsVersion;
+  assert.equal(c.completeActivationInvite(inv.token, { confirmIdentity: true, newPin: '77', confirmPin: '77', acceptTerms: true, termsVersion: v }, IP, 't').code, 'PIN');
+  const done = c.completeActivationInvite(inv.token, { confirmIdentity: true, newPin: '7777', confirmPin: '7777', acceptTerms: true, termsVersion: v }, IP, 't');
+  assert.equal(done.success, true, done.message);
+  assert.equal(c.checkActivationInvite(inv.token).success, false, 'one-time');
+  assert.equal(c.completeActivationInvite(inv.token, { confirmIdentity: true, newPin: '8888', confirmPin: '8888', acceptTerms: true, termsVersion: v }, IP, 't').success, false);
+  c.saveActivationSettings({ enabled: true }, admin, IP, 'test');
+  const r = login(c, '7777');
+  assert.equal(r.success, true, r.message);
+  assert.equal(r.activation.required, false, 'already activated via link');
+});
+
+test('a new link replaces the old one; VJ cannot create links', () => {
+  const { c, admin } = portal();
+  const a = c.createActivationInvite('E0005', 'VJ5', admin, IP, 'test');
+  const b = c.createActivationInvite('E0005', 'VJ5', admin, IP, 'test');
+  assert.equal(c.checkActivationInvite(a.token).success, false);
+  assert.equal(c.checkActivationInvite(b.token).success, true);
+  const vj = login(c, '1005');
+  assert.equal(c.createActivationInvite('E0005', 'VJ5', vj.sessionToken, IP, 't').success, false);
+});
