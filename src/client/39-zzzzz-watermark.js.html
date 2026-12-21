@@ -41,6 +41,7 @@
       }
       el.style.backgroundImage = svgFor(id);
     }
+    window.aceWatermarkIdentity = identity;
     window.aceRefreshWatermark = function() { lastKey = null; apply(); };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', apply); else apply();
     setInterval(apply, 1500);
