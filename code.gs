@@ -13864,9 +13864,9 @@ function aceActivationSheet_(create) {
 function aceActivationReadMap_() {
   var sheet = aceActivationSheet_(false), out = Object.create(null);
   if (!sheet) return out;
-  var last = sheet.getLastRow();
-  if (last < 2) return out;
-  sheet.getRange(2, 1, last - 1, ACE_ACTIVATION_HEADERS_.length).getValues().forEach(function(r, i) {
+  // อ่านผ่านแคชชีต (ล้างทุกครั้งที่เขียน) เพราะแดชบอร์ด VJ เรียกทุกครั้งที่เปิด
+  var values = getCachedSheetValues_(sheet, 'activation', ACE_ACTIVATION_HEADERS_.length, 120);
+  values.slice(1).forEach(function(r, i) {
     var key = cleanStr_(r[0]).toLowerCase();
     if (!key) return;
     out[key] = {
@@ -13956,6 +13956,7 @@ function completeMyActivation(payload, sessionToken, ipAddress, deviceInfo) {
       var row = [key, account.employeeId, account.stageName, account.team, new Date(), settings.termsVersion, cleanStr_(ipAddress).slice(0, 60), cleanStr_(deviceInfo).slice(0, 200), 'ACTIVATED'];
       var target = sheet.getRange(entry ? entry.rowNumber : sheet.getLastRow() + 1, 1, 1, row.length);
       target.setValues([row]);
+      invalidateCachedSheetValues_(sheet, 'activation', ACE_ACTIVATION_HEADERS_.length);
       if (typeof aceTouchSheet_ === 'function') aceTouchSheet_(sheet);
     } finally { lock.releaseLock(); }
     writeLog_('VJ', account.stageName, 'ACCOUNT_ACTIVATED', termsOnly ? 'ยอมรับเงื่อนไขฉบับที่ ' + settings.termsVersion : 'เปิดใช้งานบัญชีครั้งแรก' + (pinChanged ? ' · ตั้งรหัสผ่านใหม่' : '') + ' · เงื่อนไขฉบับที่ ' + settings.termsVersion, ipAddress, deviceInfo);
@@ -14011,7 +14012,11 @@ function resetAccountActivation(employeeId, stageName, sessionToken, ipAddress, 
     var policy = auth.isSuperAdmin ? null : (auth.policy || null);
     if (!adminTeamAllowed_(policy, account.team) || !adminVjAllowed_(policy, account.stageName, account.team)) return { success: false, message: 'คุณไม่มีสิทธิ์จัดการบัญชีนี้' };
     var entry = aceActivationReadMap_()[aceActivationKey_(account.employeeId, account.stageName)];
-    if (entry) aceActivationSheet_(false).getRange(entry.rowNumber, 9).setValue('RESET');
+    if (entry) {
+      var sheet = aceActivationSheet_(false);
+      sheet.getRange(entry.rowNumber, 9).setValue('RESET');
+      invalidateCachedSheetValues_(sheet, 'activation', ACE_ACTIVATION_HEADERS_.length);
+    }
     writeLog_('ADMIN', auth.session.userName, 'ACTIVATION_RESET', 'ให้ ' + account.stageName + ' เปิดใช้งานบัญชีใหม่', ipAddress, deviceInfo);
     var res = getActivationAdminSummary(sessionToken, ipAddress);
     res.message = 'รีเซ็ตแล้ว ' + account.stageName + ' ต้องเปิดใช้งานใหม่ตอนเข้าสู่ระบบครั้งถัดไป';
