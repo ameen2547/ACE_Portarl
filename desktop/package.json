@@ -1,7 +1,7 @@
 {
   "name": "ace-content-portal-desktop",
   "productName": "ACE Content Portal",
-  "version": "1.4.7",
+  "version": "1.4.8",
   "private": true,
   "description": "Desktop window for the ACE Content Portal",
   "main": "main.js",
@@ -18,9 +18,9 @@
     "directories": { "buildResources": "build" },
     "files": ["main.js", "updater.js", "package.json", "assets/logo.png", "assets/app-logo.svg"],
     "win": { "target": "nsis" },
-    "nsis": { "artifactName": "ACE-Portal-Setup.exe", "oneClick": true, "runAfterFinish": true, "createStartMenuShortcut": true, "perMachine": false, "createDesktopShortcut": true, "shortcutName": "ACE Content Portal" },
+    "nsis": { "artifactName": "ACE-Portal-Setup.exe", "oneClick": false, "allowToChangeInstallationDirectory": true, "installerSidebar": "build/installerSidebar.bmp", "uninstallerSidebar": "build/uninstallerSidebar.bmp", "installerHeader": "build/installerHeader.bmp", "installerIcon": "build/icon.ico", "uninstallerIcon": "build/icon.ico", "installerLanguages": ["th_TH", "en_US"], "language": "1054", "runAfterFinish": true, "createStartMenuShortcut": true, "perMachine": false, "createDesktopShortcut": true, "shortcutName": "ACE Content Portal" },
     "mac": { "target": "dmg", "icon": "build/icon.icns", "category": "public.app-category.productivity", "identity": null },
-    "dmg": { "artifactName": "ACE-Portal.${ext}" }
+    "dmg": { "artifactName": "ACE-Portal.${ext}", "background": "build/background.png", "window": { "width": 540, "height": 380 }, "contents": [{ "x": 150, "y": 190 }, { "x": 390, "y": 190, "type": "link", "path": "/Applications" }] }
   },
   "devDependencies": {
     "electron": "45.7.0",
