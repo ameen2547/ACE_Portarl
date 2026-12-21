@@ -2775,7 +2775,7 @@ function createAnnouncement(data, adminName, ipAddress, deviceInfo, sessionToken
       }));
     }
 
-    if (!startsAt || startsAt.getTime() <= Date.now()) { try { aceLineNotifyAnnouncement_(data.title, data.content); } catch (lineErr) { aceCaptureServerError_(lineErr); } }
+    if (!startsAt || startsAt.getTime() <= Date.now()) { try { aceLineNotifyAnnouncement_(data.title, data.content); aceLineFlush_(); } catch (lineErr) { aceCaptureServerError_(lineErr); } }
     writeLog_('ADMIN', adminName, 'CREATE_ANNOUNCEMENT', 'สร้างประกาศข่าวสาร: ' + data.title, ipAddress, deviceInfo);
     return { success: true, id: id, message: 'สร้างประกาศข่าวสารเรียบร้อยแล้ว' };
   } catch (err) {
@@ -7944,6 +7944,7 @@ function aceSafeEndpoint_(label, work) {
   var started = Date.now();
   try {
     var result = work();
+    try { if (typeof aceLineFlush_ === 'function') aceLineFlush_(); } catch (ignoreLine) {}
     try { aceRecordServerPerf_(label, Date.now() - started, !!(result && result.success === false)); } catch (ignore) {}
     return result;
   } catch (err) {
@@ -11457,6 +11458,7 @@ function saveShiftSchedule(payload, sessionToken, ipAddress, deviceInfo) {
       if (result.rows.length) sheet.getRange(2, 1, result.rows.length, 4).setValues(result.rows);
       aceTouchSheet_(sheet);
     } finally { lock.releaseLock(); }
+    try { aceLineFromShiftEdit_(names, dates, mode, payload.shift, payload.note); } catch (lineErr) { aceCaptureServerError_(lineErr); }
     var summary = names.length + ' คน × ' + dates.length + ' วัน (' + dates[0] + (dates.length > 1 ? ' ถึง ' + dates[dates.length - 1] : '') + ')';
     writeLog_('ADMIN', auth.session.userName, mode === 'SET' ? 'SHIFT_SCHEDULE_SET' : 'SHIFT_SCHEDULE_CLEAR',
       (mode === 'SET' ? 'ตั้งกะ ' + cleanStr_(payload.shift) + ' · ' : 'ล้างกะรายวัน · ') + summary + ' · ' + names.slice(0, 10).join(', ') + (names.length > 10 ? ' …' : ''), ipAddress, deviceInfo);
@@ -12272,6 +12274,7 @@ function replaceLiveQueue(queueId, newPerson, reason, sessionToken, ipAddress, d
       aceQueueWrite_(sheet, old);
       aceQueueWrite_(sheet, q);
       aceQueueClearCache_();
+      if (q.status !== 'DRAFT') { try { aceLineFromQueue_(old, 'REPLACED_OUT', reason); aceLineFromQueue_(q, 'REPLACED_IN', 'แทน ' + old.person); } catch (lineErr) { aceCaptureServerError_(lineErr); } }
       writeLog_('ADMIN', auth.session.userName, 'QUEUE_REPLACED', old.id + ' ' + old.person + ' → ' + q.id + ' ' + q.person + ' · ' + reason, ipAddress, deviceInfo);
       return { success: true, queue: aceQueueForClient_(q), replaced: aceQueueForClient_(old) };
     });
@@ -12308,6 +12311,7 @@ function setLiveQueueStatus(queueIds, status, reason, sessionToken, ipAddress, d
         if (from === 'CONFIRMED' && status === 'WORKED') { q.confirmedBy = ''; q.confirmedAt = ''; q.note = (q.note ? q.note + ' · ' : '') + 'ยกเลิกยืนยัน: ' + reason; }
         aceQueueWrite_(sheet, q);
         done.push(id);
+        if (status === 'PUBLISHED' || (status === 'CANCELLED' && from !== 'DRAFT')) { try { aceLineFromQueue_(q, status, reason); } catch (lineErr) { aceCaptureServerError_(lineErr); } }
         writeLog_('ADMIN', auth.session.userName, 'QUEUE_STATUS', id + ' ' + from + ' → ' + status + (reason ? ' · ' + reason : ''), ipAddress, deviceInfo);
       });
       aceQueueClearCache_();
@@ -12554,6 +12558,7 @@ function aceHubNotify_(userKeys, type, title, recordId) {
   var now = aceHubNow_();
   var rows = keys.map(function(k) { return [aceHubId_('N'), k, type, aceHubSafeCell_(cleanStr_(title).slice(0, 160)), recordId || '', '', now]; });
   sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, ACE_HUB_NOTIFY_HEADERS_.length).setValues(rows);
+  try { aceLineFromHubNotify_(keys, type, title); } catch (lineErr) { aceCaptureServerError_(lineErr); }
 }
 /** ผู้รับแจ้งเตือนของขั้นอนุมัติ: หัวหน้าทีม = แอดมินทุกคนที่ดูแลทีมนั้น · บทบาทอื่น = ผู้มีบทบาท + Super Admin */
 function aceHubApproverKeys_(role, team) {
@@ -13111,7 +13116,7 @@ var ACE_LINE_LOG_KEEP_ = 2000;
 // ---------- ส่วนที่ไม่แตะ Apps Script (ทดสอบได้) ----------
 // ACE_LINE_OA_PURE_START
 function aceLineDefaultSettings_() {
-  return { digestEnabled: false, digestHour: 9, notifyLeave: true, notifyAnnouncements: false, adminDigest: true };
+  return { digestEnabled: false, digestHour: 9, notifyLeave: true, notifyAnnouncements: false, adminDigest: true, notifyShift: true, notifyQueue: true, notifyHub: true };
 }
 function aceLineNormalizeSettings_(s) {
   var d = aceLineDefaultSettings_();
@@ -13121,7 +13126,10 @@ function aceLineNormalizeSettings_(s) {
     digestHour: Math.max(0, Math.min(23, Math.floor(Number(s.digestHour === undefined ? d.digestHour : s.digestHour)) || 0)),
     notifyLeave: s.notifyLeave !== false,
     notifyAnnouncements: s.notifyAnnouncements === true,
-    adminDigest: s.adminDigest !== false
+    adminDigest: s.adminDigest !== false,
+    notifyShift: s.notifyShift !== false,
+    notifyQueue: s.notifyQueue !== false,
+    notifyHub: s.notifyHub !== false
   };
 }
 /** คีย์บัญชีที่ใช้ผูก: VJ ใช้ชื่อในวงการ (normalize), แอดมินใช้ชื่อผู้ใช้ */
@@ -13139,11 +13147,17 @@ function aceLineParseCommand_(text) {
   if (/^(ยอด|สรุป|ยอดของฉัน|score|kpi|summary)$/.test(lower)) return { cmd: 'score' };
   if (/^(ยกเลิก|ยกเลิกผูก|เลิกผูก|unlink)$/.test(lower)) return { cmd: 'unlink' };
   if (/^(สถานะ|ฉันคือใคร|status|whoami)$/.test(lower)) return { cmd: 'status' };
+  if (/^(กะ|ตารางงาน|ตาราง|shift|schedule)$/.test(lower)) return { cmd: 'shift' };
+  if (/^(คิว|คิวไลฟ์|คิวlive|queue|live)$/.test(lower)) return { cmd: 'queue' };
+  if (/^(คำขอ|คำขอของฉัน|อนุมัติ|request|requests)$/.test(lower)) return { cmd: 'requests' };
+  if (/^(แจ้งเตือน|noti|notifications)$/.test(lower)) return { cmd: 'notifications' };
+  if (/^(เสี่ยง|ความเสี่ยง|risk|smartkpi)$/.test(lower)) return { cmd: 'risk' };
+  if (/^(pk|พีเค|แข่ง)$/.test(lower)) return { cmd: 'pk' };
   return { cmd: 'help' };
 }
 function aceLineHelpText_(linked) {
   return linked
-    ? 'คำสั่ง ACE Portal\n• ยอด = ดูยอดของคุณ\n• สถานะ = ดูว่าผูกกับบัญชีไหน\n• ยกเลิก = เลิกผูก LINE นี้'
+    ? 'คำสั่ง ACE Portal\n• ยอด = ยอดของคุณ (แอดมิน: สรุปทั้งระบบ)\n• กะ = ตารางงาน 7 วันข้างหน้า\n• คิว = คิว LIVE ที่จะถึง\n• คำขอ = คำขอ/อนุมัติใน Ops Hub\n• แจ้งเตือน = แจ้งเตือนที่ยังไม่อ่าน\n• เสี่ยง = Smart KPI (แอดมิน)\n• PK = การแข่ง PK\n• สถานะ = ดูว่าผูกกับบัญชีไหน\n• ยกเลิก = เลิกผูก LINE นี้'
     : 'ยังไม่ได้ผูกบัญชี ACE Portal\n1) เข้า ACE Portal > เมนู 💚 LINE ของฉัน\n2) กด "สร้างรหัสผูก LINE"\n3) พิมพ์รหัส 6 หลักส่งมาในแชทนี้';
 }
 /** ข้อความสรุปยอดส่วนตัวของ VJ (vj = แถวจาก allVjs, minDaily = ยอดขั้นต่ำต่อวัน) */
@@ -13266,31 +13280,21 @@ function aceLinePushToLink_(link, text, kind) {
   }
   return r.ok;
 }
-/** แจ้งเตือน VJ หนึ่งคนตามชื่อ (ไม่ throw: ใช้ต่อท้ายงานอื่นได้) */
+/** แจ้งเตือน VJ หนึ่งคนตามชื่อ (เข้าคิว ส่งตอนจบคำขอ; ไม่ throw) */
 function aceLineNotifyVj_(stageName, text, kind) {
-  try {
-    if (!aceLineToken_()) return false;
-    var key = aceLineAccountKey_('VJ', stageName);
-    var link = aceLineFindLink_(aceLineReadLinks_(), 'key', key);
-    if (!link || link.prefs.muted) return false;
-    return aceLinePushToLink_(link, text, kind);
-  } catch (err) { aceCaptureServerError_(err); return false; }
+  aceLineEnqueue_('VJ', stageName, text, kind, 'notifyLeave');
 }
 /** เรียกหลังอนุมัติ/ไม่อนุมัติคำขอลา */
 function aceLineNotifyLeaveDecision_(request, status, note) {
-  if (!aceLineReadSettings_().notifyLeave) return;
   var what = request.type === 'SWAP' ? 'สลับกะกับ ' + request.swapWith : (request.leaveType || 'ลา');
   var text = (status === 'APPROVED' ? '✅ อนุมัติแล้ว: ' : '❌ ไม่อนุมัติ: ') + what + '\n📅 ' + request.startDate + (request.endDate && request.endDate !== request.startDate ? ' ถึง ' + request.endDate : '') + (note ? '\n📝 ' + note : '');
-  aceLineNotifyVj_(request.stageName, text, 'LEAVE');
+  aceLineEnqueue_('VJ', request.stageName, text, 'LEAVE', 'notifyLeave');
+  if (request.type === 'SWAP' && status === 'APPROVED' && request.swapWith) aceLineEnqueue_('VJ', request.swapWith, '🔁 ' + request.stageName + ' สลับกะกับคุณ\n📅 ' + request.startDate, 'LEAVE', 'notifyLeave');
 }
 /** เรียกหลังสร้างประกาศ (ส่งหา VJ ทุกคนที่ผูกไว้ ถ้าแอดมินเปิดไว้) */
 function aceLineNotifyAnnouncement_(title, content) {
-  try {
-    if (!aceLineReadSettings_().notifyAnnouncements || !aceLineToken_()) return;
-    var text = '📢 ประกาศใหม่: ' + cleanStr_(title) + '\n' + cleanStr_(content).slice(0, 300) + (aceWebAppUrl_() ? '\n\nเปิดอ่าน: ' + aceWebAppUrl_() : '');
-    aceLineReadLinks_().filter(function(l) { return l.status === 'ACTIVE' && l.userType === 'VJ' && !l.prefs.muted; }).slice(0, ACE_LINE_MAX_SEND_)
-      .forEach(function(l) { aceLinePushToLink_(l, text, 'ANNOUNCEMENT'); });
-  } catch (err) { aceCaptureServerError_(err); }
+  var text = '📢 ประกาศใหม่: ' + cleanStr_(title) + '\n' + cleanStr_(content).slice(0, 300);
+  aceLineEnqueue_('ALL_VJ', '', text, 'ANNOUNCEMENT', 'notifyAnnouncements');
 }
 
 // ---------- Webhook (LINE → ACE) ----------
@@ -13330,6 +13334,10 @@ function aceLineHandleEvent_(ev) {
   }
   if (parsed.cmd === 'status') { aceLineReply_(ev.replyToken, 'LINE นี้ผูกกับ ' + link.name + (link.team ? ' (' + link.team + ')' : '') + '\nผูกเมื่อ ' + link.linkedAt); return; }
   if (parsed.cmd === 'score') { aceLineReply_(ev.replyToken, aceLineScoreFor_(link)); return; }
+  if (typeof aceLineCommandReply_ === 'function') {
+    var extra = aceLineCommandReply_(parsed.cmd, link);
+    if (extra) { aceLineReply_(ev.replyToken, extra); return; }
+  }
   aceLineReply_(ev.replyToken, aceLineHelpText_(true));
 }
 
@@ -13413,7 +13421,8 @@ function aceLineMyResponse_(who) {
   var link = aceLineFindLink_(aceLineReadLinks_(), 'key', who.key);
   return { success: true, configured: !!aceLineToken_(), oaId: cleanStr_(aceScriptProps_().getProperty('ACE_LINE_OA_BASIC_ID')),
     linked: !!link, lineName: link ? link.lineName : '', linkedAt: link ? link.linkedAt : '',
-    prefs: link ? { muted: !!link.prefs.muted, digest: link.prefs.digest !== false } : { muted: false, digest: true } };
+    prefs: link ? { muted: !!link.prefs.muted, digest: link.prefs.digest !== false, off: Array.isArray(link.prefs.off) ? link.prefs.off : [] } : { muted: false, digest: true, off: [] },
+    categories: ACE_LINE_CATEGORIES_ };
 }
 function getMyLineLink(sessionToken, ipAddress) {
   return aceSafeEndpoint_('โหลดสถานะ LINE', function() {
@@ -13447,7 +13456,7 @@ function saveMyLinePrefs(prefs, sessionToken, ipAddress) {
     var link = aceLineFindLink_(aceLineReadLinks_(), 'key', who.key);
     if (!link) return { success: false, message: 'ยังไม่ได้ผูก LINE' };
     prefs = prefs || {};
-    aceLineSheet_(ACE_LINE_LINKS_SHEET_, ACE_LINE_LINK_HEADERS_).getRange(link.rowIndex, 12).setValue(JSON.stringify({ muted: prefs.muted === true, digest: prefs.digest !== false }));
+    aceLineSheet_(ACE_LINE_LINKS_SHEET_, ACE_LINE_LINK_HEADERS_).getRange(link.rowIndex, 12).setValue(JSON.stringify({ muted: prefs.muted === true, digest: prefs.digest !== false, off: (Array.isArray(prefs.off) ? prefs.off : []).filter(function(k) { return Object.prototype.hasOwnProperty.call(ACE_LINE_CATEGORIES_, k); }) }));
     var res = aceLineMyResponse_(who); res.message = 'บันทึกแล้ว';
     return res;
   });
@@ -13599,4 +13608,194 @@ function sendLineDigestNowForAdmin(sessionToken, ipAddress, deviceInfo) {
     writeLog_('ADMIN', auth.session.userName, 'LINE_DIGEST_MANUAL', 'ส่งสรุปรายวันทาง LINE ' + r.sent + ' คน', ipAddress, deviceInfo);
     return { success: true, message: 'ส่งสรุปแล้ว ' + r.sent + ' คน' + (r.failed ? ' (ไม่สำเร็จ ' + r.failed + ')' : '') };
   });
+}
+// =====================================================================
+// 💚 LINE OA ศูนย์รวมทุกระบบ
+// ทุกระบบใน ACE ส่งข้อความหาคนผ่าน aceLineEnqueue_() ตัวเดียว:
+//   ลา/สลับกะ · ประกาศ · ตารางงาน (กะ) · คิว LIVE · Operations Hub (คำขอ/อนุมัติ/เอกสาร HR/สลิป ฯลฯ)
+// ข้อความถูกเก็บในคิวของคำขอนั้น แล้วส่งครั้งเดียวตอนจบ (aceSafeEndpoint_ เรียก aceLineFlush_)
+// คนเดียวกันได้หลายเรื่องในคำขอเดียว = รวมเป็นข้อความเดียว (ประหยัดโควตา) และส่งพร้อมกันด้วย fetchAll
+// แอดมินเปิด/ปิดแต่ละประเภทได้ (ตั้งค่า LINE OA) ผู้ใช้ปิดประเภทที่ไม่อยากรับได้เอง (prefs.off)
+// =====================================================================
+var ACE_LINE_OUTBOX_ = [];
+var ACE_LINE_CATEGORIES_ = {
+  notifyLeave: 'ลา / สลับกะ',
+  notifyShift: 'ตารางงาน (กะ)',
+  notifyQueue: 'คิว LIVE',
+  notifyHub: 'Operations Hub (คำขอ/อนุมัติ/HR)',
+  notifyAnnouncements: 'ประกาศใหม่'
+};
+
+// ACE_LINE_HUB_PURE_START
+/** รวมข้อความในคิวตามผู้รับ: items=[{type,name,text,category}] links=[{key,userType,name,lineUserId,prefs}] */
+function aceLineGroupOutbox_(items, links, settings, normalize) {
+  normalize = normalize || function(s) { return String(s || '').trim().toLowerCase().replace(/\s+/g, ' '); };
+  var byName = Object.create(null);
+  links.forEach(function(l) { if (l.status === undefined || l.status === 'ACTIVE') byName[l.userType + ':' + normalize(l.name)] = l; });
+  var out = Object.create(null), order = [];
+  var add = function(link, item) {
+    var prefs = link.prefs || {};
+    if (prefs.muted || (Array.isArray(prefs.off) && prefs.off.indexOf(item.category) >= 0)) return;
+    if (!out[link.key]) { out[link.key] = { link: link, texts: [], kinds: [] }; order.push(link.key); }
+    if (out[link.key].texts.indexOf(item.text) < 0) { out[link.key].texts.push(item.text); out[link.key].kinds.push(item.kind); }
+  };
+  items.forEach(function(item) {
+    if (settings && item.category && settings[item.category] === false) return;
+    if (item.type === 'ALL_VJ') { links.forEach(function(l) { if ((l.status === undefined || l.status === 'ACTIVE') && l.userType === 'VJ') add(l, item); }); return; }
+    var link = byName[item.type + ':' + normalize(item.name)];
+    if (link) add(link, item);
+  });
+  return order.map(function(k) { var g = out[k]; return { link: g.link, text: g.texts.join('\n\n— — —\n\n').slice(0, 4900), kind: g.kinds.filter(function(x, i, a) { return a.indexOf(x) === i; }).join('+') }; });
+}
+/** แปลงคีย์ผู้ใช้ของ Ops Hub ("VJ:ชื่อ" / "ADMIN:ชื่อ") เป็น {type,name} */
+function aceLineParseHubKey_(key) {
+  var m = /^(VJ|ADMIN):(.+)$/.exec(String(key || ''));
+  return m ? { type: m[1], name: m[2] } : null;
+}
+// ACE_LINE_HUB_PURE_END
+
+/** เพิ่มข้อความเข้าคิว type = 'VJ' | 'ADMIN' | 'ALL_VJ' */
+function aceLineEnqueue_(type, name, text, kind, category) {
+  if (!text || ACE_LINE_OUTBOX_.length > 2000) return;
+  ACE_LINE_OUTBOX_.push({ type: type, name: cleanStr_(name), text: String(text).slice(0, 2000), kind: kind || 'NOTICE', category: category || '' });
+}
+/** ส่งข้อความในคิวทั้งหมด (เรียกอัตโนมัติตอนจบทุก endpoint) */
+function aceLineFlush_() {
+  if (!ACE_LINE_OUTBOX_.length) return { sent: 0 };
+  var items = ACE_LINE_OUTBOX_;
+  ACE_LINE_OUTBOX_ = [];
+  try {
+    if (!aceLineToken_()) return { sent: 0 };
+    var settings = aceLineReadSettings_();
+    var links = aceLineReadLinks_().filter(function(l) { return l.status === 'ACTIVE'; });
+    if (!links.length) return { sent: 0 };
+    var groups = aceLineGroupOutbox_(items, links, settings, normalizeMappingVjOwner_).slice(0, ACE_LINE_MAX_SEND_);
+    if (!groups.length) return { sent: 0 };
+    var token = aceLineToken_();
+    var requests = groups.map(function(g) {
+      return { url: ACE_LINE_PUSH_URL_, method: 'post', contentType: 'application/json', muteHttpExceptions: true, headers: { Authorization: 'Bearer ' + token },
+        payload: JSON.stringify({ to: g.link.lineUserId, messages: [{ type: 'text', text: g.text }] }) };
+    });
+    var responses = UrlFetchApp.fetchAll(requests);
+    var sheet = aceLineSheet_(ACE_LINE_LINKS_SHEET_, ACE_LINE_LINK_HEADERS_);
+    var logSheet = aceLineSheet_(ACE_LINE_LOG_SHEET_, ACE_LINE_LOG_HEADERS_);
+    var now = aceLineNow_(), logRows = [], sent = 0;
+    groups.forEach(function(g, i) {
+      var code = responses[i] ? responses[i].getResponseCode() : 0;
+      var ok = code >= 200 && code < 300;
+      if (ok) { sent++; g.link.pushCount = (g.link.pushCount || 0) + 1; try { sheet.getRange(g.link.rowIndex, 11).setValue(g.link.pushCount); } catch (ignore) {} }
+      logRows.push([now, 'OUT', g.link.key, g.link.name, g.kind, g.text.slice(0, 500), ok ? 'OK' : 'HTTP ' + code + ' ' + String(responses[i] ? responses[i].getContentText() : '').slice(0, 120)]);
+    });
+    if (logRows.length) logSheet.getRange(logSheet.getLastRow() + 1, 1, logRows.length, ACE_LINE_LOG_HEADERS_.length).setValues(logRows);
+    return { sent: sent };
+  } catch (err) {
+    aceCaptureServerError_(err, 'aceLineFlush_');
+    return { sent: 0 };
+  }
+}
+
+// ---------- ตัวเชื่อมจากแต่ละระบบ ----------
+/** Ops Hub: ทุกแจ้งเตือนในกระดิ่งของ Ops Hub ส่งเข้า LINE ด้วย */
+function aceLineFromHubNotify_(userKeys, type, title) {
+  (userKeys || []).forEach(function(k) {
+    var who = aceLineParseHubKey_(k);
+    if (who) aceLineEnqueue_(who.type, who.name, '🏢 Ops Hub: ' + cleanStr_(title), 'HUB_' + cleanStr_(type).slice(0, 30), 'notifyHub');
+  });
+}
+/** ตารางงาน: แจ้ง VJ ที่ถูกตั้ง/ล้างกะ */
+function aceLineFromShiftEdit_(names, dates, mode, shift, note) {
+  if (!names || !dates || !dates.length) return;
+  var range = dates[0] + (dates.length > 1 ? ' ถึง ' + dates[dates.length - 1] + ' (' + dates.length + ' วัน)' : '');
+  var text = mode === 'SET'
+    ? (aceIsOffShift_(shift) ? '🌴 วันหยุดของคุณ: ' : '📅 ตารางงานของคุณ: กะ ' + cleanStr_(shift) + '\n🗓️ ') + range + (note ? '\n📝 ' + cleanStr_(note) : '')
+    : '📅 ล้างกะที่ตั้งไว้ ' + range + ' กลับไปใช้กะปกติ';
+  names.forEach(function(n) { aceLineEnqueue_('VJ', n, text + '\nพิมพ์ "กะ" เพื่อดูตาราง 7 วัน', 'SHIFT', 'notifyShift'); });
+}
+/** คิว LIVE: แจ้งคนในคิวเมื่อประกาศ/ยกเลิก/แทนคิว */
+function aceLineFromQueue_(q, event, extra) {
+  if (!q || !q.person) return;
+  var when = q.date + ' ' + q.start + '–' + q.end + (q.room ? ' · ห้อง ' + q.room : '');
+  var text = event === 'PUBLISHED' ? '🎥 คิว LIVE ของคุณ\n' + when + (q.role ? ' · ' + q.role : '')
+    : event === 'CANCELLED' ? '🚫 ยกเลิกคิว LIVE\n' + when + (extra ? '\n📝 ' + extra : '')
+    : event === 'REPLACED_OUT' ? '🔁 คิวของคุณถูกแทน\n' + when + (extra ? '\n📝 ' + extra : '')
+    : event === 'REPLACED_IN' ? '🎥 คุณได้รับคิว LIVE (แทนคน)\n' + when + (extra ? '\n📝 ' + extra : '')
+    : '';
+  if (text) aceLineEnqueue_('VJ', q.person, text, 'QUEUE_' + event, 'notifyQueue');
+}
+
+// ---------- คำสั่งในแชท ----------
+function aceLineCommandReply_(cmd, link) {
+  var isAdmin = link.userType === 'ADMIN';
+  var today = aceDateKey_(new Date());
+  if (cmd === 'shift') {
+    if (isAdmin) return 'คำสั่ง "กะ" ใช้ได้กับบัญชี VJ · แอดมินดูตารางทั้งหมดได้ใน ACE Portal > ปฏิทินกะงาน';
+    var me = normalizeMappingVjOwner_(link.name);
+    var base = (aceReadRoster_().filter(function(p) { return normalizeMappingVjOwner_(p.stageName) === me; })[0] || {}).shift || '';
+    var end = aceAddDays_(today, 6), months = [today.slice(0, 7)];
+    if (end.slice(0, 7) !== months[0]) months.push(end.slice(0, 7));
+    var map = Object.create(null);
+    months.forEach(function(m) { aceReadShiftOverrides_(m).forEach(function(o) { if (normalizeMappingVjOwner_(o.stageName) === me) map[o.date] = o; }); });
+    var lines = ['📅 ตารางงาน 7 วันของ ' + link.name];
+    for (var i = 0; i < 7; i++) {
+      var d = aceAddDays_(today, i), o = map[d];
+      var shift = o ? o.shift : base;
+      lines.push(d.slice(5) + ' · ' + (shift ? (aceIsOffShift_(shift) ? '🌴 หยุด' : 'กะ ' + shift) : '-') + (o && o.note ? ' (' + o.note + ')' : ''));
+    }
+    return lines.join('\n');
+  }
+  if (cmd === 'queue') {
+    if (typeof aceQueueReadAll_ !== 'function') return 'ระบบคิว LIVE ยังไม่เปิดใช้';
+    var all = aceQueueReadAll_(false).filter(function(q) { return q.date >= today && ['PUBLISHED', 'LOCKED'].indexOf(q.status) >= 0; });
+    if (!isAdmin) all = all.filter(function(q) { return normalizeMappingVjOwner_(q.person) === normalizeMappingVjOwner_(link.name); });
+    all.sort(function(a, b) { return (a.date + a.start).localeCompare(b.date + b.start); });
+    if (!all.length) return isAdmin ? 'ยังไม่มีคิว LIVE ที่ประกาศแล้ว' : 'ยังไม่มีคิว LIVE ของคุณที่ประกาศแล้ว';
+    return ['🎥 คิว LIVE ที่จะถึง' + (isAdmin ? ' (ทั้งหมด ' + all.length + ')' : '')].concat(all.slice(0, 15).map(function(q) {
+      return '• ' + q.date.slice(5) + ' ' + q.start + '–' + q.end + (q.room ? ' ห้อง ' + q.room : '') + (isAdmin ? ' · ' + q.person : '');
+    })).join('\n');
+  }
+  if (cmd === 'requests') {
+    if (typeof aceHubReadRecords_ !== 'function') return 'Operations Hub ยังไม่เปิดใช้';
+    var recs = aceHubReadRecords_(false).filter(function(r) { return r.module === 'requests'; });
+    var myKey = aceHubUserKey_(link.userType, link.name);
+    if (isAdmin) {
+      var open = recs.filter(function(r) { return ACE_HUB_REQ_OPEN_[r.status]; });
+      if (!open.length) return '✅ ไม่มีคำขอที่รออนุมัติ';
+      return ['📥 คำขอที่รออนุมัติ ' + open.length + ' รายการ'].concat(open.slice(0, 15).map(function(r) { return '• ' + r.title + ' · ' + (r.person || '-') + ' · ' + r.status; })).join('\n');
+    }
+    var mine = recs.filter(function(r) { return r.createdBy === myKey || normalizeMappingVjOwner_(r.person) === normalizeMappingVjOwner_(link.name); })
+      .sort(function(a, b) { return String(b.updatedAt).localeCompare(String(a.updatedAt)); });
+    if (!mine.length) return 'ยังไม่มีคำขอของคุณใน Ops Hub';
+    return ['📝 คำขอของคุณ'].concat(mine.slice(0, 10).map(function(r) { return '• ' + r.title + ' · ' + r.status + ' (' + String(r.updatedAt).slice(0, 10) + ')'; })).join('\n');
+  }
+  if (cmd === 'notifications') {
+    if (typeof ACE_HUB_NOTIFY_SHEET_ === 'undefined') return 'ยังไม่มีแจ้งเตือน';
+    var sheet = aceHubSheet_(ACE_HUB_NOTIFY_SHEET_, ACE_HUB_NOTIFY_HEADERS_, false);
+    if (!sheet || sheet.getLastRow() < 2) return '🔔 ไม่มีแจ้งเตือนที่ยังไม่อ่าน';
+    var key = aceHubUserKey_(link.userType, link.name);
+    var unread = sheet.getRange(2, 1, sheet.getLastRow() - 1, ACE_HUB_NOTIFY_HEADERS_.length).getValues().filter(function(r) { return cleanStr_(r[1]) === key && !cleanStr_(r[5]); });
+    if (!unread.length) return '🔔 ไม่มีแจ้งเตือนที่ยังไม่อ่าน';
+    return ['🔔 แจ้งเตือนที่ยังไม่อ่าน ' + unread.length + ' รายการ'].concat(unread.slice(-10).reverse().map(function(r) { return '• ' + cleanStr_(r[3]); })).join('\n');
+  }
+  if (cmd === 'risk') {
+    if (!isAdmin) return 'คำสั่ง "เสี่ยง" ใช้ได้เฉพาะแอดมิน · พิมพ์ "ยอด" เพื่อดูยอดของคุณ';
+    if (typeof aceSmartKpiCompute_ !== 'function') return 'Smart KPI ยังไม่เปิดใช้';
+    var ss = SpreadsheetApp.getActiveSpreadsheet(), month = getAvailableMonths_(ss)[0];
+    var period = month && aceSmartKpiPeriod_(month);
+    if (!period) return 'ไม่พบข้อมูลเดือนปัจจุบัน';
+    var flag = aceSmartKpiReadFlag_();
+    var cur = aceSmartKpiPeople_(month, ss, null, flag.missingTargetMode);
+    if (cur.error) return cur.error;
+    var res = aceSmartKpiCompute_(cur.people, { daysInMonth: period.daysInMonth, closedDays: period.closedDays, currentDay: period.currentDay });
+    var c = { achieved: 0, ontrack: 0, watch: 0, atrisk: 0, critical: 0, na: 0 };
+    res.rows.forEach(function(r) { c[r.risk] = (c[r.risk] || 0) + 1; });
+    var bad = res.rows.filter(function(r) { return r.risk === 'critical' || r.risk === 'atrisk'; }).sort(function(a, b) { return (a.risk === 'critical' ? 0 : 1) - (b.risk === 'critical' ? 0 : 1); });
+    return ['📊 Smart KPI · ' + month, '✅ ถึงเป้า ' + c.achieved + ' · 🟢 ตามแผน ' + c.ontrack + ' · 🟡 เฝ้าระวัง ' + c.watch, '🟠 เสี่ยง ' + c.atrisk + ' · 🔴 วิกฤต ' + c.critical]
+      .concat(bad.length ? [''].concat(bad.slice(0, 15).map(function(r) { return (r.risk === 'critical' ? '🔴 ' : '🟠 ') + r.vjName + ' (' + (r.team || '-') + ')'; })) : []).join('\n');
+  }
+  if (cmd === 'pk') {
+    if (typeof getPkSeason !== 'function') return 'ระบบ PK ยังไม่เปิดใช้';
+    var url = aceWebAppUrl_();
+    return '⚔️ ACE STAR LEGACY S6\nดูกติกา ตารางแข่ง และอันดับได้ใน ACE Portal > แข่ง PK' + (url ? '\n' + url : '');
+  }
+  return '';
 }

@@ -289,6 +289,7 @@ function replaceLiveQueue(queueId, newPerson, reason, sessionToken, ipAddress, d
       aceQueueWrite_(sheet, old);
       aceQueueWrite_(sheet, q);
       aceQueueClearCache_();
+      if (q.status !== 'DRAFT') { try { aceLineFromQueue_(old, 'REPLACED_OUT', reason); aceLineFromQueue_(q, 'REPLACED_IN', 'แทน ' + old.person); } catch (lineErr) { aceCaptureServerError_(lineErr); } }
       writeLog_('ADMIN', auth.session.userName, 'QUEUE_REPLACED', old.id + ' ' + old.person + ' → ' + q.id + ' ' + q.person + ' · ' + reason, ipAddress, deviceInfo);
       return { success: true, queue: aceQueueForClient_(q), replaced: aceQueueForClient_(old) };
     });
@@ -325,6 +326,7 @@ function setLiveQueueStatus(queueIds, status, reason, sessionToken, ipAddress, d
         if (from === 'CONFIRMED' && status === 'WORKED') { q.confirmedBy = ''; q.confirmedAt = ''; q.note = (q.note ? q.note + ' · ' : '') + 'ยกเลิกยืนยัน: ' + reason; }
         aceQueueWrite_(sheet, q);
         done.push(id);
+        if (status === 'PUBLISHED' || (status === 'CANCELLED' && from !== 'DRAFT')) { try { aceLineFromQueue_(q, status, reason); } catch (lineErr) { aceCaptureServerError_(lineErr); } }
         writeLog_('ADMIN', auth.session.userName, 'QUEUE_STATUS', id + ' ' + from + ' → ' + status + (reason ? ' · ' + reason : ''), ipAddress, deviceInfo);
       });
       aceQueueClearCache_();

@@ -146,6 +146,7 @@ function aceHubNotify_(userKeys, type, title, recordId) {
   var now = aceHubNow_();
   var rows = keys.map(function(k) { return [aceHubId_('N'), k, type, aceHubSafeCell_(cleanStr_(title).slice(0, 160)), recordId || '', '', now]; });
   sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, ACE_HUB_NOTIFY_HEADERS_.length).setValues(rows);
+  try { aceLineFromHubNotify_(keys, type, title); } catch (lineErr) { aceCaptureServerError_(lineErr); }
 }
 /** ผู้รับแจ้งเตือนของขั้นอนุมัติ: หัวหน้าทีม = แอดมินทุกคนที่ดูแลทีมนั้น · บทบาทอื่น = ผู้มีบทบาท + Super Admin */
 function aceHubApproverKeys_(role, team) {

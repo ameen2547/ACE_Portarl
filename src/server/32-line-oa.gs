@@ -28,7 +28,7 @@ var ACE_LINE_LOG_KEEP_ = 2000;
 // ---------- ส่วนที่ไม่แตะ Apps Script (ทดสอบได้) ----------
 // ACE_LINE_OA_PURE_START
 function aceLineDefaultSettings_() {
-  return { digestEnabled: false, digestHour: 9, notifyLeave: true, notifyAnnouncements: false, adminDigest: true };
+  return { digestEnabled: false, digestHour: 9, notifyLeave: true, notifyAnnouncements: false, adminDigest: true, notifyShift: true, notifyQueue: true, notifyHub: true };
 }
 function aceLineNormalizeSettings_(s) {
   var d = aceLineDefaultSettings_();
@@ -38,7 +38,10 @@ function aceLineNormalizeSettings_(s) {
     digestHour: Math.max(0, Math.min(23, Math.floor(Number(s.digestHour === undefined ? d.digestHour : s.digestHour)) || 0)),
     notifyLeave: s.notifyLeave !== false,
     notifyAnnouncements: s.notifyAnnouncements === true,
-    adminDigest: s.adminDigest !== false
+    adminDigest: s.adminDigest !== false,
+    notifyShift: s.notifyShift !== false,
+    notifyQueue: s.notifyQueue !== false,
+    notifyHub: s.notifyHub !== false
   };
 }
 /** คีย์บัญชีที่ใช้ผูก: VJ ใช้ชื่อในวงการ (normalize), แอดมินใช้ชื่อผู้ใช้ */
@@ -56,11 +59,17 @@ function aceLineParseCommand_(text) {
   if (/^(ยอด|สรุป|ยอดของฉัน|score|kpi|summary)$/.test(lower)) return { cmd: 'score' };
   if (/^(ยกเลิก|ยกเลิกผูก|เลิกผูก|unlink)$/.test(lower)) return { cmd: 'unlink' };
   if (/^(สถานะ|ฉันคือใคร|status|whoami)$/.test(lower)) return { cmd: 'status' };
+  if (/^(กะ|ตารางงาน|ตาราง|shift|schedule)$/.test(lower)) return { cmd: 'shift' };
+  if (/^(คิว|คิวไลฟ์|คิวlive|queue|live)$/.test(lower)) return { cmd: 'queue' };
+  if (/^(คำขอ|คำขอของฉัน|อนุมัติ|request|requests)$/.test(lower)) return { cmd: 'requests' };
+  if (/^(แจ้งเตือน|noti|notifications)$/.test(lower)) return { cmd: 'notifications' };
+  if (/^(เสี่ยง|ความเสี่ยง|risk|smartkpi)$/.test(lower)) return { cmd: 'risk' };
+  if (/^(pk|พีเค|แข่ง)$/.test(lower)) return { cmd: 'pk' };
   return { cmd: 'help' };
 }
 function aceLineHelpText_(linked) {
   return linked
-    ? 'คำสั่ง ACE Portal\n• ยอด = ดูยอดของคุณ\n• สถานะ = ดูว่าผูกกับบัญชีไหน\n• ยกเลิก = เลิกผูก LINE นี้'
+    ? 'คำสั่ง ACE Portal\n• ยอด = ยอดของคุณ (แอดมิน: สรุปทั้งระบบ)\n• กะ = ตารางงาน 7 วันข้างหน้า\n• คิว = คิว LIVE ที่จะถึง\n• คำขอ = คำขอ/อนุมัติใน Ops Hub\n• แจ้งเตือน = แจ้งเตือนที่ยังไม่อ่าน\n• เสี่ยง = Smart KPI (แอดมิน)\n• PK = การแข่ง PK\n• สถานะ = ดูว่าผูกกับบัญชีไหน\n• ยกเลิก = เลิกผูก LINE นี้'
     : 'ยังไม่ได้ผูกบัญชี ACE Portal\n1) เข้า ACE Portal > เมนู 💚 LINE ของฉัน\n2) กด "สร้างรหัสผูก LINE"\n3) พิมพ์รหัส 6 หลักส่งมาในแชทนี้';
 }
 /** ข้อความสรุปยอดส่วนตัวของ VJ (vj = แถวจาก allVjs, minDaily = ยอดขั้นต่ำต่อวัน) */
@@ -183,31 +192,21 @@ function aceLinePushToLink_(link, text, kind) {
   }
   return r.ok;
 }
-/** แจ้งเตือน VJ หนึ่งคนตามชื่อ (ไม่ throw: ใช้ต่อท้ายงานอื่นได้) */
+/** แจ้งเตือน VJ หนึ่งคนตามชื่อ (เข้าคิว ส่งตอนจบคำขอ; ไม่ throw) */
 function aceLineNotifyVj_(stageName, text, kind) {
-  try {
-    if (!aceLineToken_()) return false;
-    var key = aceLineAccountKey_('VJ', stageName);
-    var link = aceLineFindLink_(aceLineReadLinks_(), 'key', key);
-    if (!link || link.prefs.muted) return false;
-    return aceLinePushToLink_(link, text, kind);
-  } catch (err) { aceCaptureServerError_(err); return false; }
+  aceLineEnqueue_('VJ', stageName, text, kind, 'notifyLeave');
 }
 /** เรียกหลังอนุมัติ/ไม่อนุมัติคำขอลา */
 function aceLineNotifyLeaveDecision_(request, status, note) {
-  if (!aceLineReadSettings_().notifyLeave) return;
   var what = request.type === 'SWAP' ? 'สลับกะกับ ' + request.swapWith : (request.leaveType || 'ลา');
   var text = (status === 'APPROVED' ? '✅ อนุมัติแล้ว: ' : '❌ ไม่อนุมัติ: ') + what + '\n📅 ' + request.startDate + (request.endDate && request.endDate !== request.startDate ? ' ถึง ' + request.endDate : '') + (note ? '\n📝 ' + note : '');
-  aceLineNotifyVj_(request.stageName, text, 'LEAVE');
+  aceLineEnqueue_('VJ', request.stageName, text, 'LEAVE', 'notifyLeave');
+  if (request.type === 'SWAP' && status === 'APPROVED' && request.swapWith) aceLineEnqueue_('VJ', request.swapWith, '🔁 ' + request.stageName + ' สลับกะกับคุณ\n📅 ' + request.startDate, 'LEAVE', 'notifyLeave');
 }
 /** เรียกหลังสร้างประกาศ (ส่งหา VJ ทุกคนที่ผูกไว้ ถ้าแอดมินเปิดไว้) */
 function aceLineNotifyAnnouncement_(title, content) {
-  try {
-    if (!aceLineReadSettings_().notifyAnnouncements || !aceLineToken_()) return;
-    var text = '📢 ประกาศใหม่: ' + cleanStr_(title) + '\n' + cleanStr_(content).slice(0, 300) + (aceWebAppUrl_() ? '\n\nเปิดอ่าน: ' + aceWebAppUrl_() : '');
-    aceLineReadLinks_().filter(function(l) { return l.status === 'ACTIVE' && l.userType === 'VJ' && !l.prefs.muted; }).slice(0, ACE_LINE_MAX_SEND_)
-      .forEach(function(l) { aceLinePushToLink_(l, text, 'ANNOUNCEMENT'); });
-  } catch (err) { aceCaptureServerError_(err); }
+  var text = '📢 ประกาศใหม่: ' + cleanStr_(title) + '\n' + cleanStr_(content).slice(0, 300);
+  aceLineEnqueue_('ALL_VJ', '', text, 'ANNOUNCEMENT', 'notifyAnnouncements');
 }
 
 // ---------- Webhook (LINE → ACE) ----------
@@ -247,6 +246,10 @@ function aceLineHandleEvent_(ev) {
   }
   if (parsed.cmd === 'status') { aceLineReply_(ev.replyToken, 'LINE นี้ผูกกับ ' + link.name + (link.team ? ' (' + link.team + ')' : '') + '\nผูกเมื่อ ' + link.linkedAt); return; }
   if (parsed.cmd === 'score') { aceLineReply_(ev.replyToken, aceLineScoreFor_(link)); return; }
+  if (typeof aceLineCommandReply_ === 'function') {
+    var extra = aceLineCommandReply_(parsed.cmd, link);
+    if (extra) { aceLineReply_(ev.replyToken, extra); return; }
+  }
   aceLineReply_(ev.replyToken, aceLineHelpText_(true));
 }
 
@@ -330,7 +333,8 @@ function aceLineMyResponse_(who) {
   var link = aceLineFindLink_(aceLineReadLinks_(), 'key', who.key);
   return { success: true, configured: !!aceLineToken_(), oaId: cleanStr_(aceScriptProps_().getProperty('ACE_LINE_OA_BASIC_ID')),
     linked: !!link, lineName: link ? link.lineName : '', linkedAt: link ? link.linkedAt : '',
-    prefs: link ? { muted: !!link.prefs.muted, digest: link.prefs.digest !== false } : { muted: false, digest: true } };
+    prefs: link ? { muted: !!link.prefs.muted, digest: link.prefs.digest !== false, off: Array.isArray(link.prefs.off) ? link.prefs.off : [] } : { muted: false, digest: true, off: [] },
+    categories: ACE_LINE_CATEGORIES_ };
 }
 function getMyLineLink(sessionToken, ipAddress) {
   return aceSafeEndpoint_('โหลดสถานะ LINE', function() {
@@ -364,7 +368,7 @@ function saveMyLinePrefs(prefs, sessionToken, ipAddress) {
     var link = aceLineFindLink_(aceLineReadLinks_(), 'key', who.key);
     if (!link) return { success: false, message: 'ยังไม่ได้ผูก LINE' };
     prefs = prefs || {};
-    aceLineSheet_(ACE_LINE_LINKS_SHEET_, ACE_LINE_LINK_HEADERS_).getRange(link.rowIndex, 12).setValue(JSON.stringify({ muted: prefs.muted === true, digest: prefs.digest !== false }));
+    aceLineSheet_(ACE_LINE_LINKS_SHEET_, ACE_LINE_LINK_HEADERS_).getRange(link.rowIndex, 12).setValue(JSON.stringify({ muted: prefs.muted === true, digest: prefs.digest !== false, off: (Array.isArray(prefs.off) ? prefs.off : []).filter(function(k) { return Object.prototype.hasOwnProperty.call(ACE_LINE_CATEGORIES_, k); }) }));
     var res = aceLineMyResponse_(who); res.message = 'บันทึกแล้ว';
     return res;
   });

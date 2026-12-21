@@ -17,6 +17,7 @@ function portal() {
   } });
   seedPortal(sim);
   const c = sim.context;
+  c.UrlFetchApp.fetchAll = reqs => reqs.map(r => c.UrlFetchApp.fetch(r.url, r));
   const admin = c.getAdminDashboardData('Boss', '9999', 'DECEMBER 2026', IP, 'test', '', 'desktop', true);
   assert.equal(admin.success, true, admin.message);
   return { c, token: admin.sessionToken, fetches };
@@ -84,4 +85,43 @@ test('only Super Admin changes LINE settings; non-permitted admins cannot see th
   const ops = c.getAdminDashboardData('Ops', '8888', 'DECEMBER 2026', IP, 'test', '', 'desktop', true);
   assert.equal(ops.success, true, ops.message);
   assert.equal(c.saveLineOaSettings({ token: TOKEN }, ops.sessionToken, IP, 't').success, false);
+});
+
+test('outbox groups messages per person, honours admin and personal switches', () => {
+  const { c } = portal();
+  const links = [
+    { key: 'VJ:a', userType: 'VJ', name: 'A', lineUserId: 'Ua', prefs: {} },
+    { key: 'VJ:b', userType: 'VJ', name: 'B', lineUserId: 'Ub', prefs: { off: ['notifyQueue'] } },
+    { key: 'ADMIN:boss', userType: 'ADMIN', name: 'Boss', lineUserId: 'Uc', prefs: { muted: true } }
+  ];
+  const items = [
+    { type: 'VJ', name: 'a', text: 'shift', kind: 'SHIFT', category: 'notifyShift' },
+    { type: 'VJ', name: 'A', text: 'queue', kind: 'QUEUE', category: 'notifyQueue' },
+    { type: 'VJ', name: 'B', text: 'queue', kind: 'QUEUE', category: 'notifyQueue' },
+    { type: 'ADMIN', name: 'Boss', text: 'hub', kind: 'HUB', category: 'notifyHub' },
+    { type: 'ALL_VJ', name: '', text: 'ann', kind: 'ANN', category: 'notifyAnnouncements' }
+  ];
+  const g = c.aceLineGroupOutbox_(items, links, { notifyShift: true, notifyQueue: true, notifyHub: true, notifyAnnouncements: false });
+  assert.equal(g.length, 1);
+  assert.equal(g[0].link.key, 'VJ:a');
+  assert.match(g[0].text, /shift[\s\S]*queue/);
+  assert.equal(JSON.stringify(c.aceLineParseHubKey_('ADMIN:boss')), '{"type":"ADMIN","name":"boss"}');
+});
+
+test('Ops Hub notifications and chat commands reach the linked admin through one LINE OA', () => {
+  const { c, token, fetches } = portal();
+  const saved = c.saveLineOaSettings({ token: TOKEN }, token, IP, 't');
+  const key = saved.webhookUrl.split('line=')[1];
+  const code = c.createMyLineLinkCode(token, IP).code;
+  webhook(c, key, [{ type: 'message', replyToken: 'r1', source: { userId: LINE_USER }, message: { type: 'text', text: code } }]);
+  c.aceLineFromHubNotify_(['ADMIN:boss'], 'REQUEST_SUBMITTED', 'คำขอใหม่: ลาป่วย');
+  c.aceLineEnqueue_('ADMIN', 'Boss', 'second', 'X', 'notifyHub');
+  const r = c.aceLineFlush_();
+  assert.equal(r.sent, 1);
+  const push = fetches.filter(f => f.url.endsWith('/push')).pop();
+  assert.match(push.body.messages[0].text, /Ops Hub: คำขอใหม่[\s\S]*second/);
+  webhook(c, key, [{ type: 'message', replyToken: 'r2', source: { userId: LINE_USER }, message: { type: 'text', text: 'กะ' } }]);
+  assert.match(fetches.filter(f => f.url.endsWith('/reply')).pop().body.messages[0].text, /แอดมิน/);
+  webhook(c, key, [{ type: 'message', replyToken: 'r3', source: { userId: LINE_USER }, message: { type: 'text', text: 'help' } }]);
+  assert.match(fetches.filter(f => f.url.endsWith('/reply')).pop().body.messages[0].text, /คิว LIVE/);
 });

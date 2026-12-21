@@ -55,6 +55,7 @@ function aceSafeEndpoint_(label, work) {
   var started = Date.now();
   try {
     var result = work();
+    try { if (typeof aceLineFlush_ === 'function') aceLineFlush_(); } catch (ignoreLine) {}
     try { aceRecordServerPerf_(label, Date.now() - started, !!(result && result.success === false)); } catch (ignore) {}
     return result;
   } catch (err) {

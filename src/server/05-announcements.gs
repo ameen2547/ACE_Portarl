@@ -102,7 +102,7 @@ function createAnnouncement(data, adminName, ipAddress, deviceInfo, sessionToken
       }));
     }
 
-    if (!startsAt || startsAt.getTime() <= Date.now()) { try { aceLineNotifyAnnouncement_(data.title, data.content); } catch (lineErr) { aceCaptureServerError_(lineErr); } }
+    if (!startsAt || startsAt.getTime() <= Date.now()) { try { aceLineNotifyAnnouncement_(data.title, data.content); aceLineFlush_(); } catch (lineErr) { aceCaptureServerError_(lineErr); } }
     writeLog_('ADMIN', adminName, 'CREATE_ANNOUNCEMENT', 'สร้างประกาศข่าวสาร: ' + data.title, ipAddress, deviceInfo);
     return { success: true, id: id, message: 'สร้างประกาศข่าวสารเรียบร้อยแล้ว' };
   } catch (err) {

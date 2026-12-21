@@ -80,14 +80,17 @@
           var row = aceEl_('label', 'mt-3 flex items-center gap-2 text-sm text-slate-700');
           var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = checked; cb.className = 'h-4 w-4';
           cb.onchange = function() {
-            var next = { muted: !!prefs.muted, digest: prefs.digest !== false };
-            if (key === 'on') next.muted = !cb.checked; else next.digest = cb.checked;
+            var next = { muted: !!prefs.muted, digest: prefs.digest !== false, off: (prefs.off || []).slice() };
+            if (key === 'on') next.muted = !cb.checked;
+            else if (key === 'digest') next.digest = cb.checked;
+            else { next.off = next.off.filter(function(k) { return k !== key; }); if (!cb.checked) next.off.push(key); }
             aceCall_('saveMyLinePrefs', [next, aceLineToken_(), clientIpAddress], function(r, f) { if (!f) { aceLine_.me = r; aceLineRenderMe_(); } }, 'aceLineMeStatus', 'กำลังบันทึก…');
           };
           row.appendChild(cb); row.appendChild(aceEl_('span', '', label)); return row;
         };
         box.appendChild(mk('รับแจ้งเตือนทาง LINE', !prefs.muted, 'on'));
         box.appendChild(mk('รับสรุปยอดประจำวัน', prefs.digest !== false, 'digest'));
+        Object.keys(me.categories || {}).forEach(function(k) { box.appendChild(mk('รับแจ้งเตือน: ' + me.categories[k], (prefs.off || []).indexOf(k) < 0, k)); });
         var row = aceEl_('div', 'mt-3 flex flex-wrap gap-2');
         row.appendChild(aceLineBtn_('เลิกผูก LINE', 'bg-rose-50 text-rose-700', function() {
           if (!window.confirm('เลิกผูก LINE กับบัญชีนี้?')) return;
@@ -121,7 +124,7 @@
       }
       body.appendChild(box);
       var st = aceEl_('p', 'mt-2 text-xs text-slate-500', ''); st.id = 'aceLineMeStatus'; body.appendChild(st);
-      body.appendChild(aceEl_('p', 'mt-3 text-[11px] text-slate-500', 'คำสั่งในแชท: "ยอด" ดูยอดของคุณ · "สถานะ" ดูบัญชีที่ผูก · "ยกเลิก" เลิกผูก'));
+      body.appendChild(aceEl_('p', 'mt-3 text-[11px] text-slate-500', 'คำสั่งในแชท: ยอด · กะ · คิว · คำขอ · แจ้งเตือน · เสี่ยง (แอดมิน) · PK · สถานะ · ยกเลิก'));
     }
 
     // ---------- สรุปทั้งหมด (แอดมิน) ----------
@@ -236,7 +239,7 @@
       var oa = document.createElement('input'); oa.value = d.oaId || ''; oa.placeholder = '@123abcd'; oa.className = 'mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm';
       field('LINE OA ID (สำหรับปุ่มแอดเพื่อน)', oa);
       var cbs = {};
-      [['digestEnabled', 'ส่งสรุปยอดส่วนตัวทุกวัน'], ['adminDigest', 'แอดมินที่ผูกแล้วได้สรุปทั้งระบบด้วย'], ['notifyLeave', 'แจ้งผลคำขอลา/สลับกะ'], ['notifyAnnouncements', 'ส่งประกาศใหม่หา VJ ทุกคนที่ผูก (ใช้โควตามาก)']].forEach(function(o) {
+      [['digestEnabled', 'ส่งสรุปยอดส่วนตัวทุกวัน'], ['adminDigest', 'แอดมินที่ผูกแล้วได้สรุปทั้งระบบด้วย'], ['notifyLeave', 'แจ้งผลคำขอลา/สลับกะ'], ['notifyShift', 'แจ้งเมื่อตารางงาน (กะ) เปลี่ยน'], ['notifyQueue', 'แจ้งคิว LIVE (ประกาศ/ยกเลิก/แทนคิว)'], ['notifyHub', 'แจ้งเตือน Operations Hub (คำขอ/อนุมัติ/เอกสาร HR/สลิป)'], ['notifyAnnouncements', 'ส่งประกาศใหม่หา VJ ทุกคนที่ผูก (ใช้โควตามาก)']].forEach(function(o) {
         var row = aceEl_('label', 'mt-2 flex items-center gap-2 text-sm text-slate-700');
         var cb = document.createElement('input'); cb.type = 'checkbox'; cb.className = 'h-4 w-4'; cb.checked = !!set[o[0]]; cbs[o[0]] = cb;
         row.appendChild(cb); row.appendChild(aceEl_('span', '', o[1])); sec.appendChild(row);
@@ -253,7 +256,7 @@
       var st = aceEl_('p', 'mt-2 text-xs text-slate-500', ''); st.id = 'aceLineSetStatus';
       var row = aceEl_('div', 'mt-3 flex flex-wrap gap-2');
       var save = function(extra) {
-        var payload = { token: token.value.trim(), oaId: oa.value.trim(), settings: { digestEnabled: cbs.digestEnabled.checked, adminDigest: cbs.adminDigest.checked, notifyLeave: cbs.notifyLeave.checked, notifyAnnouncements: cbs.notifyAnnouncements.checked, digestHour: Number(hour.value) } };
+        var payload = { token: token.value.trim(), oaId: oa.value.trim(), settings: { digestEnabled: cbs.digestEnabled.checked, adminDigest: cbs.adminDigest.checked, notifyLeave: cbs.notifyLeave.checked, notifyShift: cbs.notifyShift.checked, notifyQueue: cbs.notifyQueue.checked, notifyHub: cbs.notifyHub.checked, notifyAnnouncements: cbs.notifyAnnouncements.checked, digestHour: Number(hour.value) } };
         Object.keys(extra || {}).forEach(function(k) { payload[k] = extra[k]; });
         aceCall_('saveLineOaSettings', [payload, aceLineToken_(), clientIpAddress, typeof deviceInfo !== 'undefined' ? deviceInfo : ''], function(r, f) { if (!f) { aceLine_.admin = r; aceLineRenderAdmin_(); var n = document.getElementById('aceLineSetStatus'); if (n) n.textContent = r.message; } }, 'aceLineSetStatus', 'กำลังบันทึก…');
       };
