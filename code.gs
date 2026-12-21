@@ -12095,6 +12095,9 @@ function aceQueueContext_(dates) {
   return { leave: leave, off: off };
 }
 
+/** ห้อง = ชื่อทีม (ค่าจากการจัดอัตโนมัติ) ไม่ใช่ห้องจริง คนในทีมทำงานพร้อมกันได้ */
+function aceQueueIsTeamRoom_(q) { return !!q.room && cleanStr_(q.room).toLowerCase() === cleanStr_(q.team).toLowerCase(); }
+
 /** ACE_QUEUE_PURE: หาเหตุชนของคิว candidate เทียบกับคิวที่มีอยู่ (ไม่มี I/O) */
 function aceQueueConflicts_(existing, candidate, ctx) {
   ctx = ctx || { leave: {}, off: {} };
@@ -12106,7 +12109,7 @@ function aceQueueConflicts_(existing, candidate, ctx) {
     if (!ACE_QUEUE_ACTIVE_[q.status] || q.id === candidate.id || (candidate.replacesId && q.id === candidate.replacesId)) return;
     if (!aceQueueOverlap_(q, candidate)) return;
     if (aceQueueKey_(q.person) === pk) out.push({ code: 'PERSON_OVERLAP', queueId: q.id, message: candidate.person + ' มีคิวซ้อนที่ห้อง ' + q.room + ' ' + q.date + ' ' + q.start + '–' + q.end });
-    else if (q.room && candidate.room && q.room.toLowerCase() === candidate.room.toLowerCase() && q.role === candidate.role) out.push({ code: 'ROOM_OVERLAP', queueId: q.id, message: 'ห้อง ' + q.room + ' มี ' + q.role + ' (' + q.person + ') อยู่แล้วช่วง ' + q.start + '–' + q.end });
+    else if (q.room && candidate.room && q.room.toLowerCase() === candidate.room.toLowerCase() && q.role === candidate.role && !aceQueueIsTeamRoom_(q)) out.push({ code: 'ROOM_OVERLAP', queueId: q.id, message: 'ห้อง ' + q.room + ' มี ' + q.role + ' (' + q.person + ') อยู่แล้วช่วง ' + q.start + '–' + q.end });
   });
   return out;
 }
@@ -13861,6 +13864,20 @@ function aceQueueAutoContext_(dates) {
       aceReadShiftOverrides_(m).forEach(function(o) { if (!aceIsOffShift_(o.shift)) ctx.shift[aceQueueKey_(o.stageName) + '|' + o.date] = o.shift; });
     });
   } catch (ignore) {}
+  // สลับกะที่อนุมัติแล้ว: ใช้กะของอีกฝ่าย (กะรายวันที่แอดมินตั้งในปฏิทินมีผลเหนือกว่า เหมือนหน้าปฏิทินกะ)
+  try {
+    var base = {};
+    aceQueueRosterPeople_().forEach(function(p) { base[aceQueueKey_(p.stageName)] = p.shift; });
+    aceReadLeaveRequests_().forEach(function(r) {
+      if (r.status !== 'APPROVED' || r.type !== 'SWAP') return;
+      var me = aceQueueKey_(r.stageName), mate = aceQueueKey_(r.swapWith);
+      dates.forEach(function(d) {
+        if (d < r.startDate || d > (r.endDate || r.startDate)) return;
+        if (!ctx.shift[me + '|' + d]) ctx.shift[me + '|' + d] = r.swapShift || base[mate] || '';
+        if (mate && !ctx.shift[mate + '|' + d]) ctx.shift[mate + '|' + d] = r.ownShift || base[me] || '';
+      });
+    });
+  } catch (ignoreSwap) {}
   return ctx;
 }
 
@@ -13869,7 +13886,7 @@ function aceQueueAutoDates_(payload) {
   if (!start || !end) return { error: 'เลือกช่วงวันที่ให้ถูกต้อง' };
   if (end < start) return { error: 'วันสิ้นสุดต้องไม่ก่อนวันเริ่ม' };
   if (aceAddDays_(start, 31) < end) return { error: 'จัดอัตโนมัติได้ครั้งละไม่เกิน 31 วัน' };
-  var allow = Array.isArray(payload.weekdays) && payload.weekdays.length ? payload.weekdays.map(Number) : null;
+  var allow = Array.isArray(payload.weekdays) ? payload.weekdays.map(Number) : null;
   var dates = [];
   for (var d = start, g = 0; d <= end && g < 40; d = aceAddDays_(d, 1), g++) {
     var p = d.split('-').map(Number), wd = new Date(Date.UTC(p[0], p[1] - 1, p[2])).getUTCDay();
@@ -13877,6 +13894,17 @@ function aceQueueAutoDates_(payload) {
   }
   if (!dates.length) return { error: 'ไม่มีวันที่ตรงกับวันในสัปดาห์ที่เลือก' };
   return { dates: dates };
+}
+
+/** แจ้ง LINE หลังประกาศทั้งชุด: 1 ข้อความต่อคน (ไม่ส่งทีละคิว) */
+function aceQueueAutoNotify_(queues) {
+  var byPerson = {};
+  queues.forEach(function(q) { (byPerson[q.person] = byPerson[q.person] || []).push(q); });
+  Object.keys(byPerson).forEach(function(name) {
+    var list = byPerson[name].sort(function(a, b) { return a.date < b.date ? -1 : 1; });
+    var lines = list.slice(0, 31).map(function(q) { return q.date + ' ' + q.start + '–' + q.end + ' · ห้อง ' + q.room; });
+    try { aceLineEnqueue_('VJ', name, '🎥 คิว LIVE ของคุณ ' + list.length + ' คิว\n' + lines.join('\n'), 'QUEUE_PUBLISHED', 'notifyQueue'); } catch (lineErr) { aceCaptureServerError_(lineErr); }
+  });
 }
 
 /** RPC: จัดคิวอัตโนมัติ · payload {startDate, endDate, teams[], weekdays[], publish, preview} */
@@ -13913,6 +13941,7 @@ function autoGenerateLiveQueue(payload, sessionToken, ipAddress, deviceInfo) {
       });
       sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, ACE_QUEUE_HEADERS_.length).setValues(rows);
       aceQueueClearCache_();
+      if (status === 'PUBLISHED') aceQueueAutoNotify_(plan.create);
       writeLog_('ADMIN', auth.session.userName, 'QUEUE_AUTO_GENERATED', rows.length + ' คิว · ' + r.dates[0] + ' ถึง ' + r.dates[r.dates.length - 1] + ' · ' + (wantTeams.length ? wantTeams.join(', ') : 'ทุกทีม') + ' · ' + status, ipAddress, deviceInfo);
       return { success: true, created: rows.length, skipped: plan.skipped,
         message: 'จัดคิวอัตโนมัติแล้ว ' + rows.length + ' คิว (' + (status === 'DRAFT' ? 'เป็นร่าง ตรวจแล้วกดประกาศ' : 'ประกาศแล้ว') + ') · ข้าม ' + plan.skipped.length + ' รายการ' };
@@ -13922,7 +13951,7 @@ function autoGenerateLiveQueue(payload, sessionToken, ipAddress, deviceInfo) {
 
 /**
  * RPC: แทนคิวของคนที่ลา/หยุดหลังจัดคิวแล้ว
- * apply=false → คืนรายการคิวที่ต้องแทน + คนที่ระบบเสนอ (ทีมเดียวกัน ว่าง ภาระน้อย)
+ * apply=false → คืนรายการคิวที่ต้องแทน + คนที่ระบบเสนอ + pick (คนที่เลือกให้ ไม่ซ้ำคนในเวลาซ้อนกัน · ว่าง = หาไม่ได้)
  * apply=true + picks {queueId: person} → แทนตามที่แอดมินเลือก (person ว่าง = ยกเลิกคิวนั้น)
  */
 function fixLeaveLiveQueues(startDate, endDate, apply, picks, sessionToken, ipAddress, deviceInfo) {
@@ -13940,11 +13969,15 @@ function fixLeaveLiveQueues(startDate, endDate, apply, picks, sessionToken, ipAd
       });
     };
     if (!apply) {
-      var all = aceQueueReadAll_(false), roster = aceQueueRosterPeople_();
+      var all = aceQueueReadAll_(false), roster = aceQueueRosterPeople_().filter(function(p) { return aceQueueTeamOk_(auth, p.team); }), planned = [];
       var items = findAffected(all).map(function(q) {
         var k = aceQueueKey_(q.person) + '|' + q.date;
         var s = aceQueueSuggest_(roster, all, { date: q.date, start: q.start, end: q.end, room: q.room, role: q.role, team: q.team, excludePerson: q.person, replacesId: q.id }, ctx, 5);
-        return { queue: aceQueueForClient_(q), reason: ctx.leave[k] ? 'ลา (' + ctx.leave[k] + ')' : 'วันหยุด', suggestions: s.suggestions };
+        var pick = s.suggestions.filter(function(x) {
+          return !planned.some(function(t) { return aceQueueKey_(t.person) === aceQueueKey_(x.person) && aceQueueOverlap_(t, q); });
+        })[0];
+        if (pick) planned.push({ person: pick.person, date: q.date, start: q.start, end: q.end });
+        return { queue: aceQueueForClient_(q), pick: pick ? pick.person : '', reason: ctx.leave[k] ? 'ลา (' + ctx.leave[k] + ')' : 'วันหยุด', suggestions: s.suggestions };
       });
       return { success: true, items: items };
     }

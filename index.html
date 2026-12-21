@@ -20305,6 +20305,7 @@ function deleteUserMapRow(rowIndex) {
     }
 
     // ---------- 🔁 แทนคิวของคนที่ลา/หยุดหลังจัดคิวแล้ว ----------
+    var ACE_LQ_KEEP_ = '__keep__'; // ยังไม่แทน: ไม่ส่งไปเซิร์ฟเวอร์ คิวคงเดิม
     function aceLqFixOpen_() {
       aceLq_.auto = null; aceLq_.form = null; aceLq_.check = null;
       aceLq_.fix = { loading: true, items: [], picks: {} }; renderAceLiveQueue_();
@@ -20313,7 +20314,7 @@ function deleteUserMapRow(rowIndex) {
         aceLq_.fix.loading = false;
         if (failed || !res || !res.success) { aceLq_.fix.error = (res && res.message) || 'โหลดไม่สำเร็จ'; renderAceLiveQueue_(); return; }
         aceLq_.fix.items = res.items;
-        res.items.forEach(function(it) { aceLq_.fix.picks[it.queue.id] = it.suggestions[0] ? it.suggestions[0].person : ''; });
+        res.items.forEach(function(it) { aceLq_.fix.picks[it.queue.id] = it.pick || ACE_LQ_KEEP_; });
         renderAceLiveQueue_();
       });
     }
@@ -20324,15 +20325,15 @@ function deleteUserMapRow(rowIndex) {
       if (f.error) html += '<div class="ace-lq-error">' + aceLqEsc_(f.error) + '</div>';
       else if (!f.items.length) html += '<p class="ace-lq-note">ไม่มีคิวของคนที่ลาหรือหยุดในช่วงที่แสดงอยู่</p>';
       else {
-        html += '<p class="ace-lq-note">ระบบเลือกคนที่ว่างและเหมาะสุดไว้ให้ (ทีมเดียวกันก่อน ภาระงานน้อยก่อน) เปลี่ยนได้ · เลือก "ไม่มีคนแทน" = ยกเลิกคิวนั้น</p><div class="ace-lq-tablewrap"><table class="ace-lq-table"><thead><tr><th>วันที่</th><th>เวลา</th><th>ห้อง</th><th>คนเดิม</th><th>เหตุ</th><th>คนแทน</th></tr></thead><tbody>' +
+        html += '<p class="ace-lq-note">ระบบเลือกคนที่ว่างและเหมาะสุดไว้ให้ (ทีมเดียวกันก่อน ภาระงานน้อยก่อน) เปลี่ยนได้ · หาคนไม่ได้จะคงคิวไว้ก่อน · เลือก "ไม่มีคนแทน" = ยกเลิกคิวนั้น</p><div class="ace-lq-tablewrap"><table class="ace-lq-table"><thead><tr><th>วันที่</th><th>เวลา</th><th>ห้อง</th><th>คนเดิม</th><th>เหตุ</th><th>คนแทน</th></tr></thead><tbody>' +
           f.items.map(function(it) {
             var q = it.queue, cur = f.picks[q.id];
             return '<tr><td>' + aceLqEsc_(q.date) + '</td><td>' + aceLqEsc_(q.start) + '–' + aceLqEsc_(q.end) + '</td><td>' + aceLqEsc_(q.room) + '</td><td>' + aceLqEsc_(q.person) + '</td><td>' + aceLqEsc_(it.reason) + '</td><td><select data-lq-fix="' + aceLqEsc_(q.id) + '">' +
               it.suggestions.map(function(x) { return '<option value="' + aceLqEsc_(x.person) + '"' + (x.person === cur ? ' selected' : '') + '>' + aceLqEsc_(x.person) + ' · ' + aceLqEsc_(x.team) + ' · ' + x.weekHours + ' ชม./7 วัน</option>'; }).join('') +
-              '<option value=""' + (!cur ? ' selected' : '') + '>— ไม่มีคนแทน (ยกเลิกคิว) —</option></select></td></tr>';
+              '<option value="' + ACE_LQ_KEEP_ + '"' + (cur === ACE_LQ_KEEP_ ? ' selected' : '') + '>— ยังไม่แทน (คงคิวไว้) —</option><option value=""' + (!cur ? ' selected' : '') + '>— ไม่มีคนแทน (ยกเลิกคิว) —</option></select></td></tr>';
           }).join('') + '</tbody></table></div>';
       }
-      return html + '<div class="ace-lq-actions">' + (f.items.length ? '<button type="button" class="ace-lq-btn primary" data-lq-fix-go' + (f.busy ? ' disabled' : '') + '>' + (f.busy ? 'กำลังบันทึก…' : 'บันทึกการแทน ' + f.items.length + ' คิว') + '</button>' : '') + '<button type="button" class="ace-lq-btn" data-lq-fix-close>ปิด</button></div></div>';
+      return html + '<div class="ace-lq-actions">' + (f.items.length ? '<button type="button" class="ace-lq-btn primary" data-lq-fix-go' + (f.busy ? ' disabled' : '') + '>' + (f.busy ? 'กำลังบันทึก…' : 'บันทึกการแทน') + '</button>' : '') + '<button type="button" class="ace-lq-btn" data-lq-fix-close>ปิด</button></div></div>';
     }
 
     function aceLqBody_() {
@@ -20404,8 +20405,10 @@ function deleteUserMapRow(rowIndex) {
       on('[data-lq-fix-close]', function() { aceLq_.fix = null; renderAceLiveQueue_(); });
       on('[data-lq-fix-go]', function() {
         var f = aceLq_.fix; if (!f || f.busy) return;
+        var picks = {}; Object.keys(f.picks).forEach(function(id) { if (f.picks[id] !== ACE_LQ_KEEP_) picks[id] = f.picks[id]; });
+        if (!Object.keys(picks).length) { aceLq_.fix = null; renderAceLiveQueue_(); return; }
         f.busy = true; renderAceLiveQueue_();
-        aceCall_('fixLeaveLiveQueues', [aceLq_.start, aceLqAdd_(aceLq_.start, aceLq_.days - 1), true, f.picks, aceLqToken_(), clientIpAddress, clientDeviceInfo], function(res, failed) { aceLq_.fix = null; aceLqDone_(res, failed); });
+        aceCall_('fixLeaveLiveQueues', [aceLq_.start, aceLqAdd_(aceLq_.start, aceLq_.days - 1), true, picks, aceLqToken_(), clientIpAddress, clientDeviceInfo], function(res, failed) { aceLq_.fix = null; aceLqDone_(res, failed); });
       });
       on('[data-lq-nav]', function(el) { aceLq_.start = aceLqAdd_(aceLq_.start, Number(el.getAttribute('data-lq-nav')) * aceLq_.days); aceLqLoad_(); });
       on('[data-lq-start]', function(el) { if (el.value) { aceLq_.start = el.value; aceLqLoad_(); } });
