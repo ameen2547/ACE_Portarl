@@ -231,11 +231,11 @@
         var card = document.createElement('article');
         card.className = 'rounded-2xl border p-4 transition-all space-y-2 ' + (a.isImportant ? 'bg-rose-50/50 border-rose-200' : 'bg-slate-50 border-slate-200');
         var head = document.createElement('div'); head.className = 'flex flex-wrap justify-between items-center gap-2';
-        var title = document.createElement('h4'); title.className = 'font-bold text-slate-800 text-sm'; title.textContent = (a.isImportant ? '📌 ' : '📢 ') + a.title;
+        var title = document.createElement('h4'); title.className = 'font-bold text-slate-800 text-sm'; title.setAttribute('data-no-translate', ''); title.textContent = (a.isImportant ? '📌 ' : '📢 ') + a.title;
         var time = document.createElement('span'); time.className = 'text-[10px] text-slate-400'; time.textContent = a.timestamp || '';
         head.append(title, time); card.appendChild(head);
         if (a.imageUrl) { var image = document.createElement('img'); image.src = safeAnnouncementImageUrl(a.imageUrl); image.alt = a.title || 'ภาพประกาศ'; image.className = 'my-2 max-h-48 rounded-xl object-cover'; image.onerror = function() { this.remove(); }; card.appendChild(image); }
-        var content = document.createElement('p'); content.className = 'whitespace-pre-line text-xs text-slate-600'; content.textContent = a.content || ''; card.appendChild(content);
+        var content = document.createElement('p'); content.className = 'whitespace-pre-line text-xs text-slate-600'; content.setAttribute('data-no-translate', ''); content.textContent = a.content || ''; card.appendChild(content);
         if (a.endsAt) { var endNote = document.createElement('p'); endNote.className = 'text-[10px] text-slate-400'; endNote.textContent = 'ปิดประกาศ: ' + a.endsAt.replace('T', ' '); card.appendChild(endNote); }
         if (a.requireAck) {
           var action = document.createElement('div'); action.className = 'pt-2 flex justify-end';
@@ -272,15 +272,15 @@
         var shade = document.createElement('div'); shade.className = 'absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-950/60 to-transparent'; slide.appendChild(shade);
         var copy = document.createElement('div'); copy.className = 'relative z-10 flex min-h-64 max-w-3xl flex-col justify-center p-6 md:min-h-80 md:p-10';
         var badge = document.createElement('span'); badge.className = 'mb-3 w-fit rounded-full px-3 py-1 text-[11px] font-bold ' + (item.isImportant ? 'bg-rose-500 text-white' : 'bg-white/15 text-indigo-100'); badge.textContent = item.isImportant ? '📌 ประกาศสำคัญ' : '📢 ข่าวสาร';
-        var title = document.createElement('h2'); title.className = 'text-xl font-extrabold leading-snug md:text-3xl'; title.textContent = item.title || 'ประกาศข่าวสาร';
-        var body = document.createElement('p'); body.className = 'mt-3 max-w-2xl whitespace-pre-line text-sm leading-relaxed text-slate-200 md:text-base'; body.textContent = item.content || '';
+        var title = document.createElement('h2'); title.className = 'text-xl font-extrabold leading-snug md:text-3xl'; if (item.title) title.setAttribute('data-no-translate', ''); title.textContent = item.title || 'ประกาศข่าวสาร';
+        var body = document.createElement('p'); body.className = 'mt-3 max-w-2xl whitespace-pre-line text-sm leading-relaxed text-slate-200 md:text-base'; body.setAttribute('data-no-translate', ''); body.textContent = item.content || '';
         copy.append(badge, title, body);
         if (item.endsAt) { var deadline = document.createElement('span'); deadline.className = 'mt-4 text-[11px] text-indigo-100/80'; deadline.textContent = 'ประกาศถึง ' + item.endsAt.replace('T', ' '); copy.appendChild(deadline); }
         slide.appendChild(copy);
         document.getElementById('annBannerCounter').textContent = (announcementCarouselIndex + 1) + ' / ' + list.length;
         ticker.replaceChildren();
         var marquee = document.createElement('div'); marquee.className = 'ace-announcement-marquee gap-12';
-        [0, 1].forEach(function() { var text = document.createElement('span'); text.textContent = (item.isImportant ? '📌 ' : '📢 ') + item.title + (item.content ? '  •  ' + item.content : ''); marquee.appendChild(text); });
+        [0, 1].forEach(function() { var text = document.createElement('span'); text.setAttribute('data-no-translate', ''); text.textContent = (item.isImportant ? '📌 ' : '📢 ') + item.title + (item.content ? '  •  ' + item.content : ''); marquee.appendChild(text); });
         ticker.appendChild(marquee);
       }
       window.moveAnnouncementSlide = function(delta) { announcementCarouselIndex = (announcementCarouselIndex + delta + list.length) % list.length; drawSlide(); };

@@ -125,7 +125,7 @@
       var tabs = aceEl_('div', 'flex gap-1 overflow-x-auto border-b border-slate-200 bg-white px-3 py-2'); tabs.setAttribute('role', 'tablist');
       var theme = acePkTheme_(s);
       ACE_PK_TABS_.concat(canEdit ? [['ops', '🛠️ ศูนย์ปฏิบัติการ']] : []).forEach(function(tb) {
-        var b = acePkBtn_(tb[1], 'whitespace-nowrap ' + (acePk_.tab === tb[0] ? 'text-white' : 'text-slate-600 hover:bg-slate-100'), function() { acePk_.tab = tb[0]; renderAcePk_(); });
+        var b = acePkBtn_(tb[1], 'shrink-0 whitespace-nowrap ' + (acePk_.tab === tb[0] ? 'text-white' : 'text-slate-600 hover:bg-slate-100'), function() { acePk_.tab = tb[0]; renderAcePk_(); });
         if (acePk_.tab === tb[0]) b.style.background = theme.primary;
         b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', acePk_.tab === tb[0] ? 'true' : 'false');
         tabs.appendChild(b);
