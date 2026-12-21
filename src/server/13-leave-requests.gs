@@ -90,7 +90,7 @@ function aceReadRoster_() {
     var row = rows[i] || [];
     var stage = cleanStr_(row[idx.stage]);
     if (!stage || isResignedStatus_(row[idx.status])) continue;
-    list.push({ stageName: stage, team: cleanStr_(row[idx.team]) || '-', role: cleanStr_(row[idx.role]), shift: cleanStr_(row[idx.shift]) || '-', employeeId: cleanStr_(row[idx.employeeId]) });
+    list.push({ stageName: stage, team: cleanStr_(row[idx.team]) || '-', role: cleanStr_(row[idx.role]), shift: cleanStr_(row[idx.shift]) || '-', employeeId: cleanStr_(row[idx.employeeId]), status: cleanStr_(row[idx.status]) });
   }
   return list;
 }
