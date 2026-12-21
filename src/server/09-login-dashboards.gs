@@ -187,7 +187,8 @@ function verifyAndGetPersonalData(vjStageName, inputPassword, selectedMonth, ipA
       systemVersionInfo: getSystemVersionInfo(),
       sessionToken: sessionToken,
       sessionDeviceType: session ? session.deviceType : sessionDeviceType_(deviceType),
-      sessionExpiresInSeconds: sessionTtlSeconds_(session ? session.deviceType : deviceType)
+      sessionExpiresInSeconds: sessionTtlSeconds_(session ? session.deviceType : deviceType),
+      activation: typeof aceActivationStatusFor_ === 'function' ? aceActivationStatusFor_(userProfile) : { required: false }
     };
   } catch (err) {
     aceCaptureServerError_(err); return { success: false, message: 'เกิดข้อผิดพลาด: ' + err.toString() };
