@@ -366,6 +366,7 @@
         if (currentAdminRole === 'SUPER_ADMIN') { items.splice(8,0,{icon:'🔑',label:'รหัสผ่านและประวัติ',view:'password'}); var accessIndex=items.findIndex(function(item){return item.view==='accessControl';}); items.splice(accessIndex+1,0,{icon:'🛡️',label:'ติดตาม Login & คุมสิทธิ์',view:'loginTracker'}); }
         else items.splice(6,1);
         if (currentAdminRole === 'SUPER_ADMIN' || (currentAdminAllowedViews || []).indexOf('legacyCompetition') >= 0) items.push({icon:'🏆',label:'ACE STAR LEGACY · Season 5',action:'legacyCompetition'});
+        if (currentAdminRole === 'SUPER_ADMIN' || (currentAdminAllowedViews || []).indexOf('pkSeason') >= 0) items.push({icon:'⚔️',label:'แข่ง PK · ACE STAR LEGACY S6',action:'pkSeason'});
         items.push({icon:'📲',label:'วิธีติดตั้งบนมือถือ',action:'install'});
         items.push({icon:'↪',label:'ออกจากระบบ',action:'logout'});
         return items;
@@ -374,6 +375,7 @@
         {icon:'📊',label:'Dashboard / KPI',view:'perf'},
         {icon:'👥',label:'User Mapping',view:'userMap'},
         {icon:'⏱️',label:'เวลาเข้าออก',view:'att'},
+        {icon:'⚔️',label:'แข่ง PK · S6',action:'pkSeason'},
         {icon:'📢',label:'ประกาศข่าวสาร',view:'ann'},
         {icon:'🤖',label:'สรุปข้อมูลผู้ช่วย',view:'assistantSummary'},
         {icon:'📲',label:'วิธีติดตั้งบนมือถือ',action:'install'},
@@ -400,6 +402,7 @@
           if (item.action === 'install') openMobileInstallGuide();
           else if (item.action === 'logout') confirmLogout(currentAdminUser && !currentSessionVJ ? 'admin' : 'vj');
           else if (item.action === 'legacyCompetition') openAceStarLegacy();
+          else if (item.action === 'pkSeason') openAcePkSeason();
           else if (currentAdminUser && !currentSessionVJ) switchAdminTab(item.view);
           else switchVJTab(item.view);
         });
