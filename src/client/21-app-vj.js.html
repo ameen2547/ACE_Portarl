@@ -326,7 +326,7 @@
     function updateAceAdminNavigation(activeView) {
       var nav = document.getElementById('aceMobileAdminNav');
       if (!nav) return;
-      var primary = ['overall','team','userMap','logs'];
+      var primary = Array.prototype.map.call(nav.querySelectorAll('[data-admin-view]'), function(b){ return b.getAttribute('data-admin-view'); }).filter(function(v){ return v !== 'more'; });
       var selected = primary.indexOf(activeView) !== -1 ? activeView : 'more';
       Array.prototype.forEach.call(nav.querySelectorAll('[data-admin-view]'), function(button) {
         var active = button.getAttribute('data-admin-view') === selected;

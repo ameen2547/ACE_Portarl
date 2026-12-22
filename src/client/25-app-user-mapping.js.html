@@ -1159,12 +1159,29 @@ function updateUserMapReport(userType) {
   var to = document.getElementById(prefix + 'UserMapDateTo');
   var requestId = ++state.requestId;
   var isFirstLoad = !state.summary;
-  if (isFirstLoad) showLoading('กำลังดึงข้อมูล User Mapping ที่จำเป็น...');
+  // Cache-first: the default view (page 1, no filters) is kept per user so the tab opens instantly
+  // while fresh data loads in the background.
+  var isDefaultQuery = !(search && search.value) && !(team && team.value) && !(from && from.value) && !(to && to.value) && (userMapCurrentPage[userType] || 1) === 1 && !isAdmin;
+  var cacheKey = 'ace_um_cache_v1_' + userType + '_' + userName;
+  var cachedRes = null;
+  if (isFirstLoad && isDefaultQuery) { try { cachedRes = JSON.parse(localStorage.getItem(cacheKey) || 'null'); } catch (e) { cachedRes = null; } }
+  var silent = !!cachedRes || window.aceUserMapSilentLoad_ === true;
+  if (isFirstLoad && !silent) showLoading('กำลังดึงข้อมูล User Mapping ที่จำเป็น...');
   var pageText = document.getElementById(prefix + 'UserMapPageText');
   if (pageText) pageText.textContent = 'กำลังโหลดข้อมูล...';
+  if (cachedRes && cachedRes.res) { try { handleUserMapResponse(cachedRes.res, true); } catch (e) {} }
   google.script.run.withSuccessHandler(function(res) {
     if (requestId !== state.requestId) return;
-    if (isFirstLoad) hideLoading();
+    if (isFirstLoad && !silent) hideLoading();
+    if (res && res.success && isDefaultQuery) { try { localStorage.setItem(cacheKey, JSON.stringify({ at: Date.now(), res: res })); } catch (e) {} }
+    handleUserMapResponse(res, false);
+  }).withFailureHandler(function(error) {
+    if (requestId !== state.requestId) return;
+    if (isFirstLoad && !silent) hideLoading();
+    if (pageText) pageText.textContent = 'โหลดข้อมูลไม่สำเร็จ: ' + ((error && error.message) || 'กรุณาลองอีกครั้ง');
+    console.error('โหลดรายงาน User Mapping ไม่สำเร็จ:', error);
+  }).getUserMappingData(userName, userType, token, clientIpAddress, 0, userMapRequestOptions());
+  function handleUserMapResponse(res, fromCache) {
     if (!res || !res.success) {
       if (pageText) pageText.textContent = (res && res.message) || 'โหลดข้อมูลไม่สำเร็จ';
       return;
@@ -1198,13 +1215,11 @@ function updateUserMapReport(userType) {
       setMetric('vjUmMetricToday', res.todayUpdatedCount);
       setMetric('vjUmMetricHistory', cachedUserMapHistory.length);
     }
+    if (fromCache) { if (pageText) pageText.textContent = 'กำลังอัปเดตข้อมูลล่าสุด...'; return; }
+    state.loadedAt = Date.now(); state.loadedFor = userName;
     markUserMapReportLoaded(userType);
-  }).withFailureHandler(function(error) {
-    if (requestId !== state.requestId) return;
-    if (isFirstLoad) hideLoading();
-    if (pageText) pageText.textContent = 'โหลดข้อมูลไม่สำเร็จ: ' + ((error && error.message) || 'กรุณาลองอีกครั้ง');
-    console.error('โหลดรายงาน User Mapping ไม่สำเร็จ:', error);
-  }).getUserMappingData(userName, userType, token, clientIpAddress, 0, {
+  }
+  function userMapRequestOptions() { return {
     reportMode: true,
     subview: (function(){var active=document.querySelector('#admViewUserMap .ace-um-section-tab.active');var id=active&&active.id||'';return id.indexOf('Current')>=0?'userMap.accounts':id.indexOf('VjTeams')>=0?'userMap.teams':id.indexOf('History')>=0?'userMap.history':id.indexOf('Gifts')>=0?'userMap.gifts':'userMap.overview';})(),
     page: userMapCurrentPage[userType] || 1,
@@ -1216,7 +1231,7 @@ function updateUserMapReport(userType) {
     team: team && team.value || '',
     dateFrom: from && from.value || '',
     dateTo: to && to.value || ''
-  });
+  }; }
 }
 
 function scheduleUserMapReport(userType) {
@@ -1352,6 +1367,9 @@ function loadUserMappingForVJ() {
     showCustomAlert('ไม่พบการเชื่อมต่อ Apps Script กรุณาเปิดระบบผ่านลิงก์ Web App แล้วลองอีกครั้ง', 'เชื่อมต่อระบบไม่ได้');
     return;
   }
+  // Coming back to the tab within 2 minutes keeps what is already on screen instead of reloading.
+  var vjState = userMapReportState.VJ;
+  if (vjState.summary && vjState.loadedFor === currentSessionVJ && vjState.loadedAt && Date.now() - vjState.loadedAt < 120000) return;
   cachedUserMapData = [];
   cachedUserMapHistory = [];
   cachedUserMapHistoryOffset = 0;

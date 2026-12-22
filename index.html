@@ -6109,7 +6109,29 @@
       ["กำลังตรวจสอบเวอร์ชันล่าสุด…","Checking latest version…","正在检查最新版本…"],
       ["ยังไม่มีแอปเวอร์ชันที่เผยแพร่","No app version published yet","尚未发布应用版本"],
       ["ตรวจสอบเวอร์ชันแอปไม่สำเร็จ ลองใหม่อีกครั้ง","Could not check app version, please try again","检查应用版本失败，请重试"],
-      ["แอปจะเช็กและแจ้งอัปเดตเองเมื่อเปิด หรือกดเมนู \"ตรวจหาอัปเดต\" ในแอป","The app checks for updates when opened, or use \"Check for updates\" in the app menu","应用启动时会自动检查更新，也可在应用菜单中点击“检查更新”"]
+      ["แอปจะเช็กและแจ้งอัปเดตเองเมื่อเปิด หรือกดเมนู \"ตรวจหาอัปเดต\" ในแอป","The app checks for updates when opened, or use \"Check for updates\" in the app menu","应用启动时会自动检查更新，也可在应用菜单中点击“检查更新”"],
+      ["ภาพรวม","Overview","概览"],
+      ["ยอดและ KPI","Sales & KPI","业绩与 KPI"],
+      ["ตารางงานและเวลา","Schedule & time","排班与考勤"],
+      ["ข้อมูลพนักงาน","Staff data","员工资料"],
+      ["ประกาศข่าวสาร","Announcements","公告"],
+      ["ระบบและความปลอดภัย","System & security","系统与安全"],
+      ["บัญชีและแอป","Account & app","账号与应用"],
+      ["อื่นๆ","Other","其他"],
+      ["อันดับ","Ranking","排名"],
+      ["กะงาน","Shifts","排班"],
+      ["เป้ารายวัน","Daily target","每日目标"],
+      ["เทียบ KPI","KPI compare","KPI 对比"],
+      ["ตรวจยอด","Daily check","每日核对"],
+      ["OP ทีม","OP team","OP 团队"],
+      ["ผู้บริหาร","Executive","管理层"],
+      ["เข้างาน","Attendance","出勤"],
+      ["ล็อก ID","ID lock","ID 锁定"],
+      ["เวอร์ชัน","Version","版本"],
+      ["เครื่องมือ","Tools","工具"],
+      ["รายงาน VJ","VJ report","VJ 报告"],
+      ["กำลังอัปเดตข้อมูลล่าสุด...","Updating latest data...","正在更新最新数据..."],
+      ["ค้นหาเมนู","Search menu","搜索菜单"]
     ];
   </script>
   <script>
@@ -7466,7 +7488,7 @@
     function updateAceAdminNavigation(activeView) {
       var nav = document.getElementById('aceMobileAdminNav');
       if (!nav) return;
-      var primary = ['overall','team','userMap','logs'];
+      var primary = Array.prototype.map.call(nav.querySelectorAll('[data-admin-view]'), function(b){ return b.getAttribute('data-admin-view'); }).filter(function(v){ return v !== 'more'; });
       var selected = primary.indexOf(activeView) !== -1 ? activeView : 'more';
       Array.prototype.forEach.call(nav.querySelectorAll('[data-admin-view]'), function(button) {
         var active = button.getAttribute('data-admin-view') === selected;
@@ -13471,12 +13493,29 @@ function updateUserMapReport(userType) {
   var to = document.getElementById(prefix + 'UserMapDateTo');
   var requestId = ++state.requestId;
   var isFirstLoad = !state.summary;
-  if (isFirstLoad) showLoading('กำลังดึงข้อมูล User Mapping ที่จำเป็น...');
+  // Cache-first: the default view (page 1, no filters) is kept per user so the tab opens instantly
+  // while fresh data loads in the background.
+  var isDefaultQuery = !(search && search.value) && !(team && team.value) && !(from && from.value) && !(to && to.value) && (userMapCurrentPage[userType] || 1) === 1 && !isAdmin;
+  var cacheKey = 'ace_um_cache_v1_' + userType + '_' + userName;
+  var cachedRes = null;
+  if (isFirstLoad && isDefaultQuery) { try { cachedRes = JSON.parse(localStorage.getItem(cacheKey) || 'null'); } catch (e) { cachedRes = null; } }
+  var silent = !!cachedRes || window.aceUserMapSilentLoad_ === true;
+  if (isFirstLoad && !silent) showLoading('กำลังดึงข้อมูล User Mapping ที่จำเป็น...');
   var pageText = document.getElementById(prefix + 'UserMapPageText');
   if (pageText) pageText.textContent = 'กำลังโหลดข้อมูล...';
+  if (cachedRes && cachedRes.res) { try { handleUserMapResponse(cachedRes.res, true); } catch (e) {} }
   google.script.run.withSuccessHandler(function(res) {
     if (requestId !== state.requestId) return;
-    if (isFirstLoad) hideLoading();
+    if (isFirstLoad && !silent) hideLoading();
+    if (res && res.success && isDefaultQuery) { try { localStorage.setItem(cacheKey, JSON.stringify({ at: Date.now(), res: res })); } catch (e) {} }
+    handleUserMapResponse(res, false);
+  }).withFailureHandler(function(error) {
+    if (requestId !== state.requestId) return;
+    if (isFirstLoad && !silent) hideLoading();
+    if (pageText) pageText.textContent = 'โหลดข้อมูลไม่สำเร็จ: ' + ((error && error.message) || 'กรุณาลองอีกครั้ง');
+    console.error('โหลดรายงาน User Mapping ไม่สำเร็จ:', error);
+  }).getUserMappingData(userName, userType, token, clientIpAddress, 0, userMapRequestOptions());
+  function handleUserMapResponse(res, fromCache) {
     if (!res || !res.success) {
       if (pageText) pageText.textContent = (res && res.message) || 'โหลดข้อมูลไม่สำเร็จ';
       return;
@@ -13510,13 +13549,11 @@ function updateUserMapReport(userType) {
       setMetric('vjUmMetricToday', res.todayUpdatedCount);
       setMetric('vjUmMetricHistory', cachedUserMapHistory.length);
     }
+    if (fromCache) { if (pageText) pageText.textContent = 'กำลังอัปเดตข้อมูลล่าสุด...'; return; }
+    state.loadedAt = Date.now(); state.loadedFor = userName;
     markUserMapReportLoaded(userType);
-  }).withFailureHandler(function(error) {
-    if (requestId !== state.requestId) return;
-    if (isFirstLoad) hideLoading();
-    if (pageText) pageText.textContent = 'โหลดข้อมูลไม่สำเร็จ: ' + ((error && error.message) || 'กรุณาลองอีกครั้ง');
-    console.error('โหลดรายงาน User Mapping ไม่สำเร็จ:', error);
-  }).getUserMappingData(userName, userType, token, clientIpAddress, 0, {
+  }
+  function userMapRequestOptions() { return {
     reportMode: true,
     subview: (function(){var active=document.querySelector('#admViewUserMap .ace-um-section-tab.active');var id=active&&active.id||'';return id.indexOf('Current')>=0?'userMap.accounts':id.indexOf('VjTeams')>=0?'userMap.teams':id.indexOf('History')>=0?'userMap.history':id.indexOf('Gifts')>=0?'userMap.gifts':'userMap.overview';})(),
     page: userMapCurrentPage[userType] || 1,
@@ -13528,7 +13565,7 @@ function updateUserMapReport(userType) {
     team: team && team.value || '',
     dateFrom: from && from.value || '',
     dateTo: to && to.value || ''
-  });
+  }; }
 }
 
 function scheduleUserMapReport(userType) {
@@ -13664,6 +13701,9 @@ function loadUserMappingForVJ() {
     showCustomAlert('ไม่พบการเชื่อมต่อ Apps Script กรุณาเปิดระบบผ่านลิงก์ Web App แล้วลองอีกครั้ง', 'เชื่อมต่อระบบไม่ได้');
     return;
   }
+  // Coming back to the tab within 2 minutes keeps what is already on screen instead of reloading.
+  var vjState = userMapReportState.VJ;
+  if (vjState.summary && vjState.loadedFor === currentSessionVJ && vjState.loadedAt && Date.now() - vjState.loadedAt < 120000) return;
   cachedUserMapData = [];
   cachedUserMapHistory = [];
   cachedUserMapHistoryOffset = 0;
@@ -18302,6 +18342,269 @@ function deleteUserMapRow(rowIndex) {
         var prevMore = getAceMoreMenuItems;
         getAceMoreMenuItems = function() { var items = prevMore.apply(this, arguments); items.push({ icon: '🔖', label: 'ตรวจสอบเวอร์ชัน', view: 'versionCheck' }); return items; };
       }
+    })();
+  </script>
+  <script>
+    // Groups every menu (desktop sidebar, desktop app, mobile "more" sheet) into the same labeled categories.
+    // Runs after all other menu wrappers so items they add are grouped too.
+    (function() {
+      var ADMIN_GROUPS = [
+        { title: 'ภาพรวม', keys: ['overall', 'team', 'individual', 'vjRanking', 'mgmtReport'] },
+        { title: 'ยอดและ KPI', keys: ['kpiCompare', 'kpiReport', 'staffReport', 'dailyReview', 'opSummary', 'tiktokLive', 'assistantSummary', 'legacyCompetition'] },
+        { title: 'ตารางงานและเวลา', keys: ['shiftCalendar', 'attendance', 'leaveRequests', 'summary'] },
+        { title: 'ข้อมูลพนักงาน', keys: ['employeeHistory', 'accountSound', 'userMap', 'password'] },
+        { title: 'ประกาศข่าวสาร', keys: ['annCreate', 'annStats'] },
+        { title: 'ระบบและความปลอดภัย', keys: ['accessControl', 'loginTracker', 'version', 'portalContent', 'logs', 'systemTools'] },
+        { title: 'บัญชีและแอป', keys: ['myAccount', 'desktopInstall', 'versionCheck', 'install', 'theme', 'logout'] }
+      ];
+      var VJ_GROUPS = [
+        { title: 'ภาพรวม', keys: ['perf', 'dailyTarget', 'ranking', 'assistantSummary'] },
+        { title: 'ตารางงานและเวลา', keys: ['shifts', 'att', 'leave'] },
+        { title: 'ข้อมูลของฉัน', keys: ['profile', 'userMap', 'ann'] },
+        { title: 'บัญชีและแอป', keys: ['myAccount', 'desktopInstall', 'versionCheck', 'install', 'theme', 'logout'] }
+      ];
+      var OTHER_TITLE = 'อื่นๆ';
+
+      function isAdmin_() { return !!currentAdminUser && !currentSessionVJ; }
+
+      // Returns [{title, nodes}] in group order; unknown keys go to "อื่นๆ" before the account group.
+      function bucket_(entries) {
+        var groups = (isAdmin_() ? ADMIN_GROUPS : VJ_GROUPS).map(function(g) { return { title: g.title, keys: g.keys, nodes: [] }; });
+        var other = { title: OTHER_TITLE, keys: [], nodes: [] };
+        entries.forEach(function(entry) {
+          var target = groups.filter(function(g) { return g.keys.indexOf(entry.key) >= 0; })[0] || other;
+          target.nodes.push(entry);
+        });
+        groups.forEach(function(g) { g.nodes.sort(function(a, b) { return g.keys.indexOf(a.key) - g.keys.indexOf(b.key); }); });
+        if (other.nodes.length) groups.splice(groups.length - 1, 0, other);
+        return groups.filter(function(g) { return g.nodes.length; });
+      }
+      window.aceMenuGroupsFor_ = bucket_;
+
+      if (typeof renderAceSidebar === 'function') {
+        var prevSidebar = renderAceSidebar;
+        renderAceSidebar = function() {
+          var result = prevSidebar.apply(this, arguments);
+          var nav = document.getElementById('aceSidebarNav');
+          if (!nav) return result;
+          var buttons = Array.prototype.slice.call(nav.querySelectorAll('.ace-nav-btn'));
+          if (!buttons.length) return result;
+          var groups = bucket_(buttons.map(function(b) { return { key: b.dataset.view, node: b }; }));
+          nav.replaceChildren();
+          groups.forEach(function(g) {
+            var heading = document.createElement('div'); heading.className = 'ace-group-title'; heading.textContent = g.title; nav.appendChild(heading);
+            g.nodes.forEach(function(entry) { nav.appendChild(entry.node); });
+          });
+          return result;
+        };
+      }
+
+      if (typeof openAceMoreMenu === 'function') {
+        var prevOpen = openAceMoreMenu;
+        openAceMoreMenu = function() {
+          var result = prevOpen.apply(this, arguments);
+          var grid = document.getElementById('aceMoreMenuGrid');
+          if (!grid) return result;
+          var items = getAceMoreMenuItems();
+          var buttons = Array.prototype.slice.call(grid.children);
+          if (!buttons.length || buttons.length !== items.length) return result;
+          var groups = bucket_(buttons.map(function(b, i) { return { key: items[i].view || items[i].action, node: b }; }));
+          grid.classList.remove('grid', 'grid-cols-2', 'gap-2');
+          grid.classList.add('ace-more-menu-groups');
+          grid.replaceChildren();
+          groups.forEach(function(g) {
+            var section = document.createElement('div'); section.className = 'ace-more-menu-group';
+            var heading = document.createElement('div'); heading.className = 'ace-more-menu-group-title'; heading.textContent = g.title;
+            var inner = document.createElement('div'); inner.className = 'grid grid-cols-2 gap-2';
+            g.nodes.forEach(function(entry) { inner.appendChild(entry.node); });
+            section.appendChild(heading); section.appendChild(inner); grid.appendChild(section);
+          });
+          var first = grid.querySelector('button'); if (first) first.focus();
+          return result;
+        };
+      }
+    })();
+  </script>
+  <style>
+    .ace-more-menu-groups { display:flex; flex-direction:column; gap:.85rem; }
+    .ace-more-menu-group-title { color:#7c7189; font-size:.62rem; font-weight:900; margin:0 0 .4rem .15rem; }
+    #aceSidebar .ace-group-title { letter-spacing:.02em; font-size:.68rem; }
+    html.ace-dark .ace-more-menu-group-title { color:#a9b7ce; }
+  </style>
+  <script>
+    // Personal bottom bar on mobile: the first button and "เพิ่มเติม" stay fixed, the 3 middle buttons
+    // become the pages this person opens most often (counted per user on this device).
+    // The bar is rebuilt only at login/sidebar render, so buttons never jump around while in use.
+    (function() {
+      var SHORT = {
+        perf: ['📊', 'KPI'], userMap: ['👥', 'Mapping'], att: ['⏱️', 'เวลา'], ann: ['📢', 'ข่าวสาร'], leave: ['📝', 'ลางาน'],
+        ranking: ['🏅', 'อันดับ'], shifts: ['📅', 'กะงาน'], profile: ['👤', 'โปรไฟล์'], assistantSummary: ['🤖', 'ผู้ช่วย'],
+        myAccount: ['🔐', 'บัญชี'], dailyTarget: ['🎯', 'เป้ารายวัน'],
+        overall: ['📊', 'ภาพรวม'], team: ['👥', 'รายทีม'], individual: ['👤', 'รายบุคคล'], logs: ['📜', 'Log'],
+        kpiCompare: ['📈', 'เทียบ KPI'], kpiReport: ['🎯', 'KPI'], staffReport: ['📑', 'รายงาน VJ'], dailyReview: ['🧾', 'ตรวจยอด'],
+        opSummary: ['🧑‍💼', 'OP ทีม'], tiktokLive: ['🎥', 'LIVE'], vjRanking: ['🏅', 'อันดับ'], shiftCalendar: ['📅', 'กะงาน'],
+        mgmtReport: ['🗂️', 'ผู้บริหาร'], attendance: ['⏱️', 'เวลา'], leaveRequests: ['📝', 'ลางาน'], summary: ['📈', 'เข้างาน'],
+        employeeHistory: ['🗂️', 'พนักงาน'], accountSound: ['🎵', 'Sound'], annCreate: ['📢', 'ประกาศ'], annStats: ['📊', 'สถิติ'],
+        accessControl: ['🔒', 'ล็อก ID'], loginTracker: ['🛡️', 'Login'], version: ['⚙️', 'เวอร์ชัน'], systemTools: ['🧰', 'เครื่องมือ']
+      };
+      var DEFAULTS = { vj: ['userMap', 'att', 'ann'], admin: ['team', 'userMap', 'logs'] };
+      var FIXED = { vj: 'perf', admin: 'overall' };
+
+      function role_() { return currentSessionVJ ? 'vj' : (currentAdminUser ? 'admin' : ''); }
+      function who_() { return currentSessionVJ || currentAdminUser || ''; }
+      function key_(role) { return 'ace_nav_usage_v1_' + role + '_' + who_(); }
+      function readUsage_(role) { try { return JSON.parse(localStorage.getItem(key_(role)) || '{}') || {}; } catch (e) { return {}; } }
+      function count_(role, view) {
+        if (!role || !view || !SHORT[view] || view === FIXED[role]) return;
+        var usage = readUsage_(role); usage[view] = (usage[view] || 0) + 1;
+        try { localStorage.setItem(key_(role), JSON.stringify(usage)); } catch (e) {}
+      }
+      window.aceNavUsageTop_ = function(role, allowed) {
+        var usage = readUsage_(role);
+        var picks = Object.keys(usage).filter(function(v) { return usage[v] >= 2 && allowed(v); })
+          .sort(function(a, b) { return usage[b] - usage[a]; });
+        DEFAULTS[role].forEach(function(v) { if (picks.indexOf(v) < 0 && allowed(v)) picks.push(v); });
+        return picks.slice(0, 3);
+      };
+
+      function rebuild_() {
+        var role = role_(); if (!role) return;
+        var nav = document.getElementById(role === 'vj' ? 'aceMobileUserNav' : 'aceMobileAdminNav');
+        var sidebar = document.getElementById('aceSidebarNav');
+        if (!nav || !sidebar) return;
+        var attr = role === 'vj' ? 'data-view' : 'data-admin-view';
+        var available = Object.create(null);
+        Array.prototype.forEach.call(sidebar.querySelectorAll('.ace-nav-btn[data-view]'), function(b) { available[b.dataset.view] = true; });
+        var top = window.aceNavUsageTop_(role, function(v) { return !!SHORT[v] && v !== FIXED[role] && (available[v] || DEFAULTS[role].indexOf(v) >= 0); });
+        var buttons = Array.prototype.slice.call(nav.querySelectorAll('.ace-mobile-nav-button[' + attr + ']')).filter(function(b) { return b.getAttribute(attr) !== 'more' && b.getAttribute(attr) !== FIXED[role]; });
+        buttons.forEach(function(b, i) {
+          var view = top[i]; if (!view) return;
+          var meta = SHORT[view];
+          b.setAttribute(attr, view);
+          b.setAttribute('aria-label', meta[1]);
+          b.removeAttribute('onclick');
+          b.onclick = function() { if (role === 'vj') switchVJTab(view); else switchAdminTab(view); };
+          var spans = b.querySelectorAll('span');
+          if (spans[0]) spans[0].textContent = meta[0];
+          if (spans[1]) spans[1].textContent = meta[1];
+        });
+      }
+
+      if (typeof switchVJTab === 'function') {
+        var prevVJ = switchVJTab;
+        switchVJTab = function(tab) { count_('vj', tab); return prevVJ.apply(this, arguments); };
+      }
+      if (typeof switchAdminTab === 'function') {
+        var prevAdmin = switchAdminTab;
+        switchAdminTab = function(tab) { if (currentAdminUser && !currentSessionVJ) count_('admin', tab); return prevAdmin.apply(this, arguments); };
+      }
+      if (typeof renderAceSidebar === 'function') {
+        var prevSidebar = renderAceSidebar;
+        var builtFor = '';
+        renderAceSidebar = function() {
+          var result = prevSidebar.apply(this, arguments);
+          var id = role_() + ':' + who_();
+          if (role_() && builtFor !== id) { builtFor = id; try { rebuild_(); } catch (e) { console.warn('adaptive nav', e); } }
+          return result;
+        };
+      }
+
+      // Warm the User Mapping tab in the background after a VJ logs in, so tapping it opens instantly.
+      var warmedFor = '';
+      setInterval(function() {
+        if (!currentSessionVJ || warmedFor === currentSessionVJ || typeof loadUserMappingForVJ !== 'function') return;
+        var state = userMapReportState && userMapReportState.VJ;
+        warmedFor = currentSessionVJ;
+        if (state && state.summary) return;
+        setTimeout(function() {
+          if (!currentSessionVJ || (state && state.summary)) return;
+          window.aceUserMapSilentLoad_ = true;
+          try { loadUserMappingForVJ(); } finally { window.aceUserMapSilentLoad_ = false; }
+        }, 4000);
+      }, 2000);
+    })();
+  </script>
+  <style>
+    @media (max-width: 767px) {
+      /* Floating dark-purple bottom bar; active item in a lighter purple pill. */
+      #aceMobileUserNav, body.ace-admin-session #aceMobileAdminNav {
+        left:.6rem!important; right:.6rem!important; bottom:calc(.55rem + env(safe-area-inset-bottom))!important; width:auto!important;
+        min-height:4.1rem!important; padding:.35rem!important; gap:.2rem;
+        border:1px solid rgba(167,139,250,.28)!important; border-radius:1.6rem!important;
+        background:linear-gradient(135deg,#2e1a5c 0%,#3b2470 55%,#43287d 100%)!important;
+        box-shadow:0 14px 34px rgba(46,26,92,.42)!important;
+      }
+      #aceMobileUserNav .ace-mobile-nav-button, #aceMobileAdminNav .ace-mobile-nav-button {
+        color:#ddd6fe!important; border-radius:1.2rem!important; min-height:3.35rem!important; font-weight:800!important; transition:background .18s, color .18s;
+      }
+      #aceMobileUserNav .ace-mobile-nav-button.active, #aceMobileAdminNav .ace-mobile-nav-button.active {
+        background:linear-gradient(135deg,#8b5cf6,#a855f7)!important; color:#fff!important; box-shadow:0 6px 16px rgba(139,92,246,.45);
+      }
+      body.ace-vj-session main, body.ace-admin-session main#adminDashboardSection { padding-bottom:calc(6rem + env(safe-area-inset-bottom))!important; }
+      .ace-more-menu-sheet { left:0!important; right:0!important; bottom:0!important; width:100%!important; transform:none!important; max-height:86dvh!important; border-radius:1.6rem 1.6rem 0 0!important; padding:.6rem 1rem calc(1rem + env(safe-area-inset-bottom))!important; z-index:80!important; }
+    }
+    /* No bottom bar on the login screen. */
+    body:not(.ace-session) #aceMobileUserNav, body:not(.ace-session) #aceMobileAdminNav, body:has(#loginSection:not(.hidden)) #aceMobileUserNav, body:has(#loginSection:not(.hidden)) #aceMobileAdminNav { display:none!important; }
+    .ace-more-menu-sheet { background:#faf8ff!important; }
+    .ace-more-menu-handle { width:3.2rem; height:.32rem; border-radius:999px; background:#c4b5fd; margin:.15rem auto .7rem; }
+    .ace-more-menu-title { color:#2e1065!important; font-size:1.15rem!important; }
+    .ace-menu-profile { display:flex; align-items:center; gap:.8rem; border-radius:1.3rem; padding:.85rem 1rem; color:#fff; background:linear-gradient(120deg,#6d28d9,#8b5cf6 60%,#a855f7); box-shadow:0 10px 24px rgba(109,40,217,.28); margin-bottom:.75rem; }
+    .ace-menu-profile-avatar { flex:none; width:2.9rem; height:2.9rem; border-radius:999px; display:flex; align-items:center; justify-content:center; background:rgba(255,255,255,.22); font-weight:900; font-size:1.15rem; }
+    .ace-menu-profile-name { font-weight:900; font-size:.95rem; }
+    .ace-menu-profile-role { font-size:.7rem; opacity:.85; }
+    .ace-menu-search { display:flex; align-items:center; gap:.55rem; border:1px solid #ddd6fe; background:#fff; border-radius:1.1rem; padding:.65rem .9rem; margin-bottom:.4rem; }
+    .ace-menu-search input { flex:1; min-width:0; border:0; outline:0; background:transparent; font-size:.85rem; color:#1e1b4b; }
+    .ace-more-menu-group-title { display:flex!important; align-items:center; gap:.6rem; color:#6d28d9!important; font-size:.8rem!important; font-weight:900!important; margin:.35rem 0 .55rem .1rem!important; }
+    .ace-more-menu-group-title::after { content:''; flex:1; height:1px; background:#ddd6fe; }
+    .ace-more-menu-group > .grid { grid-template-columns:repeat(3,minmax(0,1fr))!important; gap:.55rem!important; }
+    .ace-more-menu-item { flex-direction:column!important; justify-content:flex-start!important; text-align:center!important; gap:.45rem!important; min-height:6rem!important; padding:.75rem .35rem!important; border:1px solid #ede9fe!important; border-radius:1.15rem!important; background:#fff!important; color:#2e1065!important; font-size:.68rem!important; box-shadow:0 2px 8px rgba(76,29,149,.05); }
+    .ace-more-menu-item:hover, .ace-more-menu-item:focus-visible { background:#f5f3ff!important; outline:2px solid #a78bfa; }
+    .ace-more-menu-icon { width:2.6rem!important; height:2.6rem!important; display:flex!important; align-items:center; justify-content:center; border-radius:.85rem; background:#ede9fe; font-size:1.2rem!important; }
+    html.ace-dark .ace-more-menu-sheet { background:#140d24!important; }
+    html.ace-dark .ace-more-menu-item, html.ace-dark .ace-menu-search { background:#1f1535!important; border-color:#3b2a5c!important; color:#ede9fe!important; }
+    html.ace-dark .ace-more-menu-icon { background:#2e1f4d; }
+    html.ace-dark .ace-more-menu-title, html.ace-dark .ace-menu-search input { color:#ede9fe!important; }
+    html.ace-dark .ace-more-menu-group-title { color:#c4b5fd!important; }
+  </style>
+  <script>
+    // Menu sheet header: drag handle, profile card and a search box that filters the grouped tiles.
+    (function() {
+      if (typeof openAceMoreMenu !== 'function') return;
+      var prevOpen = openAceMoreMenu;
+      openAceMoreMenu = function() {
+        var result = prevOpen.apply(this, arguments);
+        var sheet = document.getElementById('aceMoreMenuSheet');
+        var grid = document.getElementById('aceMoreMenuGrid');
+        if (!sheet || !grid) return result;
+        if (!sheet.querySelector('.ace-more-menu-handle')) { var handle = document.createElement('div'); handle.className = 'ace-more-menu-handle'; handle.setAttribute('aria-hidden', 'true'); sheet.insertBefore(handle, sheet.firstChild); }
+        var old = sheet.querySelector('.ace-menu-head'); if (old) old.remove();
+        var admin = !!currentAdminUser && !currentSessionVJ;
+        var name = admin ? currentAdminUser : (currentSessionVJ || '');
+        var head = document.createElement('div'); head.className = 'ace-menu-head';
+        var card = document.createElement('div'); card.className = 'ace-menu-profile';
+        var av = document.createElement('div'); av.className = 'ace-menu-profile-avatar'; av.textContent = (name || 'A').trim().charAt(0).toUpperCase();
+        var info = document.createElement('div'); info.className = 'min-w-0';
+        var nm = document.createElement('div'); nm.className = 'ace-menu-profile-name truncate'; nm.textContent = name;
+        var rl = document.createElement('div'); rl.className = 'ace-menu-profile-role'; rl.textContent = admin ? (currentAdminRole === 'SUPER_ADMIN' ? 'SUPER ADMIN' : 'ADMIN') : 'VJ / MC';
+        info.appendChild(nm); info.appendChild(rl); card.appendChild(av); card.appendChild(info);
+        var search = document.createElement('label'); search.className = 'ace-menu-search';
+        var ic = document.createElement('span'); ic.setAttribute('aria-hidden', 'true'); ic.textContent = '🔍';
+        var input = document.createElement('input'); input.type = 'search'; input.placeholder = 'ค้นหาเมนู'; input.setAttribute('aria-label', 'ค้นหาเมนู');
+        input.addEventListener('input', function() {
+          var q = input.value.trim().toLowerCase();
+          Array.prototype.forEach.call(grid.querySelectorAll('.ace-more-menu-group'), function(group) {
+            var shown = 0;
+            Array.prototype.forEach.call(group.querySelectorAll('.ace-more-menu-item'), function(item) {
+              var hit = !q || item.textContent.toLowerCase().indexOf(q) >= 0; item.style.display = hit ? '' : 'none'; if (hit) shown++;
+            });
+            group.style.display = shown ? '' : 'none';
+          });
+        });
+        search.appendChild(ic); search.appendChild(input);
+        head.appendChild(card); head.appendChild(search);
+        grid.parentNode.insertBefore(head, grid);
+        return result;
+      };
     })();
   </script>
   <div id="acePasswordResetModal" class="fixed inset-0 z-[130] hidden items-center justify-center bg-slate-950/50 p-3 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="acePasswordResetTitle" onclick="if(event.target===this)closeAcePasswordReset()">
