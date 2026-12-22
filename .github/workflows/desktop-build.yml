@@ -19,7 +19,7 @@ on:
         default: 'ปรับปรุงการทำงานและแก้ไขข้อผิดพลาด'
   push:
     tags: ['desktop-v*']
-    branches: ['claude/project-thread-djs88b']
+    branches: ['claude/project-thread-djs88b', 'claude/project-thread-q34sis']
     paths: ['desktop/**', '.github/workflows/desktop-build.yml']
 
 permissions:
@@ -81,6 +81,7 @@ jobs:
           if [ -z "$V" ] && [ "${GITHUB_REF_TYPE}" = tag ]; then V="${GITHUB_REF_NAME#desktop-v}"; fi
           if [ -z "$V" ]; then V=$(node -p "require('./desktop/package.json').version"); fi
           NOTES=$(printf '%s' "$RAW_NOTES" | tr ';' '\n' | sed 's/^ *//; /^$/d; s/^/- /')
+          [ -n "$NOTES" ] || NOTES=$(cat desktop/RELEASE_NOTES.md 2>/dev/null)
           [ -n "$NOTES" ] || NOTES="- ปรับปรุงการทำงานและแก้ไขข้อผิดพลาด"
           gh release create "desktop-v$V" out/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "ACE Content Portal desktop $V" \

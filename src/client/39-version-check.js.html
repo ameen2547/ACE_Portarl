@@ -4,7 +4,10 @@
     // แสดงเวอร์ชันพอร์ทัลที่กำลังใช้ สิ่งใหม่ในแต่ละเวอร์ชัน และเวอร์ชันล่าสุดของแอป PC / Mac
     // ทุกครั้งที่ deploy ขึ้น /exec ให้เพิ่มรายการใหม่ไว้บนสุดของ ACE_PORTAL_CHANGELOG_
     // =====================================================================
+    // date + time (เวลาไทย) ที่ deploy ขึ้น /exec
     var ACE_PORTAL_CHANGELOG_ = [
+      { version: '2026.12.14', date: '2026-12-14', time: '00:30', items: ['โลโก้บนหน้าเปิดแอป และแอปมีไอคอน ACE', 'แสดงวันและเวลาที่อัปเดต', 'ลิงก์ /dev เปิดในเบราว์เซอร์ได้ปกติ'] },
+      { version: '2026.12.13.4', date: '2026-12-13', time: '23:30', items: ['บนคอมพิวเตอร์ใช้งานผ่านแอปเดสก์ท็อปเท่านั้น (มือถือใช้ได้ปกติ)', 'แอนิเมชันใหม่ทั้งพอร์ทัล'] },
       { version: '2026.12.13.3', date: '2026-12-13', items: ['ระบบแข่ง PK · ACE STAR LEGACY SEASON 6 (กติกา ตารางแข่ง อันดับ ศูนย์ปฏิบัติการ ธีมงาน ส่งออก Excel/PDF)'] },
       { version: '2026.12.13.2', date: '2026-12-13', items: ['หน้าตรวจสอบเวอร์ชัน (ดูเวอร์ชันพอร์ทัล สิ่งใหม่ และแอป PC / Mac ล่าสุด)', 'ปรับดีไซน์บนมือถือใหม่ (หัวเว็บกระชับ การ์ด VJ แน่นขึ้น ฟอร์มล็อกอินเห็นทันที)'] },
       { version: '2026.12.13', date: '2026-12-13', items: ['สลับภาษา ไทย / English / 中文 ครบทั้งพอร์ทัล', 'คะแนนขั้นต่ำรายวัน (แดง/เขียว) และแท็บกิจกรรมเป้ารายวันของ VJ'] },
@@ -12,6 +15,15 @@
       { version: '2026.12.11', date: '2026-12-11', items: ['แอป ACE Portal สำหรับ Windows และ Mac', 'เมนูติดตั้งบน PC / Mac'] }
     ];
     var ACE_PORTAL_VERSION = ACE_PORTAL_CHANGELOG_[0].version;
+    function aceUpdatedAtText_(entry) {
+      entry = entry || ACE_PORTAL_CHANGELOG_[0];
+      return entry.date + (entry.time ? ' เวลา ' + entry.time + ' น.' : '');
+    }
+    function aceBkkDateTime_(iso) {
+      var d = new Date(iso); if (isNaN(d)) return String(iso || '').slice(0, 10);
+      d = new Date(d.getTime() + 7 * 3600000);
+      return d.toISOString().slice(0, 10) + ' เวลา ' + d.toISOString().slice(11, 16) + ' น.';
+    }
     var ACE_DESKTOP_RELEASES_API_ = 'https://api.github.com/repos/ameen2547/ACE_Portarl/releases?per_page=20';
     function aceVersionNewer_(a, b) {
       var x = String(a).split('.'), y = String(b).split('.');
@@ -26,7 +38,7 @@
       (releases || []).forEach(function(r) {
         if (!r || r.draft || r.prerelease || !/^desktop-v/.test(r.tag_name || '')) return;
         var v = r.tag_name.replace(/^desktop-v/, '');
-        if (!best || aceVersionNewer_(v, best.version)) best = { version: v, date: String(r.published_at || '').slice(0, 10), url: r.html_url, notes: r.body || '' };
+        if (!best || aceVersionNewer_(v, best.version)) best = { version: v, date: aceBkkDateTime_(r.published_at), url: r.html_url, notes: r.body || '' };
       });
       return best;
     }
@@ -70,7 +82,7 @@
       var cur = aceEl_('section', 'mt-4 rounded-2xl border border-indigo-200 bg-indigo-50/70 p-3');
       cur.appendChild(aceEl_('p', 'text-xs font-extrabold text-indigo-800', '🌐 พอร์ทัล (เว็บ)'));
       cur.appendChild(aceEl_('p', 'mt-1 text-lg font-extrabold text-slate-800', 'เวอร์ชัน ' + ACE_PORTAL_VERSION));
-      cur.appendChild(aceEl_('p', 'text-[11px] text-slate-500', 'อัปเดตเมื่อ ' + ACE_PORTAL_CHANGELOG_[0].date + ' · เปิดพอร์ทัลใหม่ (รีเฟรช) เพื่อรับเวอร์ชันล่าสุดเสมอ'));
+      cur.appendChild(aceEl_('p', 'text-[11px] text-slate-500', 'อัปเดตเมื่อ ' + aceUpdatedAtText_() + ' · เปิดพอร์ทัลใหม่ (รีเฟรช) เพื่อรับเวอร์ชันล่าสุดเสมอ'));
       var reload = aceEl_('button', 'mt-2 min-h-10 w-full rounded-xl bg-indigo-600 px-4 text-xs font-bold text-white hover:bg-indigo-700', '🔄 โหลดหน้าใหม่'); reload.type = 'button';
       reload.onclick = function() { try { window.top.location.reload(); } catch (e) { window.location.reload(); } };
       cur.appendChild(reload);
@@ -100,8 +112,37 @@
         box.appendChild(ul); log.appendChild(box);
       });
       card.appendChild(log);
+      if (typeof currentAdminToken !== 'undefined' && currentAdminToken) aceRenderWebAccessAdmin_(card);
       modal.appendChild(card);
       if (window.innerWidth < 768 && typeof toggleAceSidebar === 'function') toggleAceSidebar(false);
+    }
+    // แอดมิน: ตั้งค่าการใช้งานผ่านหน้าเว็บบนคอมพิวเตอร์
+    function aceRenderWebAccessAdmin_(card) {
+      var sec = aceEl_('section', 'mt-3 rounded-2xl border border-violet-200 bg-violet-50/70 p-3');
+      sec.appendChild(aceEl_('p', 'text-xs font-extrabold text-violet-800', '🖥️ ใช้งานผ่านเว็บบนคอมพิวเตอร์ (แอดมิน)'));
+      sec.appendChild(aceEl_('p', 'mt-1 text-[11px] text-slate-500', 'ปกติบนคอมต้องใช้ผ่านแอป ตั้งรหัสให้บางคนใช้ผ่านเว็บได้ หรือปิดหน้ากั้นทั้งระบบชั่วคราว'));
+      var body = aceEl_('div', 'mt-2 text-xs text-slate-600', 'กำลังโหลด...'); sec.appendChild(body);
+      card.appendChild(sec);
+      aceCall_('getWebAccessSettings', [currentAdminToken, clientIpAddress], function(res) {
+        body.replaceChildren();
+        if (!res || !res.success) { body.textContent = (res && res.message) || 'เฉพาะแอดมิน'; return; }
+        var lab = aceEl_('label', 'flex items-center gap-2 font-bold text-slate-700');
+        var off = document.createElement('input'); off.type = 'checkbox'; off.checked = !!res.gateOff;
+        lab.appendChild(off); lab.appendChild(aceEl_('span', '', 'ปิดหน้ากั้นชั่วคราว (ทุกคนใช้เว็บบนคอมได้)'));
+        body.appendChild(lab);
+        body.appendChild(aceEl_('p', 'mt-2 font-bold text-slate-700', 'รหัสใช้งานผ่านเว็บ (6-40 ตัว, เว้นว่าง = ไม่มีรหัส)'));
+        var code = aceEl_('input', 'mt-1 w-full rounded-xl border border-slate-300 px-3 py-2'); code.type = 'text'; code.value = res.code || '';
+        body.appendChild(code);
+        body.appendChild(aceEl_('p', 'mt-1 text-[11px] text-slate-500', 'ส่งลิงก์ให้เข้าผ่านเว็บได้เลย: ' + ACE_MOBILE_APP_URL + '?web=รหัส · เปลี่ยนรหัสเมื่อไร ลิงก์และเครื่องที่เคยใส่รหัสเดิมต้องใช้แอปอีกครั้ง'));
+        var st = aceEl_('p', 'mt-1 text-[11px] text-violet-700', ''); st.id = 'aceWebAccessStatus';
+        var save = aceEl_('button', 'mt-2 min-h-10 w-full rounded-xl bg-violet-600 px-4 text-xs font-bold text-white hover:bg-violet-700', '💾 บันทึก'); save.type = 'button';
+        save.onclick = function() {
+          aceCall_('saveWebAccessSettings', [{ gateOff: off.checked, code: code.value }, currentAdminToken, clientIpAddress], function(r) {
+            st.textContent = r && r.success ? 'บันทึกแล้ว' : ((r && r.message) || 'บันทึกไม่สำเร็จ');
+          }, 'aceWebAccessStatus', 'กำลังบันทึก...');
+        };
+        body.appendChild(save); body.appendChild(st);
+      });
     }
     function closeAceVersionCheck() { var m = document.getElementById('aceVersionModal'); if (m) m.classList.add('hidden'); }
     document.addEventListener('keydown', function(ev) { if (ev.key === 'Escape') closeAceVersionCheck(); });
