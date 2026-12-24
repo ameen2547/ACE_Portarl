@@ -253,7 +253,7 @@ function getUserMappingAvatarData(avatarIds, userName, userType, sessionToken, i
       }
     }
     var active = SpreadsheetApp.getActiveSpreadsheet();
-    var vjSheet = aceSheetByName_(active, 'vj mc all') || aceSheetByName_(active, 'VJ MC ALL') || aceSheetByName_(active, 'vj_mc_all');
+    var vjSheet = aceVjSheet_();
     if (vjSheet && vjSheet.getLastRow() > 0 && vjSheet.getLastColumn() > 0) {
       var vjLastRow = vjSheet.getLastRow();
       var vjLastColumn = vjSheet.getLastColumn();
@@ -471,7 +471,7 @@ function getUserMappingData(userName, userType, sessionToken, ipAddress, history
     var vjProfileMap = Object.create(null);
     var needsVjIdentityJoin = !historyOnly && (userType !== 'ADMIN' || requestedAdminSubview === 'userMap.overview' || requestedAdminSubview === 'userMap.teams');
     if (needsVjIdentityJoin) {
-      var vjSheet = aceSheetByName_(activeSs, 'vj mc all') || aceSheetByName_(activeSs, 'VJ MC ALL') || aceSheetByName_(activeSs, 'vj_mc_all');
+      var vjSheet = aceVjSheet_();
       if (vjSheet && vjSheet.getLastRow() > 0 && vjSheet.getLastColumn() > 0) {
         var vjLastRow = vjSheet.getLastRow();
         var vjLastColumn = vjSheet.getLastColumn();

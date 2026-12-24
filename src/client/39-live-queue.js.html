@@ -104,8 +104,7 @@
         }).join(',');
       }));
       var blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
-      var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'ACE_LiveQueue_' + d.start + '_' + d.end + '.csv';
-      document.body.appendChild(a); a.click(); setTimeout(function() { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+      saveExportFile(blob,'ACE_LiveQueue_' + d.start + '_' + d.end + '.csv');
     }
     function aceLqRows_() {
       var d = aceLq_.data; if (!d) return [];
@@ -152,6 +151,84 @@
         '<div class="ace-lq-actions"><button type="button" class="ace-lq-btn primary" data-lq-confirm>ยืนยัน ' + items.length + ' คิว</button><button type="button" class="ace-lq-btn" data-lq-cancel>ปิด</button></div></div>';
     }
 
+    // ---------- 🤖 จัดคิวอัตโนมัติตามทีม + วันทำงาน ----------
+    function aceLqAutoOpen_() {
+      var teams = aceLq_.data ? Object.keys((aceLq_.data.people || []).reduce(function(m, p) { if (p.team && p.team !== '-') m[p.team] = 1; return m; }, {})).sort() : [];
+      aceLq_.auto = { start: aceLq_.start, end: aceLqAdd_(aceLq_.start, Math.max(aceLq_.days, 7) - 1), teams: teams, picked: {}, weekdays: { 0: 1, 1: 1, 2: 1, 3: 1, 4: 1, 5: 1, 6: 1 }, publish: false, preview: null, busy: false };
+      aceLq_.fix = null; aceLq_.form = null; aceLq_.check = null; renderAceLiveQueue_();
+    }
+    function aceLqAutoPayload_(preview) {
+      var a = aceLq_.auto;
+      return { startDate: a.start, endDate: a.end, teams: Object.keys(a.picked).filter(function(t) { return a.picked[t]; }),
+        weekdays: Object.keys(a.weekdays).filter(function(k) { return a.weekdays[k]; }).map(Number), publish: !!a.publish, preview: !!preview };
+    }
+    function aceLqAutoRun_(preview) {
+      var a = aceLq_.auto; if (!a || a.busy) return;
+      a.busy = true; renderAceLiveQueue_();
+      aceCall_('autoGenerateLiveQueue', [aceLqAutoPayload_(preview), aceLqToken_(), clientIpAddress, clientDeviceInfo], function(res, failed) {
+        a.busy = false;
+        if (failed || !res || !res.success) { a.error = (res && res.message) || 'จัดคิวไม่สำเร็จ'; renderAceLiveQueue_(); return; }
+        a.error = '';
+        if (preview) { a.preview = res; renderAceLiveQueue_(); return; }
+        aceLq_.auto = null; aceLqDone_(res, false);
+      });
+    }
+    function aceLqAutoHtml_() {
+      var a = aceLq_.auto; if (!a) return '';
+      var dows = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
+      var html = '<div class="ace-lq-form"><h4>🤖 จัดคิวอัตโนมัติตามทีมที่ประจำ + วันทำงาน</h4>' +
+        '<p class="ace-lq-note">ระบบใช้กะของแต่ละคน (กะรายวันในปฏิทินกะ ถ้าไม่มีใช้กะประจำ) ห้อง = ชื่อทีม · ข้ามวันหยุด วันลาที่อนุมัติ และคนที่มีคิวแล้ววันนั้น · คิวที่สร้างแก้/แทนได้ตามปกติ</p>' +
+        '<div class="ace-lq-fgrid"><label>ตั้งแต่<input type="date" data-lq-a="start" value="' + aceLqEsc_(a.start) + '"></label><label>ถึง<input type="date" data-lq-a="end" value="' + aceLqEsc_(a.end) + '"></label>' +
+        '<label class="ace-lq-wide"><span><input type="checkbox" data-lq-a="publish"' + (a.publish ? ' checked' : '') + '> ประกาศทันที (ไม่ติ๊ก = สร้างเป็นร่างให้ตรวจก่อน)</span></label></div>' +
+        '<div class="ace-lq-note">วันทำงาน: ' + dows.map(function(d, i) { return '<label style="margin-right:8px"><input type="checkbox" data-lq-wd="' + i + '"' + (a.weekdays[i] ? ' checked' : '') + '> ' + d + '</label>'; }).join('') + '</div>' +
+        '<div class="ace-lq-note">ทีม (ไม่เลือก = ทุกทีมที่ดูแล): ' + a.teams.map(function(t) { return '<label style="margin-right:8px"><input type="checkbox" data-lq-team-pick="' + aceLqEsc_(t) + '"' + (a.picked[t] ? ' checked' : '') + '> ' + aceLqEsc_(t) + '</label>'; }).join('') + '</div>' +
+        (a.error ? '<div class="ace-lq-error">' + aceLqEsc_(a.error) + '</div>' : '');
+      var pv = a.preview;
+      if (pv) {
+        var byTeam = {}; pv.create.forEach(function(q) { byTeam[q.team] = (byTeam[q.team] || 0) + 1; });
+        var reasons = {}; pv.skipped.forEach(function(x) { var r = x.reason.replace(/\s*\(.*$/, ''); reasons[r] = (reasons[r] || 0) + 1; });
+        html += '<div class="ace-lq-sug"><b>ตัวอย่าง: จะสร้าง ' + pv.create.length + ' คิว จาก ' + pv.people + ' คน × ' + pv.dates + ' วัน</b>' +
+          '<div class="ace-lq-note">' + Object.keys(byTeam).sort().map(function(t) { return 'ทีม ' + aceLqEsc_(t) + ' ' + byTeam[t]; }).join(' · ') + '</div>' +
+          (pv.skipped.length ? '<details><summary>ข้าม ' + pv.skipped.length + ' รายการ (' + Object.keys(reasons).map(function(r) { return aceLqEsc_(r) + ' ' + reasons[r]; }).join(' · ') + ')</summary>' +
+            pv.skipped.slice(0, 200).map(function(x) { return '<div class="ace-lq-note">' + aceLqEsc_(x.date) + ' · ' + aceLqEsc_(x.person) + ' (' + aceLqEsc_(x.team) + '): ' + aceLqEsc_(x.reason) + '</div>'; }).join('') + '</details>' : '') + '</div>';
+      }
+      return html + '<div class="ace-lq-actions"><button type="button" class="ace-lq-btn" data-lq-auto-preview>' + (a.busy ? 'กำลังคำนวณ…' : '👀 ดูตัวอย่าง') + '</button>' +
+        (pv && pv.create.length ? '<button type="button" class="ace-lq-btn primary" data-lq-auto-go>สร้าง ' + pv.create.length + ' คิว</button>' : '') +
+        '<button type="button" class="ace-lq-btn" data-lq-auto-close>ปิด</button></div></div>';
+    }
+
+    // ---------- 🔁 แทนคิวของคนที่ลา/หยุดหลังจัดคิวแล้ว ----------
+    var ACE_LQ_KEEP_ = '__keep__'; // ยังไม่แทน: ไม่ส่งไปเซิร์ฟเวอร์ คิวคงเดิม
+    function aceLqFixOpen_() {
+      aceLq_.auto = null; aceLq_.form = null; aceLq_.check = null;
+      aceLq_.fix = { loading: true, items: [], picks: {} }; renderAceLiveQueue_();
+      aceCall_('fixLeaveLiveQueues', [aceLq_.start, aceLqAdd_(aceLq_.start, aceLq_.days - 1), false, null, aceLqToken_(), clientIpAddress, clientDeviceInfo], function(res, failed) {
+        if (!aceLq_.fix) return;
+        aceLq_.fix.loading = false;
+        if (failed || !res || !res.success) { aceLq_.fix.error = (res && res.message) || 'โหลดไม่สำเร็จ'; renderAceLiveQueue_(); return; }
+        aceLq_.fix.items = res.items;
+        res.items.forEach(function(it) { aceLq_.fix.picks[it.queue.id] = it.pick || ACE_LQ_KEEP_; });
+        renderAceLiveQueue_();
+      });
+    }
+    function aceLqFixHtml_() {
+      var f = aceLq_.fix; if (!f) return '';
+      var html = '<div class="ace-lq-form"><h4>🔁 แทนคิวของคนที่ลา / หยุด</h4>';
+      if (f.loading) return html + '<p class="ace-lq-note">กำลังหาคิวที่ต้องแทน…</p></div>';
+      if (f.error) html += '<div class="ace-lq-error">' + aceLqEsc_(f.error) + '</div>';
+      else if (!f.items.length) html += '<p class="ace-lq-note">ไม่มีคิวของคนที่ลาหรือหยุดในช่วงที่แสดงอยู่</p>';
+      else {
+        html += '<p class="ace-lq-note">ระบบเลือกคนที่ว่างและเหมาะสุดไว้ให้ (ทีมเดียวกันก่อน ภาระงานน้อยก่อน) เปลี่ยนได้ · หาคนไม่ได้จะคงคิวไว้ก่อน · เลือก "ไม่มีคนแทน" = ยกเลิกคิวนั้น</p><div class="ace-lq-tablewrap"><table class="ace-lq-table"><thead><tr><th>วันที่</th><th>เวลา</th><th>ห้อง</th><th>คนเดิม</th><th>เหตุ</th><th>คนแทน</th></tr></thead><tbody>' +
+          f.items.map(function(it) {
+            var q = it.queue, cur = f.picks[q.id];
+            return '<tr><td>' + aceLqEsc_(q.date) + '</td><td>' + aceLqEsc_(q.start) + '–' + aceLqEsc_(q.end) + '</td><td>' + aceLqEsc_(q.room) + '</td><td>' + aceLqEsc_(q.person) + '</td><td>' + aceLqEsc_(it.reason) + '</td><td><select data-lq-fix="' + aceLqEsc_(q.id) + '">' +
+              it.suggestions.map(function(x) { return '<option value="' + aceLqEsc_(x.person) + '"' + (x.person === cur ? ' selected' : '') + '>' + aceLqEsc_(x.person) + ' · ' + aceLqEsc_(x.team) + ' · ' + x.weekHours + ' ชม./7 วัน</option>'; }).join('') +
+              '<option value="' + ACE_LQ_KEEP_ + '"' + (cur === ACE_LQ_KEEP_ ? ' selected' : '') + '>— ยังไม่แทน (คงคิวไว้) —</option><option value=""' + (!cur ? ' selected' : '') + '>— ไม่มีคนแทน (ยกเลิกคิว) —</option></select></td></tr>';
+          }).join('') + '</tbody></table></div>';
+      }
+      return html + '<div class="ace-lq-actions">' + (f.items.length ? '<button type="button" class="ace-lq-btn primary" data-lq-fix-go' + (f.busy ? ' disabled' : '') + '>' + (f.busy ? 'กำลังบันทึก…' : 'บันทึกการแทน') + '</button>' : '') + '<button type="button" class="ace-lq-btn" data-lq-fix-close>ปิด</button></div></div>';
+    }
+
     function aceLqBody_() {
       var d = aceLq_.data;
       if (aceLq_.error) return '<div class="ace-lq-error">' + aceLqEsc_(aceLq_.error) + '</div>';
@@ -162,7 +239,7 @@
       if (d.isAdmin) {
         var counts = {}; rows.forEach(function(q) { counts[q.status] = (counts[q.status] || 0) + 1; });
         html += '<div class="ace-lq-sum">' + Object.keys(ACE_LQ_STATUS_).filter(function(k) { return counts[k]; }).map(function(k) { return aceLqChip_(k) + ' <b>' + counts[k] + '</b>'; }).join(' &nbsp; ') + (conflictCount ? ' &nbsp; <span class="ace-lq-chip" style="color:#be123c;background:#ffe4e6">⚠ คิวชน ' + conflictCount + '</span>' : '') + '</div>';
-        html += aceLqFormHtml_() + aceLqCheckHtml_();
+        html += aceLqAutoHtml_() + aceLqFixHtml_() + aceLqFormHtml_() + aceLqCheckHtml_();
       }
       var days = [];
       for (var i = 0; i < aceLq_.days; i++) days.push(aceLqAdd_(aceLq_.start, i));
@@ -196,6 +273,7 @@
           '<select data-lq-status aria-label="สถานะ"><option value="">ทุกสถานะ</option>' + Object.keys(ACE_LQ_STATUS_).map(function(k) { return '<option value="' + k + '"' + (aceLq_.status === k ? ' selected' : '') + '>' + ACE_LQ_STATUS_[k][0] + '</option>'; }).join('') + '</select>' : '') +
         '<button type="button" class="ace-lq-btn" data-lq-reload>' + (aceLq_.busy ? 'กำลังโหลด…' : '↻') + '</button>' +
         (admin ? '<button type="button" class="ace-lq-btn" data-lq-csv' + (d ? '' : ' disabled') + '>⬇ CSV</button>' : '') + '</div>' +
+        (admin ? '<div class="ace-lq-tools"><button type="button" class="ace-lq-btn primary" data-lq-auto' + (d ? '' : ' disabled') + '>🤖 จัดคิวอัตโนมัติตามทีม</button><button type="button" class="ace-lq-btn" data-lq-fixleave' + (d ? '' : ' disabled') + '>🔁 แทนคิวคนลา</button></div>' : '') +
         (admin ? '<div class="ace-lq-tools ace-lq-bulk"><span>เลือก ' + aceLqSelectedIds_().length + ' คิว:</span>' +
           '<button type="button" class="ace-lq-btn" data-lq-status-to="PUBLISHED">📣 ประกาศ</button><button type="button" class="ace-lq-btn" data-lq-status-to="DRAFT">↩ กลับเป็นร่าง</button><button type="button" class="ace-lq-btn" data-lq-status-to="WORKED">🎬 ทำงานแล้ว</button>' +
           '<button type="button" class="ace-lq-btn" data-lq-check>✅ ตรวจและยืนยัน</button><button type="button" class="ace-lq-btn" data-lq-status-to="CANCELLED">🗑 ยกเลิกคิว</button><button type="button" class="ace-lq-btn" data-lq-status-to="WORKED" data-lq-undo>⟲ ยกเลิกการยืนยัน</button>' +
@@ -208,6 +286,23 @@
     function aceLqBind_(modal) {
       var on = function(sel, fn) { modal.querySelectorAll(sel).forEach(function(el) { el.addEventListener(el.tagName === 'INPUT' || el.tagName === 'SELECT' ? 'change' : 'click', function(ev) { fn(el, ev); }); }); };
       on('[data-lq-close]', closeAceLiveQueue);
+      on('[data-lq-auto]', aceLqAutoOpen_);
+      on('[data-lq-fixleave]', aceLqFixOpen_);
+      on('[data-lq-a]', function(el) { var a = aceLq_.auto; if (!a) return; var k = el.getAttribute('data-lq-a'); a[k] = el.type === 'checkbox' ? el.checked : el.value; a.preview = null; renderAceLiveQueue_(); });
+      on('[data-lq-wd]', function(el) { var a = aceLq_.auto; if (!a) return; a.weekdays[el.getAttribute('data-lq-wd')] = el.checked ? 1 : 0; a.preview = null; renderAceLiveQueue_(); });
+      on('[data-lq-team-pick]', function(el) { var a = aceLq_.auto; if (!a) return; a.picked[el.getAttribute('data-lq-team-pick')] = el.checked; a.preview = null; renderAceLiveQueue_(); });
+      on('[data-lq-auto-preview]', function() { aceLqAutoRun_(true); });
+      on('[data-lq-auto-go]', function() { aceLqAutoRun_(false); });
+      on('[data-lq-auto-close]', function() { aceLq_.auto = null; renderAceLiveQueue_(); });
+      on('[data-lq-fix]', function(el) { if (aceLq_.fix) aceLq_.fix.picks[el.getAttribute('data-lq-fix')] = el.value; });
+      on('[data-lq-fix-close]', function() { aceLq_.fix = null; renderAceLiveQueue_(); });
+      on('[data-lq-fix-go]', function() {
+        var f = aceLq_.fix; if (!f || f.busy) return;
+        var picks = {}; Object.keys(f.picks).forEach(function(id) { if (f.picks[id] !== ACE_LQ_KEEP_) picks[id] = f.picks[id]; });
+        if (!Object.keys(picks).length) { aceLq_.fix = null; renderAceLiveQueue_(); return; }
+        f.busy = true; renderAceLiveQueue_();
+        aceCall_('fixLeaveLiveQueues', [aceLq_.start, aceLqAdd_(aceLq_.start, aceLq_.days - 1), true, picks, aceLqToken_(), clientIpAddress, clientDeviceInfo], function(res, failed) { aceLq_.fix = null; aceLqDone_(res, failed); });
+      });
       on('[data-lq-nav]', function(el) { aceLq_.start = aceLqAdd_(aceLq_.start, Number(el.getAttribute('data-lq-nav')) * aceLq_.days); aceLqLoad_(); });
       on('[data-lq-start]', function(el) { if (el.value) { aceLq_.start = el.value; aceLqLoad_(); } });
       on('[data-lq-days]', function(el) { aceLq_.days = Number(el.value) || 7; aceLqLoad_(); });

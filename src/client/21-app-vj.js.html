@@ -57,7 +57,7 @@
             checkAndShowAnnouncementsPopup(currentAnnouncements, vjName, 'VJ');
             maybeShowMobileInstallNotice();
       };
-      var snapshot = isAuto ? aceReadDashboardSnapshot_('vj', vjName, month) : null;
+      var snapshot = null; // Legal status must be checked before rendering cached personal data.
       if (snapshot) { applyVjResult(snapshot, true); renderedFromSnapshot = true; }
       else showLoading(isAuto ? 'กำลังโหลดข้อมูลเดือนที่เลือก...' : 'กำลังตรวจสอบข้อมูล VJ...');
 
@@ -68,6 +68,7 @@
             aceSaveDashboardSnapshot_('vj', vjName, res.month || month, res);
             applyVjResult(res, false);
           } else {
+            if (res && res.code === 'LEGAL_REQUIRED') { aceLegalOpenAgreement_('vj',res,isAuto ? currentSessionToken : ''); return; }
             if (res && ['AUTO_BLOCKED','MANUAL_BLOCKED','TEAM_DISABLED','SCHEDULED_OFF','LOCKED'].indexOf(res.code) >= 0) {
               clearSession();
               currentSessionVJ = '';

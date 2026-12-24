@@ -1,0 +1,357 @@
+  <script>
+    // =====================================================================
+    // 🪪 เปิดใช้งานบัญชีครั้งแรก
+    // - VJ: ถ้าเซิร์ฟเวอร์ตอบ activation.required จะเปิดหน้าต่างเต็มจอ (ปิดไม่ได้)
+    //   ยืนยันข้อมูล → ตั้งรหัสผ่านใหม่ → ยอมรับเงื่อนไข → (ผูก LINE ได้ถ้ามี)
+    // - แอดมิน: เมนู 🪪 เปิดใช้งานบัญชี ดูว่าใครเปิดแล้ว/ยัง รีเซ็ตรายคน
+    //   Super Admin เปิด/ปิดระบบ และแก้ข้อความเงื่อนไข
+    // =====================================================================
+    var aceAct_ = { step: 0, info: null, profile: null, pin: '', pin2: '', accepted: false, busy: false, admin: null, filter: 'pending' };
+    function aceActDoneKey_(name, v) { return 'ace_activation_done_' + String(name || '').toLowerCase() + '_v' + v; }
+    function aceActBtn_(text, cls, onclick) {
+      var b = aceEl_('button', 'min-h-11 rounded-xl px-4 text-sm font-bold ' + (cls || 'bg-slate-100 text-slate-700'), text);
+      b.type = 'button'; b.onclick = onclick; return b;
+    }
+    function aceActModal_(id, label) {
+      var m = document.getElementById(id);
+      if (!m) {
+        m = aceEl_('div', 'fixed inset-0 z-[130] flex items-end justify-center bg-slate-900/60 p-0 sm:items-center sm:p-3');
+        m.id = id; m.setAttribute('role', 'dialog'); m.setAttribute('aria-modal', 'true'); m.setAttribute('aria-label', label);
+        document.body.appendChild(m);
+      }
+      m.classList.remove('hidden');
+      return m;
+    }
+
+    // ---------- VJ ----------
+    function aceActSteps_() {
+      var info = aceAct_.info || {};
+      if (info.termsOnly) return ['terms'];
+      var s = ['identity'];
+      if (info.requirePinChange) s.push('pin');
+      s.push('terms');
+      return s;
+    }
+    function openAceActivation(info, profile) {
+      aceAct_.info = info; aceAct_.profile = profile || {}; aceAct_.step = 0;
+      aceAct_.pin = ''; aceAct_.pin2 = ''; aceAct_.accepted = false; aceAct_.busy = false; aceAct_.done = false;
+      aceActModal_('aceActivationModal', 'เปิดใช้งานบัญชีครั้งแรก');
+      aceActRender_();
+    }
+    function aceActRender_(errorText) {
+      var modal = document.getElementById('aceActivationModal'); if (!modal) return;
+      modal.replaceChildren();
+      var card = aceEl_('div', 'max-h-[94vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl');
+      var steps = aceActSteps_(), info = aceAct_.info || {}, p = aceAct_.profile || {};
+      card.appendChild(aceEl_('h3', 'text-lg font-extrabold text-slate-800', aceAct_.done ? '🎉 เปิดใช้งานเรียบร้อย' : (info.termsOnly ? '📜 เงื่อนไขการใช้งานมีการอัปเดต' : '🪪 เปิดใช้งานบัญชีครั้งแรก')));
+      if (!aceAct_.done) {
+        card.appendChild(aceEl_('p', 'mt-1 text-xs text-slate-500', info.termsOnly ? 'กรุณาอ่านและยอมรับเงื่อนไขฉบับใหม่ก่อนใช้งานต่อ' : 'ทำ ' + steps.length + ' ขั้นตอนสั้นๆ ก่อนเริ่มใช้ ACE Portal'));
+        if (steps.length > 1) {
+          var bar = aceEl_('div', 'mt-3 flex gap-1.5');
+          steps.forEach(function(_, i) { bar.appendChild(aceEl_('div', 'h-1.5 flex-1 rounded-full ' + (i <= aceAct_.step ? 'bg-indigo-600' : 'bg-slate-200'))); });
+          card.appendChild(bar);
+        }
+      }
+      var body = aceEl_('div', 'mt-4 space-y-3');
+      card.appendChild(body);
+      if (errorText) { var err = aceEl_('p', 'mt-3 rounded-xl bg-rose-50 p-3 text-sm font-semibold text-rose-700', errorText); err.setAttribute('role', 'alert'); card.appendChild(err); }
+      var actions = aceEl_('div', 'mt-5 flex flex-wrap items-center justify-end gap-2');
+      card.appendChild(actions);
+      modal.appendChild(card);
+
+      if (aceAct_.done) {
+        body.appendChild(aceEl_('p', 'text-sm text-slate-700', aceAct_.doneMessage || 'พร้อมใช้งานแล้ว'));
+        if (!info.viaInvite && info.offerLine && typeof openAceLineOa === 'function') {
+          body.appendChild(aceEl_('p', 'rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800', '💚 ผูก LINE เพื่อรับแจ้งเตือนกะงาน ผลการลา และประกาศ ได้ทันที (ไม่บังคับ ทำภายหลังได้ที่เมนู LINE ของฉัน)'));
+          actions.appendChild(aceActBtn_('ผูก LINE ตอนนี้', 'bg-emerald-600 text-white', function() { closeAceActivation_(); openAceLineOa('me'); }));
+        }
+        actions.appendChild(aceActBtn_(info.viaInvite ? 'ไปหน้าเข้าสู่ระบบ' : 'เริ่มใช้งาน', 'bg-indigo-600 text-white', function() { closeAceActivation_(); if (info.viaInvite) aceActPrefillLogin_(aceAct_.doneAccount || {}); }));
+        return;
+      }
+      var step = steps[aceAct_.step];
+      if (step === 'identity') {
+        body.appendChild(aceEl_('p', 'text-sm font-bold text-slate-700', 'ขั้นที่ 1 · ตรวจข้อมูลของคุณ'));
+        var dl = aceEl_('dl', 'grid grid-cols-3 gap-2 rounded-2xl bg-slate-50 p-4 text-sm');
+        [['ชื่อในวงการ', p.stageName], ['ชื่อจริง', p.fullName], ['รหัสพนักงาน', p.employeeId], ['ทีม', p.team], ['กะ', p.shift]].forEach(function(r) {
+          dl.appendChild(aceEl_('dt', 'text-slate-500', r[0])); dl.appendChild(aceEl_('dd', 'col-span-2 font-semibold text-slate-800', r[1] || '-'));
+        });
+        body.appendChild(dl);
+        body.appendChild(aceEl_('p', 'text-xs text-slate-500', 'ถ้าข้อมูลไม่ถูกต้อง ให้แจ้งแอดมินแก้ไขก่อน แล้วค่อยเข้าสู่ระบบใหม่'));
+        actions.appendChild(aceActBtn_(info.viaInvite ? 'ไม่ถูกต้อง' : 'ไม่ถูกต้อง · ออกจากระบบ', 'bg-slate-100 text-slate-700', function() {
+          closeAceActivation_();
+          if (!info.viaInvite && typeof logoutVJ === 'function') logoutVJ();
+          showCustomAlert(info.viaInvite ? 'กรุณาแจ้งแอดมินให้แก้ไขข้อมูลของคุณ แล้วขอลิงก์เปิดใช้งานใหม่' : 'กรุณาแจ้งแอดมินให้แก้ไขข้อมูลของคุณ แล้วเข้าสู่ระบบใหม่อีกครั้ง', 'ข้อมูลไม่ถูกต้อง');
+        }));
+        actions.appendChild(aceActBtn_('ข้อมูลถูกต้อง ถัดไป', 'bg-indigo-600 text-white', function() { aceAct_.step++; aceActRender_(); }));
+      } else if (step === 'pin') {
+        body.appendChild(aceEl_('p', 'text-sm font-bold text-slate-700', 'ขั้นที่ ' + (aceAct_.step + 1) + ' · ตั้งรหัสผ่านใหม่ของคุณ'));
+        body.appendChild(aceEl_('p', 'text-xs text-slate-500', info.viaInvite ? 'รหัสนี้ใช้เข้าสู่ระบบครั้งต่อไป ยาว 4–32 ตัว ไม่มีช่องว่าง' : 'ใช้แทนรหัสที่แอดมินให้มา ยาว 4–32 ตัว ไม่มีช่องว่าง และต้องไม่ซ้ำรหัสเดิม'));
+        [['pin', 'รหัสผ่านใหม่'], ['pin2', 'ยืนยันรหัสผ่านใหม่']].forEach(function(f) {
+          var label = aceEl_('label', 'block text-xs font-bold text-slate-600', f[1]);
+          var input = aceEl_('input', 'mt-1 block min-h-11 w-full rounded-xl border border-slate-300 px-3 text-base');
+          input.type = 'password'; input.autocomplete = 'new-password'; input.maxLength = 32; input.value = aceAct_[f[0]];
+          input.oninput = function() { aceAct_[f[0]] = input.value; };
+          label.appendChild(input); body.appendChild(label);
+        });
+        actions.appendChild(aceActBtn_('ย้อนกลับ', 'bg-slate-100 text-slate-700', function() { aceAct_.step--; aceActRender_(); }));
+        actions.appendChild(aceActBtn_('ถัดไป', 'bg-indigo-600 text-white', function() {
+          var pin = aceAct_.pin;
+          if (pin !== aceAct_.pin2) return aceActRender_('รหัสผ่านใหม่ทั้งสองช่องไม่ตรงกัน');
+          if (pin.length < 4 || pin.length > 32) return aceActRender_('รหัสผ่านต้องยาว 4–32 ตัวอักษร');
+          if (/\s/.test(pin)) return aceActRender_('รหัสผ่านต้องไม่มีช่องว่าง');
+          if (/^[=+@-]/.test(pin)) return aceActRender_('รหัสผ่านต้องไม่ขึ้นต้นด้วย = + - @');
+          aceAct_.step++; aceActRender_();
+        }));
+      } else {
+        if (!info.termsOnly) body.appendChild(aceEl_('p', 'text-sm font-bold text-slate-700', 'ขั้นที่ ' + (aceAct_.step + 1) + ' · เงื่อนไขการใช้งาน (ฉบับที่ ' + info.termsVersion + ')'));
+        var list = aceEl_('ol', 'list-decimal space-y-1.5 rounded-2xl bg-slate-50 p-4 pl-8 text-sm text-slate-700');
+        String(info.termsText || '').split('\n').filter(function(t) { return t.trim(); }).forEach(function(t) { list.appendChild(aceEl_('li', '', t)); });
+        body.appendChild(list);
+        var chk = aceEl_('label', 'flex items-start gap-2 text-sm font-semibold text-slate-700');
+        var box = aceEl_('input', 'mt-1 h-5 w-5'); box.type = 'checkbox'; box.checked = aceAct_.accepted;
+        box.onchange = function() { aceAct_.accepted = box.checked; };
+        chk.appendChild(box); chk.appendChild(aceEl_('span', '', 'ฉันอ่านและยอมรับเงื่อนไขการใช้งานทั้งหมด'));
+        body.appendChild(chk);
+        if (aceAct_.step > 0) actions.appendChild(aceActBtn_('ย้อนกลับ', 'bg-slate-100 text-slate-700', function() { aceAct_.step--; aceActRender_(); }));
+        else actions.appendChild(aceActBtn_(info.viaInvite ? 'ยกเลิก' : 'ออกจากระบบ', 'bg-slate-100 text-slate-700', function() { closeAceActivation_(); if (!info.viaInvite && typeof logoutVJ === 'function') logoutVJ(); }));
+        var submit = aceActBtn_(aceAct_.busy ? 'กำลังบันทึก...' : 'ยืนยันและเปิดใช้งาน', 'bg-indigo-600 text-white disabled:opacity-60', aceActSubmit_);
+        submit.disabled = aceAct_.busy;
+        actions.appendChild(submit);
+      }
+    }
+    function aceActSubmit_() {
+      if (!aceAct_.accepted) return aceActRender_('กรุณาติ๊กยอมรับเงื่อนไขการใช้งาน');
+      var info = aceAct_.info || {};
+      aceAct_.busy = true; aceActRender_();
+      var runner = google.script.run
+        .withSuccessHandler(function(res) {
+          aceAct_.busy = false;
+          if (!res || !res.success) {
+            if (res && res.code === 'PIN') { var i = aceActSteps_().indexOf('pin'); if (i >= 0) aceAct_.step = i; }
+            return aceActRender_((res && res.message) || 'เปิดใช้งานไม่สำเร็จ');
+          }
+          if (!info.viaInvite) { try { localStorage.setItem(aceActDoneKey_(currentSessionVJ, info.termsVersion), '1'); } catch (ignore) {} }
+          aceAct_.doneAccount = { stageName: res.stageName, employeeId: res.employeeId };
+          aceAct_.pin = aceAct_.pin2 = '';
+          aceAct_.done = true; aceAct_.doneMessage = res.message;
+          aceActRender_();
+        })
+        .withFailureHandler(function(err) { aceAct_.busy = false; aceActRender_('เปิดใช้งานไม่สำเร็จ: ' + (err && err.message ? err.message : err)); });
+      if (info.viaInvite) {
+        runner.completeActivationInvite(info.token, { confirmIdentity: true, newPin: aceAct_.pin, confirmPin: aceAct_.pin2, acceptTerms: true, termsVersion: info.termsVersion }, clientIpAddress, clientDeviceInfo);
+        return;
+      }
+      runner.completeMyActivation({ confirmIdentity: !info.termsOnly, newPin: aceAct_.pin, confirmPin: aceAct_.pin2, acceptTerms: true, termsVersion: info.termsVersion },
+          currentSessionToken, clientIpAddress, clientDeviceInfo);
+    }
+    function closeAceActivation_() { var m = document.getElementById('aceActivationModal'); if (m) m.classList.add('hidden'); }
+    function aceActMaybeOpen_(res) {
+      var info = res && res.activation;
+      if (!info || !info.required || !currentSessionVJ) return;
+      try { if (localStorage.getItem(aceActDoneKey_(currentSessionVJ, info.termsVersion))) return; } catch (ignore) {}
+      var m = document.getElementById('aceActivationModal');
+      if (m && !m.classList.contains('hidden')) return;
+      openAceActivation(info, res.personalData || {});
+    }
+    if (typeof renderVJDashboard === 'function') {
+      var aceActPrevRender_ = renderVJDashboard;
+      renderVJDashboard = function(res) {
+        var out = aceActPrevRender_.apply(this, arguments);
+        try { aceActMaybeOpen_(res); } catch (e) { console.warn('activation', e); }
+        return out;
+      };
+    }
+
+    // ---------- เปิดลิงก์ / สแกน QR (?activate=โทเคน) ----------
+    function aceActPrefillLogin_(acc) {
+      var sel = document.getElementById('vjLoginSelect');
+      if (sel && acc.stageName) {
+        var opts = Array.prototype.slice.call(sel.options || []);
+        var match = opts.filter(function(o) { return o.value === acc.stageName && (!acc.employeeId || !o.dataset.employeeId || o.dataset.employeeId === acc.employeeId); })[0];
+        if (match) { sel.value = match.value; try { sel.dispatchEvent(new Event('change')); } catch (ignore) {} }
+      }
+      var pass = document.getElementById('vjPasswordInput');
+      if (pass) { pass.value = ''; try { pass.focus(); } catch (ignore) {} }
+      if (typeof showPortalToast === 'function') showPortalToast('ACE Content Portal', 'เลือกชื่อของคุณแล้วกรอกรหัสผ่านใหม่เพื่อเข้าสู่ระบบ', 'success');
+    }
+    function aceActOpenInvite_(token) {
+      token = String(token || '').toLowerCase().replace(/[^a-f0-9]/g, '').slice(0, 64);
+      if (token.length !== 64) return;
+      if (typeof showLoading === 'function') showLoading('กำลังตรวจลิงก์เปิดใช้งาน...');
+      google.script.run
+        .withSuccessHandler(function(res) {
+          if (typeof hideLoading === 'function') hideLoading();
+          if (!res || !res.success) { showCustomAlert((res && res.message) || 'ลิงก์ไม่ถูกต้อง', 'ลิงก์เปิดใช้งาน'); return; }
+          res.token = token;
+          openAceActivation(res, res.profile || {});
+        })
+        .withFailureHandler(function(err) { if (typeof hideLoading === 'function') hideLoading(); showCustomAlert('ตรวจลิงก์ไม่สำเร็จ: ' + (err && err.message ? err.message : err), 'ลิงก์เปิดใช้งาน'); })
+        .checkActivationInvite(token);
+    }
+    (function() {
+      try {
+        if (!window.google || !google.script || !google.script.url) return;
+        google.script.url.getLocation(function(loc) {
+          var t = loc && loc.parameter && loc.parameter.activate;
+          if (t) setTimeout(function() { aceActOpenInvite_(t); }, 300);
+        });
+      } catch (ignore) {}
+    })();
+
+    // ---------- แอดมิน ----------
+    function aceActIsAdmin_() { return typeof currentAdminUser !== 'undefined' && !!currentAdminUser && !currentSessionVJ; }
+    function openAceActivationAdmin() {
+      var m = aceActModal_('aceActivationAdminModal', 'เปิดใช้งานบัญชี');
+      m.onclick = function(ev) { if (ev.target === m) m.classList.add('hidden'); };
+      aceActAdminRender_('กำลังโหลด...');
+      google.script.run.withSuccessHandler(function(res) { aceAct_.admin = res; aceActAdminRender_(); })
+        .withFailureHandler(function(err) { aceActAdminRender_('โหลดไม่สำเร็จ: ' + (err && err.message ? err.message : err)); })
+        .getActivationAdminSummary(currentAdminToken, clientIpAddress);
+    }
+    function aceActAdminCall_(fn, args) {
+      google.script.run.withSuccessHandler(function(res) {
+        if (res && res.success) { aceAct_.admin = res; aceActAdminRender_(); if (res.message) showPortalToast('ACE Content Portal', res.message, 'success'); }
+        else showCustomAlert((res && res.message) || 'ไม่สำเร็จ', 'เปิดใช้งานบัญชี');
+      }).withFailureHandler(function(err) { showCustomAlert(String(err && err.message ? err.message : err), 'เปิดใช้งานบัญชี'); })[fn].apply(null, args.concat([currentAdminToken, clientIpAddress, clientDeviceInfo]));
+    }
+    function aceActAdminRender_(note) {
+      var modal = document.getElementById('aceActivationAdminModal'); if (!modal) return;
+      modal.replaceChildren();
+      var card = aceEl_('div', 'max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl');
+      var head = aceEl_('div', 'flex items-start gap-3');
+      var t = aceEl_('div', 'flex-1');
+      t.appendChild(aceEl_('h3', 'text-base font-extrabold text-slate-800', '🪪 เปิดใช้งานบัญชีครั้งแรก'));
+      t.appendChild(aceEl_('p', 'mt-1 text-xs text-slate-500', 'VJ ที่ยังไม่เปิดใช้งานต้องยืนยันข้อมูล ตั้งรหัสผ่านใหม่ และยอมรับเงื่อนไข ก่อนเข้าใช้ระบบ'));
+      head.appendChild(t);
+      var x = aceEl_('button', 'min-h-9 min-w-9 rounded-xl bg-slate-100 text-slate-600', '✕'); x.type = 'button'; x.setAttribute('aria-label', 'ปิด');
+      x.onclick = function() { modal.classList.add('hidden'); };
+      head.appendChild(x); card.appendChild(head);
+      modal.appendChild(card);
+      var d = aceAct_.admin;
+      if (note || !d) { card.appendChild(aceEl_('p', 'mt-4 text-sm text-slate-500', note || '')); return; }
+      if (!d.success) { card.appendChild(aceEl_('p', 'mt-4 text-sm text-rose-600', d.message || 'โหลดไม่สำเร็จ')); return; }
+      var s = d.settings;
+      var status = aceEl_('p', 'mt-3 rounded-xl p-3 text-sm font-semibold ' + (s.enabled ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800'),
+        s.enabled ? '✅ ระบบเปิดอยู่ · เงื่อนไขฉบับที่ ' + s.termsVersion : '⏸️ ระบบปิดอยู่ VJ ยังเข้าใช้งานได้ตามปกติโดยไม่ต้องเปิดใช้งาน');
+      card.appendChild(status);
+      var stats = aceEl_('div', 'mt-3 grid grid-cols-3 gap-2 text-center');
+      [['ทั้งหมด', d.counts.total, 'bg-slate-50 text-slate-800'], ['เปิดแล้ว', d.counts.activated, 'bg-emerald-50 text-emerald-700'], ['ยังไม่เปิด', d.counts.pending, 'bg-amber-50 text-amber-700']].forEach(function(r) {
+        var c = aceEl_('div', 'rounded-2xl p-3 ' + r[2]); c.appendChild(aceEl_('div', 'text-xl font-extrabold', String(r[1]))); c.appendChild(aceEl_('div', 'text-xs', r[0])); stats.appendChild(c);
+      });
+      card.appendChild(stats);
+
+      if (d.isSuperAdmin) {
+        var box = aceEl_('details', 'mt-4 rounded-2xl border border-slate-200 p-4');
+        box.appendChild(aceEl_('summary', 'cursor-pointer text-sm font-bold text-slate-700', '⚙️ ตั้งค่า (Super Admin)'));
+        var form = aceEl_('div', 'mt-3 space-y-3 text-sm');
+        var flags = {};
+        [['enabled', 'เปิดระบบเปิดใช้งานบัญชีครั้งแรก'], ['requirePinChange', 'บังคับตั้งรหัสผ่านใหม่ตอนเปิดใช้งาน'], ['offerLine', 'ชวนผูก LINE หลังเปิดใช้งาน (ถ้าเชื่อม LINE OA แล้ว)']].forEach(function(f) {
+          var l = aceEl_('label', 'flex items-center gap-2'); var c = aceEl_('input', 'h-5 w-5'); c.type = 'checkbox'; c.checked = !!s[f[0]]; flags[f[0]] = c;
+          l.appendChild(c); l.appendChild(aceEl_('span', '', f[1])); form.appendChild(l);
+        });
+        var tl = aceEl_('label', 'block text-xs font-bold text-slate-600', 'ข้อความเงื่อนไข (1 บรรทัด = 1 ข้อ)');
+        var ta = aceEl_('textarea', 'mt-1 block min-h-32 w-full rounded-xl border border-slate-300 p-3 text-sm'); ta.value = s.termsText; ta.maxLength = 4000;
+        tl.appendChild(ta); form.appendChild(tl);
+        var bl = aceEl_('label', 'flex items-center gap-2'); var bump = aceEl_('input', 'h-5 w-5'); bump.type = 'checkbox';
+        bl.appendChild(bump); bl.appendChild(aceEl_('span', '', 'ออกเงื่อนไขฉบับใหม่ (ทุกคนต้องกดยอมรับอีกครั้ง)')); form.appendChild(bl);
+        form.appendChild(aceActBtn_('บันทึกการตั้งค่า', 'bg-indigo-600 text-white', function() {
+          aceActAdminCall_('saveActivationSettings', [{ enabled: flags.enabled.checked, requirePinChange: flags.requirePinChange.checked, offerLine: flags.offerLine.checked, termsText: ta.value, bumpTerms: bump.checked }]);
+        }));
+        box.appendChild(form); card.appendChild(box);
+      }
+
+      var tabs = aceEl_('div', 'mt-4 flex flex-wrap gap-2');
+      [['pending', 'ยังไม่เปิด'], ['done', 'เปิดแล้ว'], ['all', 'ทั้งหมด']].forEach(function(f) {
+        tabs.appendChild(aceActBtn_(f[1], aceAct_.filter === f[0] ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700', function() { aceAct_.filter = f[0]; aceActAdminRender_(); }));
+      });
+      card.appendChild(tabs);
+      var labels = { PENDING: ['ยังไม่เปิด', 'bg-amber-100 text-amber-800'], RESET: ['รีเซ็ตแล้ว', 'bg-amber-100 text-amber-800'], TERMS_OUTDATED: ['รอยอมรับเงื่อนไขใหม่', 'bg-sky-100 text-sky-800'], ACTIVATED: ['เปิดแล้ว', 'bg-emerald-100 text-emerald-800'] };
+      var rows = d.rows.filter(function(r) { return aceAct_.filter === 'all' || (aceAct_.filter === 'done' ? r.state === 'ACTIVATED' : r.state !== 'ACTIVATED'); });
+      var list = aceEl_('div', 'mt-3 divide-y divide-slate-100 rounded-2xl border border-slate-200');
+      if (!rows.length) list.appendChild(aceEl_('p', 'p-4 text-sm text-slate-500', 'ไม่มีรายการ'));
+      rows.forEach(function(r) {
+        var line = aceEl_('div', 'flex flex-wrap items-center gap-2 p-3 text-sm');
+        var who = aceEl_('div', 'min-w-0 flex-1');
+        who.appendChild(aceEl_('div', 'font-semibold text-slate-800', r.stageName));
+        who.appendChild(aceEl_('div', 'text-xs text-slate-500', (r.team || '-') + ' · ' + (r.employeeId || '-') + (r.activatedAt ? ' · เปิดเมื่อ ' + r.activatedAt : '')));
+        line.appendChild(who);
+        var lab = labels[r.state] || [r.state, 'bg-slate-100 text-slate-700'];
+        line.appendChild(aceEl_('span', 'rounded-full px-2.5 py-1 text-xs font-bold ' + lab[1], lab[0]));
+        if (r.inviteExpiresAt) line.appendChild(aceEl_('span', 'rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-bold text-indigo-700', '🔗 ลิงก์ถึง ' + r.inviteExpiresAt));
+        line.appendChild(aceActBtn_(r.inviteExpiresAt ? 'สร้างลิงก์ใหม่' : '🔗 ลิงก์ / QR', 'bg-indigo-600 text-white !min-h-9 !text-xs', function() { aceActCreateInvite_(r); }));
+        if (r.state !== 'PENDING' && r.state !== 'RESET') {
+          line.appendChild(aceActBtn_('ให้เปิดใหม่', 'bg-slate-100 text-slate-700 !min-h-9 !text-xs', function() {
+            if (window.confirm('ให้ ' + r.stageName + ' เปิดใช้งานบัญชีใหม่ (ตั้งรหัสใหม่ + ยอมรับเงื่อนไข) ตอนเข้าสู่ระบบครั้งถัดไป?')) aceActAdminCall_('resetAccountActivation', [r.employeeId, r.stageName]);
+          }));
+        }
+        list.appendChild(line);
+      });
+      card.appendChild(list);
+    }
+    function aceActCreateInvite_(r) {
+      google.script.run.withSuccessHandler(function(res) {
+        if (!res || !res.success) { showCustomAlert((res && res.message) || 'สร้างลิงก์ไม่สำเร็จ', 'ลิงก์เปิดใช้งาน'); return; }
+        aceActShowInvite_(res);
+        google.script.run.withSuccessHandler(function(sum) { if (sum && sum.success) { aceAct_.admin = sum; } }).getActivationAdminSummary(currentAdminToken, clientIpAddress);
+      }).withFailureHandler(function(err) { showCustomAlert(String(err && err.message ? err.message : err), 'ลิงก์เปิดใช้งาน'); })
+        .createActivationInvite(r.employeeId, r.stageName, currentAdminToken, clientIpAddress, clientDeviceInfo);
+    }
+    function aceActQrDataUrl_(text) {
+      if (typeof qrcode !== 'function' || !text) return '';
+      var qr = qrcode(0, 'M'); qr.addData(text); qr.make();
+      return qr.createDataURL(8, 16);
+    }
+    function aceActShowInvite_(res) {
+      var m = aceActModal_('aceActivationInviteModal', 'ลิงก์เปิดใช้งาน');
+      var close = function() { m.classList.add('hidden'); if (aceAct_.admin) aceActAdminRender_(); };
+      m.onclick = function(ev) { if (ev.target === m) close(); };
+      m.replaceChildren();
+      var card = aceEl_('div', 'w-full max-w-sm rounded-t-3xl bg-white p-5 text-center shadow-2xl sm:rounded-3xl');
+      card.appendChild(aceEl_('h3', 'text-base font-extrabold text-slate-800', '🔗 ลิงก์เปิดใช้งาน · ' + res.stageName));
+      card.appendChild(aceEl_('p', 'mt-1 text-xs text-slate-500', (res.team || '-') + ' · ' + (res.employeeId || '-') + ' · ใช้ได้ครั้งเดียว หมดอายุ ' + res.expiresAt));
+      var src = aceActQrDataUrl_(res.url);
+      if (src) { var img = aceEl_('img', 'mx-auto mt-4 h-56 w-56 rounded-xl border border-slate-200'); img.src = src; img.alt = 'QR เปิดใช้งานบัญชี ' + res.stageName; card.appendChild(img); }
+      var link = aceEl_('input', 'mt-3 block min-h-10 w-full rounded-xl border border-slate-300 px-3 text-xs'); link.readOnly = true; link.value = res.url || '(ไม่มี URL ต้องเปิดระบบผ่าน /exec)';
+      link.onclick = function() { link.select(); };
+      card.appendChild(link);
+      card.appendChild(aceEl_('p', 'mt-2 text-xs text-amber-700', 'ส่งให้เจ้าของบัญชีเท่านั้น ใครได้ลิงก์ไปก็ตั้งรหัสผ่านของบัญชีนี้ได้ สร้างลิงก์ใหม่เมื่อไรลิงก์เก่าจะใช้ไม่ได้ทันที'));
+      var actions = aceEl_('div', 'mt-4 flex flex-wrap justify-center gap-2');
+      if (res.url) actions.appendChild(aceActBtn_('คัดลอกลิงก์', 'bg-indigo-600 text-white', function() {
+        var done = function() { showPortalToast('ACE Content Portal', 'คัดลอกลิงก์แล้ว', 'success'); };
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(res.url).then(done, function() { link.select(); document.execCommand('copy'); done(); });
+        else { link.select(); document.execCommand('copy'); done(); }
+      }));
+      if (src) actions.appendChild(aceActBtn_('บันทึกรูป QR', 'bg-slate-100 text-slate-700', function() {
+        var a = document.createElement('a'); a.href = src; a.download = 'ACE-activate-' + String(res.stageName).replace(/[^A-Za-z0-9ก-๙_-]/g, '_') + '.gif'; document.body.appendChild(a); a.click(); a.remove();
+      }));
+      actions.appendChild(aceActBtn_('ปิด', 'bg-slate-100 text-slate-700', close));
+      card.appendChild(actions);
+      m.appendChild(card);
+    }
+    // เมนู 🪪 เปิดใช้งานบัญชี (แอดมินเท่านั้น)
+    (function() {
+      if (typeof switchAdminTab === 'function') {
+        var prevTab = switchAdminTab;
+        switchAdminTab = function(tab) { if (tab === 'activation') { openAceActivationAdmin(); return; } return prevTab.apply(this, arguments); };
+      }
+      if (typeof getAceMoreMenuItems === 'function') {
+        var prevMore = getAceMoreMenuItems;
+        getAceMoreMenuItems = function() { var items = prevMore.apply(this, arguments); if (aceActIsAdmin_()) items.push({ icon: '🪪', label: 'เปิดใช้งานบัญชี', view: 'activation' }); return items; };
+      }
+      if (typeof renderAceSidebar === 'function') {
+        var prevSidebar = renderAceSidebar;
+        renderAceSidebar = function() {
+          var out = prevSidebar.apply(this, arguments);
+          var nav = document.getElementById('aceSidebarNav');
+          if (nav && aceActIsAdmin_() && !nav.querySelector('[data-view="activation"]')) {
+            var b = aceEl_('button', 'ace-nav-btn'); b.type = 'button'; b.dataset.view = 'activation'; b.title = 'เปิดใช้งานบัญชี'; b.setAttribute('aria-label', 'เปิดใช้งานบัญชี');
+            var icon = aceEl_('span', 'ace-nav-icon inline-block w-7', '🪪'); icon.setAttribute('aria-hidden', 'true');
+            b.appendChild(icon); b.appendChild(aceEl_('span', 'ace-nav-label', 'เปิดใช้งานบัญชี'));
+            b.onclick = function() { openAceActivationAdmin(); if (typeof toggleAceSidebar === 'function') toggleAceSidebar(false); };
+            nav.appendChild(b);
+          }
+          return out;
+        };
+      }
+    })();
+  </script>

@@ -235,6 +235,7 @@ function aceHubVisible_(auth, r) {
   }
   if (r.module === 'hrdocs') return aceHubIsOwner_(auth, r) || (aceHubHas_(auth, 'HR') && aceHubTeamOk_(auth, r.team));
   if (r.module === 'payroll') {
+    if (aceBonusIsLine_(r) && !aceBonusCanView_(auth)) return false;
     if (aceHubModuleAllowed_(auth, 'payroll')) return true;
     // เจ้าของเห็นเฉพาะรายการของตัวเองในงวดที่อนุมัติหรือล็อกแล้ว (Own slip)
     return r.kind !== 'PERIOD' && auth.type === 'VJ' && normalizeMappingVjOwner_(r.person) === normalizeMappingVjOwner_(auth.name) && !!(r.data && r.data.published);
@@ -255,11 +256,12 @@ function getHubBootstrap(sessionToken, ipAddress) {
       if (auth.type !== 'ADMIN') return false;
       return m === 'assets' || m === 'uniforms' || aceHubModuleAllowed_(auth, m);
     }).map(function(m) { return { key: m, label: ACE_HUB_MODULES_[m].label, phase: ACE_HUB_MODULES_[m].phase, manage: aceHubModuleAllowed_(auth, m) }; });
+    if (aceBonusCanView_(auth)) modules.push({ key: 'bonus', label: 'โบนัส', phase: 4, manage: !!auth.isSuperAdmin });
     var people = auth.type === 'ADMIN' ? aceReadRoster_().filter(function(p) { return aceHubTeamOk_(auth, p.team); }).map(function(p) { return { name: p.stageName, team: p.team, role: p.role }; }) : [];
     var unread = aceHubUnread_(auth.userKey).length;
     return { success: true, me: { name: auth.name, type: auth.type, roles: auth.hubRoles, isSuperAdmin: !!auth.isSuperAdmin, team: auth.team },
       modules: modules, requestTypes: Object.keys(ACE_HUB_REQUEST_TYPES_).map(function(k) { return { key: k, label: ACE_HUB_REQUEST_TYPES_[k].label, steps: ACE_HUB_REQUEST_TYPES_[k].steps, fields: ACE_HUB_REQUEST_TYPES_[k].fields }; }),
-      roleList: ACE_HUB_ROLE_LIST_, candidateStages: ACE_HUB_CANDIDATE_STAGES_, assetStatus: ACE_HUB_ASSET_STATUS_, payCategories: ACE_HUB_PAY_CATEGORIES_,
+      roleList: ACE_HUB_ROLE_LIST_, candidateStages: ACE_HUB_CANDIDATE_STAGES_, assetStatus: ACE_HUB_ASSET_STATUS_, payCategories: ACE_HUB_PAY_CATEGORIES_.filter(function(k) { return k !== ACE_BONUS_KIND_ || !aceBonusWriteBlock_(auth); }),
       people: people, unread: unread, workflowVersion: ACE_HUB_WORKFLOW_VERSION_ };
   });
 }
@@ -287,6 +289,7 @@ function listHubRecords(module, filter, sessionToken, ipAddress) {
     if (module === 'payroll' && filter.periodId) {
       var lines = list.filter(function(r) { return r.kind !== 'PERIOD'; }).map(function(r) { return { person: r.person, team: r.team, kind: r.kind, amountMinor: r.amountMinor }; });
       out.summary = aceHubPayrollSummary_(lines);
+      out.bonusHidden = !aceBonusCanView_(auth); // ยอดรวมไม่นับรายการที่ผู้ดูไม่มีสิทธิ์เห็น
     }
     return out;
   });
@@ -342,6 +345,7 @@ function aceHubBuildRecord_(auth, module, p, existing, all) {
         r.kind = 'PERIOD'; r.status = 'OPEN'; data.period = cleanStr_(p.period); title = 'งวด ' + data.period; data.currency = 'THB';
       } else {
         if (ACE_HUB_PAY_CATEGORIES_.indexOf(kind) < 0) return { error: 'เลือกหมวดรายการ' };
+        if (kind === ACE_BONUS_KIND_ && aceBonusWriteBlock_(auth)) return { error: aceBonusWriteBlock_(auth) };
         var period = all.filter(function(x) { return x.id === cleanStr_(p.periodId) && x.kind === 'PERIOD'; })[0];
         if (!period) return { error: 'ไม่พบงวด' };
         if (period.status !== 'OPEN') return { error: 'งวดนี้ไม่ได้เปิดแก้ไข (' + period.status + ')' };
@@ -349,7 +353,8 @@ function aceHubBuildRecord_(auth, module, p, existing, all) {
         var who = rosterPerson(person); if (!who) return { error: 'ไม่พบชื่อพนักงาน' };
         var amt = aceHubParseMoney_(p.amount); if (amt === null) return { error: 'จำนวนเงินไม่ถูกต้อง' };
         r.kind = kind; r.status = 'LINE'; r.person = who.stageName; r.team = who.team; r.amountMinor = kind === 'DEDUCTION' ? -Math.abs(amt) : amt;
-        data.periodId = period.id; data.source = existing ? data.source : 'MANUAL'; title = title || kind;
+        // แก้ยอดที่คำนวณไว้เอง = ไม่ให้การคำนวณรอบใหม่ทับ
+        data.periodId = period.id; data.source = existing && data.source !== ACE_BONUS_SOURCE_ ? data.source : 'MANUAL'; title = title || kind;
       }
     } else if (module === 'recruitment') {
       r.kind = 'CANDIDATE'; if (!existing) r.status = 'APPLIED';
@@ -484,6 +489,7 @@ function actHubRecord(recordId, action, payload, sessionToken, ipAddress, device
           if (f[2] === 'SUPER' ? !auth.isSuperAdmin : !aceHubHas_(auth, f[2])) return fail('ต้องมีบทบาท ' + f[2]);
           if ((action === 'REOPEN' || action === 'UNLOCK') && !reason) return fail('กรุณาระบุเหตุผล');
           if (action === 'APPROVE' && r.data.reviewedBy === auth.name && !auth.isSuperAdmin) return fail('ผู้ส่งตรวจกับผู้อนุมัติต้องเป็นคนละคน');
+          if (action === 'APPROVE' && !aceBonusCanView_(auth) && all.some(function(x) { return aceBonusIsLine_(x) && x.status === 'LINE' && x.data.periodId === r.id; })) return fail('งวดนี้มีรายการโบนัสที่บัญชีนี้ไม่มีสิทธิ์ดู ต้องให้ผู้ที่ดูโบนัสได้เป็นผู้อนุมัติ');
           if (action === 'REVIEW') r.data.reviewedBy = auth.name;
           if (action === 'APPROVE') r.data.approvedBy = auth.name;
           r.status = f[1];
@@ -561,7 +567,7 @@ function importHubPayLines(periodId, csvText, sessionToken, ipAddress, deviceInf
       var roster = {}; aceReadRoster_().forEach(function(p) { roster[normalizeMappingVjOwner_(p.stageName)] = p; });
       var seen = {};
       all.forEach(function(x) { if (x.module === 'payroll' && x.data.periodId === period.id && x.status === 'LINE') seen[[normalizeMappingVjOwner_(x.person), x.kind, x.amountMinor, cleanStr_(x.title)].join('|')] = 1; });
-      var added = 0, skipped = [], now = aceHubNow_();
+      var added = 0, skipped = [], now = aceHubNow_(), bonusBlock = aceBonusWriteBlock_(auth);
       lines.forEach(function(line, i) {
         var cols = line.split(/\t|,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(function(c) { return c.replace(/^"|"$/g, '').trim(); });
         if (i === 0 && /ชื่อ|name/i.test(cols[0]) && /หมวด|categ/i.test(cols[1] || '')) return;
@@ -570,6 +576,7 @@ function importHubPayLines(periodId, csvText, sessionToken, ipAddress, deviceInf
         var amt = aceHubParseMoney_(cols[2]);
         if (!p) { skipped.push('แถว ' + (i + 1) + ': ไม่พบชื่อ'); return; }
         if (ACE_HUB_PAY_CATEGORIES_.indexOf(kind) < 0) { skipped.push('แถว ' + (i + 1) + ': หมวดไม่ถูกต้อง'); return; }
+        if (kind === ACE_BONUS_KIND_ && bonusBlock) { skipped.push('แถว ' + (i + 1) + ': ' + bonusBlock); return; }
         if (amt === null) { skipped.push('แถว ' + (i + 1) + ': จำนวนเงินไม่ถูกต้อง'); return; }
         if (kind === 'DEDUCTION') amt = -Math.abs(amt);
         var title = cleanStr_(cols[3]).slice(0, 160) || kind;

@@ -42,9 +42,18 @@ function aceRequireAnySession_(sessionToken, ipAddress) {
   return { success: true, type: 'ADMIN', session: session, policy: isSuper ? null : readAdminPermissionPolicy_(session.userName), isSuperAdmin: isSuper };
 }
 
+var ACE_VJ_ROSTER_SHEET_MEMO_ = undefined;
 function aceVjSheet_() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-  return aceSheetByName_(ss, 'vj mc all') || aceSheetByName_(ss, 'VJ MC ALL') || aceSheetByName_(ss, 'vj_mc_all');
+  if (ACE_VJ_ROSTER_SHEET_MEMO_ !== undefined) return ACE_VJ_ROSTER_SHEET_MEMO_;
+  try {
+    var ss = aceOpenSpreadsheet_('vjRoster');
+    ACE_VJ_ROSTER_SHEET_MEMO_ = aceSheetByName_(ss, 'vj mc all') || null;
+  } catch (err) {
+    // Fail closed: the retired bound roster is never a credential fallback.
+    aceLog_('VJ roster source inaccessible: ' + err.message);
+    ACE_VJ_ROSTER_SHEET_MEMO_ = null;
+  }
+  return ACE_VJ_ROSTER_SHEET_MEMO_;
 }
 
 /** หาแถวบัญชี VJ จาก Stage Name + Employee ID (อ่านสดจากชีต ไม่ใช้แคช เพราะต้องตรวจ/เขียนรหัสผ่าน) */
@@ -55,11 +64,11 @@ function aceFindVjAccount_(stageName, employeeId, useCache) {
   var values;
   if (useCache) {
     // แสดงโปรไฟล์อย่างเดียว ไม่ต้องใช้ PIN: อ่านผ่านแคช (pin จะเป็นค่าว่าง)
-    values = getCachedSheetValues_(sheet, 'vj_roster_full', 0, 120);
+    values = getCachedSheetValues_(sheet, 'vj_roster_full', 0, 120, true);
   } else {
     var lastRow = sheet.getLastRow();
     if (lastRow < 2) return null;
-    values = sheet.getRange(1, 1, lastRow, sheet.getLastColumn()).getValues();
+    values = sheet.getRange(1, 1, lastRow, sheet.getLastColumn()).getDisplayValues();
   }
   if (values.length < 2) return null;
   var headers = values[0] || [];
@@ -82,7 +91,7 @@ function aceFindVjAccount_(stageName, employeeId, useCache) {
     found = {
       sheet: sheet, rowNumber: i + 1, schema: schema, passIdx: schema.password, passwordIsHash: schema.passwordIsHash,
       stageName: cleanStr_(row[schema.stage]), employeeId: rowId, team: cleanStr_(row[schema.team]) || '-',
-      role: cleanStr_(row[schema.role]), fullName: cleanStr_(row[schema.name]), shift: cleanStr_(row[shiftIdx]) || '-',
+      employmentStatus: cleanStr_(row[statusIdx]), role: cleanStr_(row[schema.role]), fullName: cleanStr_(row[schema.name]), shift: cleanStr_(row[shiftIdx]) || '-',
       tiktok: schema.tiktok >= 0 ? cleanStr_(row[schema.tiktok]) : '', rosterEmail: emailIdx >= 0 ? cleanStr_(row[emailIdx]) : '',
       pin: schema.password >= 0 ? cleanStr_(row[schema.password]) : ''
     };
@@ -468,7 +477,7 @@ function requestPasswordReset(stageName, employeeId, ipAddress, deviceInfo) {
       if (previous) cache.remove('ACE_PWRESET_TOK_' + previous);
       token = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '').toLowerCase();
       var tokenHash = aceSha256Hex_(token);
-      cache.put('ACE_PWRESET_TOK_' + tokenHash, JSON.stringify({ stageName: account.stageName, employeeId: account.employeeId, accountHash: accountHash, issuedAt: Date.now() }), ACE_RESET_TOKEN_TTL_SECONDS_);
+      cache.put('ACE_PWRESET_TOK_' + tokenHash, JSON.stringify({ stageName: account.stageName, employeeId: account.employeeId, accountHash: accountHash, rosterSource: aceResourceId_('vjRoster'), issuedAt: Date.now() }), ACE_RESET_TOKEN_TTL_SECONDS_);
       cache.put('ACE_PWRESET_ACC_' + accountHash, tokenHash, ACE_RESET_TOKEN_TTL_SECONDS_);
     } finally { lock.releaseLock(); }
     var base = aceWebAppUrl_();
@@ -499,7 +508,7 @@ function checkPasswordResetToken(token) {
   if (!/^[a-f0-9]{64}$/.test(clean)) return { success: false, message: 'ลิงก์หรือรหัสรีเซ็ตไม่ถูกต้อง' };
   var raw = CacheService.getScriptCache().get('ACE_PWRESET_TOK_' + aceSha256Hex_(clean));
   if (!raw) return { success: false, message: 'ลิงก์หมดอายุหรือถูกใช้ไปแล้ว กรุณาขอใหม่' };
-  try { return { success: true, stageName: JSON.parse(raw).stageName }; } catch (e) { return { success: false, message: 'ลิงก์ไม่ถูกต้อง' }; }
+  try { var data = JSON.parse(raw); if (data.rosterSource !== aceResourceId_('vjRoster')) return { success: false, message: 'แหล่งบัญชีเปลี่ยน กรุณาขอลิงก์ใหม่' }; return { success: true, stageName: data.stageName }; } catch (e) { return { success: false, message: 'ลิงก์ไม่ถูกต้อง' }; }
 }
 
 function completePasswordReset(token, newPin, confirmPin, ipAddress, deviceInfo) {
@@ -517,6 +526,7 @@ function completePasswordReset(token, newPin, confirmPin, ipAddress, deviceInfo)
       var raw = cache.get(tokenKey);
       if (!raw) return { success: false, message: 'ลิงก์หมดอายุหรือถูกใช้ไปแล้ว กรุณาขอใหม่' };
       try { data = JSON.parse(raw); } catch (parseErr) { cache.remove(tokenKey); return { success: false, message: 'ลิงก์ไม่ถูกต้อง กรุณาขอใหม่' }; }
+      if (data.rosterSource !== aceResourceId_('vjRoster')) return { success: false, message: 'แหล่งบัญชีเปลี่ยน กรุณาขอลิงก์ใหม่' };
       cache.removeAll([tokenKey, 'ACE_PWRESET_ACC_' + data.accountHash]); // ใช้ได้ครั้งเดียว
       account = aceFindVjAccount_(data.stageName, data.employeeId);
       if (!account || account.passIdx < 0) return { success: false, message: 'ไม่พบบัญชีหรือคอลัมน์รหัสผ่าน กรุณาติดต่อแอดมิน' };

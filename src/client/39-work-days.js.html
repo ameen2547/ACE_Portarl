@@ -1,0 +1,191 @@
+  <style>
+    /* 📅 วัน OFF / Holiday: ใช้ data-ace-day เพื่อไม่ให้หายเมื่อโค้ดอื่นตั้ง className ใหม่ (เช่น สีเป้ารายวัน) */
+    [data-ace-day="off"] { background: rgba(14,165,233,.13) !important; border-color: rgba(14,165,233,.6) !important; }
+    [data-ace-day="holiday"] { background: rgba(245,158,11,.16) !important; border-color: rgba(245,158,11,.7) !important; }
+    .ace-wd-tag { display:inline-block; justify-self:center; width:fit-content; margin-left:auto; margin-right:auto; margin-top:.15rem; border-radius:.4rem; padding:0 .3rem; font-size:9px; font-weight:800; line-height:1.35; }
+    .ace-wd-tag-off { background:#0284c7; color:#fff; }
+    .ace-wd-tag-holiday { background:#d97706; color:#fff; }
+    .ace-wd-legend { margin-top:.5rem; display:flex; flex-wrap:wrap; gap:.75rem; font-size:11px; color:#64748b; }
+    .ace-wd-legend i { display:inline-block; width:.8rem; height:.8rem; border-radius:.2rem; margin-right:.3rem; vertical-align:-.1rem; border:1px solid; }
+  </style>
+  <script>
+    // =====================================================================
+    // 📅 ระบายสีวัน OFF / Holiday ในตารางยอดสะสมรายวัน (VJ + แอดมิน) และปฏิทินกะ
+    // วันทำงานของทีม = Shift_Settings คอลัมน์ WORK_DAYS (1 = จันทร์ ... 7 = อาทิตย์)
+    // วันหยุด = Calendar_Events ประเภท HOLIDAY หรือช่องยอดที่พิมพ์ว่า OFF / Holiday
+    // =====================================================================
+    var ACE_WD_TEXT_ = { off: 'OFF', holiday: 'Holiday', offLegend: 'OFF (วันหยุดประจำสัปดาห์ของทีม)', holidayLegend: 'Holiday (วันหยุดบริษัท)' };
+    var ACE_WD_MONTHS_ = ['JANUARY', 'FEBRUARY', 'MARCH', 'APRIL', 'MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'];
+    var aceWd_ = { info: {}, loading: {} };
+
+    // ACE_WD_PURE_START
+    /** "DECEMBER 2026" / "2026-12" -> "2026-12" ('' ถ้าอ่านไม่ได้) */
+    function aceWdMonthKey(label) {
+      var text = String(label || '').trim().toUpperCase();
+      var iso = text.match(/^(\d{4})-(\d{2})/);
+      if (iso) return iso[1] + '-' + iso[2];
+      var year = text.match(/(20\d{2})/);
+      for (var i = 0; i < ACE_WD_MONTHS_.length; i++) {
+        if (year && (text.indexOf(ACE_WD_MONTHS_[i]) >= 0 || text.indexOf(ACE_WD_MONTHS_[i].slice(0, 3) + ' ') >= 0)) return year[1] + '-' + String(i + 1).padStart(2, '0');
+      }
+      return '';
+    }
+    /** ประเภทวัน: 'holiday' | 'off' | '' (วันทำงาน) */
+    function aceWdDayType(info, team, monthKey, day, raw) {
+      var txt = String(raw === undefined || raw === null ? '' : raw).trim().toLowerCase();
+      if (/^(holiday|วันหยุด)/.test(txt)) return 'holiday';
+      if (/^off\b/.test(txt) || txt === 'หยุด') return 'off';
+      if (!info || !monthKey) return '';
+      var parts = monthKey.split('-'), y = Number(parts[0]), m = Number(parts[1]);
+      var dim = new Date(y, m, 0).getDate();
+      if (!y || !m || day < 1 || day > dim) return '';
+      var key = monthKey + '-' + String(day).padStart(2, '0');
+      var t = String(team || '').trim().toLowerCase();
+      var isHoliday = (info.holidays || []).some(function(h) { return h.date <= key && (h.endDate || h.date) >= key && (!h.team || !t || String(h.team).trim().toLowerCase() === t); });
+      if (isHoliday) return 'holiday';
+      var days = t && info.teams ? info.teams[t] : null;
+      if (!days || !days.length) return '';
+      var iso = new Date(y, m - 1, day).getDay() || 7;
+      return days.indexOf(iso) >= 0 ? '' : 'off';
+    }
+    // ACE_WD_PURE_END
+
+    function aceWdToken_() {
+      if (typeof currentAdminToken !== 'undefined' && currentAdminToken) return currentAdminToken;
+      return typeof currentSessionToken !== 'undefined' ? currentSessionToken : '';
+    }
+    function aceWdLoad_(monthKey, done) {
+      if (!monthKey) return;
+      if (aceWd_.info[monthKey]) { done(aceWd_.info[monthKey]); return; }
+      var waiting = aceWd_.loading[monthKey];
+      if (waiting) { waiting.push(done); return; }
+      aceWd_.loading[monthKey] = [done];
+      if (typeof google === 'undefined' || !google.script || !google.script.run) return;
+      google.script.run.withSuccessHandler(function(res) {
+        var cbs = aceWd_.loading[monthKey] || []; delete aceWd_.loading[monthKey];
+        if (!res || !res.success) return;
+        aceWd_.info[monthKey] = res;
+        cbs.forEach(function(cb) { try { cb(res); } catch (e) {} });
+      }).withFailureHandler(function() { delete aceWd_.loading[monthKey]; })
+        .getWorkDayInfo(monthKey, aceWdToken_(), typeof userIP !== 'undefined' ? userIP : '');
+    }
+    function aceWdMark_(box, type, valueEl) {
+      if (!box) return;
+      var old = box.querySelector('.ace-wd-tag'); if (old) old.remove();
+      if (!type) { box.removeAttribute('data-ace-day'); return; }
+      box.setAttribute('data-ace-day', type);
+      var shown = valueEl ? String(valueEl.textContent || '').trim().toLowerCase() : '';
+      if (shown === type || (type === 'off' && shown === 'off')) return; // ช่องเขียนไว้แล้ว ไม่ต้องติดป้ายซ้ำ
+      var tag = document.createElement('span');
+      tag.className = 'ace-wd-tag ace-wd-tag-' + type;
+      tag.textContent = type === 'off' ? ACE_WD_TEXT_.off : ACE_WD_TEXT_.holiday;
+      (valueEl && valueEl.parentNode ? valueEl.parentNode : box).appendChild(tag);
+    }
+    function aceWdLegend_(grid, id) {
+      if (!grid || !grid.parentNode) return;
+      var legend = document.getElementById(id);
+      if (!legend) {
+        legend = document.createElement('div'); legend.id = id; legend.className = 'ace-wd-legend';
+        legend.innerHTML = '<span><i style="background:rgba(14,165,233,.13);border-color:rgba(14,165,233,.6)"></i></span><span><i style="background:rgba(245,158,11,.16);border-color:rgba(245,158,11,.7)"></i></span>';
+        legend.children[0].appendChild(document.createTextNode(ACE_WD_TEXT_.offLegend));
+        legend.children[1].appendChild(document.createTextNode(ACE_WD_TEXT_.holidayLegend));
+      }
+      if (legend.previousElementSibling !== grid) grid.insertAdjacentElement('afterend', legend);
+    }
+    /** ระบายสีกล่องในตาราง: boxes[i] = วันที่ i+1 */
+    function aceWdPaintGrid_(grid, boxes, team, monthKey, values, legendId) {
+      if (!grid) return;
+      var paint = function(info) {
+        Array.prototype.forEach.call(boxes, function(box, i) {
+          var spans = box.querySelectorAll('span:not(.ace-wd-tag)');
+          aceWdMark_(box, aceWdDayType(info, team, monthKey, i + 1, values ? values[i] : ''), spans[spans.length - 1] || null);
+        });
+        aceWdLegend_(grid, legendId);
+      };
+      paint(aceWd_.info[monthKey] || null);
+      aceWdLoad_(monthKey, paint);
+    }
+
+    // ---- VJ: ตาราง "รายละเอียด ยอดสะสมรายวัน" ----
+    function aceWdPaintVj_() {
+      var grid = document.getElementById('myDailyGrid');
+      if (!grid || typeof cachedVJData === 'undefined' || !cachedVJData || !cachedVJData.personalData) return;
+      var p = cachedVJData.personalData;
+      aceWdPaintGrid_(grid, grid.children, p.team, aceWdMonthKey(cachedVJData.month), p.dailyEarnings || [], 'aceWdLegendVj');
+    }
+    // ---- แอดมิน: โมดัลรายละเอียด VJ + หน้า VJ รายบุคคล ----
+    function aceWdAdminMonth_() {
+      return aceWdMonthKey((typeof cachedAdminData !== 'undefined' && cachedAdminData && cachedAdminData.month) || '');
+    }
+    function aceWdFindAdminVj_(name) {
+      var list = (typeof cachedAdminData !== 'undefined' && cachedAdminData && cachedAdminData.vjList) || [];
+      var key = String(name || '').trim().toLowerCase();
+      return list.filter(function(v) { return String(v.vjName || v.stageName || '').trim().toLowerCase() === key; })[0] || null;
+    }
+    function aceWdPaintAdminProfile_() {
+      var grid = document.getElementById('adminVJProfileDaily');
+      var nameEl = document.getElementById('adminVJProfileName');
+      if (!grid || !nameEl) return;
+      var vj = aceWdFindAdminVj_(nameEl.textContent);
+      var teamEl = document.getElementById('adminVJProfileTeam');
+      var values = vj ? (vj.dailyEarnings || vj.daily || []) : [];
+      aceWdPaintGrid_(grid, grid.querySelectorAll('.ace-vj-profile-day'), (vj && vj.team) || (teamEl && teamEl.textContent) || '', aceWdAdminMonth_(), values, 'aceWdLegendAdminProfile');
+    }
+    function aceWdPaintAdminIndividual_() {
+      var sel = document.getElementById('admSelectVJIndividual');
+      var box = document.getElementById('admIndividualContainer');
+      if (!sel || !box) return;
+      var heading = Array.prototype.filter.call(box.querySelectorAll('h5'), function(h) { return h.textContent.indexOf('📅') >= 0; })[0];
+      var grid = heading && heading.nextElementSibling;
+      if (!grid) return;
+      var vj = aceWdFindAdminVj_(sel.value);
+      aceWdPaintGrid_(grid, grid.children, vj && vj.team, aceWdAdminMonth_(), vj ? vj.dailyEarnings : [], 'aceWdLegendAdminInd');
+    }
+    // ---- ปฏิทินกะ (VJ + แอดมิน): ระบาย OFF ตามทีมที่เลือก ----
+    function aceWdPaintShiftCalendar_(scope) {
+      var cal = typeof aceTeam_ !== 'undefined' && aceTeam_.shift ? aceTeam_.shift[scope] : null;
+      var body = document.getElementById(scope === 'admin' ? 'admShiftBody' : 'vjShiftsBody');
+      if (!cal || !body) return;
+      var teamSel = document.getElementById(scope === 'admin' ? 'admShiftTeam' : 'vjShiftTeam');
+      var team = teamSel && teamSel.value;
+      var teams = team ? [team] : Object.keys((cal.people || []).reduce(function(m, p) { if (p.team) m[p.team] = 1; return m; }, {}));
+      var buttons = Array.prototype.filter.call(body.querySelectorAll('button[aria-label^="วันที่ "]'), function(b) { return /^วันที่ \d+/.test(b.getAttribute('aria-label')); });
+      if (!buttons.length) return;
+      var grid = buttons[0].parentNode;
+      var paint = function(info) {
+        buttons.forEach(function(btn) {
+          var day = Number(btn.getAttribute('aria-label').match(/^วันที่ (\d+)/)[1]);
+          var types = teams.map(function(t) { return aceWdDayType(info, t, cal.month, day, ''); });
+          var type = types.length && types.every(function(t) { return t === 'holiday'; }) ? 'holiday'
+            : (types.length && types.every(function(t) { return t; }) ? 'off' : '');
+          var first = btn.querySelector('span');
+          aceWdMark_(btn, type, type === 'holiday' && btn.querySelectorAll('span').length > 1 ? btn.querySelectorAll('span')[1] : first);
+          if (type === 'holiday' && btn.querySelector('.ace-wd-tag') && btn.textContent.indexOf('🎌') >= 0) btn.querySelector('.ace-wd-tag').remove();
+        });
+        aceWdLegend_(grid, scope === 'admin' ? 'aceWdLegendCalAdmin' : 'aceWdLegendCalVj');
+      };
+      paint(aceWd_.info[cal.month] || null);
+      aceWdLoad_(cal.month, paint);
+    }
+
+    (function aceWdWire_() {
+      function wrap(name, after) {
+        var original = window[name];
+        if (typeof original !== 'function' || original.__aceWd) return;
+        var wrapped = function() {
+          var out = original.apply(this, arguments);
+          try { after.apply(null, arguments); } catch (error) { if (typeof aceReportError_ === 'function') aceReportError_('client', 'workDays.' + name, error && error.message, ''); }
+          return out;
+        };
+        wrapped.__aceWd = true;
+        window[name] = wrapped;
+      }
+      function run() {
+        wrap('renderVJDashboard', aceWdPaintVj_);
+        wrap('openAdminVJProfile', aceWdPaintAdminProfile_);
+        wrap('renderAdminIndividualView', aceWdPaintAdminIndividual_);
+        wrap('renderAceShiftCalendar', function(scope) { aceWdPaintShiftCalendar_(scope); });
+      }
+      if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
+    })();
+  </script>

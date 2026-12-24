@@ -4,14 +4,13 @@
 
 function getVJListForLogin_(spreadsheet) {
   try {
-    // This is the bound ACE workbook. Keep the spreadsheet reference local to this request.
-    var ss = spreadsheet || SpreadsheetApp.getActiveSpreadsheet();
-    var vjSheet = aceSheetByName_(ss, 'vj mc all') || aceSheetByName_(ss, 'VJ MC ALL') || aceSheetByName_(ss, 'vj_mc_all');
+    // Login roster is the dedicated external VJ / MC source, not the bound workbook.
+    var vjSheet = aceVjSheet_();
     var vjList = [];
-    if (!vjSheet) return { success: false, message: 'ไม่พบชีต vj mc all ในสเปรดชีตหลัก', vjList: [] };
+    if (!vjSheet) return { success: false, message: 'ไม่สามารถเปิดชีต vj mc all จากแหล่งบัญชี VJ ที่กำหนด', vjList: [] };
     // Employee ID is stored in column N in the current roster; keep the read
     // bounded to A:N so same-stage-name accounts remain distinguishable.
-    var vjValues = getCachedSheetValues_(vjSheet, 'vj_roster', 14, 120);
+    var vjValues = getCachedSheetValues_(vjSheet, 'vj_roster', 14, 120, true);
     if (!vjValues || vjValues.length < 2) return { success: true, vjList: [] };
 
     // Some workbook copies have a title row before the headers. Find the actual header row.
@@ -227,7 +226,7 @@ function resolveEmployeeIdForName_(accountName, spreadsheet) {
   var query = normalizeEmployeeMatchText_(accountName);
   if (!query) return '';
   var ss = spreadsheet || SpreadsheetApp.getActiveSpreadsheet();
-  var sheet = aceSheetByName_(ss, 'vj mc all') || aceSheetByName_(ss, 'VJ MC ALL') || aceSheetByName_(ss, 'vj_mc_all');
+  var sheet = aceVjSheet_();
   if (!sheet || sheet.getLastRow() < 2) return '';
   // Read display values so formatted IDs (including leading zeroes) stay intact.
   var rows = getCachedSheetValues_(sheet, 'vj_roster', 14, 120, true) || [];

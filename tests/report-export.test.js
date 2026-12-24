@@ -85,6 +85,7 @@ function loadBackend(extra) {
   }, extra || {});
   vm.createContext(context);
   vm.runInContext(backendSource, context, { filename: 'code.gs', timeout: 3000 });
+  vm.runInContext('aceLegalMissing_ = function(){ return []; };', context); // legal gate: tests/legal-agreements.test.js
   return context;
 }
 

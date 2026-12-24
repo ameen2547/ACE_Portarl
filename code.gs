@@ -582,7 +582,7 @@ function getCurrentActiveMonthList_(items, currentTeamMap) {
 /** Current roster identity lookup used to exclude gifts credited to former VJs or dissolved teams. */
 function getCurrentVjRosterMap_(spreadsheet, currentTeamMap) {
   var ss = spreadsheet || SpreadsheetApp.getActiveSpreadsheet();
-  var sheet = aceSheetByName_(ss, 'vj mc all') || aceSheetByName_(ss, 'VJ MC ALL') || aceSheetByName_(ss, 'vj_mc_all');
+  var sheet = aceVjSheet_();
   if (!sheet) return null;
   var rows = getCachedSheetValues_(sheet, 'vj_roster', 13, 120);
   if (!rows || rows.length < 2) return null;
@@ -626,7 +626,7 @@ function isCurrentRosterVj_(name, rosterMap) {
 
 function getVJEmploymentStatusMap_(spreadsheet) {
   var ss = spreadsheet || SpreadsheetApp.getActiveSpreadsheet();
-  var sheet = aceSheetByName_(ss, 'vj mc all') || aceSheetByName_(ss, 'VJ MC ALL') || aceSheetByName_(ss, 'vj_mc_all');
+  var sheet = aceVjSheet_();
   if (!sheet) return Object.create(null);
   var rows = getCachedSheetValues_(sheet, 'vj_roster', 13, 120);
   if (!rows || rows.length < 2) return Object.create(null);
@@ -658,7 +658,7 @@ function getVJEmploymentStatusMap_(spreadsheet) {
 function getVjRosterCounts_(spreadsheet, permissionPolicy) {
   var ss = spreadsheet || SpreadsheetApp.getActiveSpreadsheet();
   var currentTeams = getCurrentTeamNameMap_(ss);
-  var sheet = aceSheetByName_(ss, 'vj mc all') || aceSheetByName_(ss, 'VJ MC ALL') || aceSheetByName_(ss, 'vj_mc_all');
+  var sheet = aceVjSheet_();
   if (!sheet) return { currentVjCount: 0, allVjCount: 0, employeeCount: 0 };
   var rows = getCachedSheetValues_(sheet, 'vj_roster', 13, 120);
   if (!rows || rows.length < 2) return { currentVjCount: 0, allVjCount: 0, employeeCount: 0 };
@@ -964,7 +964,7 @@ function getLoginTrackingForAdmin(sessionToken, ipAddress) {
   var cached=CacheService.getScriptCache().get(ACE_LOGIN_TRACKING_CACHE_KEY_);
   if(cached){try{var snap=JSON.parse(cached);if(Date.now()-Number(snap.at)<30000)return{success:true,policy:snap.policy,summary:snap.summary,list:snap.list,alerts:snap.alerts,teams:snap.teams,serverTime:loginTrackingFormatDate_(new Date()),cached:true};}catch(ignore){}}
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var roster = aceSheetByName_(ss, 'vj mc all') || aceSheetByName_(ss, 'vjmcall') || aceSheetByName_(ss, 'VJ MC ALL') || aceSheetByName_(ss, 'vj_mc_all');
+  var roster = aceVjSheet_();
   if (!roster || roster.getLastRow() < 2) return { success: true, policy: getInactiveBlockPolicy_(), summary: { total: 0, active: 0, warning: 0, blocked: 0, disabled:0, scheduled:0 }, list: [], teams:[], alerts:[],serverTime:loginTrackingFormatDate_(new Date()) };
   var values = roster.getRange(1, 1, roster.getLastRow(), Math.min(14, Math.max(13, roster.getLastColumn()))).getValues();
   var headers = values[0] || [], idx = { name: 1, team: 2, role: 3, status: 12, employee: 13 };
@@ -1134,8 +1134,10 @@ function issueSession_(userType, userName, deviceType, employeeId, team, meta) {
     issuedAt: now,
     lastActivityAt: now,
     device: cleanStr_(meta && meta.device).slice(0, 160),
+    legalStamp: cleanStr_(meta && meta.legalStamp),
     ip: cleanStr_(meta && meta.ip).slice(0, 64)
   };
+  if (session.userType === 'VJ') session.vjRosterSource = aceResourceId_('vjRoster');
   CacheService.getScriptCache().put('ACE_SESSION_' + token, JSON.stringify(session), sessionTtlSeconds_(session.deviceType));
   try { aceRegisterSession_(token, session); } catch (indexErr) { aceCaptureServerError_(indexErr, 'aceRegisterSession_'); }
   return token;
@@ -1150,6 +1152,10 @@ function readSession_(token, expectedType, deviceTypeHint) {
     var session = JSON.parse(raw);
     if (!session.userName || !session.userType) return null;
     if (expectedType && session.userType !== cleanStr_(expectedType).toUpperCase()) return null;
+    if (session.userType === 'VJ' && session.vjRosterSource !== aceResourceId_('vjRoster')) {
+      CacheService.getScriptCache().remove('ACE_SESSION_' + cleanToken);
+      return null;
+    }
     var now = Date.now();
     // Existing sessions without a device marker use the current client hint once,
     // then persist it so following requests use the same lifetime policy.
@@ -1172,7 +1178,7 @@ function readSession_(token, expectedType, deviceTypeHint) {
   }
 }
 
-function requireSession_(token, expectedType, ipAddress, deviceTypeHint) {
+function requireSession_(token, expectedType, ipAddress, deviceTypeHint, allowLegalPending) {
   var session = readSession_(token, expectedType, deviceTypeHint);
   if (!session) return { success: false, message: 'เซสชันหมดอายุหรือไม่มีสิทธิ์ กรุณาเข้าสู่ระบบใหม่' };
   var permission = checkAccessPermission_(session.userName, ipAddress);
@@ -1193,6 +1199,7 @@ function requireSession_(token, expectedType, ipAddress, deviceTypeHint) {
       return { success:false,code:trackingState.status,blockedInfo:{status:trackingState.status,stageName:cleanStr_(session.userName),employeeId:cleanStr_(session.employeeId),team:cleanStr_(session.team),reason:messages[trackingState.status]||trackingState.reason,maxInactiveDays:trackingState.policy.maxInactiveDays,lastLogin:last,nextReset:loginTrackingFormatDate_(trackingState.nextReset),scheduledOpenAt:loginTrackingFormatDate_(loginTrackingDate_(schedule.openAt||teamRule.openAt||trackingState.policy.systemScheduleStart)),scheduledCloseAt:loginTrackingFormatDate_(loginTrackingDate_(schedule.closeAt||teamRule.closeAt||trackingState.policy.systemScheduleEnd)),contactMessage:trackingState.policy.blockedContactMessage,contactChannels:trackingState.policy.blockedContactChannels||[]},message:'บัญชีของคุณถูกระงับการเข้าใช้งานชั่วคราว: '+(messages[trackingState.status]||trackingState.reason||'กรุณาติดต่อผู้ดูแลระบบ') };
     }
   }
+  if (allowLegalPending !== true) { var legalRequired = aceLegalCheckSession_(session,token); if (legalRequired) return legalRequired; }
   return { success: true, session: session, loginTrackingState: session.userType === 'VJ' ? trackingState : null };
 }
 
@@ -1805,14 +1812,13 @@ function getKPIMap_(selectedMonth, spreadsheet, dataOverride) {
 
 function getVJListForLogin_(spreadsheet) {
   try {
-    // This is the bound ACE workbook. Keep the spreadsheet reference local to this request.
-    var ss = spreadsheet || SpreadsheetApp.getActiveSpreadsheet();
-    var vjSheet = aceSheetByName_(ss, 'vj mc all') || aceSheetByName_(ss, 'VJ MC ALL') || aceSheetByName_(ss, 'vj_mc_all');
+    // Login roster is the dedicated external VJ / MC source, not the bound workbook.
+    var vjSheet = aceVjSheet_();
     var vjList = [];
-    if (!vjSheet) return { success: false, message: 'ไม่พบชีต vj mc all ในสเปรดชีตหลัก', vjList: [] };
+    if (!vjSheet) return { success: false, message: 'ไม่สามารถเปิดชีต vj mc all จากแหล่งบัญชี VJ ที่กำหนด', vjList: [] };
     // Employee ID is stored in column N in the current roster; keep the read
     // bounded to A:N so same-stage-name accounts remain distinguishable.
-    var vjValues = getCachedSheetValues_(vjSheet, 'vj_roster', 14, 120);
+    var vjValues = getCachedSheetValues_(vjSheet, 'vj_roster', 14, 120, true);
     if (!vjValues || vjValues.length < 2) return { success: true, vjList: [] };
 
     // Some workbook copies have a title row before the headers. Find the actual header row.
@@ -2028,7 +2034,7 @@ function resolveEmployeeIdForName_(accountName, spreadsheet) {
   var query = normalizeEmployeeMatchText_(accountName);
   if (!query) return '';
   var ss = spreadsheet || SpreadsheetApp.getActiveSpreadsheet();
-  var sheet = aceSheetByName_(ss, 'vj mc all') || aceSheetByName_(ss, 'VJ MC ALL') || aceSheetByName_(ss, 'vj_mc_all');
+  var sheet = aceVjSheet_();
   if (!sheet || sheet.getLastRow() < 2) return '';
   // Read display values so formatted IDs (including leading zeroes) stay intact.
   var rows = getCachedSheetValues_(sheet, 'vj_roster', 14, 120, true) || [];
@@ -2971,7 +2977,7 @@ function getAllMonthData_(selectedMonth, sharedContext) {
 
   var kpiMap = getKPIMap_(selectedMonth, ss, sharedContext && sharedContext.kpiValues);
   var employmentStatusMap = getVJEmploymentStatusMap_(ss);
-  var vjSheet = aceSheetByName_(ss, 'vj mc all') || aceSheetByName_(ss, 'VJ MC ALL') || aceSheetByName_(ss, 'vj_mc_all');
+  var vjSheet = aceVjSheet_();
   var vjProfileMap = sharedContext && sharedContext.vjProfileMap ? sharedContext.vjProfileMap : {};
 
   if (vjSheet && !(sharedContext && sharedContext.vjProfileMap)) {
@@ -3652,7 +3658,7 @@ function getTikTokVjDirectory(sessionToken, ipAddress, searchText, teamFilter, r
   if (!auth.success) return { success: false, message: auth.message || 'ไม่มีสิทธิ์เข้าถึง', rows: [] };
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var sheet = aceSheetByName_(ss, 'vj mc all') || aceSheetByName_(ss, 'VJ MC ALL') || aceSheetByName_(ss, 'vj_mc_all');
+    var sheet = aceVjSheet_();
     if (!sheet || sheet.getLastRow() < 2) return { success: true, rows: [], total: 0, teams: [], roles: [] };
     var values = getCachedSheetValues_(sheet, 'vj_roster', 14, 120, true);
     var head = values[0] || [], idx = { name: 0, stage: 1, team: 2, role: 3, handle: 7, status: 12, employeeId: 13 };
@@ -4181,7 +4187,7 @@ function getVJShiftMap_(selectedMonth, attendanceSpreadsheet) {
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
 
-    var vjSheet = aceSheetByName_(ss, 'vj mc all') || aceSheetByName_(ss, 'VJ MC ALL') || aceSheetByName_(ss, 'vj_mc_all');
+    var vjSheet = aceVjSheet_();
     if (vjSheet) {
       var vValues = getCachedSheetValues_(vjSheet, 'vj_roster', 13, 120);
       var hRow = vValues[0] || [];
@@ -4606,7 +4612,7 @@ function aceSaveSingleAttendanceRecordLocked_(recordData, adminName, selectedMon
 // 🔓 Authentication & Data Return
 // ------------------------------------------
 
-function verifyAndGetPersonalData(vjStageName, inputPassword, selectedMonth, ipAddress, deviceInfo, sessionToken, deviceType, employeeId) {
+function verifyAndGetPersonalData(vjStageName, inputPassword, selectedMonth, ipAddress, deviceInfo, sessionToken, deviceType, employeeId, policyAcceptance) {
   try {
     var isNewLogin = !sessionToken;
     var session = null;
@@ -4625,18 +4631,17 @@ function verifyAndGetPersonalData(vjStageName, inputPassword, selectedMonth, ipA
       targetName = cleanStr_(vjStageName).toLowerCase();
       targetEmployeeId = cleanStr_(session.employeeId);
     }
-    var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var vjSheet = aceSheetByName_(ss, 'vj mc all') || aceSheetByName_(ss, 'VJ MC ALL') || aceSheetByName_(ss, 'vj_mc_all');
+    var vjSheet = aceVjSheet_();
     var targetPass = cleanStr_(inputPassword);
     if (!vjSheet) return { success: false, message: 'ไม่พบข้อมูลบัญชีผู้ใช้' };
     var vjValues;
     if (isNewLogin) {
       // ตรวจรหัสผ่าน: อ่านชีตสดเสมอ (แคชไม่มีคอลัมน์ PIN)
       var vjLastRow = vjSheet.getLastRow();
-      vjValues = vjLastRow ? vjSheet.getRange(1, 1, vjLastRow, Math.min(14, Math.max(13, vjSheet.getLastColumn()))).getValues() : [];
+      vjValues = vjLastRow ? vjSheet.getRange(1, 1, vjLastRow, Math.min(14, Math.max(13, vjSheet.getLastColumn()))).getDisplayValues() : [];
     } else {
       // กลับเข้าเว็บด้วยเซสชันเดิม: ไม่ต้องใช้ PIN จึงอ่านผ่านแคชได้
-      vjValues = getCachedSheetValues_(vjSheet, 'vj_roster', 14, 120);
+      vjValues = getCachedSheetValues_(vjSheet, 'vj_roster', 14, 120, true);
     }
     var hRow = vjValues[0] || [];
     var stageIdx = 1, passIdx = -1, nameIdx = 0, teamIdx = 2, roleIdx = 3, shiftIdx = 5, tiktokIdx = 7, employmentStatusIdx = 12, employeeIdIdx = 13;
@@ -4677,7 +4682,6 @@ function verifyAndGetPersonalData(vjStageName, inputPassword, selectedMonth, ipA
         employmentStatus: cleanStr_(vjValues[i][employmentStatusIdx]),
         profilePic: getProfilePicUrl_(cleanStr_(vjValues[i][tiktokIdx]), vjStageName)
       };
-      break;
     }
     if (!userProfile) {
       if (isNewLogin) recordLoginFailure_('VJ', targetName);
@@ -4774,8 +4778,10 @@ function verifyAndGetPersonalData(vjStageName, inputPassword, selectedMonth, ipA
     var announcements = annRes.success ? annRes.list : [];
 
     if (isNewLogin) {
+      var legal = aceLegalLogin_({userType:'VJ',userName:userProfile.stageName,employeeId:userProfile.employeeId,team:userProfile.team,fullName:userProfile.fullName,role:userProfile.role,deviceType:deviceType,device:deviceInfo,ip:ipAddress},policyAcceptance);
+      if (!legal.success) return legal;
       recordSuccessfulVjLogin_(userProfile, ipAddress, deviceInfo);
-      sessionToken = issueSession_('VJ', userProfile.stageName, deviceType, userProfile.employeeId, userProfile.team, { device: deviceInfo, ip: ipAddress });
+      sessionToken = issueSession_('VJ', userProfile.stageName, deviceType, userProfile.employeeId, userProfile.team, { device: deviceInfo, ip: ipAddress, legalStamp:legal.stamp });
       writeLog_('VJ', userProfile.stageName, 'LOGIN_SUCCESS', 'เข้าสู่ระบบเดือน: ' + (selectedMonth || '-'), ipAddress, deviceInfo);
     }
 
@@ -4791,7 +4797,8 @@ function verifyAndGetPersonalData(vjStageName, inputPassword, selectedMonth, ipA
       systemVersionInfo: getSystemVersionInfo(),
       sessionToken: sessionToken,
       sessionDeviceType: session ? session.deviceType : sessionDeviceType_(deviceType),
-      sessionExpiresInSeconds: sessionTtlSeconds_(session ? session.deviceType : deviceType)
+      sessionExpiresInSeconds: sessionTtlSeconds_(session ? session.deviceType : deviceType),
+      activation: typeof aceActivationStatusFor_ === 'function' ? aceActivationStatusFor_(userProfile) : { required: false }
     };
   } catch (err) {
     aceCaptureServerError_(err); return { success: false, message: 'เกิดข้อผิดพลาด: ' + err.toString() };
@@ -4867,7 +4874,7 @@ function getAdminEmployeeHistoryData(selectedMonth, sessionToken, ipAddress, vjO
       });
     }
 
-    var sheet = aceSheetByName_(ss, 'vj mc all') || aceSheetByName_(ss, 'VJ MC ALL') || aceSheetByName_(ss, 'vj_mc_all');
+    var sheet = aceVjSheet_();
     if (!sheet) return { success: true, month: selectedMonth, availableMonths: months, resignedCount: 0, workingCount: 0, unknownCount: 0, scoredEmployeeCount: 0, totalDiamonds: 0, roleSummary: [], list: [] };
     var rows = getCachedSheetValues_(sheet, 'vj_roster', 14, 120) || [];
     var headerRow = -1, bestScore = 0;
@@ -4938,7 +4945,7 @@ function getAdminEmployeeHistoryData(selectedMonth, sessionToken, ipAddress, vjO
   }
 }
 
-function getAdminDashboardData(adminName, adminPin, selectedMonth, ipAddress, deviceInfo, sessionToken, deviceType, deferDashboardExtras, otpCode) {
+function getAdminDashboardData(adminName, adminPin, selectedMonth, ipAddress, deviceInfo, sessionToken, deviceType, deferDashboardExtras, otpCode, policyAcceptance) {
   try {
     var deferExtras = deferDashboardExtras === true;
     var isNewLogin = !sessionToken;
@@ -5176,7 +5183,9 @@ function getAdminDashboardData(adminName, adminPin, selectedMonth, ipAddress, de
     }
 
     if (isNewLogin) {
-      sessionToken = issueSession_('ADMIN', adminName, deviceType, '', '', { device: deviceInfo, ip: ipAddress });
+      var legal = aceLegalLogin_({userType:'ADMIN',userName:adminName,employeeId:'',watermarkEmp:adminEmployeeId,team:'',deviceType:deviceType,device:deviceInfo,ip:ipAddress,must2faSetup:must2faSetup===true},policyAcceptance);
+      if (!legal.success) return legal;
+      sessionToken = issueSession_('ADMIN', adminName, deviceType, '', '', { device: deviceInfo, ip: ipAddress, legalStamp:legal.stamp });
       writeLog_('ADMIN', adminName, 'LOGIN_SUCCESS', 'เข้าสู่ระบบ Admin Dashboard เดือน: ' + (selectedMonth || '-'), ipAddress, deviceInfo);
     }
 
@@ -5479,7 +5488,7 @@ function getPasswordAccountPage(query, statusFilter, page, pageSize, sessionToke
     var auth = requireSuperAdminSession_(sessionToken, ipAddress);
     if (!auth.success) return { success: false, message: auth.message, accounts: [] };
     var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var vjSheet = aceSheetByName_(ss, 'vj mc all') || aceSheetByName_(ss, 'VJ MC ALL') || aceSheetByName_(ss, 'vj_mc_all');
+    var vjSheet = aceVjSheet_();
     var adminSheet = aceSheetByName_(ss, 'Admins') || aceSheetByName_(ss, 'admins') || aceSheetByName_(ss, 'ADMINS');
     if (!vjSheet && !adminSheet) return { success: false, message: 'ไม่พบชีตบัญชี', accounts: [] };
     var employeeAccounts = getPasswordAccountRows_(vjSheet, true).accounts;
@@ -5509,7 +5518,7 @@ function getPasswordAuditHistory(filters, page, pageSize, sessionToken, ipAddres
     if (!auth.success) return { success: false, message: auth.message, records: [] };
     var ss = SpreadsheetApp.getActiveSpreadsheet();
     var logs = aceSheetByName_(ss, 'Logs') || aceSheetByName_(ss, 'LOGS') || aceSheetByName_(ss, 'logs');
-    var vjSheet = aceSheetByName_(ss, 'vj mc all') || aceSheetByName_(ss, 'VJ MC ALL') || aceSheetByName_(ss, 'vj_mc_all');
+    var vjSheet = aceVjSheet_();
     if (!logs || logs.getLastRow() < 2) return { success: true, records: [], total: 0, page: 1, pageSize: 50, hasMore: false, summary: { viewed: 0, denied: 0, notFound: 0, byDay: {} } };
     var adminSheet = aceSheetByName_(ss, 'Admins') || aceSheetByName_(ss, 'admins') || aceSheetByName_(ss, 'ADMINS');
     var accountRows = getPasswordAdminAccountRows_(adminSheet, false).accounts.concat(getPasswordAccountRows_(vjSheet, false).accounts);
@@ -5572,7 +5581,7 @@ function getVjPasswordForAdmin(accountDescriptor, superAdminPassword, sessionTok
     var rowNumber = Number(descriptor.rowNumber);
     if (!rowNumber || Math.floor(rowNumber) !== rowNumber) return { success: false, message: 'ข้อมูลบัญชีไม่ถูกต้อง กรุณาค้นหาใหม่' };
     var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var vjSheet = aceSheetByName_(ss, 'vj mc all') || aceSheetByName_(ss, 'VJ MC ALL') || aceSheetByName_(ss, 'vj_mc_all');
+    var vjSheet = aceVjSheet_();
     var adminSheet = aceSheetByName_(ss, 'Admins') || aceSheetByName_(ss, 'admins') || aceSheetByName_(ss, 'ADMINS');
     var accountType = cleanStr_(descriptor.accountType).toUpperCase() === 'ADMIN' ? 'ADMIN' : 'EMPLOYEE';
     var targetSheet = accountType === 'ADMIN' ? adminSheet : vjSheet;
@@ -5886,7 +5895,7 @@ function getUserMappingAvatarData(avatarIds, userName, userType, sessionToken, i
       }
     }
     var active = SpreadsheetApp.getActiveSpreadsheet();
-    var vjSheet = aceSheetByName_(active, 'vj mc all') || aceSheetByName_(active, 'VJ MC ALL') || aceSheetByName_(active, 'vj_mc_all');
+    var vjSheet = aceVjSheet_();
     if (vjSheet && vjSheet.getLastRow() > 0 && vjSheet.getLastColumn() > 0) {
       var vjLastRow = vjSheet.getLastRow();
       var vjLastColumn = vjSheet.getLastColumn();
@@ -6104,7 +6113,7 @@ function getUserMappingData(userName, userType, sessionToken, ipAddress, history
     var vjProfileMap = Object.create(null);
     var needsVjIdentityJoin = !historyOnly && (userType !== 'ADMIN' || requestedAdminSubview === 'userMap.overview' || requestedAdminSubview === 'userMap.teams');
     if (needsVjIdentityJoin) {
-      var vjSheet = aceSheetByName_(activeSs, 'vj mc all') || aceSheetByName_(activeSs, 'VJ MC ALL') || aceSheetByName_(activeSs, 'vj_mc_all');
+      var vjSheet = aceVjSheet_();
       if (vjSheet && vjSheet.getLastRow() > 0 && vjSheet.getLastColumn() > 0) {
         var vjLastRow = vjSheet.getLastRow();
         var vjLastColumn = vjSheet.getLastColumn();
@@ -6929,11 +6938,13 @@ function deleteUserMappingRecord(rowIndex, adminName, sessionToken, ipAddress) {
 // ---------- ตั้งค่า ID ของ Spreadsheet / โฟลเดอร์ Drive ----------
 // ค่าเริ่มต้นยังเป็น ID เดิมในโค้ด ระบบจะใช้ค่าที่ Super Admin บันทึกไว้ใน
 // Script Properties ก่อน ทำให้เปลี่ยนไฟล์หรือแยกไฟล์ทดสอบได้โดยไม่ต้องแก้โค้ด
+var ACE_VJ_ROSTER_SOURCE_ID_ = '1V1RN0Vk9j_cSNVjenbidmY22x8V5SyXGSVvylW0yGic';
 var ACE_RESOURCE_CONFIG_PROPERTY_ = 'ACE_RESOURCE_IDS_V1';
 var ACE_RESOURCE_OVERRIDES_ = null;
 
 function aceResourceDefinitions_() {
   return [
+    { key: 'vjRoster', label: 'แหล่งบัญชี VJ / MC (vj mc all)', type: 'spreadsheet', defaultId: ACE_VJ_ROSTER_SOURCE_ID_ },
     { key: 'userMapping', label: 'ฐานข้อมูล User Mapping และ Gift_Details', type: 'spreadsheet', defaultId: USER_MAPPING_DATABASE_ID },
     { key: 'attendance', label: 'ไฟล์เวลาเข้า–ออกงาน (Attendance_Logs)', type: 'spreadsheet', defaultId: ATTENDANCE_SOURCE_SPREADSHEET_ID },
     { key: 'teamStatus', label: 'สถานะทีมและรายชื่อทีมปัจจุบัน', type: 'spreadsheet', defaultId: ACE_TEAM_STATUS_DATABASE_ID_ },
@@ -6992,6 +7003,15 @@ function aceProbeResource_(def, id) {
   try {
     if (def.type === 'folder') return { ok: true, name: DriveApp.getFolderById(id).getName() };
     var ss = SpreadsheetApp.openById(id);
+    if (def.key === 'vjRoster') {
+      var roster = ss.getSheetByName('vj mc all');
+      if (!roster || roster.getLastColumn() < 14) return { ok: false, message: 'ไม่พบชีต vj mc all หรือคอลัมน์บัญชีไม่ครบ' };
+      var headers = roster.getRange(1, 1, 1, roster.getLastColumn()).getDisplayValues()[0];
+      var schema = getVJAccountSchema_(headers);
+      if (schema.password < 0 || schema.employeeId < 0 || !headers.some(function(h) { return cleanStr_(h).toUpperCase().replace(/[\s_-]+/g, '') === 'EMPLOYMENTSTATUS'; })) {
+        return { ok: false, message: 'ต้องมีหัวคอลัมน์ PASSWORD, EMPLOYEE ID และ EMPLOYMENT_STATUS' };
+      }
+    }
     return { ok: true, name: ss.getName(), sheetCount: ss.getSheets().length };
   } catch (err) {
     return { ok: false, message: 'เปิดไม่ได้ ตรวจสอบว่า ID ถูกต้องและบัญชีเจ้าของสคริปต์มีสิทธิ์เข้าถึง' };
@@ -7066,7 +7086,7 @@ var ACE_BACKUP_SETTINGS_PROPERTY_ = 'ACE_BACKUP_SETTINGS_V1';
 var ACE_BACKUP_TRIGGER_HANDLER_ = 'runAceNightlyBackup';
 var ACE_BACKUP_FILE_PREFIX_ = 'ACE Backup ';
 var ACE_BACKUP_FOLDER_NAME_ = 'ACE Content Portal Backups';
-var ACE_BACKUP_SOURCES_ = ['main', 'userMapping', 'teamStatus', 'accountSound', 'opReport', 'attendance'];
+var ACE_BACKUP_SOURCES_ = ['main', 'vjRoster', 'userMapping', 'teamStatus', 'accountSound', 'opReport', 'attendance'];
 
 function aceDefaultBackupSettings_() {
   return { enabled: false, hour: 2, retentionDays: 30, folderId: '', sources: ['main', 'userMapping', 'teamStatus'], lastRunAt: '', lastStatus: '', lastMessage: '' };
@@ -7728,7 +7748,8 @@ function aceRenderReportHtml_(data) {
 }
 
 /** สร้างไฟล์ Excel แนบ: ใช้ Google Sheet ชั่วคราวแล้ว export เป็น .xlsx */
-function aceBuildReportExcel_(data, fileName) {
+function aceBuildReportExcel_(data, fileName, actor) {
+  var mark='ACE · '+String(actor||'SYSTEM').replace(/[\r\n]/g,' ')+' · '+Utilities.formatDate(new Date(),'Asia/Bangkok','yyyy-MM-dd HH:mm')+' ICT';
   var temp = null;
   try {
     temp = SpreadsheetApp.create(fileName);
@@ -7751,6 +7772,10 @@ function aceBuildReportExcel_(data, fileName) {
       var sheet = index === 0 ? first.setName(entry[0]) : aceInsertSheet_(temp, entry[0]);
       sheet.getRange(1, 1, entry[1].length, entry[1][0].length).setValues(entry[1]);
       sheet.getRange(1, 1, 1, entry[1][0].length).setFontWeight('bold');
+      var col=entry[1][0].length+1;
+      sheet.setColumnWidth(col,340);
+      sheet.getRange(1,col,entry[1].length,1).setValues(entry[1].map(function(_,i){return [i===0||i%12===0?mark:''];})).setFontSize(9).setFontColor('#8291a6').setWrap(true);
+      sheet.setFrozenRows(1);
     });
     SpreadsheetApp.flush();
     var response = UrlFetchApp.fetch('https://docs.google.com/spreadsheets/d/' + temp.getId() + '/export?format=xlsx', { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
@@ -7770,7 +7795,7 @@ function aceSendReport_(settings, todayKey, actor) {
   var subject = 'ACE Content Portal · รายงานสรุป' + freqLabel + ' · ' + data.period.label;
   var options = { to: settings.recipients.join(','), subject: subject, htmlBody: aceRenderReportHtml_(data), name: 'ACE Content Portal' };
   if (settings.attachExcel) {
-    var blob = aceBuildReportExcel_(data, 'ACE-Report-' + data.period.start + '_' + data.period.end);
+    var blob = aceBuildReportExcel_(data, 'ACE-Report-' + data.period.start + '_' + data.period.end, actor);
     if (blob) options.attachments = [blob];
   }
   // MailApp นับโควตาตามจำนวนผู้รับ: ถ้าไม่พอ แจ้งเหตุผลให้ชัดแทน Error ภาษาอังกฤษ
@@ -7957,7 +7982,7 @@ function aceSafeEndpoint_(label, work) {
 /** รายชื่อพนักงานจากชีต vj mc all (หาแถวหัวตารางอัตโนมัติ) */
 function aceReadRoster_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var sheet = aceSheetByName_(ss, 'vj mc all') || aceSheetByName_(ss, 'VJ MC ALL') || aceSheetByName_(ss, 'vj_mc_all');
+  var sheet = aceVjSheet_();
   if (!sheet) return [];
   var rows = getCachedSheetValues_(sheet, 'vj_roster', 14, 120) || [];
   var headerRow = 0, idx = { stage: 1, name: 0, team: 2, role: 3, shift: 5, status: 12, employeeId: 13 };
@@ -7979,7 +8004,7 @@ function aceReadRoster_() {
     var row = rows[i] || [];
     var stage = cleanStr_(row[idx.stage]);
     if (!stage || isResignedStatus_(row[idx.status])) continue;
-    list.push({ stageName: stage, team: cleanStr_(row[idx.team]) || '-', role: cleanStr_(row[idx.role]), shift: cleanStr_(row[idx.shift]) || '-', employeeId: cleanStr_(row[idx.employeeId]) });
+    list.push({ stageName: stage, team: cleanStr_(row[idx.team]) || '-', role: cleanStr_(row[idx.role]), shift: cleanStr_(row[idx.shift]) || '-', employeeId: cleanStr_(row[idx.employeeId]), status: cleanStr_(row[idx.status]) });
   }
   return list;
 }
@@ -8322,7 +8347,8 @@ function aceWriteExportDocument_(doc, report, generatedBy) {
   var fontSize = maxColumns > 14 ? 7 : maxColumns > 9 ? 8 : 10;
 
   var first = body.getNumChildren() ? body.getChild(0) : null;
-  var brand = first && first.getType && first.getType() === DocumentApp.ElementType.PARAGRAPH ? first.asParagraph().setText('ACE CONTENT PORTAL') : body.appendParagraph('ACE CONTENT PORTAL');
+  var brand = first && first.getType && first.getType() === DocumentApp.ElementType.PARAGRAPH ? first.asParagraph() : body.appendParagraph('');
+  brand.setText('ACE CONTENT PORTAL');
   aceStyleExportParagraph_(brand, 9, true, '#6d28d9');
   aceStyleExportParagraph_(body.appendParagraph(report.title).setHeading(DocumentApp.ParagraphHeading.HEADING1), 18, true, '#172033');
   if (report.subtitle) aceStyleExportParagraph_(body.appendParagraph(report.subtitle), 10, false, '#475569');
@@ -8443,9 +8469,18 @@ function aceRequireAnySession_(sessionToken, ipAddress) {
   return { success: true, type: 'ADMIN', session: session, policy: isSuper ? null : readAdminPermissionPolicy_(session.userName), isSuperAdmin: isSuper };
 }
 
+var ACE_VJ_ROSTER_SHEET_MEMO_ = undefined;
 function aceVjSheet_() {
-  var ss = SpreadsheetApp.getActiveSpreadsheet();
-  return aceSheetByName_(ss, 'vj mc all') || aceSheetByName_(ss, 'VJ MC ALL') || aceSheetByName_(ss, 'vj_mc_all');
+  if (ACE_VJ_ROSTER_SHEET_MEMO_ !== undefined) return ACE_VJ_ROSTER_SHEET_MEMO_;
+  try {
+    var ss = aceOpenSpreadsheet_('vjRoster');
+    ACE_VJ_ROSTER_SHEET_MEMO_ = aceSheetByName_(ss, 'vj mc all') || null;
+  } catch (err) {
+    // Fail closed: the retired bound roster is never a credential fallback.
+    aceLog_('VJ roster source inaccessible: ' + err.message);
+    ACE_VJ_ROSTER_SHEET_MEMO_ = null;
+  }
+  return ACE_VJ_ROSTER_SHEET_MEMO_;
 }
 
 /** หาแถวบัญชี VJ จาก Stage Name + Employee ID (อ่านสดจากชีต ไม่ใช้แคช เพราะต้องตรวจ/เขียนรหัสผ่าน) */
@@ -8456,11 +8491,11 @@ function aceFindVjAccount_(stageName, employeeId, useCache) {
   var values;
   if (useCache) {
     // แสดงโปรไฟล์อย่างเดียว ไม่ต้องใช้ PIN: อ่านผ่านแคช (pin จะเป็นค่าว่าง)
-    values = getCachedSheetValues_(sheet, 'vj_roster_full', 0, 120);
+    values = getCachedSheetValues_(sheet, 'vj_roster_full', 0, 120, true);
   } else {
     var lastRow = sheet.getLastRow();
     if (lastRow < 2) return null;
-    values = sheet.getRange(1, 1, lastRow, sheet.getLastColumn()).getValues();
+    values = sheet.getRange(1, 1, lastRow, sheet.getLastColumn()).getDisplayValues();
   }
   if (values.length < 2) return null;
   var headers = values[0] || [];
@@ -8483,7 +8518,7 @@ function aceFindVjAccount_(stageName, employeeId, useCache) {
     found = {
       sheet: sheet, rowNumber: i + 1, schema: schema, passIdx: schema.password, passwordIsHash: schema.passwordIsHash,
       stageName: cleanStr_(row[schema.stage]), employeeId: rowId, team: cleanStr_(row[schema.team]) || '-',
-      role: cleanStr_(row[schema.role]), fullName: cleanStr_(row[schema.name]), shift: cleanStr_(row[shiftIdx]) || '-',
+      employmentStatus: cleanStr_(row[statusIdx]), role: cleanStr_(row[schema.role]), fullName: cleanStr_(row[schema.name]), shift: cleanStr_(row[shiftIdx]) || '-',
       tiktok: schema.tiktok >= 0 ? cleanStr_(row[schema.tiktok]) : '', rosterEmail: emailIdx >= 0 ? cleanStr_(row[emailIdx]) : '',
       pin: schema.password >= 0 ? cleanStr_(row[schema.password]) : ''
     };
@@ -8869,7 +8904,7 @@ function requestPasswordReset(stageName, employeeId, ipAddress, deviceInfo) {
       if (previous) cache.remove('ACE_PWRESET_TOK_' + previous);
       token = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '').toLowerCase();
       var tokenHash = aceSha256Hex_(token);
-      cache.put('ACE_PWRESET_TOK_' + tokenHash, JSON.stringify({ stageName: account.stageName, employeeId: account.employeeId, accountHash: accountHash, issuedAt: Date.now() }), ACE_RESET_TOKEN_TTL_SECONDS_);
+      cache.put('ACE_PWRESET_TOK_' + tokenHash, JSON.stringify({ stageName: account.stageName, employeeId: account.employeeId, accountHash: accountHash, rosterSource: aceResourceId_('vjRoster'), issuedAt: Date.now() }), ACE_RESET_TOKEN_TTL_SECONDS_);
       cache.put('ACE_PWRESET_ACC_' + accountHash, tokenHash, ACE_RESET_TOKEN_TTL_SECONDS_);
     } finally { lock.releaseLock(); }
     var base = aceWebAppUrl_();
@@ -8900,7 +8935,7 @@ function checkPasswordResetToken(token) {
   if (!/^[a-f0-9]{64}$/.test(clean)) return { success: false, message: 'ลิงก์หรือรหัสรีเซ็ตไม่ถูกต้อง' };
   var raw = CacheService.getScriptCache().get('ACE_PWRESET_TOK_' + aceSha256Hex_(clean));
   if (!raw) return { success: false, message: 'ลิงก์หมดอายุหรือถูกใช้ไปแล้ว กรุณาขอใหม่' };
-  try { return { success: true, stageName: JSON.parse(raw).stageName }; } catch (e) { return { success: false, message: 'ลิงก์ไม่ถูกต้อง' }; }
+  try { var data = JSON.parse(raw); if (data.rosterSource !== aceResourceId_('vjRoster')) return { success: false, message: 'แหล่งบัญชีเปลี่ยน กรุณาขอลิงก์ใหม่' }; return { success: true, stageName: data.stageName }; } catch (e) { return { success: false, message: 'ลิงก์ไม่ถูกต้อง' }; }
 }
 
 function completePasswordReset(token, newPin, confirmPin, ipAddress, deviceInfo) {
@@ -8918,6 +8953,7 @@ function completePasswordReset(token, newPin, confirmPin, ipAddress, deviceInfo)
       var raw = cache.get(tokenKey);
       if (!raw) return { success: false, message: 'ลิงก์หมดอายุหรือถูกใช้ไปแล้ว กรุณาขอใหม่' };
       try { data = JSON.parse(raw); } catch (parseErr) { cache.remove(tokenKey); return { success: false, message: 'ลิงก์ไม่ถูกต้อง กรุณาขอใหม่' }; }
+      if (data.rosterSource !== aceResourceId_('vjRoster')) return { success: false, message: 'แหล่งบัญชีเปลี่ยน กรุณาขอลิงก์ใหม่' };
       cache.removeAll([tokenKey, 'ACE_PWRESET_ACC_' + data.accountHash]); // ใช้ได้ครั้งเดียว
       account = aceFindVjAccount_(data.stageName, data.employeeId);
       if (!account || account.passIdx < 0) return { success: false, message: 'ไม่พบบัญชีหรือคอลัมน์รหัสผ่าน กรุณาติดต่อแอดมิน' };
@@ -9096,7 +9132,7 @@ function aceResetExecutionMemo_(keepObjects) {
   ACE_EXEC_MEMO_ = {};
   ACE_SHEET_GEN_MEMO_ = {};
   ACE_GEN_PREFETCHED_ = {};
-  if (!keepObjects) { ACE_SHEET_OBJ_MEMO_ = {}; ACE_PROPS_MEMO_ = {}; ACE_MISSING_SHEETS_ = {}; }
+  if (!keepObjects) { ACE_VJ_ROSTER_SHEET_MEMO_ = undefined; ACE_SHEET_OBJ_MEMO_ = {}; ACE_PROPS_MEMO_ = {}; ACE_MISSING_SHEETS_ = {}; }
 }
 
 /**
@@ -9539,7 +9575,7 @@ function warmPortalCache(selectedMonth) {
     var month = cleanStr_(selectedMonth).slice(0, 60);
     if (month && isMonthlyDataSheetName_(month)) list.push([month, false, 90]);
     list.forEach(function(entry) {
-      var sheet = aceSheetByName_(ss, entry[0]);
+      var sheet = entry[0] === 'vj mc all' ? aceVjSheet_() : aceSheetByName_(ss, entry[0]);
       if (sheet) getCachedSheetValues_(sheet, 'warm', 0, entry[2], entry[1]);
     });
     getSystemVersionInfo();
@@ -12095,6 +12131,9 @@ function aceQueueContext_(dates) {
   return { leave: leave, off: off };
 }
 
+/** ห้อง = ชื่อทีม (ค่าจากการจัดอัตโนมัติ) ไม่ใช่ห้องจริง คนในทีมทำงานพร้อมกันได้ */
+function aceQueueIsTeamRoom_(q) { return !!q.room && cleanStr_(q.room).toLowerCase() === cleanStr_(q.team).toLowerCase(); }
+
 /** ACE_QUEUE_PURE: หาเหตุชนของคิว candidate เทียบกับคิวที่มีอยู่ (ไม่มี I/O) */
 function aceQueueConflicts_(existing, candidate, ctx) {
   ctx = ctx || { leave: {}, off: {} };
@@ -12106,7 +12145,7 @@ function aceQueueConflicts_(existing, candidate, ctx) {
     if (!ACE_QUEUE_ACTIVE_[q.status] || q.id === candidate.id || (candidate.replacesId && q.id === candidate.replacesId)) return;
     if (!aceQueueOverlap_(q, candidate)) return;
     if (aceQueueKey_(q.person) === pk) out.push({ code: 'PERSON_OVERLAP', queueId: q.id, message: candidate.person + ' มีคิวซ้อนที่ห้อง ' + q.room + ' ' + q.date + ' ' + q.start + '–' + q.end });
-    else if (q.room && candidate.room && q.room.toLowerCase() === candidate.room.toLowerCase() && q.role === candidate.role) out.push({ code: 'ROOM_OVERLAP', queueId: q.id, message: 'ห้อง ' + q.room + ' มี ' + q.role + ' (' + q.person + ') อยู่แล้วช่วง ' + q.start + '–' + q.end });
+    else if (q.room && candidate.room && q.room.toLowerCase() === candidate.room.toLowerCase() && q.role === candidate.role && !aceQueueIsTeamRoom_(q)) out.push({ code: 'ROOM_OVERLAP', queueId: q.id, message: 'ห้อง ' + q.room + ' มี ' + q.role + ' (' + q.person + ') อยู่แล้วช่วง ' + q.start + '–' + q.end });
   });
   return out;
 }
@@ -12647,6 +12686,7 @@ function aceHubVisible_(auth, r) {
   }
   if (r.module === 'hrdocs') return aceHubIsOwner_(auth, r) || (aceHubHas_(auth, 'HR') && aceHubTeamOk_(auth, r.team));
   if (r.module === 'payroll') {
+    if (aceBonusIsLine_(r) && !aceBonusCanView_(auth)) return false;
     if (aceHubModuleAllowed_(auth, 'payroll')) return true;
     // เจ้าของเห็นเฉพาะรายการของตัวเองในงวดที่อนุมัติหรือล็อกแล้ว (Own slip)
     return r.kind !== 'PERIOD' && auth.type === 'VJ' && normalizeMappingVjOwner_(r.person) === normalizeMappingVjOwner_(auth.name) && !!(r.data && r.data.published);
@@ -12667,11 +12707,12 @@ function getHubBootstrap(sessionToken, ipAddress) {
       if (auth.type !== 'ADMIN') return false;
       return m === 'assets' || m === 'uniforms' || aceHubModuleAllowed_(auth, m);
     }).map(function(m) { return { key: m, label: ACE_HUB_MODULES_[m].label, phase: ACE_HUB_MODULES_[m].phase, manage: aceHubModuleAllowed_(auth, m) }; });
+    if (aceBonusCanView_(auth)) modules.push({ key: 'bonus', label: 'โบนัส', phase: 4, manage: !!auth.isSuperAdmin });
     var people = auth.type === 'ADMIN' ? aceReadRoster_().filter(function(p) { return aceHubTeamOk_(auth, p.team); }).map(function(p) { return { name: p.stageName, team: p.team, role: p.role }; }) : [];
     var unread = aceHubUnread_(auth.userKey).length;
     return { success: true, me: { name: auth.name, type: auth.type, roles: auth.hubRoles, isSuperAdmin: !!auth.isSuperAdmin, team: auth.team },
       modules: modules, requestTypes: Object.keys(ACE_HUB_REQUEST_TYPES_).map(function(k) { return { key: k, label: ACE_HUB_REQUEST_TYPES_[k].label, steps: ACE_HUB_REQUEST_TYPES_[k].steps, fields: ACE_HUB_REQUEST_TYPES_[k].fields }; }),
-      roleList: ACE_HUB_ROLE_LIST_, candidateStages: ACE_HUB_CANDIDATE_STAGES_, assetStatus: ACE_HUB_ASSET_STATUS_, payCategories: ACE_HUB_PAY_CATEGORIES_,
+      roleList: ACE_HUB_ROLE_LIST_, candidateStages: ACE_HUB_CANDIDATE_STAGES_, assetStatus: ACE_HUB_ASSET_STATUS_, payCategories: ACE_HUB_PAY_CATEGORIES_.filter(function(k) { return k !== ACE_BONUS_KIND_ || !aceBonusWriteBlock_(auth); }),
       people: people, unread: unread, workflowVersion: ACE_HUB_WORKFLOW_VERSION_ };
   });
 }
@@ -12699,6 +12740,7 @@ function listHubRecords(module, filter, sessionToken, ipAddress) {
     if (module === 'payroll' && filter.periodId) {
       var lines = list.filter(function(r) { return r.kind !== 'PERIOD'; }).map(function(r) { return { person: r.person, team: r.team, kind: r.kind, amountMinor: r.amountMinor }; });
       out.summary = aceHubPayrollSummary_(lines);
+      out.bonusHidden = !aceBonusCanView_(auth); // ยอดรวมไม่นับรายการที่ผู้ดูไม่มีสิทธิ์เห็น
     }
     return out;
   });
@@ -12754,6 +12796,7 @@ function aceHubBuildRecord_(auth, module, p, existing, all) {
         r.kind = 'PERIOD'; r.status = 'OPEN'; data.period = cleanStr_(p.period); title = 'งวด ' + data.period; data.currency = 'THB';
       } else {
         if (ACE_HUB_PAY_CATEGORIES_.indexOf(kind) < 0) return { error: 'เลือกหมวดรายการ' };
+        if (kind === ACE_BONUS_KIND_ && aceBonusWriteBlock_(auth)) return { error: aceBonusWriteBlock_(auth) };
         var period = all.filter(function(x) { return x.id === cleanStr_(p.periodId) && x.kind === 'PERIOD'; })[0];
         if (!period) return { error: 'ไม่พบงวด' };
         if (period.status !== 'OPEN') return { error: 'งวดนี้ไม่ได้เปิดแก้ไข (' + period.status + ')' };
@@ -12761,7 +12804,8 @@ function aceHubBuildRecord_(auth, module, p, existing, all) {
         var who = rosterPerson(person); if (!who) return { error: 'ไม่พบชื่อพนักงาน' };
         var amt = aceHubParseMoney_(p.amount); if (amt === null) return { error: 'จำนวนเงินไม่ถูกต้อง' };
         r.kind = kind; r.status = 'LINE'; r.person = who.stageName; r.team = who.team; r.amountMinor = kind === 'DEDUCTION' ? -Math.abs(amt) : amt;
-        data.periodId = period.id; data.source = existing ? data.source : 'MANUAL'; title = title || kind;
+        // แก้ยอดที่คำนวณไว้เอง = ไม่ให้การคำนวณรอบใหม่ทับ
+        data.periodId = period.id; data.source = existing && data.source !== ACE_BONUS_SOURCE_ ? data.source : 'MANUAL'; title = title || kind;
       }
     } else if (module === 'recruitment') {
       r.kind = 'CANDIDATE'; if (!existing) r.status = 'APPLIED';
@@ -12896,6 +12940,7 @@ function actHubRecord(recordId, action, payload, sessionToken, ipAddress, device
           if (f[2] === 'SUPER' ? !auth.isSuperAdmin : !aceHubHas_(auth, f[2])) return fail('ต้องมีบทบาท ' + f[2]);
           if ((action === 'REOPEN' || action === 'UNLOCK') && !reason) return fail('กรุณาระบุเหตุผล');
           if (action === 'APPROVE' && r.data.reviewedBy === auth.name && !auth.isSuperAdmin) return fail('ผู้ส่งตรวจกับผู้อนุมัติต้องเป็นคนละคน');
+          if (action === 'APPROVE' && !aceBonusCanView_(auth) && all.some(function(x) { return aceBonusIsLine_(x) && x.status === 'LINE' && x.data.periodId === r.id; })) return fail('งวดนี้มีรายการโบนัสที่บัญชีนี้ไม่มีสิทธิ์ดู ต้องให้ผู้ที่ดูโบนัสได้เป็นผู้อนุมัติ');
           if (action === 'REVIEW') r.data.reviewedBy = auth.name;
           if (action === 'APPROVE') r.data.approvedBy = auth.name;
           r.status = f[1];
@@ -12973,7 +13018,7 @@ function importHubPayLines(periodId, csvText, sessionToken, ipAddress, deviceInf
       var roster = {}; aceReadRoster_().forEach(function(p) { roster[normalizeMappingVjOwner_(p.stageName)] = p; });
       var seen = {};
       all.forEach(function(x) { if (x.module === 'payroll' && x.data.periodId === period.id && x.status === 'LINE') seen[[normalizeMappingVjOwner_(x.person), x.kind, x.amountMinor, cleanStr_(x.title)].join('|')] = 1; });
-      var added = 0, skipped = [], now = aceHubNow_();
+      var added = 0, skipped = [], now = aceHubNow_(), bonusBlock = aceBonusWriteBlock_(auth);
       lines.forEach(function(line, i) {
         var cols = line.split(/\t|,(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(function(c) { return c.replace(/^"|"$/g, '').trim(); });
         if (i === 0 && /ชื่อ|name/i.test(cols[0]) && /หมวด|categ/i.test(cols[1] || '')) return;
@@ -12982,6 +13027,7 @@ function importHubPayLines(periodId, csvText, sessionToken, ipAddress, deviceInf
         var amt = aceHubParseMoney_(cols[2]);
         if (!p) { skipped.push('แถว ' + (i + 1) + ': ไม่พบชื่อ'); return; }
         if (ACE_HUB_PAY_CATEGORIES_.indexOf(kind) < 0) { skipped.push('แถว ' + (i + 1) + ': หมวดไม่ถูกต้อง'); return; }
+        if (kind === ACE_BONUS_KIND_ && bonusBlock) { skipped.push('แถว ' + (i + 1) + ': ' + bonusBlock); return; }
         if (amt === null) { skipped.push('แถว ' + (i + 1) + ': จำนวนเงินไม่ถูกต้อง'); return; }
         if (kind === 'DEDUCTION') amt = -Math.abs(amt);
         var title = cleanStr_(cols[3]).slice(0, 160) || kind;
@@ -13798,6 +13844,1207 @@ function aceLineCommandReply_(cmd, link) {
     return '⚔️ ACE STAR LEGACY S6\nดูกติกา ตารางแข่ง และอันดับได้ใน ACE Portal > แข่ง PK' + (url ? '\n' + url : '');
   }
   return '';
+}
+// =====================================================================
+// 🪪 เปิดใช้งานบัญชีครั้งแรก (VJ)
+// VJ ที่ยังไม่เคยเปิดใช้งานจะต้องทำ 3 ขั้นก่อนใช้ระบบ:
+//   1) ตรวจข้อมูลตัวเอง (ชื่อจริง ทีม กะ รหัสพนักงาน) ว่าถูกต้อง
+//   2) ตั้งรหัสผ่านใหม่แทนรหัสที่แอดมินให้ (เก็บแบบข้อความล้วนตามเดิม แอดมินยังดูได้)
+//   3) ยอมรับเงื่อนไขการใช้งาน
+//   + ผูก LINE (ไม่บังคับ ถ้าเชื่อม LINE OA แล้ว)
+// ตั้งค่าใน Script Property ACE_ACTIVATION_V1 (ปิดไว้ก่อนจนกว่า Super Admin จะเปิด)
+// ประวัติการเปิดใช้งานเก็บในชีต ACE_Account_Activation
+// =====================================================================
+var ACE_ACTIVATION_PROPERTY_ = 'ACE_ACTIVATION_V1';
+var ACE_ACTIVATION_SHEET_ = 'ACE_Account_Activation';
+var ACE_ACTIVATION_HEADERS_ = ['Account Key', 'Employee ID', 'Stage Name', 'Team', 'Activated At', 'Terms Version', 'IP', 'Device', 'Status'];
+var ACE_ACTIVATION_DEFAULT_TERMS_ = [
+  'ข้อมูลยอด KPI รายได้ และข้อมูลส่วนตัวในระบบเป็นความลับของบริษัท ห้ามเผยแพร่หรือส่งต่อ',
+  'ห้ามบอกรหัสผ่านหรือให้ผู้อื่นใช้บัญชีของคุณ หากสงสัยว่ารหัสรั่วให้แจ้งแอดมินทันที',
+  'การเข้าใช้งานถูกบันทึก (เวลา อุปกรณ์) เพื่อความปลอดภัยของบัญชี',
+  'บริษัทใช้ข้อมูลของคุณเพื่อการบริหารงานภายในตาม พ.ร.บ.คุ้มครองข้อมูลส่วนบุคคล (PDPA)'
+].join('\n');
+
+function aceActivationDefaultSettings_() {
+  return { enabled: false, requirePinChange: true, offerLine: true, termsVersion: 1, termsText: ACE_ACTIVATION_DEFAULT_TERMS_ };
+}
+function aceActivationNormalizeSettings_(s) {
+  var d = aceActivationDefaultSettings_();
+  s = s || {};
+  var terms = String(s.termsText == null ? d.termsText : s.termsText).replace(/\r/g, '').slice(0, 4000).trim();
+  var version = Math.floor(Number(s.termsVersion));
+  return {
+    enabled: s.enabled === true,
+    requirePinChange: s.requirePinChange !== false,
+    offerLine: s.offerLine !== false,
+    termsVersion: version >= 1 && version <= 9999 ? version : 1,
+    termsText: terms || d.termsText
+  };
+}
+function aceActivationReadSettings_() {
+  // แดชบอร์ด VJ เรียกทุกครั้ง: จำไว้ใน ScriptCache 10 นาที (ล้างเมื่อบันทึกตั้งค่า)
+  var cache = CacheService.getScriptCache(), raw = cache.get(ACE_ACTIVATION_PROPERTY_ + '_C');
+  if (raw === null || raw === undefined) {
+    raw = aceScriptProps_().getProperty(ACE_ACTIVATION_PROPERTY_) || '';
+    try { cache.put(ACE_ACTIVATION_PROPERTY_ + '_C', raw || '{}', 600); } catch (ignore) {}
+  }
+  if (!raw || raw === '{}') return aceActivationDefaultSettings_();
+  try { return aceActivationNormalizeSettings_(JSON.parse(raw)); } catch (e) { return aceActivationDefaultSettings_(); }
+}
+function aceActivationKey_(employeeId, stageName) {
+  return (cleanStr_(employeeId) || '-').toLowerCase() + '|' + normalizeMappingVjOwner_(stageName);
+}
+function aceActivationSheet_(create) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  // ใช้ getSheetByName ตรงๆ เพราะ aceSheetByName_ จำผล "ไม่พบ" ไว้
+  var sheet = ss.getSheetByName(ACE_ACTIVATION_SHEET_);
+  if (!sheet && create) {
+    sheet = ss.insertSheet(ACE_ACTIVATION_SHEET_);
+    sheet.getRange(1, 1, 1, ACE_ACTIVATION_HEADERS_.length).setValues([ACE_ACTIVATION_HEADERS_]);
+    if (sheet.setFrozenRows) sheet.setFrozenRows(1);
+  }
+  return sheet;
+}
+/** { key: {rowNumber, activatedAt, termsVersion, status} } เฉพาะแถวล่าสุดของแต่ละบัญชี */
+function aceActivationReadMap_() {
+  var sheet = aceActivationSheet_(false), out = Object.create(null);
+  if (!sheet) return out;
+  // อ่านผ่านแคชชีต (ล้างทุกครั้งที่เขียน) เพราะแดชบอร์ด VJ เรียกทุกครั้งที่เปิด
+  var values = getCachedSheetValues_(sheet, 'activation', ACE_ACTIVATION_HEADERS_.length, 120);
+  values.slice(1).forEach(function(r, i) {
+    var key = cleanStr_(r[0]).toLowerCase();
+    if (!key) return;
+    out[key] = {
+      rowNumber: i + 2,
+      activatedAt: r[4] instanceof Date ? Utilities.formatDate(r[4], 'Asia/Bangkok', 'yyyy-MM-dd HH:mm') : cleanStr_(r[4]),
+      termsVersion: Number(r[5]) || 0,
+      status: cleanStr_(r[8]).toUpperCase() || 'ACTIVATED'
+    };
+  });
+  return out;
+}
+/** ต้องเปิดใช้งานไหม: ยังไม่เคย, ถูกแอดมินรีเซ็ต, หรือเงื่อนไขเปลี่ยนเวอร์ชัน */
+function aceActivationNeeded_(entry, settings) {
+  if (!settings.enabled) return false;
+  if (!entry || entry.status !== 'ACTIVATED') return true;
+  return entry.termsVersion < settings.termsVersion;
+}
+function aceActivationStatusFor_(profile) {
+  try {
+    var settings = aceActivationReadSettings_();
+    if (!settings.enabled) return { required: false };
+    var entry = aceActivationReadMap_()[aceActivationKey_(profile.employeeId, profile.stageName)];
+    if (!aceActivationNeeded_(entry, settings)) return { required: false };
+    return {
+      required: true,
+      termsOnly: !!(entry && entry.status === 'ACTIVATED'),
+      requirePinChange: settings.requirePinChange && !(entry && entry.status === 'ACTIVATED'),
+      offerLine: settings.offerLine && typeof aceLineToken_ === 'function' && !!aceLineToken_(),
+      termsVersion: settings.termsVersion,
+      termsText: settings.termsText
+    };
+  } catch (err) {
+    aceRecordError_('SERVER', 'aceActivationStatusFor_', err, profile && profile.stageName);
+    return { required: false };
+  }
+}
+
+/** ข้อมูลสำหรับหน้าจอเปิดใช้งานของ VJ ที่ล็อกอินอยู่ */
+function getMyActivation(sessionToken, ipAddress) {
+  return aceSafeEndpoint_('โหลดขั้นตอนเปิดใช้งาน', function() {
+    var auth = requireSession_(sessionToken, 'VJ', ipAddress);
+    if (!auth.success) return auth;
+    var account = aceSessionAccount_(auth.session, true);
+    if (!account) return { success: false, message: 'ไม่พบบัญชีของคุณในชีตรายชื่อ กรุณาติดต่อแอดมิน' };
+    var status = aceActivationStatusFor_(account);
+    status.success = true;
+    status.profile = { stageName: account.stageName, fullName: account.fullName, team: account.team, shift: account.shift, role: account.role, employeeId: account.employeeId };
+    return status;
+  });
+}
+
+/** payload: { confirmIdentity:true, newPin, confirmPin, acceptTerms:true, termsVersion } */
+function completeMyActivation(payload, sessionToken, ipAddress, deviceInfo) {
+  return aceSafeEndpoint_('เปิดใช้งานบัญชี', function() {
+    var auth = requireSession_(sessionToken, 'VJ', ipAddress);
+    if (!auth.success) return auth;
+    payload = payload || {};
+    var settings = aceActivationReadSettings_();
+    var account = aceSessionAccount_(auth.session, false);
+    if (!account) return { success: false, message: 'ไม่พบบัญชีของคุณในชีตรายชื่อ กรุณาติดต่อแอดมิน' };
+    var key = aceActivationKey_(account.employeeId, account.stageName);
+    var entry = aceActivationReadMap_()[key];
+    if (!aceActivationNeeded_(entry, settings)) return { success: true, alreadyDone: true, message: 'บัญชีนี้เปิดใช้งานแล้ว' };
+    var termsOnly = !!(entry && entry.status === 'ACTIVATED');
+    if (!termsOnly && payload.confirmIdentity !== true) return { success: false, code: 'IDENTITY', message: 'กรุณายืนยันว่าข้อมูลของคุณถูกต้อง' };
+    if (payload.acceptTerms !== true || Number(payload.termsVersion) !== settings.termsVersion) return { success: false, code: 'TERMS', message: 'กรุณาอ่านและยอมรับเงื่อนไขการใช้งานฉบับล่าสุด' };
+    var pinChanged = false;
+    if (!termsOnly && settings.requirePinChange) {
+      var pinError = aceValidateNewPin_(payload.newPin, payload.confirmPin);
+      if (pinError) return { success: false, code: 'PIN', message: pinError };
+      if (account.passIdx < 0) return { success: false, message: 'ไม่พบคอลัมน์รหัสผ่าน กรุณาติดต่อแอดมิน' };
+      if (account.passwordIsHash || isStoredPasswordHash_(account.pin, false)) return { success: false, message: 'บัญชีนี้เก็บรหัสผ่านแบบเข้ารหัส ต้องให้แอดมินตั้งใหม่' };
+      if (String(payload.newPin) === account.pin) return { success: false, code: 'PIN', message: 'รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสเดิมที่แอดมินให้' };
+    }
+    var lock = aceTryScriptLock_(10000);
+    if (!lock) return { success: false, code: 'BUSY', message: ACE_BUSY_MESSAGE_ };
+    try {
+      if (!termsOnly && settings.requirePinChange) {
+        // เก็บเป็นข้อความล้วนตามที่เจ้าของระบบเลือก (แอดมินดูรหัสได้)
+        var cell = account.sheet.getRange(account.rowNumber, account.passIdx + 1);
+        if (cell.setNumberFormat) cell.setNumberFormat('@');
+        cell.setValue(String(payload.newPin));
+        invalidateCachedSheetValues_(account.sheet, 'vj_roster', 14);
+        pinChanged = true;
+      }
+      var sheet = aceActivationSheet_(true);
+      var row = [key, account.employeeId, account.stageName, account.team, new Date(), settings.termsVersion, cleanStr_(ipAddress).slice(0, 60), cleanStr_(deviceInfo).slice(0, 200), 'ACTIVATED'];
+      var target = sheet.getRange(entry ? entry.rowNumber : sheet.getLastRow() + 1, 1, 1, row.length);
+      target.setValues([row]);
+      invalidateCachedSheetValues_(sheet, 'activation', ACE_ACTIVATION_HEADERS_.length);
+      if (typeof aceTouchSheet_ === 'function') aceTouchSheet_(sheet);
+    } finally { lock.releaseLock(); }
+    writeLog_('VJ', account.stageName, 'ACCOUNT_ACTIVATED', termsOnly ? 'ยอมรับเงื่อนไขฉบับที่ ' + settings.termsVersion : 'เปิดใช้งานบัญชีครั้งแรก' + (pinChanged ? ' · ตั้งรหัสผ่านใหม่' : '') + ' · เงื่อนไขฉบับที่ ' + settings.termsVersion, ipAddress, deviceInfo);
+    return { success: true, pinChanged: pinChanged, message: termsOnly ? 'ยอมรับเงื่อนไขแล้ว' : 'เปิดใช้งานบัญชีเรียบร้อย' + (pinChanged ? ' ครั้งหน้าเข้าสู่ระบบด้วยรหัสใหม่' : '') };
+  });
+}
+
+// ---------- แอดมิน ----------
+/** รายชื่อ VJ (Active) พร้อมสถานะเปิดใช้งาน ตามสิทธิ์ทีม/VJ ของแอดมิน */
+function getActivationAdminSummary(sessionToken, ipAddress) {
+  return aceSafeEndpoint_('โหลดสถานะเปิดใช้งานบัญชี', function() {
+    var auth = requireAdminView_(sessionToken, ipAddress, 'loginTracker');
+    if (!auth.success) return auth;
+    var policy = auth.isSuperAdmin ? null : (auth.policy || null);
+    var settings = aceActivationReadSettings_();
+    var map = aceActivationReadMap_();
+    var invites = Object.create(null), allProps = PropertiesService.getScriptProperties().getProperties(), now = Date.now();
+    Object.keys(allProps).forEach(function(k) {
+      if (k.indexOf(ACE_ACT_INVITE_PREFIX_) !== 0) return;
+      try { var d = JSON.parse(allProps[k]); if (Number(d.exp) > now) invites[d.key] = Utilities.formatDate(new Date(Number(d.exp)), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm'); } catch (ignore) {}
+    });
+    var rows = aceReadRoster_().filter(function(p) {
+      return isActiveVjStatus_(p.status) && adminTeamAllowed_(policy, p.team) && adminVjAllowed_(policy, p.stageName, p.team);
+    }).map(function(p) {
+      var entry = map[aceActivationKey_(p.employeeId, p.stageName)];
+      var state = !entry || entry.status !== 'ACTIVATED' ? (entry ? 'RESET' : 'PENDING') : (entry.termsVersion < settings.termsVersion ? 'TERMS_OUTDATED' : 'ACTIVATED');
+      return { stageName: p.stageName, employeeId: cleanStr_(p.employeeId), team: p.team, state: state, activatedAt: entry ? entry.activatedAt : '', termsVersion: entry ? entry.termsVersion : 0, inviteExpiresAt: invites[aceActivationKey_(p.employeeId, p.stageName)] || '' };
+    });
+    var counts = { total: rows.length, activated: 0, pending: 0 };
+    rows.forEach(function(r) { if (r.state === 'ACTIVATED') counts.activated++; else counts.pending++; });
+    return { success: true, isSuperAdmin: !!auth.isSuperAdmin, settings: settings, counts: counts, rows: rows };
+  });
+}
+function saveActivationSettings(payload, sessionToken, ipAddress, deviceInfo) {
+  return aceSafeEndpoint_('บันทึกตั้งค่าเปิดใช้งานบัญชี', function() {
+    var auth = requireSuperAdminSession_(sessionToken, ipAddress);
+    if (!auth.success) return auth;
+    var before = aceActivationReadSettings_();
+    var next = aceActivationNormalizeSettings_(Object.assign({}, before, payload || {}));
+    // แก้ข้อความเงื่อนไข = ขึ้นเวอร์ชันใหม่ ทุกคนต้องกดยอมรับอีกครั้ง
+    if (payload && payload.bumpTerms === true) next.termsVersion = before.termsVersion + 1;
+    else next.termsVersion = before.termsVersion;
+    aceScriptProps_().setProperty(ACE_ACTIVATION_PROPERTY_, JSON.stringify(next));
+    CacheService.getScriptCache().remove(ACE_ACTIVATION_PROPERTY_ + '_C');
+    writeLog_('ADMIN', auth.session.userName, 'ACTIVATION_SETTINGS', 'เปิดใช้งานครั้งแรก ' + (next.enabled ? 'เปิด' : 'ปิด') + ' · บังคับตั้งรหัสใหม่ ' + (next.requirePinChange ? 'ใช่' : 'ไม่') + ' · เงื่อนไขฉบับที่ ' + next.termsVersion, ipAddress, deviceInfo);
+    var res = getActivationAdminSummary(sessionToken, ipAddress);
+    res.message = 'บันทึกแล้ว';
+    return res;
+  });
+}
+/** ให้ VJ คนนี้ต้องเปิดใช้งานใหม่ (เช่น ส่งรหัสใหม่ให้แล้ว) */
+function resetAccountActivation(employeeId, stageName, sessionToken, ipAddress, deviceInfo) {
+  return aceSafeEndpoint_('รีเซ็ตการเปิดใช้งาน', function() {
+    var auth = requireAdminView_(sessionToken, ipAddress, 'loginTracker');
+    if (!auth.success) return auth;
+    var account = aceFindVjAccount_(stageName, employeeId, true);
+    if (!account) return { success: false, message: 'ไม่พบบัญชีนี้' };
+    var policy = auth.isSuperAdmin ? null : (auth.policy || null);
+    if (!adminTeamAllowed_(policy, account.team) || !adminVjAllowed_(policy, account.stageName, account.team)) return { success: false, message: 'คุณไม่มีสิทธิ์จัดการบัญชีนี้' };
+    var entry = aceActivationReadMap_()[aceActivationKey_(account.employeeId, account.stageName)];
+    if (entry) {
+      var sheet = aceActivationSheet_(false);
+      sheet.getRange(entry.rowNumber, 9).setValue('RESET');
+      invalidateCachedSheetValues_(sheet, 'activation', ACE_ACTIVATION_HEADERS_.length);
+    }
+    writeLog_('ADMIN', auth.session.userName, 'ACTIVATION_RESET', 'ให้ ' + account.stageName + ' เปิดใช้งานบัญชีใหม่', ipAddress, deviceInfo);
+    var res = getActivationAdminSummary(sessionToken, ipAddress);
+    res.message = 'รีเซ็ตแล้ว ' + account.stageName + ' ต้องเปิดใช้งานใหม่ตอนเข้าสู่ระบบครั้งถัดไป';
+    return res;
+  });
+}
+
+// ---------- ลิงก์ / QR เปิดใช้งานครั้งแรก ----------
+// แอดมินสร้างลิงก์รายคน (ใช้ได้ครั้งเดียว อายุ 7 วัน) ส่งให้ VJ ทาง LINE/พิมพ์เป็น QR
+// VJ เปิดลิงก์ → ตรวจข้อมูล → ตั้งรหัสผ่านเอง → ยอมรับเงื่อนไข → เข้าสู่ระบบด้วยรหัสใหม่
+// เก็บเฉพาะแฮชของโทเคนใน Script Properties (โทเคนจริงอยู่ในลิงก์เท่านั้น)
+var ACE_ACT_INVITE_PREFIX_ = 'ACE_ACT_INV_';
+var ACE_ACT_INVITE_TTL_MS_ = 7 * 24 * 3600 * 1000;
+
+function aceActivationInviteUrl_(token) {
+  var url = aceWebAppUrl_();
+  if (!url) return '';
+  return url + (url.indexOf('?') >= 0 ? '&' : '?') + 'activate=' + token;
+}
+function aceActivationReadInvite_(token) {
+  var clean = cleanStr_(token).toLowerCase();
+  if (!/^[a-f0-9]{64}$/.test(clean)) return null;
+  var hash = aceSha256Hex_(clean);
+  var raw = PropertiesService.getScriptProperties().getProperty(ACE_ACT_INVITE_PREFIX_ + hash);
+  if (!raw) return null;
+  try {
+    var data = JSON.parse(raw);
+    if (!data || data.rosterSource !== aceResourceId_('vjRoster') || Number(data.exp) < Date.now()) return null;
+    data.hash = hash;
+    return data;
+  } catch (e) { return null; }
+}
+/** ลบลิงก์ที่หมดอายุ และ (ถ้าระบุ) ลิงก์เก่าของบัญชีนั้น */
+function aceActivationPruneInvites_(accountKey) {
+  var props = PropertiesService.getScriptProperties(), all = props.getProperties(), now = Date.now();
+  Object.keys(all).forEach(function(k) {
+    if (k.indexOf(ACE_ACT_INVITE_PREFIX_) !== 0) return;
+    try {
+      var d = JSON.parse(all[k]);
+      if (Number(d.exp) < now || (accountKey && d.key === accountKey)) props.deleteProperty(k);
+    } catch (e) { props.deleteProperty(k); }
+  });
+}
+function aceActivationRecord_(account, settings, entry, ipAddress, deviceInfo) {
+  var sheet = aceActivationSheet_(true);
+  var key = aceActivationKey_(account.employeeId, account.stageName);
+  var row = [key, account.employeeId, account.stageName, account.team, new Date(), settings.termsVersion, cleanStr_(ipAddress).slice(0, 60), cleanStr_(deviceInfo).slice(0, 200), 'ACTIVATED'];
+  sheet.getRange(entry ? entry.rowNumber : sheet.getLastRow() + 1, 1, 1, row.length).setValues([row]);
+  invalidateCachedSheetValues_(sheet, 'activation', ACE_ACTIVATION_HEADERS_.length);
+  if (typeof aceTouchSheet_ === 'function') aceTouchSheet_(sheet);
+}
+
+/** แอดมินสร้างลิงก์เปิดใช้งานให้ VJ หนึ่งคน (ลิงก์เก่าของคนนั้นใช้ไม่ได้ทันที) */
+function createActivationInvite(employeeId, stageName, sessionToken, ipAddress, deviceInfo) {
+  return aceSafeEndpoint_('สร้างลิงก์เปิดใช้งาน', function() {
+    var auth = requireAdminView_(sessionToken, ipAddress, 'loginTracker');
+    if (!auth.success) return auth;
+    var account = aceFindVjAccount_(stageName, employeeId, false);
+    if (!account || !isActiveVjStatus_(account.employmentStatus)) return { success: false, message: 'ไม่พบบัญชี Active นี้ (หรือพบซ้ำ) กรุณาตรวจ Stage Name / Employee ID' };
+    var policy = auth.isSuperAdmin ? null : (auth.policy || null);
+    if (!adminTeamAllowed_(policy, account.team) || !adminVjAllowed_(policy, account.stageName, account.team)) return { success: false, message: 'คุณไม่มีสิทธิ์จัดการบัญชีนี้' };
+    if (account.passIdx < 0) return { success: false, message: 'ไม่พบคอลัมน์รหัสผ่านในชีตรายชื่อ' };
+    var key = aceActivationKey_(account.employeeId, account.stageName);
+    var token = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '').toLowerCase();
+    var exp = Date.now() + ACE_ACT_INVITE_TTL_MS_;
+    aceActivationPruneInvites_(key);
+    PropertiesService.getScriptProperties().setProperty(ACE_ACT_INVITE_PREFIX_ + aceSha256Hex_(token), JSON.stringify({ key: key, stageName: account.stageName, employeeId: account.employeeId, rosterSource: aceResourceId_('vjRoster'), exp: exp, by: auth.session.userName }));
+    writeLog_('ADMIN', auth.session.userName, 'ACTIVATION_INVITE', 'สร้างลิงก์เปิดใช้งานให้ ' + account.stageName + ' (หมดอายุ 7 วัน)', ipAddress, deviceInfo);
+    var url = aceActivationInviteUrl_(token);
+    return {
+      success: true, stageName: account.stageName, employeeId: account.employeeId, team: account.team,
+      token: token, url: url, expiresAt: Utilities.formatDate(new Date(exp), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm'),
+      message: url ? 'สร้างลิงก์แล้ว' : 'สร้างรหัสแล้ว แต่หา URL เว็บแอปไม่พบ (ต้องเปิดผ่าน /exec)'
+    };
+  });
+}
+
+/** VJ เปิดลิงก์: ไม่ต้องล็อกอิน คืนข้อมูลที่ต้องให้ตรวจ + เงื่อนไข */
+function checkActivationInvite(token) {
+  return aceSafeEndpoint_('ตรวจลิงก์เปิดใช้งาน', function() {
+    var invite = aceActivationReadInvite_(token);
+    if (!invite) return { success: false, code: 'INVALID', message: 'ลิงก์เปิดใช้งานไม่ถูกต้อง หมดอายุ หรือถูกใช้ไปแล้ว กรุณาขอลิงก์ใหม่จากแอดมิน' };
+    var account = aceFindVjAccount_(invite.stageName, invite.employeeId, true);
+    if (!account || !isActiveVjStatus_(account.employmentStatus)) return { success: false, code: 'INVALID', message: 'ไม่พบบัญชี Active ของลิงก์นี้ กรุณาติดต่อแอดมิน' };
+    var settings = aceActivationReadSettings_();
+    return {
+      success: true,
+      profile: { stageName: account.stageName, fullName: account.fullName, team: account.team, shift: account.shift, employeeId: account.employeeId },
+      termsVersion: settings.termsVersion, termsText: settings.termsText,
+      offerLine: false, requirePinChange: true, viaInvite: true
+    };
+  });
+}
+
+/** VJ ทำขั้นตอนผ่านลิงก์: ตั้งรหัสใหม่ (บังคับ) + ยอมรับเงื่อนไข แล้วลิงก์ใช้ไม่ได้อีก */
+function completeActivationInvite(token, payload, ipAddress, deviceInfo) {
+  return aceSafeEndpoint_('เปิดใช้งานบัญชีผ่านลิงก์', function() {
+    payload = payload || {};
+    var invite = aceActivationReadInvite_(token);
+    if (!invite) return { success: false, code: 'INVALID', message: 'ลิงก์เปิดใช้งานไม่ถูกต้อง หมดอายุ หรือถูกใช้ไปแล้ว กรุณาขอลิงก์ใหม่จากแอดมิน' };
+    var settings = aceActivationReadSettings_();
+    if (payload.confirmIdentity !== true) return { success: false, code: 'IDENTITY', message: 'กรุณายืนยันว่าข้อมูลของคุณถูกต้อง' };
+    if (payload.acceptTerms !== true || Number(payload.termsVersion) !== settings.termsVersion) return { success: false, code: 'TERMS', message: 'กรุณาอ่านและยอมรับเงื่อนไขการใช้งานฉบับล่าสุด' };
+    var pinError = aceValidateNewPin_(payload.newPin, payload.confirmPin);
+    if (pinError) return { success: false, code: 'PIN', message: pinError };
+    var lock = aceTryScriptLock_(10000);
+    if (!lock) return { success: false, code: 'BUSY', message: ACE_BUSY_MESSAGE_ };
+    var account;
+    try {
+      // อ่านซ้ำภายใน lock: กันกดยืนยันซ้อนกันสองครั้ง
+      if (!aceActivationReadInvite_(token)) return { success: false, code: 'INVALID', message: 'ลิงก์นี้ถูกใช้ไปแล้ว' };
+      account = aceFindVjAccount_(invite.stageName, invite.employeeId, false);
+      if (!account || !isActiveVjStatus_(account.employmentStatus) || account.passIdx < 0) return { success: false, message: 'ไม่พบบัญชี Active หรือคอลัมน์รหัสผ่าน กรุณาติดต่อแอดมิน' };
+      if (account.passwordIsHash || isStoredPasswordHash_(account.pin, false)) return { success: false, message: 'บัญชีนี้เก็บรหัสผ่านแบบเข้ารหัส ต้องให้แอดมินตั้งใหม่' };
+      PropertiesService.getScriptProperties().deleteProperty(ACE_ACT_INVITE_PREFIX_ + invite.hash);
+      // เก็บเป็นข้อความล้วนตามที่เจ้าของระบบเลือก (แอดมินดูรหัสได้)
+      var cell = account.sheet.getRange(account.rowNumber, account.passIdx + 1);
+      if (cell.setNumberFormat) cell.setNumberFormat('@');
+      cell.setValue(String(payload.newPin));
+      invalidateCachedSheetValues_(account.sheet, 'vj_roster', 14);
+      var entry = aceActivationReadMap_()[aceActivationKey_(account.employeeId, account.stageName)];
+      aceActivationRecord_(account, settings, entry, ipAddress, deviceInfo);
+    } finally { lock.releaseLock(); }
+    clearLoginFailures_('VJ', account.stageName.toLowerCase());
+    writeLog_('VJ', account.stageName, 'ACCOUNT_ACTIVATED', 'เปิดใช้งานผ่านลิงก์/QR · ตั้งรหัสผ่านใหม่ · เงื่อนไขฉบับที่ ' + settings.termsVersion, ipAddress, deviceInfo);
+    return { success: true, stageName: account.stageName, employeeId: account.employeeId, message: 'เปิดใช้งานบัญชีเรียบร้อย เข้าสู่ระบบด้วยรหัสผ่านใหม่ได้เลย' };
+  });
+}
+
+// =====================================================================
+// 🤖 คิว LIVE อัตโนมัติ: จัดคิวตามทีมที่ประจำ + วันทำงาน
+// - วันทำงาน = ทุกวันในช่วงที่เลือก (กรองวันในสัปดาห์ได้) ยกเว้นวันหยุดใน Shift_Calendar และวันลาที่อนุมัติ
+// - เวลา = กะรายวันจาก Shift_Calendar ถ้ามี ไม่งั้นใช้กะประจำจาก vj mc all (เช่น 18:00-22:00)
+// - ห้อง = ชื่อทีม · สร้างเป็น "ร่าง" (หรือประกาศทันทีถ้าเลือก) · ไม่ทับคิวที่มีอยู่แล้วของคนนั้นในวันนั้น
+// - คนลาหลังจัดคิวแล้ว: คิวเดิมขึ้นเตือน "ลา" และกด "แทนคิวคนลา" ให้ระบบเสนอคนทีมเดียวกันที่ว่างได้
+// =====================================================================
+var ACE_QUEUE_AUTO_TAG_ = 'AUTO';
+
+/** "18:00-22:00", "18.00 – 22.00", "18:00 ถึง 22:00" → {start,end} หรือ null */
+function aceQueueParseShift_(text) {
+  var m = cleanStr_(text).match(/(\d{1,2})[:.](\d{2})\s*(?:-|–|—|~|ถึง|to)\s*(\d{1,2})[:.](\d{2})/i);
+  if (!m) return null;
+  var start = aceQueueTime_(m[1] + ':' + m[2]), end = aceQueueTime_(m[3] + ':' + m[4]);
+  if (!start || !end || start === end) return null;
+  return { start: start === '24:00' ? '00:00' : start, end: end === '24:00' ? '00:00' : end };
+}
+
+function aceQueueRoleOf_(role) { return /MC/i.test(cleanStr_(role)) ? 'MC' : 'VJ'; }
+
+/**
+ * ACE_QUEUE_PURE: วางแผนคิวอัตโนมัติ (ไม่มี I/O)
+ * roster [{stageName, team, role, shift}], existing = คิวทั้งหมด, dates = ['yyyy-MM-dd'],
+ * ctx = {leave, off, shift: {key|date: 'HH:mm-HH:mm'}}
+ */
+function aceQueueAutoPlan_(roster, existing, dates, ctx) {
+  ctx = ctx || {};
+  var leave = ctx.leave || {}, off = ctx.off || {}, shiftOv = ctx.shift || {};
+  var busy = {};
+  existing.forEach(function(q) { if (ACE_QUEUE_ACTIVE_[q.status]) busy[aceQueueKey_(q.person) + '|' + q.date] = 1; });
+  var create = [], skipped = [];
+  roster.forEach(function(p) {
+    var key = aceQueueKey_(p.stageName);
+    dates.forEach(function(d) {
+      var k = key + '|' + d;
+      if (leave[k]) { skipped.push({ person: p.stageName, team: p.team, date: d, reason: 'ลา (' + leave[k] + ')' }); return; }
+      if (off[k]) { skipped.push({ person: p.stageName, team: p.team, date: d, reason: 'วันหยุด' }); return; }
+      if (busy[k]) { skipped.push({ person: p.stageName, team: p.team, date: d, reason: 'มีคิวแล้ว' }); return; }
+      var text = shiftOv[k] || p.shift;
+      var span = aceQueueParseShift_(text);
+      if (!span) { skipped.push({ person: p.stageName, team: p.team, date: d, reason: 'ไม่มีเวลากะที่อ่านได้ (' + (cleanStr_(text) || '-') + ')' }); return; }
+      create.push({ date: d, room: cleanStr_(p.team) || '-', team: cleanStr_(p.team), start: span.start, end: span.end, person: p.stageName,
+        role: aceQueueRoleOf_(p.role), type: 'FIXED', note: ACE_QUEUE_AUTO_TAG_ + ': ตามกะ ' + cleanStr_(text) });
+      busy[k] = 1;
+    });
+  });
+  return { create: create, skipped: skipped };
+}
+// ACE_QUEUE_PURE_END
+
+/** ข้อมูลประกอบ: วันลา/วันหยุด (จาก aceQueueContext_) + กะรายวันที่ไม่ใช่วันหยุด */
+function aceQueueAutoContext_(dates) {
+  var ctx = aceQueueContext_(dates);
+  ctx.shift = {};
+  try {
+    var months = {};
+    dates.forEach(function(d) { months[d.slice(0, 7)] = 1; });
+    Object.keys(months).forEach(function(m) {
+      aceReadShiftOverrides_(m).forEach(function(o) { if (!aceIsOffShift_(o.shift)) ctx.shift[aceQueueKey_(o.stageName) + '|' + o.date] = o.shift; });
+    });
+  } catch (ignore) {}
+  // สลับกะที่อนุมัติแล้ว: ใช้กะของอีกฝ่าย (กะรายวันที่แอดมินตั้งในปฏิทินมีผลเหนือกว่า เหมือนหน้าปฏิทินกะ)
+  try {
+    var base = {};
+    aceQueueRosterPeople_().forEach(function(p) { base[aceQueueKey_(p.stageName)] = p.shift; });
+    aceReadLeaveRequests_().forEach(function(r) {
+      if (r.status !== 'APPROVED' || r.type !== 'SWAP') return;
+      var me = aceQueueKey_(r.stageName), mate = aceQueueKey_(r.swapWith);
+      dates.forEach(function(d) {
+        if (d < r.startDate || d > (r.endDate || r.startDate)) return;
+        if (!ctx.shift[me + '|' + d]) ctx.shift[me + '|' + d] = r.swapShift || base[mate] || '';
+        if (mate && !ctx.shift[mate + '|' + d]) ctx.shift[mate + '|' + d] = r.ownShift || base[me] || '';
+      });
+    });
+  } catch (ignoreSwap) {}
+  return ctx;
+}
+
+function aceQueueAutoDates_(payload) {
+  var start = aceQueueDate_(payload && payload.startDate), end = aceQueueDate_(payload && (payload.endDate || payload.startDate));
+  if (!start || !end) return { error: 'เลือกช่วงวันที่ให้ถูกต้อง' };
+  if (end < start) return { error: 'วันสิ้นสุดต้องไม่ก่อนวันเริ่ม' };
+  if (aceAddDays_(start, 31) < end) return { error: 'จัดอัตโนมัติได้ครั้งละไม่เกิน 31 วัน' };
+  var allow = Array.isArray(payload.weekdays) ? payload.weekdays.map(Number) : null;
+  var dates = [];
+  for (var d = start, g = 0; d <= end && g < 40; d = aceAddDays_(d, 1), g++) {
+    var p = d.split('-').map(Number), wd = new Date(Date.UTC(p[0], p[1] - 1, p[2])).getUTCDay();
+    if (!allow || allow.indexOf(wd) >= 0) dates.push(d);
+  }
+  if (!dates.length) return { error: 'ไม่มีวันที่ตรงกับวันในสัปดาห์ที่เลือก' };
+  return { dates: dates };
+}
+
+/** แจ้ง LINE หลังประกาศทั้งชุด: 1 ข้อความต่อคน (ไม่ส่งทีละคิว) */
+function aceQueueAutoNotify_(queues) {
+  var byPerson = {};
+  queues.forEach(function(q) { (byPerson[q.person] = byPerson[q.person] || []).push(q); });
+  Object.keys(byPerson).forEach(function(name) {
+    var list = byPerson[name].sort(function(a, b) { return a.date < b.date ? -1 : 1; });
+    var lines = list.slice(0, 31).map(function(q) { return q.date + ' ' + q.start + '–' + q.end + ' · ห้อง ' + q.room; });
+    try { aceLineEnqueue_('VJ', name, '🎥 คิว LIVE ของคุณ ' + list.length + ' คิว\n' + lines.join('\n'), 'QUEUE_PUBLISHED', 'notifyQueue'); } catch (lineErr) { aceCaptureServerError_(lineErr); }
+  });
+}
+
+/** RPC: จัดคิวอัตโนมัติ · payload {startDate, endDate, teams[], weekdays[], publish, preview} */
+function autoGenerateLiveQueue(payload, sessionToken, ipAddress, deviceInfo) {
+  return aceSafeEndpoint_('จัดคิวอัตโนมัติ', function() {
+    var auth = aceQueueAccess_(sessionToken, ipAddress, true);
+    if (!auth.success) return auth;
+    payload = payload || {};
+    var r = aceQueueAutoDates_(payload);
+    if (r.error) return { success: false, message: r.error };
+    var wantTeams = (Array.isArray(payload.teams) ? payload.teams : []).map(function(t) { return cleanStr_(t).toLowerCase(); }).filter(Boolean);
+    var currentTeams = getCurrentTeamNameMap_();
+    var roster = aceQueueRosterPeople_().filter(function(p) {
+      if (!p.team || p.team === '-' || !isCurrentTeamName_(p.team, currentTeams)) return false;
+      if (!aceQueueTeamOk_(auth, p.team)) return false;
+      return !wantTeams.length || wantTeams.indexOf(cleanStr_(p.team).toLowerCase()) >= 0;
+    });
+    if (!roster.length) return { success: false, message: 'ไม่พบ VJ/MC ในทีมที่เลือก' };
+    var ctx = aceQueueAutoContext_(r.dates);
+    if (payload.preview) {
+      var plan = aceQueueAutoPlan_(roster, aceQueueReadAll_(false), r.dates, ctx);
+      return { success: true, preview: true, create: plan.create, skipped: plan.skipped, dates: r.dates.length, people: roster.length };
+    }
+    return aceQueueWithLock_(function() {
+      var sheet = aceQueueSheet_(true);
+      var plan = aceQueueAutoPlan_(roster, aceQueueReadAll_(true), r.dates, ctx);
+      if (!plan.create.length) return { success: true, created: 0, skipped: plan.skipped, message: 'ไม่มีคิวใหม่ให้สร้าง (ทุกคนมีคิวแล้ว ลา หรือหยุด)' };
+      var now = aceQueueNow_(), stamp = Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyMMddHHmmss');
+      var status = payload.publish ? 'PUBLISHED' : 'DRAFT';
+      var rows = plan.create.map(function(q, i) {
+        q.id = 'Q' + stamp + ('000' + i).slice(-4); q.status = status;
+        q.createdBy = auth.session.userName; q.createdAt = now; q.updatedBy = auth.session.userName; q.updatedAt = now;
+        return aceQueueObjToRow_(q);
+      });
+      sheet.getRange(sheet.getLastRow() + 1, 1, rows.length, ACE_QUEUE_HEADERS_.length).setValues(rows);
+      aceQueueClearCache_();
+      if (status === 'PUBLISHED') aceQueueAutoNotify_(plan.create);
+      writeLog_('ADMIN', auth.session.userName, 'QUEUE_AUTO_GENERATED', rows.length + ' คิว · ' + r.dates[0] + ' ถึง ' + r.dates[r.dates.length - 1] + ' · ' + (wantTeams.length ? wantTeams.join(', ') : 'ทุกทีม') + ' · ' + status, ipAddress, deviceInfo);
+      return { success: true, created: rows.length, skipped: plan.skipped,
+        message: 'จัดคิวอัตโนมัติแล้ว ' + rows.length + ' คิว (' + (status === 'DRAFT' ? 'เป็นร่าง ตรวจแล้วกดประกาศ' : 'ประกาศแล้ว') + ') · ข้าม ' + plan.skipped.length + ' รายการ' };
+    });
+  });
+}
+
+/**
+ * RPC: แทนคิวของคนที่ลา/หยุดหลังจัดคิวแล้ว
+ * apply=false → คืนรายการคิวที่ต้องแทน + คนที่ระบบเสนอ + pick (คนที่เลือกให้ ไม่ซ้ำคนในเวลาซ้อนกัน · ว่าง = หาไม่ได้)
+ * apply=true + picks {queueId: person} → แทนตามที่แอดมินเลือก (person ว่าง = ยกเลิกคิวนั้น)
+ */
+function fixLeaveLiveQueues(startDate, endDate, apply, picks, sessionToken, ipAddress, deviceInfo) {
+  return aceSafeEndpoint_('แทนคิวคนลา', function() {
+    var auth = aceQueueAccess_(sessionToken, ipAddress, true);
+    if (!auth.success) return auth;
+    var r = aceQueueAutoDates_({ startDate: startDate, endDate: endDate });
+    if (r.error) return { success: false, message: r.error };
+    var ctx = aceQueueContext_(r.dates);
+    var findAffected = function(all) {
+      return all.filter(function(q) {
+        if ((q.status !== 'DRAFT' && q.status !== 'PUBLISHED') || r.dates.indexOf(q.date) < 0 || !aceQueueTeamOk_(auth, q.team)) return false;
+        var k = aceQueueKey_(q.person) + '|' + q.date;
+        return ctx.leave[k] || ctx.off[k];
+      });
+    };
+    if (!apply) {
+      var all = aceQueueReadAll_(false), roster = aceQueueRosterPeople_().filter(function(p) { return aceQueueTeamOk_(auth, p.team); }), planned = [];
+      var items = findAffected(all).map(function(q) {
+        var k = aceQueueKey_(q.person) + '|' + q.date;
+        var s = aceQueueSuggest_(roster, all, { date: q.date, start: q.start, end: q.end, room: q.room, role: q.role, team: q.team, excludePerson: q.person, replacesId: q.id }, ctx, 5);
+        var pick = s.suggestions.filter(function(x) {
+          return !planned.some(function(t) { return aceQueueKey_(t.person) === aceQueueKey_(x.person) && aceQueueOverlap_(t, q); });
+        })[0];
+        if (pick) planned.push({ person: pick.person, date: q.date, start: q.start, end: q.end });
+        return { queue: aceQueueForClient_(q), pick: pick ? pick.person : '', reason: ctx.leave[k] ? 'ลา (' + ctx.leave[k] + ')' : 'วันหยุด', suggestions: s.suggestions };
+      });
+      return { success: true, items: items };
+    }
+    picks = picks && typeof picks === 'object' ? picks : {};
+    var done = 0, cancelled = 0, failed = [];
+    Object.keys(picks).slice(0, 200).forEach(function(id) {
+      var person = cleanStr_(picks[id]);
+      if (person) {
+        var res = replaceLiveQueue(id, person, 'ลา/หยุด (แทนอัตโนมัติ)', sessionToken, ipAddress, deviceInfo);
+        if (res && res.success) done++; else failed.push(id + ': ' + ((res && res.message) || 'ไม่สำเร็จ'));
+      } else {
+        var c = setLiveQueueStatus([id], 'CANCELLED', 'ลา/หยุด ไม่มีคนแทน', sessionToken, ipAddress, deviceInfo);
+        if (c && c.success) cancelled++; else failed.push(id + ': ' + ((c && c.message) || 'ไม่สำเร็จ'));
+      }
+    });
+    return { success: true, replaced: done, cancelled: cancelled, failed: failed,
+      message: 'แทนคิวแล้ว ' + done + ' คิว' + (cancelled ? ' · ยกเลิก ' + cancelled + ' คิว' : '') + (failed.length ? ' · ไม่สำเร็จ ' + failed.length + ': ' + failed.slice(0, 3).join(' · ') : '') };
+  });
+}
+// =====================================================================
+// 📅 วันทำงาน / วัน OFF / วันหยุด (Holiday)
+// - วันทำงานของแต่ละทีมอ่านจากชีต Shift_Settings (สเปรดชีต attendance) คอลัมน์ WORK_DAYS
+//   ตัวเลข 1 = จันทร์, 2 = อังคาร ... 7 = อาทิตย์ เช่น "1,2,3,4,5" หรือ "1-5" หรือ "12345"
+// - วันหยุดอ่านจากชีต Calendar_Events (Type = HOLIDAY)
+// - วันไหนไม่อยู่ใน WORK_DAYS = OFF; ทีมที่ไม่ได้ตั้ง WORK_DAYS ถือว่าทำงานทุกวัน
+// =====================================================================
+
+/** แปลงค่า WORK_DAYS เป็นรายการวัน ISO (1=จันทร์ ... 7=อาทิตย์) เรียงและไม่ซ้ำ */
+function aceParseWorkDays_(value) {
+  var text = cleanStr_(value);
+  if (!text) return [];
+  var days = {};
+  text.replace(/([1-7])\s*[-–~]\s*([1-7])/g, function(_, a, b) {
+    a = Number(a); b = Number(b);
+    for (var d = Math.min(a, b); d <= Math.max(a, b); d++) days[d] = 1;
+    return ' ';
+  }).replace(/[1-7]/g, function(d) { days[Number(d)] = 1; return ''; });
+  return Object.keys(days).map(Number).sort(function(a, b) { return a - b; });
+}
+
+/** { ชื่อทีม(ตัวเล็ก): [1..7] } จาก Shift_Settings */
+function aceReadTeamWorkDays_() {
+  var out = {};
+  var ss = getAttendanceSourceSpreadsheet_();
+  var sheet = ss && aceSheetByName_(ss, 'Shift_Settings');
+  if (!sheet) return out;
+  var values = getCachedSheetValues_(sheet, 'shift_settings', 20, 300);
+  var head = (values[0] || []).map(function(v) { return cleanStr_(v).toUpperCase().replace(/[\s_-]+/g, ''); });
+  var teamCol = head.indexOf('TEAM'), daysCol = head.indexOf('WORKDAYS');
+  if (teamCol < 0 || daysCol < 0) return out;
+  for (var r = 1; r < values.length; r++) {
+    var team = cleanStr_(values[r][teamCol]).toLowerCase();
+    var days = aceParseWorkDays_(values[r][daysCol]);
+    if (team && days.length) out[team] = days;
+  }
+  return out;
+}
+
+/** ข้อมูลวันทำงาน + วันหยุดของเดือน สำหรับระบายสีตารางยอดรายวันและปฏิทิน */
+function getWorkDayInfo(monthKey, sessionToken, ipAddress) {
+  try {
+    var auth = aceRequireAnySession_(sessionToken, ipAddress);
+    if (!auth.success) return auth;
+    monthKey = /^\d{4}-\d{2}$/.test(cleanStr_(monthKey)) ? cleanStr_(monthKey) : Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM');
+    var holidays = aceCalendarEventsForMonth_(monthKey, auth).filter(function(e) { return e.type === 'HOLIDAY'; }).map(function(e) {
+      return { date: e.date, endDate: e.endDate || e.date, team: e.team || '', title: e.title };
+    });
+    return { success: true, month: monthKey, teams: aceReadTeamWorkDays_(), holidays: holidays };
+  } catch (err) {
+    aceCaptureServerError_(err); return { success: false, message: 'โหลดวันทำงานไม่สำเร็จ: ' + cleanStr_(err && err.message) };
+  }
+}
+// =====================================================================
+// 🎁 โบนัส: สวิตช์เปิด/ปิด และสิทธิ์ดู (Super Admin ตั้งค่า)
+// ข้อมูลโบนัส = รายการหมวด KPI_BONUS ในโมดูลเตรียมเงินเดือนของ Operations Hub (ไม่มีชีตใหม่ ไม่มีสูตรคำนวณ)
+// ปิดระบบ  → ไม่มีใครเห็นหรือเพิ่มโบนัสได้ ยกเว้น Super Admin ที่ยังดูของเดิมได้
+// เปิดระบบ → เห็นตามกลุ่มที่เลือก + แอดมินที่ระบุชื่อ
+// บังคับที่ aceHubVisible_ (รายการ/ประวัติ/ยอดรวม) และตอนบันทึก/นำเข้า ไม่ใช่แค่ซ่อนปุ่ม
+// =====================================================================
+var ACE_BONUS_ACCESS_PROPERTY_ = 'ACE_BONUS_ACCESS_V1';
+var ACE_BONUS_KIND_ = 'KPI_BONUS';
+var ACE_BONUS_GROUPS_ = ['HR', 'FINANCE', 'ADMIN', 'VJ'];
+
+/** ยังไม่เคยตั้งค่า = เหมือนพฤติกรรมเดิม (HR, Finance, VJ เห็นของตัวเอง) · ค่าเสียหรืออ่านไม่ได้ = ปิด */
+function aceBonusReadConfig_() {
+  var closed = { enabled: false, groups: [], admins: [], updatedBy: '', updatedAt: '' };
+  try {
+    var raw = aceScriptProps_().getProperty(ACE_BONUS_ACCESS_PROPERTY_);
+    if (!raw) return { enabled: true, groups: ['HR', 'FINANCE', 'VJ'], admins: [], updatedBy: '', updatedAt: '' };
+    var v = JSON.parse(raw);
+    if (!v || typeof v !== 'object') return closed;
+    return {
+      enabled: v.enabled === true,
+      groups: (Array.isArray(v.groups) ? v.groups : []).filter(function(g) { return ACE_BONUS_GROUPS_.indexOf(g) >= 0; }),
+      admins: (Array.isArray(v.admins) ? v.admins : []).map(normalizeMappingVjOwner_).filter(String),
+      updatedBy: cleanStr_(v.updatedBy), updatedAt: cleanStr_(v.updatedAt)
+    };
+  } catch (e) { return closed; }
+}
+/** อ่านค่าครั้งเดียวต่อคำขอ (เก็บไว้กับ auth) */
+function aceBonusConfigFor_(auth) { return auth.bonusConfig || (auth.bonusConfig = aceBonusReadConfig_()); }
+function aceBonusCanView_(auth) {
+  if (auth.isSuperAdmin) return true;
+  var cfg = aceBonusConfigFor_(auth);
+  if (!cfg.enabled) return false;
+  if (auth.type === 'VJ') return cfg.groups.indexOf('VJ') >= 0;
+  if (auth.type !== 'ADMIN') return false;
+  if (cfg.groups.indexOf('ADMIN') >= 0 || cfg.admins.indexOf(normalizeMappingVjOwner_(auth.name)) >= 0) return true;
+  return ['HR', 'FINANCE'].some(function(g) { return cfg.groups.indexOf(g) >= 0 && auth.hubRoles.indexOf(g) >= 0; });
+}
+/** ข้อความเหตุผลที่เพิ่ม/แก้รายการโบนัสไม่ได้ หรือค่าว่างถ้าทำได้ (สิทธิ์โมดูลเงินเดือนตรวจแยกอยู่แล้ว) */
+function aceBonusWriteBlock_(auth) {
+  if (!aceBonusConfigFor_(auth).enabled) return 'ระบบโบนัสปิดอยู่';
+  return aceBonusCanView_(auth) ? '' : 'บัญชีนี้ไม่มีสิทธิ์ดูหรือบันทึกโบนัส';
+}
+function aceBonusIsLine_(r) { return r.module === 'payroll' && r.kind === ACE_BONUS_KIND_; }
+/** HR/Finance/Super เห็นทุกงวดเหมือนหน้าเงินเดือน · แอดมินอื่นเห็นเฉพาะทีมที่ดูแลในงวดที่อนุมัติแล้ว · VJ เห็นของตัวเองที่เผยแพร่แล้ว */
+function aceBonusLineVisible_(auth, r, period) {
+  if (!aceBonusCanView_(auth)) return false;
+  if (auth.type === 'VJ' || aceHubModuleAllowed_(auth, 'payroll')) return aceHubVisible_(auth, r);
+  return !!r.team && aceHubTeamOk_(auth, r.team) && (period.status === 'APPROVED' || period.status === 'LOCKED');
+}
+function aceBonusAdminNames_() {
+  return (getAdminSecurityContext_('').admins || []).map(function(a) {
+    return typeof a === 'string' ? { name: a, isSuper: false } : { name: (a && (a.name || a.adminName)) || '', isSuper: !!a && isSuperAdminRole_(a.role) };
+  }).filter(function(a) { return a.name; });
+}
+
+/** RPC: รายการโบนัสของงวด (ว่าง = งวดล่าสุดที่มีข้อมูล) + ค่าที่ตั้งไว้เมื่อเป็น Super Admin */
+function getBonusOverview(period, sessionToken, ipAddress) {
+  return aceSafeEndpoint_('โหลดโบนัส', function() {
+    var auth = aceHubAuth_(sessionToken, ipAddress);
+    if (!auth.success) return auth;
+    if (!aceBonusCanView_(auth)) return { success: false, message: 'บัญชีนี้ไม่มีสิทธิ์ดูโบนัส' };
+    var cfg = aceBonusConfigFor_(auth), all = aceHubReadRecords_(false), periods = {};
+    all.forEach(function(r) { if (r.module === 'payroll' && r.kind === 'PERIOD') periods[r.id] = r; });
+    var lines = all.filter(function(r) {
+      var p = aceBonusIsLine_(r) && r.status === 'LINE' && periods[r.data.periodId];
+      return !!p && aceBonusLineVisible_(auth, r, p);
+    });
+    var months = lines.map(function(r) { return periods[r.data.periodId].data.period; }).filter(function(m, i, a) { return a.indexOf(m) === i; }).sort().reverse();
+    var month = months.indexOf(cleanStr_(period)) >= 0 ? cleanStr_(period) : (months[0] || '');
+    var rows = lines.filter(function(r) { return periods[r.data.periodId].data.period === month; }).map(function(r) {
+      return { person: r.person, team: r.team, amountMinor: r.amountMinor || 0, note: r.title === ACE_BONUS_KIND_ ? '' : r.title, periodStatus: periods[r.data.periodId].status };
+    }).sort(function(a, b) { return b.amountMinor - a.amountMinor || a.person.localeCompare(b.person); });
+    var out = { success: true, enabled: cfg.enabled, mine: auth.type === 'VJ', months: months, month: month, rows: rows,
+      totalMinor: rows.reduce(function(s, r) { return s + r.amountMinor; }, 0) };
+    if (aceHubModuleAllowed_(auth, 'payroll')) {
+      out.rules = aceBonusReadRules_();
+      out.auto = aceBonusReadAuto_();
+      out.canCalculate = !aceBonusWriteBlock_(auth);
+      out.openPeriods = Object.keys(periods).map(function(id) { return periods[id]; }).filter(function(p) { return p.status === 'OPEN'; })
+        .map(function(p) { return { id: p.id, period: p.data.period }; }).sort(function(a, b) { return a.period < b.period ? 1 : -1; });
+    }
+    if (auth.isSuperAdmin) {
+      out.teams = aceReadRoster_().map(function(p) { return cleanStr_(p.team); }).filter(function(t, i, a) { return t && t !== '-' && a.indexOf(t) === i; }).sort();
+      out.settings = { enabled: cfg.enabled, groups: cfg.groups, updatedBy: cfg.updatedBy, updatedAt: cfg.updatedAt,
+        admins: aceBonusAdminNames_().filter(function(a) { return !a.isSuper; }).map(function(a) { return { name: a.name, allowed: cfg.admins.indexOf(normalizeMappingVjOwner_(a.name)) >= 0 }; }) };
+    }
+    return out;
+  });
+}
+
+/** RPC: บันทึกสวิตช์และสิทธิ์ดูโบนัส (Super Admin) */
+function setBonusAccess(settings, sessionToken, ipAddress, deviceInfo) {
+  return aceSafeEndpoint_('บันทึกสิทธิ์โบนัส', function() {
+    var auth = aceHubAuth_(sessionToken, ipAddress);
+    if (!auth.success) return auth;
+    if (!auth.isSuperAdmin) return { success: false, message: 'เฉพาะ Super Admin' };
+    settings = settings || {};
+    if (typeof settings.enabled !== 'boolean' || !Array.isArray(settings.groups) || !Array.isArray(settings.admins)) return { success: false, message: 'ข้อมูลการตั้งค่าไม่ถูกต้อง' };
+    var known = aceBonusAdminNames_().map(function(a) { return normalizeMappingVjOwner_(a.name); });
+    var next = {
+      enabled: settings.enabled,
+      groups: ACE_BONUS_GROUPS_.filter(function(g) { return settings.groups.indexOf(g) >= 0; }),
+      admins: settings.admins.map(normalizeMappingVjOwner_).filter(function(n, i, a) { return known.indexOf(n) >= 0 && a.indexOf(n) === i; }),
+      updatedBy: auth.name, updatedAt: aceHubNow_()
+    };
+    var describe = function(c) { return (c.enabled ? 'เปิด' : 'ปิด') + ' [' + c.groups.concat(c.admins).join(',') + ']'; };
+    var before = describe(aceBonusReadConfig_());
+    aceScriptProps_().setProperty(ACE_BONUS_ACCESS_PROPERTY_, JSON.stringify(next));
+    writeLog_('ADMIN', auth.name, 'BONUS_ACCESS', before + ' → ' + describe(next), ipAddress, deviceInfo);
+    return { success: true, message: 'บันทึกสิทธิ์โบนัสแล้ว' };
+  });
+}
+// Generated by scripts/build-privacy.mjs.
+var ACE_LEGAL_CONTENT_ = {"th":{"privacy":"# นโยบายความเป็นส่วนตัว\n\n**Privacy Policy**\n\n**ACE CONTENT ENTERTAINMENT**\\\nปรับปรุงล่าสุด: 22 ธันวาคม 2569\n\nACE CONTENT ENTERTAINMENT ให้ความสำคัญกับการรักษาความเป็นส่วนตัวและการคุ้มครองข้อมูลส่วนบุคคลของผู้ใช้งานทุกคน\n\nนโยบายความเป็นส่วนตัวฉบับนี้อธิบายว่าเราเก็บรวบรวมข้อมูลส่วนบุคคลอะไรบ้าง นำข้อมูลไปใช้เพื่อวัตถุประสงค์ใด เปิดเผยข้อมูลให้แก่ใคร เก็บรักษาข้อมูลไว้นานเพียงใด และคุณมีสิทธิอะไรบ้างเกี่ยวกับข้อมูลส่วนบุคคลของคุณ\n\nนโยบายนี้ครอบคลุมการใช้งานเว็บไซต์ แอปพลิเคชัน และระบบบริหารจัดการภายในของ ACE CONTENT ENTERTAINMENT รวมถึงบริการที่เกี่ยวข้องทั้งหมด\n\n## 1. เราคือใคร\n\n**ACE Operations Hub** คือแพลตฟอร์มบริหารจัดการภายในของ ACE CONTENT ENTERTAINMENT ซึ่งพัฒนาขึ้นเพื่อสนับสนุนการดำเนินงานขององค์กร การบริหารทีมไลฟ์สตรีม และการติดตามประสิทธิภาพการทำงานของบุคลากร\n\nระบบครอบคลุมการดำเนินงานดังต่อไปนี้\n\n- ระบบบริหารจัดการพนักงาน VJ และ MC\n- ระบบลงเวลาเข้า–ออกงาน (Attendance)\n- ระบบจัดการวันลาและวันหยุด\n- ระบบจัดตารางงานและตาราง LIVE\n- ระบบบริหารจัดการห้องไลฟ์สตรีม\n- ระบบติดตามยอด Diamond และของขวัญ TikTok LIVE\n- ระบบจัดอันดับและประเมินผลงาน (Leaderboard)\n- ระบบบริหารเป้าหมายและประสิทธิภาพการทำงาน (KPI)\n- ระบบคำนวณโบนัสและค่าตอบแทน\n- ระบบรายงานและวิเคราะห์ข้อมูล\n- ระบบบริหารจัดการแข่งขันและกิจกรรมภายในองค์กร\n\nให้บริการและดูแลโดย **ACE CONTENT ENTERTAINMENT** ซึ่งต่อไปในนโยบายนี้จะเรียกว่า “บริษัท” หรือ “เรา”\n\nบริษัทเป็นผู้กำหนดวัตถุประสงค์และวิธีการประมวลผลข้อมูลส่วนบุคคลที่ใช้ในการบริหารจัดการภายในองค์กร\n\n## 2. ข้อมูลส่วนบุคคลที่เราเก็บรวบรวม\n\nเราเก็บรวบรวมข้อมูลเฉพาะเท่าที่จำเป็นต่อการดำเนินงานและการให้บริการของระบบ โดยแบ่งออกเป็นประเภทดังต่อไปนี้\n\n### 2.1 ข้อมูลบัญชีผู้ใช้งาน\n\n- ชื่อและนามสกุล\n- ชื่อเล่นหรือชื่อที่ใช้ในการแสดง (Stage Name)\n- รหัสพนักงาน\n- รูปภาพโปรไฟล์\n- อีเมลและหมายเลขโทรศัพท์\n- ชื่อบัญชีผู้ใช้งาน\n- ตำแหน่งและบทบาทในระบบ\n- ทีมและแผนกที่สังกัด\n- สถานะการทำงาน\n- ข้อมูลที่จำเป็นสำหรับการยืนยันตัวตน\n\n### 2.2 ข้อมูลการปฏิบัติงาน\n\n- วันและเวลาเข้า–ออกงาน\n- ประวัติการลงเวลา\n- การมาสาย ขาดงาน และวันหยุด\n- ข้อมูลการลาและการอนุมัติ\n- ตารางการทำงาน\n- ประวัติการเปลี่ยนกะและการทำงานแทน\n- จำนวนวันและชั่วโมงการทำงาน\n- เอกสารที่เกี่ยวข้องกับการปฏิบัติงาน\n\n### 2.3 ข้อมูลของ VJ และ MC\n\n- ชื่อที่ใช้ในการไลฟ์สตรีม\n- ชื่อบัญชีและรหัสผู้ใช้งาน TikTok\n- ทีมและห้อง LIVE ที่ได้รับมอบหมาย\n- ตาราง LIVE ประจำวันและประจำสัปดาห์\n- ระยะเวลาในการ LIVE\n- ประวัติการปฏิบัติงาน\n- สถานะการทำงานของ MC ได้แก่ ประจำห้อง (Regular) สำรอง (Spare) และทำงานแทน (Replace)\n- ประวัติการเข้าร่วมกิจกรรมและการแข่งขัน\n\n### 2.4 ข้อมูลผลการดำเนินงานและรายได้\n\n- ยอด Diamond รายวัน รายสัปดาห์ และรายเดือน\n- ยอดของขวัญจากการ LIVE\n- คะแนนการแข่งขันและกิจกรรม\n- อันดับรายบุคคลและรายทีม\n- เป้าหมายการทำงาน (KPI)\n- ผลการประเมินประสิทธิภาพการทำงาน\n- ข้อมูลโบนัส ค่าคอมมิชชัน และค่าตอบแทน\n- ข้อมูลการคำนวณรายได้ที่เกี่ยวข้องกับการปฏิบัติงาน\n\n### 2.5 ข้อมูลจาก TikTok LIVE\n\nเมื่อมีการใช้งานระบบติดตามข้อมูล TikTok LIVE แบบเรียลไทม์ ระบบอาจเก็บรวบรวมข้อมูลที่ได้รับจากแพลตฟอร์มตามขอบเขตที่สามารถเข้าถึงได้และได้รับอนุญาต เช่น\n\n- ชื่อผู้ใช้งาน TikTok (Username)\n- ชื่อที่แสดง (Display Name)\n- รหัสผู้ใช้งาน (User ID)\n- รูปภาพโปรไฟล์\n- ชื่อและรูปภาพของขวัญ\n- จำนวนและมูลค่าของขวัญ\n- วันและเวลาที่ส่งของขวัญ\n- ข้อมูลการมีส่วนร่วมระหว่างการ LIVE\n- ข้อมูลห้อง LIVE และกิจกรรมการแข่งขัน PK\n\nข้อมูลดังกล่าวอาจรวมถึงข้อมูลของผู้ชมและผู้สนับสนุนที่ส่งของขวัญระหว่างการถ่ายทอดสด โดยนำมาใช้เพื่อแสดงผล ติดตามยอด ตรวจสอบคะแนน และจัดทำรายงานที่เกี่ยวข้องตามวัตถุประสงค์ที่แจ้งไว้\n\n### 2.6 ข้อมูลทางเทคนิคและความปลอดภัย\n\n- หมายเลข IP Address\n- ประเภทเบราว์เซอร์และอุปกรณ์\n- ระบบปฏิบัติการ\n- วันและเวลาที่เข้าสู่ระบบ\n- ประวัติการเข้าสู่ระบบและออกจากระบบ\n- สถานะการใช้งานออนไลน์ (Online Status)\n- ประวัติการดำเนินการภายในระบบ (Activity Logs)\n- ประวัติการเพิ่ม แก้ไข และลบข้อมูล\n- ข้อมูลข้อผิดพลาดของระบบ\n- ข้อมูลเซสชันการใช้งาน (Session Information)\n\n## 3. เราใช้ข้อมูลส่วนบุคคลอย่างไร\n\nเราใช้ข้อมูลส่วนบุคคลเพื่อวัตถุประสงค์ดังต่อไปนี้\n\n### 3.1 การให้บริการและบริหารจัดการบัญชี\n\n- สร้างและจัดการบัญชีผู้ใช้งาน\n- ตรวจสอบและยืนยันตัวตน\n- กำหนดสิทธิ์การเข้าถึงตามตำแหน่งและหน้าที่\n- แสดงข้อมูลที่เกี่ยวข้องกับผู้ใช้งานแต่ละราย\n- ป้องกันการเข้าถึงระบบโดยไม่ได้รับอนุญาต\n\n### 3.2 การบริหารจัดการบุคลากร\n\n- ตรวจสอบการเข้า–ออกงาน\n- บริหารจัดการวันลาและวันหยุด\n- จัดตารางการทำงานของ VJ และ MC\n- จัดสรรบุคลากรประจำห้อง LIVE\n- ตรวจสอบความซ้ำซ้อนของตารางงาน\n- ประเมินผลการปฏิบัติงาน\n\n### 3.3 การติดตามผลการดำเนินงาน\n\n- บันทึกและตรวจสอบยอด Diamond\n- ติดตามยอดของขวัญแบบเรียลไทม์\n- คำนวณยอดรวมรายบุคคลและรายทีม\n- จัดอันดับผลงานประจำวัน สัปดาห์ และเดือน\n- วิเคราะห์ผลการดำเนินงานเทียบกับเป้าหมาย KPI\n- คำนวณโบนัสและค่าตอบแทน\n- ตรวจสอบความถูกต้องของคะแนนการแข่งขัน\n\n### 3.4 การวิเคราะห์ข้อมูลและระบบอัตโนมัติ\n\nเราอาจใช้ระบบวิเคราะห์ข้อมูล ระบบอัตโนมัติ และปัญญาประดิษฐ์ (AI) เพื่อสนับสนุนการดำเนินงาน เช่น\n\n- คาดการณ์ยอด Diamond สิ้นเดือน\n- คำนวณเป้าหมายที่ต้องทำในแต่ละวัน\n- วิเคราะห์แนวโน้มประสิทธิภาพของแต่ละทีม\n- แจ้งเตือนความเสี่ยงในการไม่บรรลุเป้าหมาย\n- ตรวจสอบข้อมูลที่ขาดหายหรือผิดปกติ\n- แนะนำการจัดตารางงาน MC\n- วิเคราะห์ประสิทธิภาพของ VJ\n- สร้างรายงานสรุปผลอัตโนมัติ\n\nผลการวิเคราะห์จากระบบดังกล่าวใช้เพื่อประกอบการพิจารณาของผู้มีหน้าที่รับผิดชอบ โดยการตัดสินใจที่ส่งผลสำคัญต่อสิทธิหรือค่าตอบแทนของบุคลากรควรผ่านการตรวจสอบจากผู้รับผิดชอบก่อนดำเนินการ\n\n### 3.5 การติดต่อและแจ้งเตือน\n\n- แจ้งเตือนตารางการทำงาน\n- แจ้งสถานะคำขอและการอนุมัติ\n- แจ้งเตือนเกี่ยวกับบัญชีผู้ใช้งาน\n- ส่งรายงานผลการดำเนินงาน\n- แจ้งข่าวสารและกิจกรรมภายในองค์กร\n- ตอบคำถามและแก้ไขปัญหาการใช้งาน\n\n### 3.6 การรักษาความปลอดภัย\n\n- ตรวจสอบกิจกรรมที่ผิดปกติ\n- ป้องกันการทุจริตและการเข้าถึงโดยไม่ได้รับอนุญาต\n- ตรวจสอบประวัติการแก้ไขข้อมูล\n- ติดตามและแก้ไขข้อผิดพลาดของระบบ\n- รักษาความมั่นคงปลอดภัยของข้อมูลและระบบสารสนเทศ\n\n## 4. ฐานทางกฎหมายในการประมวลผลข้อมูล\n\nบริษัทพิจารณาใช้ฐานทางกฎหมายที่เหมาะสมกับวัตถุประสงค์ของการประมวลผลข้อมูลแต่ละประเภท ภายใต้พระราชบัญญัติคุ้มครองข้อมูลส่วนบุคคล พ.ศ. 2562 (PDPA) ได้แก่\n\n| ฐานทางกฎหมาย             | วัตถุประสงค์                                                                                   |\n| ------------------------ | ---------------------------------------------------------------------------------------------- |\n| การปฏิบัติตามสัญญา       | การจ้างงาน การจัดตารางงาน และการคำนวณค่าตอบแทนตามสัญญา                                         |\n| การปฏิบัติตามกฎหมาย      | การดำเนินการตามกฎหมายแรงงาน ภาษี และบัญชี                                                      |\n| ประโยชน์โดยชอบด้วยกฎหมาย | การรักษาความปลอดภัย การตรวจสอบระบบ และการบริหารจัดการภายใน โดยคำนึงถึงสิทธิของเจ้าของข้อมูล    |\n| ความยินยอม               | การประมวลผลข้อมูลในกรณีที่จำเป็นต้องได้รับความยินยอม เช่น การใช้ภาพเพื่อประชาสัมพันธ์ในบางกรณี |\n\nกรณีที่ข้อมูลมีความจำเป็นต่อการปฏิบัติตามสัญญาหรือกฎหมาย หากคุณไม่ให้ข้อมูลดังกล่าว บริษัทอาจไม่สามารถให้บริการบางส่วนหรือดำเนินการที่เกี่ยวข้องได้อย่างครบถ้วน\n\n## 5. เราแบ่งปันข้อมูลให้ใคร\n\nบริษัทมีนโยบายไม่จำหน่ายข้อมูลส่วนบุคคลของผู้ใช้งานให้แก่บุคคลภายนอก และไม่นำข้อมูลไปใช้เพื่อการโฆษณาที่ไม่เกี่ยวข้องกับวัตถุประสงค์ที่แจ้งไว้\n\nเราอาจเปิดเผยข้อมูลเฉพาะเท่าที่จำเป็นให้แก่บุคคลหรือหน่วยงานดังต่อไปนี้\n\n### 5.1 บุคลากรภายในองค์กร\n\n| ผู้มีสิทธิ์เข้าถึง | ขอบเขตข้อมูล                                                |\n| ------------------ | ----------------------------------------------------------- |\n| Super Admin        | ข้อมูลและการตั้งค่าที่จำเป็นต่อการดูแลระบบ                  |\n| Admin              | ข้อมูลตามขอบเขตสิทธิ์ที่ได้รับมอบหมาย                       |\n| Management         | รายงาน ภาพรวมองค์กร KPI และผลการดำเนินงาน                   |\n| HR                 | ข้อมูลพนักงาน การลงเวลา การลา และข้อมูลที่เกี่ยวข้อง        |\n| Finance            | ข้อมูลรายได้ โบนัส และค่าตอบแทนที่เกี่ยวข้อง                |\n| Team Manager       | ข้อมูลสมาชิกและผลการดำเนินงานของทีมที่รับผิดชอบ             |\n| MC                 | ตารางงานและข้อมูลห้อง LIVE ที่ได้รับมอบหมาย                 |\n| VJ                 | ข้อมูลส่วนบุคคล ผลงานของตนเอง และอันดับที่ได้รับอนุญาตให้ดู |\n\n### 5.2 ผู้ให้บริการภายนอก\n\nบริษัทอาจใช้บริการจากผู้ให้บริการภายนอกตามความจำเป็นของระบบ เช่น\n\n- **Google Sheets** สำหรับจัดเก็บและประมวลผลข้อมูล\n- **Google Apps Script** สำหรับการทำงานของระบบและกระบวนการอัตโนมัติ\n- **Google Drive** สำหรับจัดเก็บเอกสารและรายงาน\n- **Google Authentication** สำหรับการยืนยันตัวตน หากเปิดใช้งาน\n- **TikTok** สำหรับข้อมูลที่เกี่ยวข้องกับการไลฟ์สตรีม\n- ผู้ให้บริการคลาวด์และเซิร์ฟเวอร์\n- ผู้ให้บริการส่งอีเมลและการแจ้งเตือน\n- ผู้ให้บริการวิเคราะห์ข้อมูลและ AI ในกรณีที่มีการเปิดใช้งาน\n\nบริษัทจะจำกัดการเปิดเผยข้อมูลตามความจำเป็นและขอบเขตของบริการที่เกี่ยวข้อง\n\n### 5.3 หน่วยงานตามกฎหมาย\n\nเราอาจเปิดเผยข้อมูลแก่หน่วยงานราชการ ศาล หรือหน่วยงานที่มีอำนาจตามกฎหมาย เมื่อมีหน้าที่ต้องดำเนินการตามกฎหมายหรือคำสั่งที่ชอบด้วยกฎหมาย\n\n## 6. การแสดงข้อมูลและการจัดอันดับ\n\nเนื่องจาก ACE CONTENT ENTERTAINMENT ดำเนินธุรกิจด้านความบันเทิงและไลฟ์สตรีม บริษัทอาจแสดงข้อมูลบางส่วนเพื่อสนับสนุนการดำเนินงาน การแข่งขัน และกิจกรรมขององค์กร ได้แก่\n\n- ชื่อเล่นหรือชื่อที่ใช้ในการแสดง\n- รูปภาพโปรไฟล์\n- ชื่อทีม\n- ยอด Diamond\n- คะแนนการแข่งขัน\n- อันดับรายบุคคลและรายทีม\n- รางวัลและความสำเร็จ\n- สถานะการเข้าร่วมกิจกรรม\n\nข้อมูลดังกล่าวอาจปรากฏในช่องทางต่าง ๆ เช่น\n\n- ACE LIVE Tracking Dashboard\n- Leaderboard\n- รายงานประจำวันและประจำเดือน\n- หน้าจอ LED ภายในสตูดิโอ\n- TikTok LIVE Overlay\n- กิจกรรม ACE STAR LEGACY\n- กิจกรรม PK Competition\n- สื่อประชาสัมพันธ์อย่างเป็นทางการของบริษัท\n\nการเผยแพร่ข้อมูลสู่สาธารณะจะดำเนินการตามวัตถุประสงค์ ขอบเขต และฐานทางกฎหมายที่เหมาะสม รวมถึงการขอความยินยอมในกรณีที่จำเป็น\n\nข้อมูลส่วนตัวที่ไม่เกี่ยวข้อง เช่น เบอร์โทรศัพท์ อีเมล รหัสผ่าน เงินเดือน และเอกสารส่วนบุคคล จะไม่ถูกนำมาแสดงในหน้าจัดอันดับสาธารณะ\n\n## 7. เราเก็บรักษาข้อมูลไว้นานแค่ไหน\n\nบริษัทเก็บรักษาข้อมูลส่วนบุคคลเท่าที่จำเป็นต่อวัตถุประสงค์ในการดำเนินงานและระยะเวลาที่กฎหมายกำหนด\n\n| ประเภทข้อมูล            | หลักเกณฑ์การเก็บรักษา                                                 |\n| ----------------------- | --------------------------------------------------------------------- |\n| ข้อมูลบัญชีผู้ใช้งาน    | ตลอดระยะเวลาที่มีสถานะการทำงานและระยะเวลาที่จำเป็นหลังสิ้นสุดการทำงาน |\n| ข้อมูลการลงเวลา         | ตามระยะเวลาที่จำเป็นต่อการบริหารงานบุคคลและกฎหมายที่เกี่ยวข้อง        |\n| ข้อมูลตารางงาน          | ตามความจำเป็นในการตรวจสอบประวัติการทำงาน                              |\n| ข้อมูล Diamond และ KPI  | ตามความจำเป็นในการจัดทำรายงาน วิเคราะห์ และตรวจสอบย้อนหลัง            |\n| ข้อมูลโบนัสและค่าตอบแทน | ตามระยะเวลาที่กฎหมายแรงงาน บัญชี และภาษีกำหนด                         |\n| ข้อมูลผู้ชมและของขวัญ   | เท่าที่จำเป็นต่อการแสดงผล การตรวจสอบยอด และการจัดทำรายงาน             |\n| ประวัติการเข้าสู่ระบบ   | ตามความจำเป็นในการรักษาความปลอดภัย                                    |\n| ประวัติการใช้งานระบบ    | ตามความจำเป็นในการตรวจสอบและป้องกันการทุจริต                          |\n\nเมื่อสิ้นสุดระยะเวลาการเก็บรักษา บริษัทจะดำเนินการลบ ทำลาย หรือทำให้ข้อมูลไม่สามารถระบุตัวบุคคลได้ เว้นแต่มีเหตุจำเป็นที่ชอบด้วยกฎหมายในการเก็บรักษาต่อไป\n\n## 8. เราปกป้องข้อมูลของคุณอย่างไร\n\nบริษัทกำหนดให้มีมาตรการรักษาความมั่นคงปลอดภัยของข้อมูลที่เหมาะสมกับความเสี่ยง โดยมีแนวทางดังต่อไปนี้\n\n- การเข้ารหัสการเชื่อมต่อผ่าน HTTPS\n- การตรวจสอบและยืนยันตัวตนก่อนเข้าใช้งาน\n- การกำหนดสิทธิ์ตามบทบาทผู้ใช้งาน (Role-Based Access Control)\n- การจำกัดการเข้าถึงข้อมูลตามทีมและหน้าที่\n- การจัดการเซสชันและระยะเวลาการเข้าสู่ระบบ\n- การบันทึกประวัติการเข้าสู่ระบบ\n- การบันทึกประวัติการเพิ่ม แก้ไข และลบข้อมูล (Audit Logs)\n- การตรวจสอบกิจกรรมที่ผิดปกติ\n- การสำรองข้อมูลและการกู้คืนข้อมูล\n- การควบคุมสิทธิ์การดาวน์โหลดและส่งออกข้อมูล\n\nผู้ใช้งานมีหน้าที่รักษาความลับของบัญชีและรหัสผ่านของตนเอง และควรแจ้งผู้ดูแลระบบทันทีเมื่อพบการใช้งานที่ไม่ได้รับอนุญาต\n\n## 9. การตรวจสอบสถานะและกิจกรรมผู้ใช้งาน\n\nเพื่อรักษาความปลอดภัยและประสิทธิภาพในการดำเนินงาน ระบบอาจมีการตรวจสอบสถานะการใช้งานของผู้ใช้งานผ่านระบบ **Session Activity Monitor**\n\nข้อมูลที่อาจมีการบันทึก ได้แก่\n\n- สถานะออนไลน์และออฟไลน์\n- เวลาที่เข้าสู่ระบบล่าสุด\n- ระยะเวลาการใช้งาน\n- หน้าหรือเมนูที่กำลังใช้งาน\n- การเพิ่ม แก้ไข และลบข้อมูล\n- การดาวน์โหลดและส่งออกรายงาน\n- อุปกรณ์และเบราว์เซอร์ที่ใช้เข้าสู่ระบบ\n- ประวัติกิจกรรมที่เกี่ยวข้องกับความปลอดภัย\n\nการตรวจสอบดังกล่าวมีวัตถุประสงค์เพื่อดูแลความปลอดภัย ตรวจสอบความถูกต้องของข้อมูล และสนับสนุนการดำเนินงานภายในระบบ ACE เท่านั้น\n\nการเข้าถึงข้อมูลกิจกรรมของผู้ใช้งานจะจำกัดเฉพาะผู้ที่ได้รับมอบหมายและมีความจำเป็นในการปฏิบัติหน้าที่\n\n## 10. การใช้คุกกี้และพื้นที่จัดเก็บข้อมูลบนอุปกรณ์\n\nเว็บไซต์และระบบของเราอาจใช้ Cookies, Local Storage และ Session Storage เพื่อวัตถุประสงค์ดังต่อไปนี้\n\n- จดจำสถานะการเข้าสู่ระบบ\n- จัดการเซสชันผู้ใช้งาน\n- จดจำภาษาที่เลือกใช้งาน ได้แก่ ภาษาไทย ภาษาอังกฤษ และภาษาจีน\n- จดจำการตั้งค่าการแสดงผล\n- จดจำธีมและตัวกรองข้อมูล\n- รักษาความปลอดภัยของบัญชี\n- เพิ่มประสิทธิภาพในการใช้งานระบบ\n\nคุณสามารถตั้งค่าเบราว์เซอร์เพื่อปฏิเสธหรือลบคุกกี้ได้ อย่างไรก็ตาม การปิดการใช้งานคุกกี้ที่จำเป็นอาจส่งผลให้บางฟังก์ชันไม่สามารถทำงานได้อย่างสมบูรณ์\n\n## 11. การส่งหรือโอนข้อมูลไปต่างประเทศ\n\nเนื่องจากบริษัทอาจใช้บริการจากผู้ให้บริการเทคโนโลยีและระบบคลาวด์ที่มีโครงสร้างพื้นฐานอยู่ในต่างประเทศ ข้อมูลส่วนบุคคลบางส่วนอาจได้รับการจัดเก็บหรือประมวลผลนอกประเทศไทย\n\nบริษัทจะพิจารณาใช้มาตรการคุ้มครองข้อมูลที่เหมาะสมและดำเนินการตามหลักเกณฑ์การส่งหรือโอนข้อมูลส่วนบุคคลไปต่างประเทศที่กฎหมายกำหนด\n\n## 12. สิทธิของเจ้าของข้อมูลส่วนบุคคล\n\nภายใต้พระราชบัญญัติคุ้มครองข้อมูลส่วนบุคคล พ.ศ. 2562 (PDPA) คุณมีสิทธิเกี่ยวกับข้อมูลส่วนบุคคลของคุณตามเงื่อนไขที่กฎหมายกำหนด ดังต่อไปนี้ [สำนักงานปลัดกระทรวงมหาดไทย](https://case-law-cmsmoi.moi.go.th/privacy-policy?utm_source=chatgpt.com)\n\n| สิทธิ                       | รายละเอียด                                          |\n| --------------------------- | --------------------------------------------------- |\n| สิทธิในการได้รับแจ้ง        | รับทราบรายละเอียดเกี่ยวกับการเก็บรวบรวมและใช้ข้อมูล |\n| สิทธิในการเข้าถึงข้อมูล     | ขอเข้าถึงและรับสำเนาข้อมูลส่วนบุคคลของตนเอง         |\n| สิทธิในการแก้ไขข้อมูล       | ขอแก้ไขข้อมูลที่ไม่ถูกต้องหรือไม่เป็นปัจจุบัน       |\n| สิทธิในการลบข้อมูล          | ขอให้ลบหรือทำลายข้อมูลตามเงื่อนไขของกฎหมาย          |\n| สิทธิในการระงับการใช้ข้อมูล | ขอให้ระงับการประมวลผลข้อมูลในบางกรณี                |\n| สิทธิในการคัดค้าน           | คัดค้านการประมวลผลข้อมูลในกรณีที่กฎหมายกำหนด        |\n| สิทธิในการโอนย้ายข้อมูล     | ขอรับหรือส่งต่อข้อมูลในรูปแบบที่กฎหมายกำหนด         |\n| สิทธิในการถอนความยินยอม     | ถอนความยินยอมสำหรับการประมวลผลที่อาศัยความยินยอม    |\n| สิทธิในการร้องเรียน         | ร้องเรียนต่อหน่วยงานกำกับดูแลที่เกี่ยวข้อง          |\n\nคุณสามารถยื่นคำขอใช้สิทธิผ่านฝ่ายทรัพยากรบุคคล (HR) ผู้ดูแลระบบ หรือช่องทางติดต่อของบริษัท\n\nบริษัทอาจขอข้อมูลเพิ่มเติมเท่าที่จำเป็นเพื่อยืนยันตัวตนของผู้ยื่นคำขอและป้องกันการเปิดเผยข้อมูลแก่บุคคลที่ไม่ได้รับอนุญาต\n\n## 13. การสิ้นสุดสถานะการทำงานและการปิดบัญชี\n\nเมื่อผู้ใช้งานสิ้นสุดสถานะการเป็นพนักงาน VJ, MC หรือบุคลากรของบริษัท บริษัทอาจดำเนินการดังต่อไปนี้\n\n- ระงับสิทธิ์การเข้าสู่ระบบ\n- ยกเลิกเซสชันที่ยังใช้งานอยู่\n- เพิกถอนสิทธิ์การเข้าถึงข้อมูลภายใน\n- นำบัญชีออกจากรายชื่อบุคลากรที่ปฏิบัติงานอยู่\n- เก็บรักษาประวัติที่จำเป็นต่อการตรวจสอบย้อนหลัง\n- ลบหรือทำลายข้อมูลเมื่อพ้นระยะเวลาที่จำเป็น\n\nการปิดบัญชีอาจไม่ทำให้ข้อมูลทั้งหมดถูกลบทันที หากบริษัทยังมีหน้าที่ตามกฎหมายหรือมีความจำเป็นในการตรวจสอบค่าตอบแทน ข้อพิพาท หรือธุรกรรมที่เกี่ยวข้อง\n\n## 14. การเปลี่ยนแปลงนโยบายความเป็นส่วนตัว\n\nบริษัทอาจปรับปรุงหรือแก้ไขนโยบายความเป็นส่วนตัวฉบับนี้เป็นครั้งคราว เพื่อให้สอดคล้องกับการพัฒนาระบบ การเปลี่ยนแปลงบริการ และกฎหมายที่เกี่ยวข้อง\n\nเมื่อมีการเปลี่ยนแปลง บริษัทจะเผยแพร่นโยบายฉบับปรับปรุงผ่านเว็บไซต์หรือระบบ ACE Operations Hub พร้อมระบุวันที่ปรับปรุงล่าสุด\n\nหากมีการเปลี่ยนแปลงที่มีผลกระทบสำคัญต่อสิทธิของผู้ใช้งาน บริษัทจะแจ้งให้ทราบผ่านช่องทางที่เหมาะสม และขอความยินยอมเพิ่มเติมในกรณีที่กฎหมายกำหนด\n\n## 15. ติดต่อเรา\n\nหากคุณมีคำถาม ข้อสงสัย ข้อร้องเรียน หรือต้องการใช้สิทธิเกี่ยวกับข้อมูลส่วนบุคคล สามารถติดต่อเราได้ผ่านช่องทางดังต่อไปนี้\n\n**ACE CONTENT ENTERTAINMENT**\\\nPersonal Data Protection & System Administration\n\n- **ฝ่ายที่รับผิดชอบ:** Human Resources & System Administration\n\n---\n\n**© 2026 ACE CONTENT ENTERTAINMENT. All Rights Reserved.**\\\nACE Operations Hub | Privacy Policy | Version 1.0","terms":"# ข้อกำหนดการใช้บริการ\n\n**ACE CONTENT ENTERTAINMENT**\n\nปรับปรุงล่าสุด: 22 ธันวาคม 2569  \nเวอร์ชัน 1.0\n\nข้อกำหนดการใช้บริการฉบับนี้เป็นข้อตกลงระหว่าง ACE CONTENT ENTERTAINMENT และผู้ใช้งานระบบ ACE Operations Hub รวมถึงเว็บไซต์ แอปพลิเคชัน และระบบบริหารจัดการภายในองค์กรที่เกี่ยวข้อง\n\nกรุณาอ่านข้อกำหนดการใช้บริการและนโยบายความเป็นส่วนตัวอย่างละเอียดก่อนเข้าใช้งานระบบ เมื่อคุณกดยอมรับข้อกำหนดการใช้บริการ ถือว่าคุณได้รับทราบ เข้าใจ และตกลงปฏิบัติตามข้อกำหนดที่ระบุไว้ในเอกสารฉบับนี้\n\n## 1. ผู้ให้บริการ ACE Operations Hub\n\n**ACE Operations Hub** คือแพลตฟอร์มบริหารจัดการภายในองค์กรของ ACE CONTENT ENTERTAINMENT ซึ่งพัฒนาขึ้นเพื่อสนับสนุนการบริหารบุคลากร ทีมไลฟ์สตรีม การจัดตารางงาน การติดตามผลการดำเนินงาน และการดำเนินกิจกรรมของบริษัท\n\nระบบประกอบด้วยบริการที่เกี่ยวข้อง ได้แก่\n\n- ACE LIVE Tracking\n- ACE Operations Dashboard\n- ACE Attendance System\n- ACE VJ & MC Management\n- ACE MC Scheduling System\n- ACE TikTok LIVE Gift Tracking\n- ACE KPI & Performance Management\n- ACE Leaderboard & Ranking\n- ACE Bonus Management\n- ACE Competition Management\n- ACE Automated Reporting\n- ACE AI Assistant & Analytics\n- ACE Administration System\n\nในข้อกำหนดฉบับนี้\n\n- **“บริษัท” หรือ “เรา”** หมายถึง ACE CONTENT ENTERTAINMENT\n- **“ระบบ”** หมายถึง ACE Operations Hub และบริการที่เกี่ยวข้องทั้งหมด\n- **“ผู้ใช้งาน” หรือ “คุณ”** หมายถึงบุคคลที่ได้รับอนุญาตให้เข้าถึงระบบ\n- **“VJ”** หมายถึงผู้ดำเนินกิจกรรมหรือผู้แสดงผ่านการไลฟ์สตรีม\n- **“MC”** หมายถึงผู้ดำเนินรายการและผู้รับผิดชอบการควบคุมกิจกรรมในห้อง LIVE\n- **“ผู้ดูแลระบบ”** หมายถึงบุคคลที่ได้รับมอบหมายให้บริหารจัดการและควบคุมระบบ\n- **“Diamond”** หมายถึงหน่วยที่ใช้ในการบันทึกและติดตามผลการดำเนินงานจากการไลฟ์สตรีมตามหลักเกณฑ์ที่เกี่ยวข้อง\n\n## 2. สิทธิ์ในการเข้าใช้งานระบบ\n\nระบบ ACE Operations Hub จัดทำขึ้นสำหรับการใช้งานภายในองค์กรและบุคคลที่ได้รับอนุญาตเท่านั้น\n\nผู้มีสิทธิ์เข้าใช้งานระบบอาจประกอบด้วย\n\n| บทบาท | ขอบเขตการใช้งาน |\n|---|---|\n| Super Admin | บริหารจัดการระบบและการกำหนดสิทธิ์ |\n| Admin | จัดการข้อมูลตามหน้าที่ที่ได้รับมอบหมาย |\n| Management | ตรวจสอบภาพรวมองค์กรและผลการดำเนินงาน |\n| HR | จัดการข้อมูลบุคลากร การลงเวลา และการลา |\n| Finance | ตรวจสอบข้อมูลโบนัส รายได้ และค่าตอบแทน |\n| Team Manager | บริหารจัดการสมาชิกและผลงานของทีม |\n| MC | ตรวจสอบตารางงานและจัดการข้อมูลห้อง LIVE ตามสิทธิ์ |\n| VJ | ตรวจสอบข้อมูลส่วนตัว ตารางงาน ยอด Diamond และผลงานของตนเอง |\n| Staff | ใช้งานฟังก์ชันตามหน้าที่ที่ได้รับมอบหมาย |\n\nบริษัทสามารถเพิ่ม เปลี่ยนแปลง จำกัด หรือเพิกถอนสิทธิ์การเข้าถึงระบบตามตำแหน่ง หน้าที่ สถานะการทำงาน และความจำเป็นด้านความปลอดภัย\n\nผู้ใช้งานไม่มีสิทธิ์เข้าถึงข้อมูลหรือฟังก์ชันที่อยู่นอกเหนือขอบเขตหน้าที่ของตน แม้ระบบจะแสดงข้อมูลดังกล่าวโดยเกิดจากข้อผิดพลาดทางเทคนิคก็ตาม\n\n## 3. บัญชีผู้ใช้งานและความปลอดภัย\n\nผู้ใช้งานต้องใช้บัญชีที่ได้รับอนุญาตจากบริษัท และมีหน้าที่รักษาความปลอดภัยของบัญชีของตนเอง\n\nผู้ใช้งานตกลงที่จะปฏิบัติตามข้อกำหนดดังต่อไปนี้\n\n- ให้ข้อมูลที่ถูกต้อง ครบถ้วน และเป็นปัจจุบัน\n- ใช้บัญชีของตนเองในการเข้าสู่ระบบ\n- เก็บรักษารหัสผ่านและรหัสยืนยันเป็นความลับ\n- ไม่เปิดเผยบัญชีหรือรหัสผ่านให้บุคคลอื่น\n- ไม่อนุญาตให้บุคคลอื่นเข้าใช้งานระบบแทนตนเอง\n- ไม่ใช้บัญชีของผู้อื่นโดยไม่ได้รับอนุญาต\n- ออกจากระบบเมื่อสิ้นสุดการใช้งานบนอุปกรณ์ส่วนกลาง\n- แจ้งผู้ดูแลระบบทันทีเมื่อพบกิจกรรมที่ผิดปกติ\n- ให้ความร่วมมือในการตรวจสอบเมื่อเกิดเหตุการณ์ด้านความปลอดภัย\n\nบริษัทอาจกำหนดให้มีการยืนยันตัวตนเพิ่มเติม เปลี่ยนรหัสผ่าน หรือเข้าสู่ระบบใหม่ เพื่อรักษาความปลอดภัยของบัญชีและข้อมูลภายในองค์กร\n\n## 4. การใช้งานระบบอย่างเหมาะสม\n\nผู้ใช้งานต้องใช้ระบบเพื่อวัตถุประสงค์ในการปฏิบัติงานที่ได้รับอนุญาตและชอบด้วยกฎหมายเท่านั้น\n\n### 4.1 การกระทำที่ไม่ได้รับอนุญาต\n\nห้ามผู้ใช้งานดำเนินการดังต่อไปนี้\n\n- พยายามเข้าถึงบัญชีหรือข้อมูลของผู้อื่นโดยไม่ได้รับอนุญาต\n- หลีกเลี่ยงระบบตรวจสอบสิทธิ์หรือมาตรการรักษาความปลอดภัย\n- เปลี่ยนแปลงสิทธิ์ของตนเองหรือบุคคลอื่นโดยพลการ\n- เพิ่ม แก้ไข หรือลบข้อมูลโดยไม่มีอำนาจ\n- สร้างข้อมูลอันเป็นเท็จหรือบิดเบือนข้อเท็จจริง\n- อัปโหลดมัลแวร์ ไวรัส หรือโปรแกรมที่เป็นอันตราย\n- กระทำการที่ทำให้ระบบทำงานผิดปกติหรือหยุดชะงัก\n- ใช้บอต โปรแกรมอัตโนมัติ หรือเครื่องมือดึงข้อมูลโดยไม่ได้รับอนุญาต\n- คัดลอกฐานข้อมูลหรือส่งออกข้อมูลเกินขอบเขตที่ได้รับอนุญาต\n- นำระบบหรือข้อมูลภายในไปใช้เพื่อประโยชน์ส่วนตัวโดยมิชอบ\n- จำหน่าย ให้เช่า หรือเผยแพร่ระบบแก่บุคคลภายนอก\n- ใช้ระบบเพื่อกระทำการผิดกฎหมายหรือละเมิดสิทธิของผู้อื่น\n\nบริษัทสามารถตรวจสอบและดำเนินการกับบัญชีที่มีเหตุอันควรสงสัยว่าฝ่าฝืนข้อกำหนด เพื่อป้องกันความเสียหายที่อาจเกิดขึ้น\n\n## 5. การลงเวลาและการบันทึกข้อมูลการทำงาน\n\nผู้ใช้งานระบบลงเวลา (Attendance System) ต้องบันทึกข้อมูลตามข้อเท็จจริงและปฏิบัติตามระเบียบการทำงานของบริษัท\n\nผู้ใช้งานต้องปฏิบัติดังต่อไปนี้\n\n- ลงเวลาเข้าและออกงานด้วยบัญชีของตนเอง\n- บันทึกเวลาตามเวลาปฏิบัติงานจริง\n- ตรวจสอบความถูกต้องของข้อมูลการลงเวลา\n- ยื่นคำขอลาและคำขอแก้ไขข้อมูลตามขั้นตอนของบริษัท\n- แจ้งผู้รับผิดชอบเมื่อพบข้อมูลผิดพลาดหรือไม่ครบถ้วน\n\n### การกระทำที่ห้ามดำเนินการ\n\n- ลงเวลาแทนบุคคลอื่น\n- ให้บุคคลอื่นลงเวลาแทนตนเอง\n- ปลอมแปลงวันหรือเวลาปฏิบัติงาน\n- แก้ไขประวัติการทำงานโดยไม่ได้รับอนุญาต\n- ใช้เครื่องมือเพื่อหลีกเลี่ยงเงื่อนไขการลงเวลา\n- จัดทำหรือส่งเอกสารอันเป็นเท็จ\n\nกรณีระบบขัดข้องหรือไม่สามารถลงเวลาได้ ผู้ใช้งานควรแจ้งหัวหน้างานหรือฝ่ายทรัพยากรบุคคลโดยเร็ว พร้อมหลักฐานที่เกี่ยวข้อง เพื่อให้สามารถตรวจสอบและแก้ไขข้อมูลได้อย่างถูกต้อง\n\nความขัดข้องของระบบเพียงอย่างเดียวจะไม่ถูกใช้เป็นข้อสรุปว่าผู้ใช้งานขาดงานโดยอัตโนมัติ\n\n## 6. การจัดตารางงาน VJ และ MC\n\nระบบตารางงานจัดทำขึ้นเพื่อบริหารจัดการบุคลากร ห้อง LIVE และระยะเวลาการปฏิบัติงานอย่างมีประสิทธิภาพ\n\nสถานะการปฏิบัติงานของ MC อาจประกอบด้วย\n\n| สถานะ | รายละเอียด |\n|---|---|\n| Regular | ปฏิบัติงานประจำห้องที่ได้รับมอบหมาย |\n| Spare | ปฏิบัติหน้าที่สำรองตามการจัดสรรงาน |\n| Replace | ปฏิบัติงานแทนบุคลากรหรือห้องอื่น |\n| Day Off | วันหยุดตามตาราง |\n| Leave | ลางานตามที่ได้รับอนุมัติ |\n\nผู้ใช้งานมีหน้าที่ตรวจสอบตารางงานของตนเอง และแจ้งผู้รับผิดชอบเมื่อพบความผิดปกติ\n\nการเปลี่ยนแปลงตารางงาน การสลับกะ การเปลี่ยนห้อง หรือการปฏิบัติงานแทนบุคคลอื่น ต้องได้รับอนุมัติจากผู้มีอำนาจตามระเบียบของบริษัท\n\nห้ามแก้ไขตารางงานของตนเองหรือผู้อื่นโดยไม่ได้รับอนุญาต\n\nกรณีตารางงานที่ระบบแนะนำโดยอัตโนมัติเกิดความซ้ำซ้อนหรือไม่สอดคล้องกับการปฏิบัติงานจริง ให้แจ้งผู้จัดการทีมหรือผู้ดูแลระบบเพื่อพิจารณาแก้ไข\n\n## 7. การติดตามยอด Diamond และ TikTok LIVE\n\nระบบ ACE LIVE Tracking และ TikTok LIVE Gift Tracking จัดทำขึ้นเพื่อบันทึก ติดตาม ตรวจสอบ และวิเคราะห์ผลการดำเนินงานจากการไลฟ์สตรีม\n\nข้อมูลที่แสดงในระบบอาจประกอบด้วย\n\n- ยอด Diamond รายบุคคล\n- ยอด Diamond รายทีม\n- จำนวนของขวัญที่ได้รับ\n- ข้อมูลผู้ส่งของขวัญ\n- ระยะเวลาการ LIVE\n- คะแนนการแข่งขัน PK\n- อันดับผู้ทำยอดสูงสุด (MVP)\n- ผลการดำเนินงานรายวัน รายสัปดาห์ และรายเดือน\n\nผู้ใช้งานรับทราบว่าข้อมูลแบบเรียลไทม์อาจเกิดความล่าช้า ความคลาดเคลื่อน หรือข้อมูลไม่ครบถ้วนจากปัจจัยต่าง ๆ เช่น\n\n- การเชื่อมต่ออินเทอร์เน็ตขัดข้อง\n- การหยุดให้บริการของแพลตฟอร์มภายนอก\n- การเชื่อมต่อห้อง LIVE หลุดหรือเชื่อมต่อใหม่\n- การเปลี่ยนแปลงระบบของ TikTok\n- การส่งข้อมูลซ้ำหรือข้อมูลสูญหายระหว่างประมวลผล\n- การปรับปรุงยอดย้อนหลังของแพลตฟอร์ม\n\n**ยอดที่แสดงแบบเรียลไทม์ถือเป็นข้อมูลเบื้องต้นจนกว่าจะผ่านการตรวจสอบตามหลักเกณฑ์ของบริษัท**\n\nหากพบยอดไม่ถูกต้อง ผู้ใช้งานสามารถแจ้งผู้รับผิดชอบพร้อมหลักฐาน เช่น ภาพหน้าจอ รายงานจากแพลตฟอร์ม วันที่ เวลา และชื่อห้อง LIVE เพื่อขอตรวจสอบและแก้ไข\n\n### 7.1 การป้องกันการทุจริตเกี่ยวกับยอด Diamond\n\nห้ามผู้ใช้งานดำเนินการดังต่อไปนี้\n\n- เพิ่มยอด Diamond ที่ไม่ได้เกิดขึ้นจริง\n- ลดหรือแก้ไขยอดของบุคคลอื่นโดยไม่มีอำนาจ\n- บันทึกยอดซ้ำเพื่อเพิ่มผลการดำเนินงาน\n- โอนหรือจัดสรรยอดให้บุคคลอื่นโดยผิดหลักเกณฑ์\n- ปลอมแปลงหลักฐานการได้รับของขวัญ\n- ใช้ช่องโหว่ของระบบเพื่อเพิ่มคะแนนหรืออันดับ\n- ร่วมกันบิดเบือนผลการแข่งขันหรือรายงาน\n\nบริษัทอาจระงับการรับรองยอดที่มีข้อสงสัยเฉพาะรายการระหว่างการตรวจสอบ และเปิดโอกาสให้ผู้เกี่ยวข้องชี้แจงข้อเท็จจริง\n\n## 8. KPI การจัดอันดับ โบนัส และค่าตอบแทน\n\nระบบอาจคำนวณและแสดงผลข้อมูลดังต่อไปนี้\n\n- เป้าหมายประจำเดือน (Monthly Target)\n- เปอร์เซ็นต์ความสำเร็จของ KPI\n- เป้าหมายรายวัน (Daily Required Target)\n- การคาดการณ์ยอดสิ้นเดือน (Monthly Forecast)\n- อันดับรายบุคคลและรายทีม (Leaderboard)\n- ประสิทธิภาพการทำงานของ VJ และ MC\n- โบนัสรายวัน รายสัปดาห์ และรายเดือน\n- ค่าคอมมิชชันและค่าตอบแทนที่เกี่ยวข้อง\n- รางวัลจากการแข่งขันและกิจกรรม\n\nตัวเลขที่แสดงในระบบอาจเป็นข้อมูลเบื้องต้น ข้อมูลประมาณการ หรือข้อมูลที่อยู่ระหว่างการตรวจสอบ\n\nการคำนวณและจ่ายค่าตอบแทนให้เป็นไปตามสัญญา ระเบียบ หลักเกณฑ์ และประกาศที่มีผลใช้บังคับกับผู้ใช้งานแต่ละราย รวมถึงกฎหมายที่เกี่ยวข้อง\n\nกรณีข้อมูลในระบบไม่ตรงกับข้อมูลที่ได้รับการตรวจสอบแล้ว บริษัทจะดำเนินการตรวจสอบสาเหตุและแก้ไขข้อมูลตามข้อเท็จจริง\n\nผู้ใช้งานมีสิทธิ์ขอตรวจสอบรายละเอียดการคำนวณที่เกี่ยวข้องกับตนเองผ่านผู้รับผิดชอบ\n\nข้อกำหนดฉบับนี้ไม่มีผลเป็นการตัดสิทธิในค่าจ้างหรือค่าตอบแทนที่ผู้ใช้งานมีสิทธิได้รับตามกฎหมายและข้อตกลงที่เกี่ยวข้อง\n\n## 9. การแข่งขันและกิจกรรมของบริษัท\n\nระบบอาจถูกนำมาใช้ในการบริหารจัดการและแสดงผลการแข่งขันของบริษัท เช่น\n\n- ACE STAR LEGACY\n- ACE PK Competition\n- Team PK Battle\n- Individual PK Battle\n- Ticket Competition\n- Monthly Ranking\n- MVP Competition\n- กิจกรรมพิเศษและการแข่งขันอื่น ๆ\n\nผู้เข้าร่วมกิจกรรมต้องปฏิบัติตามกติกาที่บริษัทประกาศสำหรับแต่ละกิจกรรม\n\nบริษัทอาจตรวจสอบคะแนนและผลการแข่งขันก่อนประกาศผลอย่างเป็นทางการ โดยเฉพาะกรณีที่พบข้อมูลผิดปกติ มีการร้องเรียน หรือเกิดเหตุขัดข้องทางเทคนิค\n\nหากตรวจพบการฝ่าฝืนกติกา บริษัทอาจดำเนินการตามมาตรการที่กำหนดไว้ในกติกาของกิจกรรมนั้น เช่น\n\n- การตักเตือน\n- การแก้ไขคะแนนที่ไม่ถูกต้อง\n- การไม่นับคะแนนที่ไม่เป็นไปตามกติกา\n- การตัดสิทธิ์การแข่งขัน\n- การพิจารณาสิทธิ์รับรางวัลตามผลการตรวจสอบ\n\nการดำเนินการดังกล่าวต้องเป็นไปตามกติกาที่แจ้งไว้และกฎหมายที่เกี่ยวข้อง โดยเปิดโอกาสให้ผู้เกี่ยวข้องชี้แจงหรือขอทบทวนผลได้อย่างเหมาะสม\n\n## 10. ข้อมูลภายในองค์กรและการรักษาความลับ\n\nข้อมูลภายในระบบ ACE Operations Hub อาจประกอบด้วยข้อมูลส่วนบุคคล ข้อมูลทางธุรกิจ และข้อมูลที่มีความสำคัญต่อการดำเนินงานของบริษัท\n\nข้อมูลที่ต้องได้รับการรักษาความลับ ได้แก่\n\n- ข้อมูลส่วนบุคคลของพนักงาน VJ และ MC\n- ข้อมูลบัญชีผู้ใช้งานและรหัสผ่าน\n- ข้อมูลรายได้ เงินเดือน และค่าตอบแทน\n- ข้อมูลโบนัสและค่าคอมมิชชัน\n- ยอด Diamond ที่ยังไม่ได้รับอนุญาตให้เผยแพร่\n- เป้าหมาย KPI และแผนธุรกิจของบริษัท\n- ข้อมูลลูกค้า ผู้ชม และผู้สนับสนุน\n- ข้อมูลฐานข้อมูลและโครงสร้างระบบ\n- Source Code, API Key และข้อมูลการเชื่อมต่อระบบ\n- รายงานและเอกสารภายในองค์กร\n\nผู้ใช้งานต้องไม่เปิดเผย ส่งต่อ เผยแพร่ หรือใช้ข้อมูลดังกล่าวนอกเหนือจากหน้าที่ที่ได้รับอนุญาต\n\nการถ่ายภาพหน้าจอ การดาวน์โหลดรายงาน การส่งออกไฟล์ PDF, Excel หรือ CSV และการแชร์ข้อมูลผ่านช่องทางภายนอก ต้องอยู่ภายใต้ขอบเขตสิทธิ์และวัตถุประสงค์ที่บริษัทกำหนด\n\nหน้าที่ในการรักษาความลับยังคงมีผลหลังสิ้นสุดสถานะการทำงานตามขอบเขตที่กฎหมายและข้อตกลงกำหนด โดยไม่จำกัดสิทธิในการแจ้งเหตุ การร้องเรียน หรือการใช้สิทธิโดยชอบด้วยกฎหมาย\n\n## 11. การคุ้มครองข้อมูลส่วนบุคคล\n\nบริษัทให้ความสำคัญกับการรักษาความเป็นส่วนตัวและการคุ้มครองข้อมูลส่วนบุคคลของผู้ใช้งาน\n\nบริษัทอาจเก็บรวบรวม ใช้ และเปิดเผยข้อมูลส่วนบุคคลเท่าที่จำเป็นสำหรับการดำเนินงาน การบริหารจัดการบุคลากร การรักษาความปลอดภัย และการให้บริการระบบ ตามรายละเอียดที่ระบุไว้ในนโยบายความเป็นส่วนตัว\n\nผู้ใช้งานที่ได้รับสิทธิ์เข้าถึงข้อมูลส่วนบุคคลของผู้อื่นต้องใช้ข้อมูลเฉพาะเพื่อปฏิบัติหน้าที่ที่ได้รับมอบหมาย และต้องรักษาความปลอดภัยของข้อมูลดังกล่าว\n\n**อ่านเพิ่มเติม — นโยบายความเป็นส่วนตัว (Privacy Policy)**\n\nการยอมรับข้อกำหนดการใช้บริการฉบับนี้ไม่ได้ถือเป็นการให้ความยินยอมแบบครอบคลุมสำหรับการประมวลผลข้อมูลส่วนบุคคลทุกประเภท\n\nกรณีที่ต้องขอความยินยอมเป็นการเฉพาะ บริษัทจะดำเนินการแยกตามวัตถุประสงค์ที่เกี่ยวข้อง\n\n## 12. การตรวจสอบกิจกรรมและประวัติการใช้งาน\n\nเพื่อรักษาความปลอดภัย ความถูกต้อง และความโปร่งใสในการดำเนินงาน บริษัทอาจใช้ระบบตรวจสอบกิจกรรมและประวัติการใช้งาน ได้แก่\n\n- Session Activity Monitor\n- Online User Monitoring\n- Login History\n- Activity Logs\n- Audit Logs\n- Data Change History\n- Security Logs\n\nข้อมูลที่อาจได้รับการบันทึกประกอบด้วย\n\n- บัญชีที่เข้าสู่ระบบ\n- วันและเวลาเข้า–ออกระบบ\n- สถานะออนไลน์และออฟไลน์\n- หน้าหรือเมนูที่กำลังใช้งาน\n- ประวัติการเพิ่ม แก้ไข และลบข้อมูล\n- ประวัติการอนุมัติและปฏิเสธคำขอ\n- ประวัติการดาวน์โหลดและส่งออกรายงาน\n- หมายเลข IP และข้อมูลอุปกรณ์\n- ประวัติการเข้าถึงที่ผิดปกติ\n\nบริษัทจะจำกัดการตรวจสอบให้อยู่ในขอบเขตที่จำเป็นต่อการใช้งานระบบขององค์กร และจำกัดผู้ที่สามารถเข้าถึงข้อมูลดังกล่าว\n\nผู้ใช้งานต้องไม่ลบ แก้ไข ปิดกั้น หรือหลีกเลี่ยงการบันทึกประวัติการใช้งานโดยไม่ได้รับอนุญาต\n\nข้อมูลสถานะออนไลน์หรือระยะเวลาการเปิดหน้าเว็บไซต์เพียงอย่างเดียวจะไม่ถูกใช้เป็นข้อสรุปเกี่ยวกับประสิทธิภาพการทำงานของบุคลากร\n\n## 13. การใช้ระบบอัตโนมัติและปัญญาประดิษฐ์ (AI)\n\nบริษัทอาจนำระบบอัตโนมัติและเทคโนโลยีปัญญาประดิษฐ์มาใช้เพื่อสนับสนุนการบริหารจัดการและวิเคราะห์ข้อมูล เช่น\n\n- AI Assistant\n- AI Auto Scheduling\n- Smart MC Recommendation\n- Smart KPI Dashboard\n- Revenue Forecast\n- Team Risk Alert\n- Zero Sales Detection\n- VJ Productivity Ranking\n- Automated Report Generation\n\nผู้ใช้งานรับทราบว่าผลลัพธ์จากระบบอัตโนมัติและ AI อาจมีความคลาดเคลื่อน เนื่องจากคุณภาพของข้อมูล ข้อมูลที่ไม่ครบถ้วน ข้อจำกัดของเทคโนโลยี หรือปัจจัยอื่น ๆ\n\nผู้ใช้งานควรตรวจสอบความถูกต้องก่อนนำผลลัพธ์ไปใช้ในการตัดสินใจ\n\nการตัดสินใจที่อาจส่งผลสำคัญต่อการประเมินผลงาน ค่าตอบแทน การลงโทษทางวินัย หรือสถานะการทำงานของบุคลากร ต้องผ่านการพิจารณาของผู้รับผิดชอบ\n\nห้ามนำข้อมูลลับหรือข้อมูลส่วนบุคคลของบริษัทไปกรอกในบริการ AI ภายนอกที่ไม่ได้รับอนุญาต\n\n## 14. การเชื่อมต่อกับบริการภายนอก\n\nระบบ ACE Operations Hub อาจมีการเชื่อมต่อกับบริการของบุคคลภายนอก เช่น\n\n- Google Sheets\n- Google Apps Script\n- Google Drive\n- Google Authentication\n- TikTok และ TikTok LIVE\n- บริการคลาวด์และเซิร์ฟเวอร์\n- บริการส่งอีเมลและการแจ้งเตือน\n- บริการวิเคราะห์ข้อมูลและ AI\n\nผู้ใช้งานต้องปฏิบัติตามข้อกำหนดของบริการภายนอกที่เกี่ยวข้องกับการใช้งานของตนเอง\n\nบริษัทอาจปรับเปลี่ยนหรือยุติการเชื่อมต่อเมื่อเกิดปัญหาด้านความปลอดภัย การเปลี่ยนแปลงนโยบายของผู้ให้บริการ หรือข้อจำกัดทางเทคนิค\n\nการเปลี่ยนแปลงหรือหยุดให้บริการของแพลตฟอร์มภายนอกอาจส่งผลให้บางฟังก์ชันของระบบทำงานล่าช้า ข้อมูลไม่ครบถ้วน หรือไม่สามารถใช้งานได้ชั่วคราว\n\n## 15. การให้บริการและการปรับปรุงระบบ\n\nบริษัทพยายามดูแลให้ระบบสามารถใช้งานได้อย่างต่อเนื่องและมีประสิทธิภาพ อย่างไรก็ตาม บริษัทไม่สามารถรับประกันได้ว่าระบบจะไม่มีข้อผิดพลาดหรือหยุดชะงักในทุกกรณี\n\nระบบอาจหยุดให้บริการชั่วคราวเนื่องจาก\n\n- การบำรุงรักษาระบบ\n- การอัปเดตซอฟต์แวร์\n- การปรับปรุงฐานข้อมูล\n- การสำรองและกู้คืนข้อมูล\n- การแก้ไขข้อผิดพลาด\n- ปัญหาการเชื่อมต่ออินเทอร์เน็ต\n- ความขัดข้องของบริการภายนอก\n- เหตุการณ์ด้านความมั่นคงปลอดภัย\n- เหตุสุดวิสัยที่อยู่นอกเหนือการควบคุม\n\nบริษัทอาจเพิ่ม ปรับปรุง เปลี่ยนแปลง หรือยกเลิกฟังก์ชันบางส่วนตามความเหมาะสม\n\nหากการเปลี่ยนแปลงส่งผลกระทบสำคัญต่อการปฏิบัติงาน บริษัทจะแจ้งให้ผู้ใช้งานทราบล่วงหน้าเมื่อสามารถดำเนินการได้ และจัดให้มีแนวทางปฏิบัติทดแทนตามความจำเป็น\n\n## 16. ทรัพย์สินทางปัญญา\n\nสิทธิในทรัพย์สินทางปัญญาที่เกี่ยวข้องกับระบบ ACE Operations Hub เป็นของบริษัทหรือเจ้าของสิทธิที่เกี่ยวข้องตามกฎหมายและข้อตกลงที่มีผลบังคับใช้\n\nทรัพย์สินดังกล่าวอาจรวมถึง\n\n- ชื่อและเครื่องหมายการค้า ACE\n- โลโก้และองค์ประกอบของแบรนด์\n- การออกแบบเว็บไซต์และส่วนติดต่อผู้ใช้งาน\n- Source Code และซอฟต์แวร์ที่บริษัทมีสิทธิ\n- โครงสร้างฐานข้อมูล\n- ระบบคำนวณและกระบวนการทำงานที่ได้รับความคุ้มครอง\n- Dashboard และรูปแบบรายงาน\n- ภาพกราฟิก วิดีโอ และสื่อดิจิทัล\n- รูปแบบการแข่งขันและสื่อของกิจกรรมที่ได้รับความคุ้มครอง\n\nผู้ใช้งานได้รับสิทธิ์ในการใช้งานระบบเพื่อการปฏิบัติงานตามหน้าที่เท่านั้น\n\nห้ามคัดลอก ดัดแปลง แจกจ่าย จำหน่าย ถอดรหัสซอฟต์แวร์ หรือนำองค์ประกอบของระบบไปใช้งานภายนอกโดยไม่ได้รับอนุญาต เว้นแต่เป็นการดำเนินการที่กฎหมายหรือสัญญาอนุญาต\n\nซอฟต์แวร์โอเพนซอร์สและองค์ประกอบของบุคคลภายนอกยังคงอยู่ภายใต้เงื่อนไขใบอนุญาตของเจ้าของสิทธิแต่ละราย\n\n## 17. ข้อจำกัดความรับผิด\n\nบริษัทให้บริการระบบตามสภาพและความพร้อมในการใช้งาน โดยใช้ความระมัดระวังตามสมควรในการดูแลระบบและข้อมูล\n\nภายใต้ขอบเขตที่กฎหมายอนุญาต บริษัทอาจไม่ต้องรับผิดชอบต่อความเสียหายในส่วนที่เกิดจาก\n\n- การใช้งานที่ฝ่าฝืนข้อกำหนด\n- การให้ข้อมูลที่ไม่ถูกต้องโดยผู้ใช้งาน\n- การเปิดเผยบัญชีหรือรหัสผ่านโดยผู้ใช้งาน\n- ความผิดพลาดของอุปกรณ์ส่วนบุคคล\n- ความขัดข้องของเครือข่ายที่อยู่นอกเหนือการควบคุม\n- เหตุสุดวิสัย\n- การนำข้อมูลประมาณการไปใช้โดยไม่มีการตรวจสอบตามสมควร\n\nเมื่อพบความผิดพลาดที่ส่งผลกระทบต่อข้อมูลการทำงาน คะแนน หรือค่าตอบแทน บริษัทจะตรวจสอบและดำเนินการแก้ไขตามข้อเท็จจริงและหน้าที่ที่เกี่ยวข้อง\n\nข้อกำหนดนี้ไม่มีผลยกเว้นความรับผิดที่กฎหมายไม่อนุญาตให้ยกเว้น และไม่มีผลลดทอนสิทธิของผู้ใช้งานที่ได้รับความคุ้มครองตามกฎหมาย\n\n## 18. การระงับและยุติสิทธิ์การใช้งาน\n\nบริษัทอาจจำกัด ระงับ หรือยุติสิทธิ์การใช้งานระบบในกรณีดังต่อไปนี้\n\n- สิ้นสุดสถานะการเป็นพนักงาน VJ หรือ MC\n- สิ้นสุดสัญญาหรือความสัมพันธ์ทางธุรกิจที่เกี่ยวข้อง\n- เปลี่ยนแปลงตำแหน่งหรือหน้าที่\n- ตรวจพบการเข้าถึงระบบโดยไม่ได้รับอนุญาต\n- ตรวจพบความเสี่ยงด้านความปลอดภัย\n- มีเหตุอันควรสงสัยเกี่ยวกับการทุจริต\n- ฝ่าฝืนข้อกำหนดการใช้บริการ\n- เปิดเผยข้อมูลภายในโดยไม่ได้รับอนุญาต\n- กระทำการที่อาจสร้างความเสียหายต่อระบบหรือองค์กร\n\nมาตรการที่บริษัทอาจดำเนินการ ได้แก่\n\n- ระงับการเข้าสู่ระบบชั่วคราว\n- บังคับออกจากระบบทุกอุปกรณ์ (Force Logout)\n- ยกเลิกเซสชันที่กำลังใช้งาน\n- จำกัดสิทธิ์การเข้าถึงข้อมูล\n- ระงับสิทธิ์การเพิ่ม แก้ไข หรือลบข้อมูล\n- ปิดบัญชีผู้ใช้งาน\n- ตรวจสอบประวัติการดำเนินการย้อนหลัง\n\nบริษัทจะแจ้งเหตุผลให้ผู้เกี่ยวข้องทราบเมื่อสามารถดำเนินการได้ เว้นแต่มีข้อจำกัดตามกฎหมายหรือมีความจำเป็นต้องรักษาความปลอดภัยของการตรวจสอบ\n\nการระงับหรือปิดบัญชีเป็นมาตรการเกี่ยวกับการเข้าถึงระบบ และไม่ถือเป็นการตัดสินความผิดทางวินัยหรือการสิ้นสุดการจ้างโดยอัตโนมัติ\n\n## 19. การแจ้งปัญหาและการขอตรวจสอบข้อมูล\n\nหากผู้ใช้งานพบปัญหาหรือข้อมูลที่ไม่ถูกต้อง สามารถแจ้งผู้รับผิดชอบตามประเภทของปัญหาได้ดังต่อไปนี้\n\n| ประเภทปัญหา | ผู้รับผิดชอบ |\n|---|---|\n| เข้าสู่ระบบไม่ได้ | System Admin |\n| รหัสผ่านหรือบัญชีมีปัญหา | System Admin |\n| สิทธิ์การเข้าถึงไม่ถูกต้อง | Admin / Super Admin |\n| ลงเวลาเข้า–ออกงานผิดพลาด | HR |\n| ข้อมูลวันลาและวันหยุด | HR |\n| ตารางงาน VJ และ MC | Team Manager / MC Supervisor |\n| ยอด Diamond ไม่ถูกต้อง | Team Manager / Tracking Admin |\n| ของขวัญ TikTok LIVE ตกหล่น | Tracking Admin |\n| อันดับและคะแนนผิดพลาด | Competition Admin |\n| KPI และเป้าหมาย | Management |\n| โบนัสและค่าตอบแทน | Finance / HR |\n| ข้อมูลส่วนบุคคล | HR / ผู้รับผิดชอบด้านข้อมูลส่วนบุคคล |\n| พบการทุจริตหรือเหตุผิดปกติ | Management / Super Admin |\n\nเพื่อให้สามารถตรวจสอบปัญหาได้รวดเร็ว ผู้ใช้งานควรแจ้งรายละเอียดที่เกี่ยวข้อง เช่น\n\n- ชื่อผู้ใช้งานหรือรหัสพนักงาน\n- ชื่อทีม\n- วันที่และเวลาที่เกิดปัญหา\n- รายละเอียดของปัญหา\n- ข้อมูลที่ถูกต้องที่ต้องการให้ตรวจสอบ\n- ภาพหน้าจอหรือหลักฐานที่เกี่ยวข้อง\n\n**ห้ามส่งรหัสผ่าน รหัส OTP หรือข้อมูลลับในการแจ้งปัญหา**\n\nบริษัทจะพิจารณาและตรวจสอบตามลำดับความเร่งด่วนและความเหมาะสมของแต่ละกรณี\n\n## 20. กฎหมายที่ใช้บังคับ\n\nข้อกำหนดการใช้บริการฉบับนี้อยู่ภายใต้บังคับของกฎหมายแห่งราชอาณาจักรไทย\n\nหากเกิดข้อพิพาท บริษัทและผู้ใช้งานจะพยายามแก้ไขปัญหาร่วมกันโดยสุจริตผ่านการตรวจสอบข้อมูลและการเจรจา\n\nหากไม่สามารถตกลงกันได้ คู่กรณีสามารถใช้สิทธิผ่านหน่วยงานที่มีอำนาจหรือศาลไทยที่มีเขตอำนาจตามกฎหมาย\n\nข้อกำหนดนี้ไม่มีผลจำกัดสิทธิของผู้ใช้งานในการร้องเรียนหรือดำเนินการตามกระบวนการที่กฎหมายกำหนด\n\n## 21. การเปลี่ยนแปลงข้อกำหนดการใช้บริการ\n\nบริษัทอาจปรับปรุงหรือแก้ไขข้อกำหนดการใช้บริการฉบับนี้ตามความจำเป็น เพื่อให้สอดคล้องกับ\n\n- การพัฒนาระบบและฟังก์ชันใหม่\n- การเปลี่ยนแปลงโครงสร้างองค์กร\n- การเปลี่ยนแปลงกระบวนการทำงาน\n- มาตรการรักษาความปลอดภัย\n- การเปลี่ยนแปลงของกฎหมายและข้อกำหนดที่เกี่ยวข้อง\n\nเมื่อมีการแก้ไข บริษัทจะปรับปรุงวันที่และหมายเลขเวอร์ชันของข้อกำหนด พร้อมเผยแพร่ผ่านเว็บไซต์หรือระบบ ACE Operations Hub\n\nกรณีมีการเปลี่ยนแปลงสาระสำคัญ บริษัทจะแจ้งให้ผู้ใช้งานทราบก่อนมีผลบังคับใช้ และอาจกำหนดให้ผู้ใช้งานอ่านและยอมรับข้อกำหนดฉบับใหม่อีกครั้งตามความเหมาะสม\n\n## 22. การยอมรับข้อกำหนดการใช้บริการ\n\nเมื่อผู้ใช้งานกดยอมรับข้อกำหนดการใช้บริการ ถือว่าผู้ใช้งานได้อ่าน เข้าใจ และตกลงปฏิบัติตามข้อกำหนดฉบับนี้\n\nระบบอาจบันทึกข้อมูลที่จำเป็นสำหรับการยืนยันการยอมรับข้อกำหนด ได้แก่\n\n- รหัสผู้ใช้งาน\n- วันที่และเวลาที่ยอมรับ\n- เวอร์ชันข้อกำหนดการใช้บริการ\n- เวอร์ชันนโยบายความเป็นส่วนตัวที่ได้รับทราบ\n- หมายเลขอ้างอิงการยอมรับ\n- ข้อมูลทางเทคนิคที่จำเป็นสำหรับการตรวจสอบ\n\nหากผู้ใช้งานมีข้อสงสัยหรือไม่สามารถยอมรับข้อกำหนดบางประการได้ กรุณาติดต่อฝ่ายทรัพยากรบุคคลหรือผู้ดูแลระบบเพื่อขอคำชี้แจงและแนวทางปฏิบัติที่เหมาะสม\n\n## 23. ติดต่อเรา\n\nหากคุณมีคำถามเกี่ยวกับข้อกำหนดการใช้บริการ การใช้งานระบบ หรือสิทธิ์การเข้าถึงข้อมูล สามารถติดต่อเราได้ผ่านช่องทางดังต่อไปนี้\n\n**ACE CONTENT ENTERTAINMENT**  \n**System Administration & Support**\n\n- **ฝ่ายดูแลระบบ:** ACE Operations Hub Support\n- **ฝ่ายทรัพยากรบุคคล:** Human Resources Department\n\n---\n\n**© 2026 ACE CONTENT ENTERTAINMENT. All Rights Reserved.**\n\nACE Operations Hub  \nTerms of Service | Privacy Policy | Version 1.0"},"en":{"privacy":"# Privacy Policy\n\n**ACE CONTENT ENTERTAINMENT**\n\nLast updated: 22 December 2026\n\nACE CONTENT ENTERTAINMENT values the privacy and personal data protection of every user.\n\nThis Privacy Policy explains what personal data we collect, the purposes for which we use it, to whom we disclose it, how long we retain it, and your rights concerning your personal data.\n\nThis Policy covers the website, applications and internal management systems of ACE CONTENT ENTERTAINMENT, including all related services.\n\n## 1. Who we are\n\n**ACE Operations Hub** is the internal management platform of ACE CONTENT ENTERTAINMENT, developed to support organizational operations, livestream team management and personnel performance monitoring.\n\nThe system covers the following operations:\n\n- VJ and MC personnel management\n- Attendance and clock-in/clock-out\n- Leave and holiday management\n- Work and LIVE scheduling\n- Livestream room management\n- TikTok LIVE Diamond and gift tracking\n- Performance rankings and evaluation (Leaderboard)\n- Target and performance management (KPI)\n- Bonus and compensation calculations\n- Reporting and data analysis\n- Internal competitions and activities management\n\nIt is provided and administered by **ACE CONTENT ENTERTAINMENT**, referred to in this Policy as the “Company” or “we”.\n\nThe Company determines the purposes and methods of processing the personal data used for internal management.\n\n## 2. Personal data we collect\n\nWe collect only information necessary for the operation and provision of the system, in the following categories.\n\n### 2.1 User account data\n\n- First and last name\n- Nickname or stage name\n- Employee ID\n- Profile picture\n- Email address and telephone number\n- Account username\n- Position and system role\n- Team and department\n- Employment status\n- Information necessary for identity verification\n\n### 2.2 Work data\n\n- Dates and times of clock-in and clock-out\n- Attendance history\n- Lateness, absences and holidays\n- Leave and approval information\n- Work schedules\n- Shift changes and replacement history\n- Number of workdays and working hours\n- Work-related documents\n\n### 2.3 VJ and MC data\n\n- Livestream name\n- TikTok account name and user ID\n- Assigned team and LIVE room\n- Daily and weekly LIVE schedules\n- LIVE duration\n- Work history\n- MC assignment status: Regular, Spare and Replace\n- History of participation in activities and competitions\n\n### 2.4 Performance and earnings data\n\n- Daily, weekly and monthly Diamond totals\n- LIVE gift totals\n- Competition and activity scores\n- Individual and team rankings\n- Performance targets (KPI)\n- Performance evaluation results\n- Bonus, commission and compensation data\n- Work-related earnings calculation data\n\n### 2.5 TikTok LIVE data\n\nWhen the real-time TikTok LIVE tracking system is used, the system may collect information obtained from the platform within the accessible and authorized scope, such as:\n\n- TikTok username\n- Display name\n- User ID\n- Profile picture\n- Gift name and image\n- Gift quantity and value\n- Date and time a gift was sent\n- LIVE engagement information\n- LIVE room and PK competition information\n\nThis may include data relating to viewers and supporters who send gifts during a livestream. It is used for display, tracking totals, verifying scores and preparing related reports for the stated purposes.\n\n### 2.6 Technical and security data\n\n- IP address\n- Browser and device type\n- Operating system\n- Login date and time\n- Login and logout history\n- Online status\n- Activity logs within the system\n- History of adding, modifying and deleting data\n- System error information\n- Session information\n\n## 3. How we use personal data\n\nWe use personal data for the following purposes.\n\n### 3.1 Service provision and account management\n\n- Create and manage user accounts\n- Verify and authenticate identities\n- Assign access permissions according to positions and responsibilities\n- Display information relevant to each user\n- Prevent unauthorized system access\n\n### 3.2 Personnel management\n\n- Check attendance and clock-in/clock-out\n- Manage leave and holidays\n- Schedule VJ and MC duties\n- Assign personnel to LIVE rooms\n- Detect scheduling conflicts\n- Evaluate work performance\n\n### 3.3 Performance tracking\n\n- Record and verify Diamond totals\n- Track gifts in real time\n- Calculate individual and team totals\n- Produce daily, weekly and monthly performance rankings\n- Analyze performance against KPI targets\n- Calculate bonuses and compensation\n- Verify competition scores\n\n### 3.4 Data analytics and automation\n\nWe may use analytics, automation and artificial intelligence (AI) to support operations, such as:\n\n- Forecasting month-end Diamond totals\n- Calculating required daily targets\n- Analyzing team performance trends\n- Alerting teams to the risk of missing targets\n- Detecting missing or abnormal information\n- Recommending MC schedules\n- Analyzing VJ performance\n- Producing automated summary reports\n\nThese analyses are intended to support responsible personnel in their considerations. Decisions that significantly affect personnel rights or compensation should be reviewed by the responsible personnel before implementation.\n\n### 3.5 Communication and notifications\n\n- Notify personnel of work schedules\n- Notify users of request and approval statuses\n- Send account-related notifications\n- Send performance reports\n- Announce internal news and activities\n- Answer questions and resolve usage issues\n\n### 3.6 Security\n\n- Detect abnormal activity\n- Prevent fraud and unauthorized access\n- Review data modification history\n- Monitor and resolve system errors\n- Maintain information and system security\n\n## 4. Legal bases for processing data\n\nUnder Thailand's Personal Data Protection Act B.E. 2562 (2019) (PDPA), the Company considers an appropriate legal basis for each purpose of processing, including:\n\n| Legal basis | Purpose |\n| --- | --- |\n| Performance of a contract | Employment, work scheduling and contractual compensation calculations |\n| Legal obligation | Compliance with labor, tax and accounting laws |\n| Legitimate interests | Security, system review and internal management, taking data subjects' rights into account |\n| Consent | Processing where consent is necessary, such as using images for publicity in certain cases |\n\nWhere data is necessary for performing a contract or complying with the law, failure to provide the data may prevent the Company from providing certain services or completing the relevant operations.\n\n## 5. Who we share data with\n\nThe Company has a policy of not selling users' personal data to third parties or using it for advertising unrelated to the stated purposes.\n\nWe may disclose information only as necessary to the following people or organizations.\n\n### 5.1 Internal personnel\n\n| Authorized role | Scope of data |\n| --- | --- |\n| Super Admin | Information and settings necessary for system administration |\n| Admin | Information within assigned access permissions |\n| Management | Reports, organizational overview, KPIs and performance |\n| HR | Personnel, attendance, leave and related data |\n| Finance | Relevant earnings, bonuses and compensation |\n| Team Manager | Members and performance of the assigned team |\n| MC | Assigned work schedules and LIVE room information |\n| VJ | Their own personal data, performance and rankings they are authorized to view |\n\n### 5.2 External service providers\n\nThe Company may use external services as required by the system, such as:\n\n- **Google Sheets** for storing and processing data\n- **Google Apps Script** for system operations and automation\n- **Google Drive** for storing documents and reports\n- **Google Authentication** for identity verification, if enabled\n- **TikTok** for livestream-related data\n- Cloud and server service providers\n- Email and notification service providers\n- Data analytics and AI providers, if enabled\n\nThe Company limits disclosures to what is necessary and within the scope of the relevant service.\n\n### 5.3 Legal authorities\n\nWe may disclose data to government agencies, courts or legally authorized authorities when required to comply with the law or a lawful order.\n\n## 6. Display of information and rankings\n\nAs ACE CONTENT ENTERTAINMENT operates in entertainment and livestreaming, the Company may display certain information to support its operations, competitions and activities, including:\n\n- Nickname or stage name\n- Profile picture\n- Team name\n- Diamond totals\n- Competition scores\n- Individual and team rankings\n- Awards and achievements\n- Participation status in activities\n\nSuch information may appear in channels including:\n\n- ACE LIVE Tracking Dashboard\n- Leaderboard\n- Daily and monthly reports\n- LED screens inside the studio\n- TikTok LIVE Overlay\n- ACE STAR LEGACY activities\n- PK Competition activities\n- Official company publicity materials\n\nPublic disclosure will take place in accordance with appropriate purposes, scope and legal bases, including obtaining consent when necessary.\n\nUnrelated private information such as telephone numbers, email addresses, passwords, salaries and personal documents will not be displayed on public ranking pages.\n\n## 7. How long we retain data\n\nThe Company retains personal data for as long as necessary for operational purposes and for periods prescribed by law.\n\n| Data category | Retention criteria |\n| --- | --- |\n| User account information | Throughout employment and for the necessary period after employment ends |\n| Attendance information | As necessary for personnel management and applicable law |\n| Work schedule data | As necessary to review work history |\n| Diamond and KPI data | As necessary for reports, analysis and retrospective reviews |\n| Bonus and compensation data | For periods prescribed by labor, accounting and tax laws |\n| Viewer and gift data | As necessary for display, verification of totals and reporting |\n| Login history | As necessary for security |\n| System activity history | As necessary for review and fraud prevention |\n\nAt the end of the retention period, the Company will delete, destroy or anonymize the data, unless there is a lawful reason to retain it further.\n\n## 8. How we protect your data\n\nThe Company establishes data security measures appropriate to the risks, including:\n\n- HTTPS connection encryption\n- Identity verification and authentication before access\n- Role-based access control (RBAC)\n- Access restrictions according to team and responsibilities\n- Session and login duration management\n- Login history recording\n- Audit logs for adding, editing and deleting data\n- Abnormal activity monitoring\n- Data backup and recovery\n- Download and export permission controls\n\nUsers are responsible for keeping their accounts and passwords confidential and should notify the system administrator immediately if they discover unauthorized use.\n\n## 9. User status and activity monitoring\n\nTo maintain operational security and efficiency, the system may monitor users' usage status through the **Session Activity Monitor**.\n\nData that may be recorded includes:\n\n- Online and offline status\n- Most recent login time\n- Duration of use\n- Current page or menu\n- Addition, modification and deletion of data\n- Download and export of reports\n- Devices and browsers used to sign in\n- Security-related activity history\n\nThe purposes of this monitoring are solely to maintain security, verify data accuracy and support internal ACE system operations.\n\nAccess to user activity data is limited to authorized persons who need it to perform their duties.\n\n## 10. Cookies and device storage\n\nOur website and system may use cookies, local storage and session storage for the following purposes:\n\n- Remember login status\n- Manage user sessions\n- Remember the selected language (Thai, English or Chinese)\n- Remember display settings\n- Remember themes and data filters\n- Maintain account security\n- Improve system usability and performance\n\nYou may configure your browser to reject or delete cookies. However, disabling necessary cookies may cause some functions to operate incompletely.\n\n## 11. International data transfers\n\nBecause the Company may use technology and cloud service providers with infrastructure outside Thailand, some personal data may be stored or processed outside Thailand.\n\nThe Company will consider appropriate safeguards and comply with the legal requirements for sending or transferring personal data abroad.\n\n## 12. Data subject rights\n\nUnder the Personal Data Protection Act B.E. 2562 (2019) (PDPA), you have the following rights regarding your personal data, subject to the conditions prescribed by law.\n\n| Right | Details |\n| --- | --- |\n| Right to be informed | Be informed about the collection and use of your data |\n| Right of access | Request access to and a copy of your own personal data |\n| Right to rectification | Request correction of inaccurate or outdated data |\n| Right to erasure | Request deletion or destruction of data subject to legal conditions |\n| Right to restriction | Request restriction of processing in certain circumstances |\n| Right to object | Object to processing in circumstances prescribed by law |\n| Right to data portability | Receive or transfer data in the format prescribed by law |\n| Right to withdraw consent | Withdraw consent for processing based on consent |\n| Right to complain | Lodge a complaint with the relevant supervisory authority |\n\nYou may submit a rights request through Human Resources (HR), the system administrator or the Company's contact channels.\n\nThe Company may request additional information only as necessary to verify the identity of a requester and prevent disclosure to unauthorized persons.\n\n## 13. End of employment and account closure\n\nWhen a user ceases to be an employee, VJ, MC or other member of Company personnel, the Company may:\n\n- Suspend login permissions\n- Terminate any active sessions\n- Revoke access to internal information\n- Remove the account from the active personnel roster\n- Retain records necessary for retrospective reviews\n- Delete or destroy data after the necessary retention period\n\nAccount closure may not immediately result in the deletion of all data if the Company remains subject to legal duties or needs to review compensation, disputes or related transactions.\n\n## 14. Changes to this Privacy Policy\n\nThe Company may update or amend this Policy from time to time to reflect system development, service changes and applicable laws.\n\nWhen changes occur, the Company will publish the updated Policy on the website or ACE Operations Hub with its last updated date.\n\nIf a change significantly affects users' rights, the Company will provide notice through appropriate channels and obtain additional consent where legally required.\n\n## 15. Contact us\n\nIf you have questions, concerns or complaints, or wish to exercise your rights regarding personal data, you may contact us through the following channels.\n\n**ACE CONTENT ENTERTAINMENT**\n\nPersonal Data Protection & System Administration\n\n- **Responsible department:** Human Resources & System Administration\n\n---\n\n**© 2026 ACE CONTENT ENTERTAINMENT. All Rights Reserved.**\n\nACE Operations Hub | Privacy Policy | Version 1.0","terms":"# Terms of Service\n\n**ACE CONTENT ENTERTAINMENT**\n\nLast updated: 22 December 2026  \nVersion 1.0\n\nThese Terms of Service constitute an agreement between ACE CONTENT ENTERTAINMENT and users of ACE Operations Hub, including its website, applications and related internal management systems.\n\nPlease read these Terms and the Privacy Policy carefully before using the system. By accepting these Terms, you acknowledge, understand and agree to comply with this document.\n\n## 1. ACE Operations Hub service provider\n\n**ACE Operations Hub** is the internal management platform of ACE CONTENT ENTERTAINMENT, developed to support personnel administration, livestream teams, scheduling, performance monitoring and company activities.\n\nRelated services include:\n\n- ACE LIVE Tracking\n- ACE Operations Dashboard\n- ACE Attendance System\n- ACE VJ & MC Management\n- ACE MC Scheduling System\n- ACE TikTok LIVE Gift Tracking\n- ACE KPI & Performance Management\n- ACE Leaderboard & Ranking\n- ACE Bonus Management\n- ACE Competition Management\n- ACE Automated Reporting\n- ACE AI Assistant & Analytics\n- ACE Administration System\n\nIn these Terms:\n\n- **“Company” or “we”** means ACE CONTENT ENTERTAINMENT.\n- **“System”** means ACE Operations Hub and all related services.\n- **“User” or “you”** means a person authorized to access the system.\n- **“VJ”** means a performer or participant in livestream activities.\n- **“MC”** means the host responsible for managing activities in a LIVE room.\n- **“Administrator”** means a person assigned to manage and control the system.\n- **“Diamond”** means the unit used to record and track livestream performance under the applicable rules.\n\n## 2. Eligibility and access rights\n\nACE Operations Hub is intended exclusively for internal use and authorized persons.\n\nAuthorized users may include:\n\n| Role | Scope of use |\n|---|---|\n| Super Admin | System management and access permissions |\n| Admin | Data management within assigned duties |\n| Management | Organization-wide overview and performance |\n| HR | Personnel, attendance and leave |\n| Finance | Bonus, income and remuneration data |\n| Team Manager | Team members and performance |\n| MC | Schedules and LIVE room data within permissions |\n| VJ | Own personal information, schedule, Diamonds and performance |\n| Staff | Functions within assigned duties |\n\nThe Company may add, change, restrict or revoke access rights according to positions, duties, employment status and security needs.\n\nUsers may not access data or functions outside their assigned scope, even if a technical error makes such data visible.\n\n## 3. User accounts and security\n\nUsers must use accounts authorized by the Company and are responsible for securing their own accounts.\n\nUsers agree to:\n\n- Provide accurate, complete and up-to-date information.\n- Sign in using their own account.\n- Keep passwords and verification codes confidential.\n- Not disclose accounts or passwords to others.\n- Not allow others to use the system on their behalf.\n- Not use another person's account without authorization.\n- Sign out after using shared devices.\n- Immediately notify an administrator of unusual activity.\n- Cooperate with security investigations.\n\nThe Company may require additional authentication, password changes or a new sign-in to protect accounts and internal data.\n\n## 4. Appropriate use\n\nUse the system only for authorized, lawful work purposes.\n\n### 4.1 Prohibited conduct\n\nUsers must not:\n\n- Attempt unauthorized access to another person's account or data.\n- Bypass access controls or security measures.\n- Arbitrarily change their own or another person's permissions.\n- Add, edit or delete information without authority.\n- Create false data or misrepresent facts.\n- Upload malware, viruses or harmful programs.\n- Disrupt or interrupt the system.\n- Use bots, automation or data extraction tools without authorization.\n- Copy databases or export data beyond the permitted scope.\n- Improperly use the system or internal data for personal benefit.\n- Sell, rent or distribute the system to external parties.\n- Use the system unlawfully or infringe others' rights.\n\nThe Company may investigate and take measures concerning accounts reasonably suspected of violations to prevent potential harm.\n\n## 5. Attendance and work records\n\nUsers of the Attendance System must record facts accurately and follow Company work regulations.\n\nUsers must:\n\n- Clock in and out with their own account.\n- Record actual working hours.\n- Check the accuracy of attendance records.\n- Submit leave and correction requests under Company procedures.\n- Report incorrect or incomplete data to the responsible person.\n\n### Prohibited conduct\n\n- Clocking in or out for another person.\n- Allowing someone else to clock in or out for you.\n- Falsifying work dates or times.\n- Altering work history without authorization.\n- Using tools to bypass attendance requirements.\n- Preparing or submitting false documents.\n\nIf a system fault prevents attendance recording, promptly notify a supervisor or HR with relevant evidence so records can be checked and corrected.\n\nA system fault alone will not automatically establish an employee's absence.\n\n## 6. VJ and MC scheduling\n\nScheduling supports efficient management of personnel, LIVE rooms and working hours.\n\nMC work statuses may include:\n\n| Status | Description |\n|---|---|\n| Regular | Working in the assigned room |\n| Spare | Standby duties as allocated |\n| Replace | Covering another person or room |\n| Day Off | Scheduled day off |\n| Leave | Approved leave |\n\nUsers must check their schedules and notify the responsible person of irregularities.\n\nSchedule changes, shift swaps, room changes and covering another person require approval under Company rules.\n\nDo not edit your own or another person's schedule without authorization.\n\nIf an automated schedule recommendation overlaps or does not reflect actual work, notify the team manager or administrator for correction.\n\n## 7. Diamond and TikTok LIVE tracking\n\nACE LIVE Tracking and TikTok LIVE Gift Tracking record, monitor, verify and analyze livestream performance.\n\nThe system may display:\n\n- Individual Diamond totals.\n- Team Diamond totals.\n- Number of gifts received.\n- Gift sender information.\n- LIVE duration.\n- PK competition scores.\n- Top performer (MVP) rankings.\n- Daily, weekly and monthly performance.\n\nUsers acknowledge that real-time information may be delayed, inaccurate or incomplete due to:\n\n- Internet connectivity problems.\n- External platform outages.\n- LIVE room disconnections or reconnections.\n- TikTok system changes.\n- Duplicate transmission or loss during processing.\n- Retroactive adjustments by platforms.\n\n**Real-time totals are preliminary until verified under Company rules.**\n\nIf totals appear incorrect, users may request verification and correction with evidence such as screenshots, platform reports, dates, times and LIVE room names.\n\n### 7.1 Preventing Diamond fraud\n\nUsers must not:\n\n- Add Diamonds that were not actually earned.\n- Reduce or alter another person's totals without authority.\n- Record duplicate totals to inflate performance.\n- Transfer or allocate totals contrary to applicable rules.\n- Falsify evidence of gifts received.\n- Exploit vulnerabilities to increase scores or rankings.\n- Collaborate to misrepresent competition results or reports.\n\nThe Company may temporarily withhold certification of specifically disputed entries while investigating and allow the persons concerned to explain the facts.\n\n## 8. KPI, rankings, bonuses and remuneration\n\nThe system may calculate and display:\n\n- Monthly Target.\n- KPI achievement percentage.\n- Daily Required Target.\n- Monthly Forecast.\n- Individual and team Leaderboard.\n- VJ and MC work performance.\n- Daily, weekly and monthly bonuses.\n- Commissions and related remuneration.\n- Competition and activity prizes.\n\nDisplayed figures may be preliminary, estimated or under verification.\n\nCalculation and payment of remuneration are governed by the applicable contracts, rules, criteria, announcements and laws for each user.\n\nIf system data conflicts with verified information, the Company will investigate the cause and make factual corrections.\n\nUsers may request review of calculation details concerning themselves through the responsible person.\n\nThese Terms do not deprive users of wages or remuneration to which they are entitled under applicable law and agreements.\n\n## 9. Company competitions and activities\n\nThe system may administer and display Company competitions, including:\n\n- ACE STAR LEGACY\n- ACE PK Competition\n- Team PK Battle\n- Individual PK Battle\n- Ticket Competition\n- Monthly Ranking\n- MVP Competition\n- Special activities and other competitions.\n\nParticipants must follow the rules announced for each activity.\n\nThe Company may verify scores and results before announcing official results, especially if abnormalities, complaints or technical faults arise.\n\nIf rules are violated, the Company may take measures specified in the activity rules, such as:\n\n- Warnings.\n- Correcting inaccurate scores.\n- Excluding scores that fail to comply with the rules.\n- Disqualification.\n- Reviewing prize eligibility based on investigation results.\n\nMeasures must follow announced rules and applicable law, with an appropriate opportunity to explain or request review.\n\n## 10. Internal information and confidentiality\n\nACE Operations Hub may contain personal, business and operationally important data.\n\nConfidential information includes:\n\n- Employee, VJ and MC personal data.\n- Accounts and passwords.\n- Income, salaries and remuneration.\n- Bonuses and commissions.\n- Diamond totals not authorized for disclosure.\n- KPI targets and Company business plans.\n- Customer, viewer and supporter information.\n- Database information and system architecture.\n- Source code, API keys and integration details.\n- Internal reports and documents.\n\nUsers must not disclose, forward, publish or use this information outside authorized duties.\n\nScreenshots, report downloads, PDF, Excel or CSV exports and external sharing must be within the scope and purposes authorized by the Company.\n\nConfidentiality obligations continue after employment or engagement ends to the extent required by law and agreements, without restricting lawful reporting, complaints or exercise of rights.\n\n## 11. Personal data protection\n\nThe Company values user privacy and personal data protection.\n\nThe Company may collect, use and disclose personal data as necessary for operations, personnel management, security and system services, as described in the Privacy Policy.\n\nUsers authorized to access others' personal data must use it only for assigned duties and protect its security.\n\n**Read more — Privacy Policy.**\n\nAcceptance of these Terms is not blanket consent to all personal data processing.\n\nWhere specific consent is required, the Company will obtain it separately for the relevant purposes.\n\n## 12. Activity and usage monitoring\n\nTo maintain security, accuracy and operational transparency, the Company may use:\n\n- Session Activity Monitor\n- Online User Monitoring\n- Login History\n- Activity Logs\n- Audit Logs\n- Data Change History\n- Security Logs\n\nRecords may include:\n\n- Account used to sign in.\n- Sign-in and sign-out dates and times.\n- Online and offline status.\n- Current pages or menus.\n- History of data additions, edits and deletions.\n- History of request approvals and rejections.\n- Report downloads and exports.\n- IP addresses and device information.\n- Unusual access history.\n\nThe Company will limit monitoring to what is necessary for organizational system use and restrict access to the records.\n\nUsers must not delete, alter, disable or evade usage records without authorization.\n\nOnline status or time spent on a webpage alone will not determine personnel performance.\n\n## 13. Automation and artificial intelligence (AI)\n\nThe Company may use automation and AI to support management and data analysis, including:\n\n- AI Assistant\n- AI Auto Scheduling\n- Smart MC Recommendation\n- Smart KPI Dashboard\n- Revenue Forecast\n- Team Risk Alert\n- Zero Sales Detection\n- VJ Productivity Ranking\n- Automated Report Generation\n\nUsers acknowledge that automated and AI outputs may be inaccurate due to data quality, incomplete data, technological limitations or other factors.\n\nUsers should verify accuracy before relying on results for decisions.\n\nDecisions with significant implications for performance assessment, remuneration, discipline or employment status must be reviewed by responsible personnel.\n\nDo not enter confidential Company or personal data into unauthorized external AI services.\n\n## 14. External service connections\n\nACE Operations Hub may connect to third-party services, including:\n\n- Google Sheets\n- Google Apps Script\n- Google Drive\n- Google Authentication\n- TikTok and TikTok LIVE\n- Cloud and server services\n- Email and notification services\n- Data analytics and AI services\n\nUsers must comply with relevant third-party service terms.\n\nThe Company may change or discontinue integrations due to security problems, provider policy changes or technical limitations.\n\nExternal platform changes or outages may delay functions, cause incomplete data or temporarily make functions unavailable.\n\n## 15. Service availability and improvements\n\nThe Company endeavors to maintain continuous and efficient service, but cannot guarantee uninterrupted or error-free operation in every situation.\n\nTemporary unavailability may result from:\n\n- System maintenance.\n- Software updates.\n- Database improvements.\n- Backup and recovery.\n- Bug fixes.\n- Internet connectivity problems.\n- External service outages.\n- Security incidents.\n- Force majeure beyond the Company's control.\n\nThe Company may add, improve, change or discontinue functions as appropriate.\n\nFor changes significantly affecting work, the Company will provide advance notice where possible and alternative procedures as necessary.\n\n## 16. Intellectual property\n\nIntellectual property rights in ACE Operations Hub belong to the Company or relevant rights holders under applicable laws and agreements.\n\nProtected assets may include:\n\n- ACE names and trademarks.\n- Logos and brand elements.\n- Website and interface designs.\n- Source code and software in which the Company has rights.\n- Database architecture.\n- Protected calculations and workflows.\n- Dashboards and report formats.\n- Graphics, videos and digital media.\n- Protected competition formats and activity materials.\n\nUsers have permission to use the system only for assigned work.\n\nDo not copy, modify, distribute, sell, reverse engineer or use system elements externally without authorization, except where permitted by law or contract.\n\nOpen-source software and third-party components remain subject to their respective licenses.\n\n## 17. Limitation of liability\n\nThe Company provides the system as available and as is, exercising reasonable care in maintaining the system and data.\n\nTo the extent permitted by law, the Company may not be responsible for damage attributable to:\n\n- Use in violation of these Terms.\n- Incorrect information provided by users.\n- User disclosure of accounts or passwords.\n- Personal device faults.\n- Network failures beyond the Company's control.\n- Force majeure.\n- Reliance on estimates without reasonable verification.\n\nWhere faults affect work records, scores or remuneration, the Company will investigate and correct them according to the facts and applicable obligations.\n\nThese Terms do not exclude liability that cannot lawfully be excluded or diminish legally protected user rights.\n\n## 18. Suspension and termination of access\n\nThe Company may restrict, suspend or terminate system access in cases including:\n\n- End of employment or VJ or MC status.\n- End of relevant contracts or business relationships.\n- Changes of position or duties.\n- Unauthorized system access.\n- Security risks.\n- Reasonable suspicion of fraud.\n- Violation of these Terms.\n- Unauthorized disclosure of internal information.\n- Conduct potentially harmful to the system or organization.\n\nMeasures may include:\n\n- Temporary suspension of sign-in.\n- Force Logout across devices.\n- Revoking active sessions.\n- Restricting information access.\n- Suspending rights to add, edit or delete information.\n- Closing user accounts.\n- Reviewing past activity.\n\nThe Company will explain the reasons where possible, except where legal restrictions or investigation security require otherwise.\n\nSuspension or closure is an access-control measure and does not automatically establish disciplinary fault or termination of employment.\n\n## 19. Reporting problems and requesting data review\n\nUsers may report problems or incorrect information to the responsible party:\n\n| Problem | Responsible party |\n|---|---|\n| Cannot sign in | System Admin |\n| Password or account problem | System Admin |\n| Incorrect access rights | Admin / Super Admin |\n| Attendance errors | HR |\n| Leave and days off | HR |\n| VJ and MC schedules | Team Manager / MC Supervisor |\n| Incorrect Diamond totals | Team Manager / Tracking Admin |\n| Missing TikTok LIVE gifts | Tracking Admin |\n| Ranking and score errors | Competition Admin |\n| KPI and targets | Management |\n| Bonuses and remuneration | Finance / HR |\n| Personal data | HR / personal data responsible person |\n| Suspected fraud or irregularities | Management / Super Admin |\n\nFor prompt investigation, provide relevant details such as:\n\n- Username or employee ID.\n- Team name.\n- Date and time of the problem.\n- Description of the problem.\n- Correct data to be reviewed.\n- Relevant screenshots or evidence.\n\n**Do not send passwords, OTP codes or confidential information when reporting problems.**\n\nThe Company will consider and investigate cases according to urgency and appropriateness.\n\n## 20. Governing law\n\nThese Terms are governed by the laws of the Kingdom of Thailand.\n\nIn a dispute, the Company and users will seek a good-faith resolution through data verification and negotiation.\n\nIf agreement cannot be reached, the parties may exercise their rights through competent authorities or Thai courts with jurisdiction.\n\nThese Terms do not limit users' rights to complain or pursue legally prescribed procedures.\n\n## 21. Changes to these Terms\n\nThe Company may amend these Terms as necessary to reflect:\n\n- System development and new functions.\n- Organizational changes.\n- Changes in workflows.\n- Security measures.\n- Changes in laws and relevant requirements.\n\nWhen amended, the Company will update the effective date and version and publish the changes through the website or ACE Operations Hub.\n\nFor material changes, the Company will notify users before they take effect and may require review and renewed acceptance as appropriate.\n\n## 22. Acceptance of these Terms\n\nBy accepting these Terms, users confirm they have read, understood and agreed to comply with them.\n\nThe system may record information necessary to verify acceptance, such as:\n\n- User ID.\n- Date and time of acceptance.\n- Terms of Service version.\n- Privacy Policy version acknowledged.\n- Acceptance reference number.\n- Technical information necessary for verification.\n\nIf users have questions or cannot accept certain provisions, contact HR or the system administrator for clarification and suitable procedures.\n\n## 23. Contact us\n\nFor questions about these Terms, system use or access rights, contact:\n\n**ACE CONTENT ENTERTAINMENT**  \n**System Administration & Support**\n\n- **System administration:** ACE Operations Hub Support\n- **Human resources:** Human Resources Department\n\n---\n\n**© 2026 ACE CONTENT ENTERTAINMENT. All Rights Reserved.**\n\nACE Operations Hub  \nTerms of Service | Privacy Policy | Version 1.0"},"zh":{"privacy":"# 隐私政策\n\n**ACE CONTENT ENTERTAINMENT**\n\n最后更新：2026年12月22日\n\nACE CONTENT ENTERTAINMENT 重视每位用户的隐私与个人数据保护。\n\n本隐私政策说明我们收集哪些个人数据、使用数据的目的、向谁披露数据、数据保留期限，以及您对个人数据享有的权利。\n\n本政策适用于 ACE CONTENT ENTERTAINMENT 的网站、应用程序及内部管理系统，包括所有相关服务。\n\n## 1. 关于我们\n\n**ACE Operations Hub** 是 ACE CONTENT ENTERTAINMENT 的内部管理平台，旨在支持组织运营、直播团队管理和人员工作绩效跟踪。\n\n系统涵盖以下业务：\n\n- VJ 和 MC 人员管理\n- 考勤及上下班打卡\n- 请假及休假管理\n- 工作及 LIVE 直播排班\n- 直播间管理\n- TikTok LIVE 钻石及礼物数据跟踪\n- 绩效排名和评估（Leaderboard）\n- 目标和工作绩效管理（KPI）\n- 奖金和薪酬计算\n- 报告及数据分析\n- 公司内部竞赛与活动管理\n\n本系统由 **ACE CONTENT ENTERTAINMENT** 提供并管理，在本政策中简称“公司”或“我们”。\n\n公司决定用于内部管理的个人数据处理目的及方式。\n\n## 2. 我们收集的个人数据\n\n我们仅收集系统运营和服务所需的信息，包括以下类别。\n\n### 2.1 用户账户数据\n\n- 姓名\n- 昵称或艺名（Stage Name）\n- 员工编号\n- 个人头像\n- 电子邮件及电话号码\n- 账户用户名\n- 职位及系统角色\n- 所属团队及部门\n- 在职状态\n- 验证身份所需的信息\n\n### 2.2 工作数据\n\n- 上下班打卡日期及时间\n- 考勤记录\n- 迟到、缺勤及休假情况\n- 请假及审批信息\n- 工作排班\n- 换班及替班记录\n- 工作天数及工时\n- 工作相关文件\n\n### 2.3 VJ 和 MC 数据\n\n- 直播使用的名称\n- TikTok 账户名称及用户 ID\n- 分配的团队和 LIVE 直播间\n- 每日及每周直播排班\n- 直播时长\n- 工作记录\n- MC 工作安排状态：固定（Regular）、备用（Spare）及替班（Replace）\n- 参加活动和竞赛的记录\n\n### 2.4 业绩及收入数据\n\n- 每日、每周及每月钻石总数\n- LIVE 直播礼物总量\n- 竞赛及活动积分\n- 个人和团队排名\n- 工作目标（KPI）\n- 工作绩效评估结果\n- 奖金、佣金及薪酬数据\n- 与工作相关的收入计算数据\n\n### 2.5 TikTok LIVE 数据\n\n在使用 TikTok LIVE 实时数据跟踪系统时，系统可能在可访问且获授权的范围内收集平台提供的信息，例如：\n\n- TikTok 用户名（Username）\n- 显示名称（Display Name）\n- 用户 ID\n- 个人头像\n- 礼物名称及图片\n- 礼物数量及价值\n- 赠送礼物的日期及时间\n- 直播互动信息\n- 直播间和 PK 竞赛信息\n\n上述数据可能包括直播过程中赠送礼物的观众及支持者的信息。我们依据已告知的目的，用于展示、跟踪总量、核对积分及编制相关报告。\n\n### 2.6 技术及安全数据\n\n- IP 地址\n- 浏览器和设备类型\n- 操作系统\n- 登录日期及时间\n- 登录和退出登录记录\n- 在线状态\n- 系统内活动日志（Activity Logs）\n- 数据新增、修改及删除记录\n- 系统错误信息\n- 会话信息（Session Information）\n\n## 3. 我们如何使用个人数据\n\n我们将个人数据用于以下目的。\n\n### 3.1 提供服务与账户管理\n\n- 创建及管理用户账户\n- 核实及验证身份\n- 根据职位和职责分配访问权限\n- 展示与各用户相关的信息\n- 防止未经授权访问系统\n\n### 3.2 人员管理\n\n- 核对考勤及上下班打卡\n- 管理请假和休假\n- 安排 VJ 和 MC 工作排班\n- 分配直播间人员\n- 检查排班冲突\n- 评估工作表现\n\n### 3.3 业绩跟踪\n\n- 记录及核对钻石总数\n- 实时跟踪礼物数据\n- 计算个人及团队总量\n- 编制每日、每周和每月绩效排名\n- 对照 KPI 目标分析业绩\n- 计算奖金和薪酬\n- 核对竞赛积分的准确性\n\n### 3.4 数据分析与自动化\n\n我们可能使用数据分析、自动化及人工智能（AI）支持业务运营，例如：\n\n- 预测月底钻石总数\n- 计算每日所需完成的目标\n- 分析各团队绩效趋势\n- 提示未达成目标的风险\n- 检查缺失或异常数据\n- 提供 MC 排班建议\n- 分析 VJ 绩效\n- 自动生成汇总报告\n\n上述分析结果用于辅助相关负责人作出判断。对人员权利或薪酬有重大影响的决定，应由相关负责人审核后再实施。\n\n### 3.5 沟通及通知\n\n- 发送工作排班通知\n- 通知申请及审批状态\n- 发送用户账户相关通知\n- 发送业绩报告\n- 发布公司内部新闻与活动信息\n- 解答问题及解决使用问题\n\n### 3.6 安全保障\n\n- 检测异常活动\n- 防止欺诈及未经授权访问\n- 核查数据修改记录\n- 跟踪及解决系统错误\n- 维护数据及信息系统安全\n\n## 4. 数据处理的法律依据\n\n公司根据泰国《个人数据保护法》佛历2562年（公元2019年）（PDPA），针对各项数据处理目的考虑适当的法律依据，包括：\n\n| 法律依据 | 目的 |\n| --- | --- |\n| 履行合同 | 雇佣、安排工作及按合同计算薪酬 |\n| 履行法定义务 | 遵守劳动、税务及会计相关法律 |\n| 合法利益 | 安全保障、系统核查及内部管理，并兼顾数据主体的权利 |\n| 同意 | 处理需要取得同意的数据，例如在某些情况下使用照片进行宣传 |\n\n如有关数据为履行合同或法律义务所必需，而您未提供这些数据，公司可能无法提供部分服务或完整开展相关业务。\n\n## 5. 我们与谁共享数据\n\n公司的政策是不向第三方出售用户个人数据，也不将其用于与已告知目的无关的广告。\n\n我们可能仅在必要范围内向以下人员或机构披露信息。\n\n### 5.1 公司内部人员\n\n| 授权角色 | 数据范围 |\n| --- | --- |\n| Super Admin（超级管理员） | 系统管理所需的信息和设置 |\n| Admin（管理员） | 已分配权限范围内的信息 |\n| Management（管理层） | 报告、组织概况、KPI 及业绩 |\n| HR（人力资源） | 员工、考勤、请假及相关信息 |\n| Finance（财务） | 相关收入、奖金及薪酬信息 |\n| Team Manager（团队经理） | 所负责团队的成员及业绩信息 |\n| MC | 分配的工作排班及直播间信息 |\n| VJ | 本人的个人数据、个人业绩及获准查看的排名 |\n\n### 5.2 外部服务提供商\n\n公司可能根据系统需要使用外部服务，例如：\n\n- **Google Sheets**：存储及处理数据\n- **Google Apps Script**：系统运行及自动化流程\n- **Google Drive**：存储文件及报告\n- **Google Authentication**：身份验证（如已启用）\n- **TikTok**：直播相关信息\n- 云服务和服务器提供商\n- 电子邮件和通知服务提供商\n- 数据分析及 AI 服务提供商（如已启用）\n\n公司将数据披露限制在必要范围及相关服务范围内。\n\n### 5.3 法定机构\n\n如需履行法定义务或合法命令，我们可能向政府机关、法院或依法具有权限的机构披露数据。\n\n## 6. 数据展示及排名\n\n鉴于 ACE CONTENT ENTERTAINMENT 从事娱乐及直播业务，公司可能展示部分信息，以支持业务运营、竞赛及公司活动，包括：\n\n- 昵称或艺名\n- 个人头像\n- 团队名称\n- 钻石总数\n- 竞赛积分\n- 个人及团队排名\n- 奖项及成就\n- 活动参与状态\n\n这些信息可能出现在以下渠道：\n\n- ACE LIVE Tracking Dashboard\n- Leaderboard 排行榜\n- 每日及月度报告\n- 演播室内 LED 屏幕\n- TikTok LIVE Overlay 直播叠加画面\n- ACE STAR LEGACY 活动\n- PK Competition 竞赛活动\n- 公司官方宣传资料\n\n向公众披露数据时，将遵循适当的目的、范围及法律依据，并在必要时取得同意。\n\n与排名无关的私人信息，例如电话号码、电子邮件、密码、工资及个人文件，不会显示在公开排行榜中。\n\n## 7. 我们保留数据多久\n\n公司仅在业务目的所需期限及法律规定期限内保留个人数据。\n\n| 数据类型 | 保留标准 |\n| --- | --- |\n| 用户账户数据 | 在职期间及离职后所需的期限 |\n| 考勤数据 | 人员管理及相关法律所需期限 |\n| 工作排班数据 | 核查工作历史所需期限 |\n| 钻石及 KPI 数据 | 编制报告、分析及回溯核查所需期限 |\n| 奖金及薪酬数据 | 劳动、会计及税务法律规定的期限 |\n| 观众及礼物数据 | 展示、核对总量及报告所需期限 |\n| 登录记录 | 维护安全所需期限 |\n| 系统活动记录 | 核查及防止欺诈所需期限 |\n\n保留期限届满后，公司将删除、销毁或匿名化数据，除非有合法理由需要继续保留。\n\n## 8. 我们如何保护您的数据\n\n公司根据相关风险采取适当的数据安全措施，包括：\n\n- 通过 HTTPS 加密连接\n- 访问前核实及验证身份\n- 基于角色的访问控制（RBAC）\n- 根据团队及职责限制数据访问\n- 会话和登录时长管理\n- 记录登录历史\n- 记录数据新增、修改和删除的审计日志（Audit Logs）\n- 检测异常活动\n- 数据备份及恢复\n- 控制下载及导出权限\n\n用户有责任妥善保管自己的账户及密码。如发现未经授权使用，应立即通知系统管理员。\n\n## 9. 用户状态及活动监控\n\n为维护安全及业务效率，系统可能通过 **Session Activity Monitor（会话活动监控）** 检查用户的使用状态。\n\n可能记录的信息包括：\n\n- 在线及离线状态\n- 最近登录时间\n- 使用时长\n- 当前访问的页面或菜单\n- 数据新增、修改和删除\n- 下载及导出报告\n- 登录使用的设备及浏览器\n- 与安全有关的活动记录\n\n上述监控仅用于维护安全、核对数据准确性以及支持 ACE 系统内部运营。\n\n只有获授权且因履行职责需要访问的人员，才可以查看用户活动数据。\n\n## 10. Cookie 及设备存储\n\n我们的网站及系统可能使用 Cookie、Local Storage（本地存储）及 Session Storage（会话存储），用途如下：\n\n- 记住登录状态\n- 管理用户会话\n- 记住所选语言（泰语、英语及中文）\n- 记住显示设置\n- 记住主题及数据筛选条件\n- 维护账户安全\n- 提高系统使用效率及性能\n\n您可以设置浏览器以拒绝或删除 Cookie。但禁用必要的 Cookie 可能导致某些功能无法完整运行。\n\n## 11. 跨境数据传输\n\n由于公司可能使用在泰国境外设有基础设施的技术及云服务提供商，部分个人数据可能在泰国境外存储或处理。\n\n公司将考虑采取适当的数据保护措施，并依照法律规定的个人数据跨境发送或传输要求办理。\n\n## 12. 个人数据主体的权利\n\n依据泰国《个人数据保护法》佛历2562年（公元2019年）（PDPA），在法律规定的条件下，您对个人数据享有以下权利。\n\n| 权利 | 详情 |\n| --- | --- |\n| 知情权 | 了解个人数据收集及使用的详细情况 |\n| 访问权 | 请求访问本人个人数据并取得副本 |\n| 更正权 | 请求更正不准确或过时的信息 |\n| 删除权 | 根据法定条件请求删除或销毁数据 |\n| 限制处理权 | 在某些情况下请求限制数据处理 |\n| 反对权 | 在法律规定的情况下反对数据处理 |\n| 数据可携带权 | 请求以法定格式接收或传输数据 |\n| 撤回同意权 | 撤回基于同意开展的数据处理之同意 |\n| 投诉权 | 向相关监管机关提出投诉 |\n\n您可以通过人力资源部门（HR）、系统管理员或公司的联系方式提交权利请求。\n\n公司可能仅在必要范围内要求提供补充信息，以核实申请者的身份，防止向未经授权的人员披露数据。\n\n## 13. 离职及账户关闭\n\n当用户不再担任公司员工、VJ、MC 或其他工作人员时，公司可能采取以下措施：\n\n- 暂停登录权限\n- 终止尚在使用的会话\n- 撤销内部信息访问权限\n- 从在职人员名单中移除账户\n- 保留回溯核查所需的记录\n- 在必要保留期限届满后删除或销毁数据\n\n如公司仍负有法定义务，或需要核查薪酬、争议或相关交易，账户关闭可能不会立即导致全部数据被删除。\n\n## 14. 隐私政策的变更\n\n公司可能不时更新或修订本隐私政策，以适应系统发展、服务变更以及相关法律。\n\n发生变更时，公司将在网站或 ACE Operations Hub 发布更新后的政策，并注明最近更新日期。\n\n如变更对用户权利产生重大影响，公司将通过适当渠道通知用户，并在法律要求时取得额外同意。\n\n## 15. 联系我们\n\n如您有问题、疑虑、投诉，或希望行使有关个人数据的权利，可通过以下渠道联系我们。\n\n**ACE CONTENT ENTERTAINMENT**\n\nPersonal Data Protection & System Administration（个人数据保护与系统管理）\n\n- **负责部门：** Human Resources & System Administration（人力资源及系统管理）\n\n---\n\n**© 2026 ACE CONTENT ENTERTAINMENT. 保留所有权利。**\n\nACE Operations Hub | 隐私政策 | 版本 1.0","terms":"# 服务条款\n\n**ACE CONTENT ENTERTAINMENT**\n\n最后更新：2026年12月22日  \n版本 1.0\n\n本服务条款是 ACE CONTENT ENTERTAINMENT 与 ACE Operations Hub 用户之间的协议，涵盖相关网站、应用程序及组织内部管理系统。\n\n在使用系统前，请仔细阅读本服务条款和隐私政策。点击接受本服务条款，即表示您已知悉、理解并同意遵守本文件所列条款。\n\n## 1. ACE Operations Hub 服务提供方\n\n**ACE Operations Hub** 是 ACE CONTENT ENTERTAINMENT 的内部管理平台，旨在支持人员管理、直播团队管理、排班、业绩跟踪及公司活动。\n\n相关服务包括：\n\n- ACE LIVE Tracking\n- ACE Operations Dashboard\n- ACE Attendance System\n- ACE VJ & MC Management\n- ACE MC Scheduling System\n- ACE TikTok LIVE Gift Tracking\n- ACE KPI & Performance Management\n- ACE Leaderboard & Ranking\n- ACE Bonus Management\n- ACE Competition Management\n- ACE Automated Reporting\n- ACE AI Assistant & Analytics\n- ACE Administration System\n\n本条款中：\n\n- **“公司”或“我们”** 指 ACE CONTENT ENTERTAINMENT。\n- **“系统”** 指 ACE Operations Hub 及其所有相关服务。\n- **“用户”或“您”** 指经授权访问系统的人员。\n- **“VJ”** 指参与直播活动或通过直播进行表演的人员。\n- **“MC”** 指主持节目并负责 LIVE 直播间活动管理的人员。\n- **“系统管理员”** 指受委托管理和控制系统的人员。\n- **“Diamond（钻石）”** 指按照相关规则记录和跟踪直播业绩的单位。\n\n## 2. 系统使用资格与访问权限\n\nACE Operations Hub 仅供组织内部及获授权人员使用。\n\n授权用户可能包括：\n\n| 角色 | 使用范围 |\n|---|---|\n| Super Admin | 系统管理和权限分配 |\n| Admin | 按分配职责管理数据 |\n| Management | 查看组织整体情况及业绩 |\n| HR | 管理人员、考勤及请假信息 |\n| Finance | 核查奖金、收入和报酬 |\n| Team Manager | 管理团队成员和业绩 |\n| MC | 按权限查看排班及管理 LIVE 直播间数据 |\n| VJ | 查看个人信息、排班、钻石和个人业绩 |\n| Staff | 使用职责范围内的功能 |\n\n公司可根据职位、职责、工作状态及安全需要增加、变更、限制或撤销访问权限。\n\n即使系统技术故障导致相关数据可见，用户仍不得访问其职责范围以外的数据或功能。\n\n## 3. 用户账户与安全\n\n用户必须使用公司授权的账户，并负责维护自己的账户安全。\n\n用户同意：\n\n- 提供准确、完整且最新的信息。\n- 使用自己的账户登录。\n- 对密码及验证码保密。\n- 不向他人披露账户或密码。\n- 不允许他人代替自己使用系统。\n- 未经授权不得使用他人的账户。\n- 在共用设备上使用完毕后退出登录。\n- 发现异常活动时立即通知系统管理员。\n- 配合安全事件调查。\n\n为保护账户及内部数据，公司可能要求额外身份验证、更换密码或重新登录。\n\n## 4. 合理使用系统\n\n用户仅可出于授权且合法的工作目的使用系统。\n\n### 4.1 禁止行为\n\n用户不得：\n\n- 尝试未经授权访问他人的账户或数据。\n- 绕过权限验证或安全措施。\n- 擅自变更自己或他人的权限。\n- 未经授权增加、修改或删除数据。\n- 制造虚假数据或歪曲事实。\n- 上传恶意软件、病毒或有害程序。\n- 干扰系统正常运行或导致服务中断。\n- 未经授权使用机器人、自动化程序或数据提取工具。\n- 超出授权范围复制数据库或导出数据。\n- 不当利用系统或内部数据谋取个人利益。\n- 向外部人员出售、出租或传播系统。\n- 利用系统从事违法行为或侵犯他人权利。\n\n为防止潜在损害，公司可调查并处理有合理理由怀疑违反条款的账户。\n\n## 5. 考勤及工作记录\n\n考勤系统用户必须如实记录数据，并遵守公司工作规定。\n\n用户必须：\n\n- 使用自己的账户上下班打卡。\n- 按实际工作时间记录。\n- 核查考勤数据的准确性。\n- 按公司流程提交请假及数据更正申请。\n- 发现数据错误或不完整时通知相关负责人。\n\n### 禁止行为\n\n- 代他人打卡。\n- 让他人代自己打卡。\n- 伪造工作日期或时间。\n- 未经授权修改工作记录。\n- 使用工具规避考勤条件。\n- 制作或提交虚假文件。\n\n因系统故障无法打卡时，应尽快通知主管或人力资源部门，并提供相关证据，以便核查和更正数据。\n\n仅凭系统故障，不会自动认定用户旷工。\n\n## 6. VJ 和 MC 排班\n\n排班系统旨在高效管理人员、LIVE 直播间及工作时段。\n\nMC 工作状态可能包括：\n\n| 状态 | 说明 |\n|---|---|\n| Regular | 在指定直播间正常工作 |\n| Spare | 根据安排承担备用职责 |\n| Replace | 替代其他人员或直播间工作 |\n| Day Off | 排定休息日 |\n| Leave | 已获批准的休假 |\n\n用户有责任核查自己的排班，发现异常时通知负责人。\n\n调整排班、换班、更换直播间或代班必须按照公司规定获得授权人员批准。\n\n未经授权，不得修改自己或他人的排班。\n\n如自动推荐的排班存在冲突或不符合实际工作情况，应通知团队经理或系统管理员处理。\n\n## 7. 钻石及 TikTok LIVE 追踪\n\nACE LIVE Tracking 和 TikTok LIVE Gift Tracking 用于记录、跟踪、核查及分析直播业绩。\n\n系统可能显示：\n\n- 个人钻石总额。\n- 团队钻石总额。\n- 收到的礼物数量。\n- 礼物发送者信息。\n- LIVE 时长。\n- PK 竞赛分数。\n- 最高业绩（MVP）排名。\n- 每日、每周及每月业绩。\n\n用户知悉实时数据可能因以下因素而延迟、不准确或不完整：\n\n- 网络连接故障。\n- 外部平台服务中断。\n- LIVE 直播间断开或重新连接。\n- TikTok 系统变更。\n- 数据重复传输或处理过程中的数据丢失。\n- 平台对历史数据的调整。\n\n**实时显示的业绩数据仅为初步数据，直至按公司规则完成核查。**\n\n如发现数据错误，可向负责人提供截图、平台报告、日期、时间及 LIVE 直播间名称等证据，申请核查和更正。\n\n### 7.1 防止钻石相关舞弊\n\n用户不得：\n\n- 增加实际未获得的钻石。\n- 未经授权减少或修改他人的业绩数据。\n- 重复记录业绩以提高结果。\n- 违反规则将业绩转移或分配给他人。\n- 伪造收到礼物的证明。\n- 利用系统漏洞提高分数或排名。\n- 合谋歪曲竞赛结果或报告。\n\n公司可在调查期间暂缓确认有疑问的特定记录，并给予相关人员说明事实的机会。\n\n## 8. KPI、排名、奖金及报酬\n\n系统可能计算和显示：\n\n- 月度目标（Monthly Target）。\n- KPI 达成百分比。\n- 每日所需目标（Daily Required Target）。\n- 月末预测（Monthly Forecast）。\n- 个人及团队排行榜（Leaderboard）。\n- VJ 和 MC 工作绩效。\n- 每日、每周及每月奖金。\n- 佣金及相关报酬。\n- 竞赛及活动奖励。\n\n系统显示的数据可能是初步数据、估算值或正在核查的数据。\n\n报酬的计算与支付须遵守适用于各用户的合同、规章、标准、公告及相关法律。\n\n如果系统数据与已核查的数据不一致，公司将调查原因并根据事实更正数据。\n\n用户有权通过负责人申请核查与自身相关的计算明细。\n\n本条款不剥夺用户依据法律及相关协议应获得的工资或报酬权利。\n\n## 9. 公司竞赛与活动\n\n系统可用于管理和展示公司竞赛，例如：\n\n- ACE STAR LEGACY\n- ACE PK Competition\n- Team PK Battle\n- Individual PK Battle\n- Ticket Competition\n- Monthly Ranking\n- MVP Competition\n- 特别活动及其他竞赛。\n\n参与人员必须遵守公司为各项活动公布的规则。\n\n公司可在正式公布结果前核查分数和结果，尤其是发现异常数据、收到投诉或发生技术故障的情形。\n\n如发现违反规则，公司可按该活动规则采取措施，例如：\n\n- 警告。\n- 更正错误分数。\n- 不计入不符合规则的分数。\n- 取消参赛资格。\n- 根据调查结果审查获奖资格。\n\n相关措施须符合已公布规则和相关法律，并适当给予相关人员说明或申请复核的机会。\n\n## 10. 内部信息及保密\n\nACE Operations Hub 可能包含个人数据、商业数据及对公司运营重要的信息。\n\n须保密的信息包括：\n\n- 员工、VJ 和 MC 的个人数据。\n- 用户账户及密码。\n- 收入、工资及报酬。\n- 奖金及佣金。\n- 尚未获准披露的钻石数据。\n- KPI 目标及公司业务计划。\n- 客户、观众及支持者信息。\n- 数据库信息及系统架构。\n- 源代码、API Key 及系统连接信息。\n- 内部报告及文件。\n\n用户不得超出授权职责披露、转发、传播或使用此类信息。\n\n截图、下载报告、导出 PDF、Excel 或 CSV 文件及通过外部渠道分享数据，均须符合公司规定的权限范围及用途。\n\n在法律及协议规定的范围内，保密义务在工作关系结束后仍然有效，但不限制依法报告、投诉或行使权利。\n\n## 11. 个人数据保护\n\n公司重视用户隐私及个人数据保护。\n\n公司可按隐私政策所述，在运营、人员管理、安全保障及系统服务必要范围内收集、使用及披露个人数据。\n\n获准访问他人个人数据的用户只能为履行指定职责而使用，并须保障数据安全。\n\n**更多信息 — 隐私政策（Privacy Policy）。**\n\n接受本服务条款不构成对所有个人数据处理的概括性同意。\n\n如需取得特定同意，公司将按相关目的单独办理。\n\n## 12. 活动及使用记录监控\n\n为保障运营安全、准确性及透明度，公司可能使用：\n\n- Session Activity Monitor（会话活动监控）\n- Online User Monitoring（在线用户监控）\n- Login History（登录记录）\n- Activity Logs（活动日志）\n- Audit Logs（审计日志）\n- Data Change History（数据变更记录）\n- Security Logs（安全日志）\n\n可能记录的信息包括：\n\n- 登录账户。\n- 登录和退出日期及时间。\n- 在线和离线状态。\n- 正在使用的页面或菜单。\n- 数据添加、修改和删除历史。\n- 申请批准及拒绝历史。\n- 报告下载和导出历史。\n- IP 地址及设备信息。\n- 异常访问记录。\n\n公司将监控限制在组织系统使用所必需的范围内，并限制可访问这些记录的人员。\n\n未经授权，用户不得删除、修改、阻止或规避使用记录。\n\n仅凭在线状态或网页打开时长，不会认定人员工作绩效。\n\n## 13. 自动化系统及人工智能（AI）的使用\n\n公司可能采用自动化及 AI 技术支持管理和数据分析，例如：\n\n- AI Assistant\n- AI Auto Scheduling\n- Smart MC Recommendation\n- Smart KPI Dashboard\n- Revenue Forecast\n- Team Risk Alert\n- Zero Sales Detection\n- VJ Productivity Ranking\n- Automated Report Generation\n\n用户知悉，自动化及 AI 输出可能因数据质量、数据不完整、技术限制或其他因素产生误差。\n\n在用于决策前，用户应核查结果的准确性。\n\n可能对绩效评估、报酬、纪律处分或工作状态产生重大影响的决定，必须由负责人审核。\n\n不得将公司机密或个人数据输入未经授权的外部 AI 服务。\n\n## 14. 外部服务连接\n\nACE Operations Hub 可能连接第三方服务，例如：\n\n- Google Sheets\n- Google Apps Script\n- Google Drive\n- Google Authentication\n- TikTok 和 TikTok LIVE\n- 云端及服务器服务\n- 邮件及通知服务\n- 数据分析及 AI 服务\n\n用户必须遵守与其使用相关的第三方服务条款。\n\n公司可因安全问题、服务提供者政策变化或技术限制调整或终止连接。\n\n外部平台变化或服务中断可能导致系统部分功能延迟、数据不完整或暂时无法使用。\n\n## 15. 服务提供及系统改进\n\n公司致力于保持系统持续、高效运行，但无法保证系统在所有情况下均无错误或不中断。\n\n系统可能因以下情况暂时停止服务：\n\n- 系统维护。\n- 软件更新。\n- 数据库改进。\n- 数据备份及恢复。\n- 错误修复。\n- 网络连接问题。\n- 外部服务故障。\n- 安全事件。\n- 超出控制范围的不可抗力。\n\n公司可根据需要增加、改进、变更或取消部分功能。\n\n若变更对工作产生重大影响，公司将在可行情况下提前通知用户，并按需要提供替代工作流程。\n\n## 16. 知识产权\n\nACE Operations Hub 相关知识产权依据法律及有效协议归公司或相关权利人所有。\n\n相关资产可能包括：\n\n- ACE 名称及商标。\n- 标志和品牌元素。\n- 网站及用户界面设计。\n- 公司享有权利的源代码和软件。\n- 数据库结构。\n- 受保护的计算系统及工作流程。\n- 仪表板和报告格式。\n- 图形、视频及数字媒体。\n- 受保护的竞赛形式及活动素材。\n\n用户仅获准为履行工作职责而使用系统。\n\n未经授权，不得复制、修改、分发、出售、逆向工程或对外使用系统元素，但法律或合同允许的情形除外。\n\n开源软件及第三方组件仍适用各权利人的许可条件。\n\n## 17. 责任限制\n\n公司按系统现状及可用性提供服务，并以合理注意义务维护系统和数据。\n\n在法律允许的范围内，公司可能不对以下原因造成的损害承担责任：\n\n- 违反条款的使用。\n- 用户提供不准确的信息。\n- 用户披露账户或密码。\n- 个人设备故障。\n- 超出控制范围的网络故障。\n- 不可抗力。\n- 未经合理核查即使用估算数据。\n\n发现影响工作记录、分数或报酬的错误时，公司将根据事实及相关义务进行调查和更正。\n\n本条款不免除法律不允许免除的责任，也不减损用户受法律保护的权利。\n\n## 18. 暂停及终止使用权限\n\n公司可能在以下情况下限制、暂停或终止系统访问权限：\n\n- 员工、VJ 或 MC 身份结束。\n- 相关合同或商业关系终止。\n- 职位或职责变更。\n- 发现未经授权访问系统。\n- 发现安全风险。\n- 有合理理由怀疑舞弊。\n- 违反服务条款。\n- 未经授权披露内部信息。\n- 实施可能损害系统或组织的行为。\n\n公司可能采取以下措施：\n\n- 暂停登录。\n- 强制所有设备退出登录（Force Logout）。\n- 撤销活动会话。\n- 限制数据访问。\n- 暂停添加、修改或删除数据的权限。\n- 关闭用户账户。\n- 追溯核查历史操作。\n\n公司将在可行情况下向相关人员说明理由，但存在法律限制或调查安全需要时除外。\n\n暂停或关闭账户仅为系统访问管理措施，不自动构成纪律过错认定或劳动关系终止。\n\n## 19. 问题报告及数据核查申请\n\n发现问题或数据错误时，用户可按问题类别联系以下负责人：\n\n| 问题类别 | 负责人 |\n|---|---|\n| 无法登录 | System Admin |\n| 密码或账户问题 | System Admin |\n| 访问权限错误 | Admin / Super Admin |\n| 考勤错误 | HR |\n| 请假及休息日 | HR |\n| VJ 和 MC 排班 | Team Manager / MC Supervisor |\n| 钻石数据错误 | Team Manager / Tracking Admin |\n| TikTok LIVE 礼物遗漏 | Tracking Admin |\n| 排名及分数错误 | Competition Admin |\n| KPI 及目标 | Management |\n| 奖金及报酬 | Finance / HR |\n| 个人数据 | HR / 个人数据负责人 |\n| 舞弊或异常事件 | Management / Super Admin |\n\n为便于快速核查，用户应提供相关信息，例如：\n\n- 用户名或员工编号。\n- 团队名称。\n- 问题发生日期和时间。\n- 问题详情。\n- 需要核查的正确数据。\n- 相关截图或证据。\n\n**报告问题时不得发送密码、OTP 或机密信息。**\n\n公司将根据各事项的紧急程度和适当性进行审查及调查。\n\n## 20. 适用法律\n\n本服务条款受泰王国法律管辖。\n\n如发生争议，公司与用户将通过数据核查和协商，诚信寻求解决方案。\n\n无法达成一致时，各方可依法通过有权机关或具有管辖权的泰国法院行使权利。\n\n本条款不限制用户依法投诉或采取法定程序的权利。\n\n## 21. 服务条款变更\n\n公司可按需要更新或修改本服务条款，以适应：\n\n- 系统开发及新功能。\n- 组织架构变更。\n- 工作流程变化。\n- 安全措施。\n- 法律及相关规定的变化。\n\n修改时，公司将更新日期及版本号，并通过网站或 ACE Operations Hub 公布。\n\n发生重大变更时，公司将在生效前通知用户，并可酌情要求用户重新阅读及接受新条款。\n\n## 22. 接受服务条款\n\n点击接受服务条款，即表示用户已阅读、理解并同意遵守本条款。\n\n系统可能记录验证接受行为所需的信息，包括：\n\n- 用户编号。\n- 接受日期及时间。\n- 服务条款版本。\n- 已知悉的隐私政策版本。\n- 接受记录参考编号。\n- 核查所必需的技术信息。\n\n如用户有疑问或无法接受某些条款，请联系人力资源部门或系统管理员，以获得说明和适当处理方式。\n\n## 23. 联系我们\n\n如对服务条款、系统使用或访问权限有疑问，请通过以下渠道联系我们：\n\n**ACE CONTENT ENTERTAINMENT**  \n**System Administration & Support**\n\n- **系统管理部门：** ACE Operations Hub Support\n- **人力资源部门：** Human Resources Department\n\n---\n\n**© 2026 ACE CONTENT ENTERTAINMENT. All Rights Reserved.**\n\nACE Operations Hub  \nTerms of Service | Privacy Policy | Version 1.0"}};
+// Legal Agreement module. Until explicitly approved, all legal data is isolated
+// from future production records. Change this flag only in an approved release.
+var ACE_LEGAL_DRAFT_ = false;
+var ACE_LOGIN_POLICY_VERSION_ = '2026-12-22-v1.0';
+var ACE_LEGAL_DOC_HEADERS_ = ['Document_ID','Document_Type','Version','Title_TH','Title_EN','Title_CN','Content_TH','Content_EN','Content_CN','Effective_Date','Status','Require_Reaccept','Updated_By','Updated_At'];
+var ACE_LEGAL_ACK_HEADERS_ = ['Agreement_ID','User_ID','Document_ID','Document_Version','Agreement_Type','Agreement_Status','Accepted_At','Language','Session_Reference','Created_At'];
+var ACE_LEGAL_KINDS_ = ['privacy','terms'];
+function aceLegalName_(base) { return base + (ACE_LEGAL_DRAFT_ ? '_Draft' : ''); }
+function aceLegalState_() {
+  var raw = aceScriptProps_().getProperty(aceLegalName_('ACE_LEGAL_ACTIVE_V1'));
+  if (raw) return JSON.parse(raw);
+  return {privacy:{version:'1.0',eligible:['1.0']},terms:{version:'1.0',eligible:['1.0']}};
+}
+function aceLegalStamp_(state) { return (ACE_LEGAL_DRAFT_ ? 'draft:' : 'live:') + state.privacy.version + '|' + state.terms.version; }
+function aceLegalId_(kind) { return kind === 'privacy' ? 'ACE_PRIVACY' : 'ACE_TERMS'; }
+function aceLegalUser_(s) { return s.userType + ':' + cleanStr_(s.userType === 'VJ' ? s.employeeId : s.userName).toLowerCase(); }
+function aceLegalResult_(state) { return {success:false,code:'LEGAL_REQUIRED',message:'กรุณาอ่านและยืนยันเอกสารก่อนเข้าใช้งานระบบ',stamp:aceLegalStamp_(state),draft:ACE_LEGAL_DRAFT_,versions:{privacy:state.privacy.version,terms:state.terms.version}}; }
+function aceLegalPayloadValid_(p,state) { return !!p && p.acknowledged === true && p.acceptedTerms === true && p.stamp === aceLegalStamp_(state) && ['th','en','zh'].indexOf(p.language) >= 0; }
+function aceLegalSheet_(base, headers, create) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), name = aceLegalName_(base), sh = ss.getSheetByName(name);
+  if (!sh && create) { sh=ss.insertSheet(name); sh.getRange(1,1,1,headers.length).setValues([headers]); sh.setFrozenRows(1); }
+  if (sh) {
+    var header=sh.getRange(1,1,1,headers.length).getDisplayValues()[0];
+    if (headers.some(function(h,i){return header[i]!==h;})) throw new Error('Invalid legal sheet schema: '+name);
+  }
+  return sh;
+}
+function aceLegalRows_(sh,n) { return sh && sh.getLastRow()>1 ? sh.getRange(2,1,sh.getLastRow()-1,n).getDisplayValues() : []; }
+function aceLegalTitles_(kind) {
+  return kind==='privacy' ? ['นโยบายความเป็นส่วนตัว','Privacy Policy','隐私政策'] : ['ข้อกำหนดการใช้บริการ','Terms of Service','服务条款'];
+}
+function aceLegalAppend_(sheet,row) { var range=sheet.getRange(sheet.getLastRow()+1,1,1,row.length);range.setNumberFormat('@');range.setValues([row]); }
+function aceLegalSeed_(sheet) {
+  var now = new Date().toISOString(), rows=aceLegalRows_(sheet,14);
+  ACE_LEGAL_KINDS_.forEach(function(k){
+    if(rows.some(function(r){return r[0]===aceLegalId_(k)&&r[2]==='1.0';}))return;
+    var t=aceLegalTitles_(k);
+    aceLegalAppend_(sheet,[aceLegalId_(k),k,'1.0',t[0],t[1],t[2],ACE_LEGAL_CONTENT_.th[k],ACE_LEGAL_CONTENT_.en[k],ACE_LEGAL_CONTENT_.zh[k],'2026-12-22','PUBLISHED','TRUE','SYSTEM',now]);
+  });
+}
+function aceLegalDocuments_(state) {
+  var sheet=aceLegalSheet_('Legal_Documents',ACE_LEGAL_DOC_HEADERS_,false), rows=aceLegalRows_(sheet,14), docs={th:{},en:{},zh:{}};
+  ACE_LEGAL_KINDS_.forEach(function(k){
+    var v=state[k].version, row=rows.filter(function(r){return r[0]===aceLegalId_(k)&&r[2]===v;})[0];
+    ['th','en','zh'].forEach(function(l,i){
+      if(!row&&v!=='1.0')throw new Error('Active legal document missing');
+      docs[l][k]=row?row[6+i]:ACE_LEGAL_CONTENT_[l][k];
+    });
+  });
+  return {success:true,draft:ACE_LEGAL_DRAFT_,stamp:aceLegalStamp_(state),versions:{privacy:state.privacy.version,terms:state.terms.version},documents:docs};
+}
+// Public endpoint exposes only the current legal documents; never agreement records.
+function getAceLegalDocuments() { try {return aceLegalDocuments_(aceLegalState_());}catch(err){return {success:false,message:'ไม่สามารถโหลดเอกสารได้'};} }
+function aceLegalMissing_(user,state,rows) {
+  rows=rows||aceLegalRows_(aceLegalSheet_('User_Agreements',ACE_LEGAL_ACK_HEADERS_,false),10);
+  return ACE_LEGAL_KINDS_.filter(function(k){
+    return !rows.some(function(r){return r[1]===user&&r[2]===aceLegalId_(k)&&(r[3]===state[k].version || (r[3]==='1' && state[k].version==='1.0'))&&r[4]===k&&r[5]===(k==='privacy'?'ACKNOWLEDGED':'ACCEPTED');});
+  });
+}
+function aceLegalPersist_(s,p,ref,state) {
+  // The caller holds the script lock; re-check required document versions in it.
+  if(!aceLegalPayloadValid_(p,state))return false;
+  var docs=aceLegalSheet_('Legal_Documents',ACE_LEGAL_DOC_HEADERS_,true);
+  aceLegalSeed_(docs);
+  var sh=aceLegalSheet_('User_Agreements',ACE_LEGAL_ACK_HEADERS_,true), user=aceLegalUser_(s), now=new Date().toISOString();
+  var missing=aceLegalMissing_(user,state,aceLegalRows_(sh,10));
+  var rows=missing.map(function(k){return [Utilities.getUuid(),user,aceLegalId_(k),state[k].version,k,k==='privacy'?'ACKNOWLEDGED':'ACCEPTED',now,p.language,aceSha256Hex_('LEGAL|'+ref).slice(0,32),now];});
+  if(rows.length) {
+    var target=sh.getRange(sh.getLastRow()+1,1,rows.length,10);
+    target.setNumberFormat('@');
+    target.setValues(rows);
+    SpreadsheetApp.flush();
+  }
+  // Do not insert draft acknowledgement in production Logs.
+  if(rows.length&&!ACE_LEGAL_DRAFT_)writeLog_(s.userType,s.userName,'LEGAL_AGREEMENT',rows.map(function(r){return r[2]+' '+r[3]+' '+r[5];}).join(' · ')+' ['+p.language+']',s.ip||'',s.device||'');
+  return true;
+}
+function aceLegalWithLock_(fn) {
+  var lock=LockService.getScriptLock();
+  if(!lock.tryLock(5000))return {success:false,message:'ระบบไม่ว่าง กรุณาลองใหม่'};
+  try{return fn();}finally{lock.releaseLock();}
+}
+function aceLegalLogin_(s,p) {
+  var state=aceLegalState_(), user=aceLegalUser_(s);
+  if(aceLegalMissing_(user,state).length===0)return {success:true,stamp:aceLegalStamp_(state)};
+  if(aceLegalPayloadValid_(p,state)){
+    return aceLegalWithLock_(function(){var current=aceLegalState_();return aceLegalPersist_(s,p,Utilities.getUuid(),current)?{success:true,stamp:aceLegalStamp_(current)}:aceLegalResult_(current);});
+  }
+  // A challenge is not a regular session and cannot access any dashboard/API.
+  var challenge=Utilities.getUuid().replace(/-/g,'')+Utilities.getUuid().replace(/-/g,'');
+  s.legalIssuedAt=Date.now();
+  CacheService.getScriptCache().put(aceLegalName_('ACE_LEGAL_PENDING_')+challenge,JSON.stringify(s),600);
+  var res=aceLegalResult_(state);res.challenge=challenge;res.watermark={user:s.userName,emp:s.employeeId||s.watermarkEmp||''};return res;
+}
+function aceLegalCheckSession_(s,token) {
+  var state=aceLegalState_(), stamp=aceLegalStamp_(state);
+  if(s.legalStamp===stamp)return null;
+  if(aceLegalMissing_(aceLegalUser_(s),state).length!==0)return aceLegalResult_(state);
+  s.legalStamp=stamp;
+  CacheService.getScriptCache().put('ACE_SESSION_'+cleanStr_(token),JSON.stringify(s),sessionTtlSeconds_(s.deviceType));
+  return null;
+}
+function aceLegalAccountValid_(s,ip) {
+  if(!checkAccessPermission_(s.userName,ip).allowed)return false;
+  if(s.userType==='ADMIN'){
+    var ctx=getAdminSecurityContext_(s.userName);
+    return ctx.admins.filter(function(a){return cleanStr_(a.name||a.adminName||a.username).toLowerCase()===cleanStr_(s.userName).toLowerCase();}).length===1;
+  }
+  var a=aceFindVjAccount_(s.userName,s.employeeId,false);
+  if(!a||!isActiveVjStatus_(a.employmentStatus||a.status))return false;
+  return loginTrackingEvaluate_({employeeId:s.employeeId,stageName:s.userName,team:s.team||'-'},true).status==='ACTIVE';
+}
+function acceptAceLegalAgreement(challenge,sessionToken,payload,ipAddress) {
+  try {
+    var cache=CacheService.getScriptCache(), s=null, key='', pending=false;
+    if(/^[a-f0-9]{64}$/i.test(cleanStr_(challenge))){
+      key=aceLegalName_('ACE_LEGAL_PENDING_')+cleanStr_(challenge);var raw=cache.get(key);
+      if(raw){s=JSON.parse(raw);pending=true;}
+    } else if(sessionToken) {
+      var auth=requireSession_(sessionToken,null,ipAddress,null,true);if(!auth.success)return auth;s=auth.session;
+    }
+    if(!s||!aceLegalAccountValid_(s,ipAddress))return {success:false,code:'LEGAL_EXPIRED',message:'กรุณาเข้าสู่ระบบใหม่'};
+    var result=aceLegalWithLock_(function(){
+      var state=aceLegalState_();
+      if(pending&&!cache.get(key))return {success:false,code:'LEGAL_EXPIRED',message:'กรุณาเข้าสู่ระบบใหม่'};
+      if(!aceLegalPersist_(s,payload,pending?challenge:sessionToken,state))return aceLegalResult_(state);
+      if(pending)cache.remove(key);
+      return {success:true,stamp:aceLegalStamp_(state)};
+    });
+    if(!result.success)return result;
+    var token=sessionToken;
+    if(pending){
+      if(s.userType==='VJ')recordSuccessfulVjLogin_({employeeId:s.employeeId,stageName:s.userName,team:s.team,fullName:s.fullName,role:s.role},ipAddress,s.device);
+      token=issueSession_(s.userType,s.userName,s.deviceType,s.employeeId,s.team,{device:s.device,ip:ipAddress,legalStamp:result.stamp});
+      writeLog_(s.userType,s.userName,'LOGIN_SUCCESS','เข้าสู่ระบบหลังยืนยันเอกสาร'+(ACE_LEGAL_DRAFT_?' (DEV)':''),ipAddress,s.device);
+    }else{
+      s.legalStamp=result.stamp;cache.put('ACE_SESSION_'+cleanStr_(token),JSON.stringify(s),sessionTtlSeconds_(s.deviceType));
+    }
+    return {success:true,sessionToken:token,username:s.userName,employeeId:s.employeeId||'',sessionExpiresInSeconds:sessionTtlSeconds_(s.deviceType),must2faSetup:s.must2faSetup===true};
+  }catch(err){aceCaptureServerError_(err,'acceptAceLegalAgreement');return {success:false,message:'บันทึกการยืนยันไม่สำเร็จ กรุณาลองใหม่'};}
+}
+function cancelAceLegalAgreement(challenge) {
+  if(/^[a-f0-9]{64}$/i.test(cleanStr_(challenge)))CacheService.getScriptCache().remove(aceLegalName_('ACE_LEGAL_PENDING_')+cleanStr_(challenge));
+  return {success:true};
+}
+function getAceLegalAdmin(sessionToken,ipAddress) {
+  var auth=requireSuperAdminSession_(sessionToken,ipAddress);if(!auth.success)return auth;
+  var state=aceLegalState_(), rows=aceLegalRows_(aceLegalSheet_('User_Agreements',ACE_LEGAL_ACK_HEADERS_,false),10);
+  var docRows=aceLegalRows_(aceLegalSheet_('Legal_Documents',ACE_LEGAL_DOC_HEADERS_,false),14);
+  var users=Object.create(null);
+  try{aceReadRoster_().forEach(function(a){var id=cleanStr_(a.employeeId).toLowerCase();if(id&&isActiveVjStatus_(a.employmentStatus||a.status))users['VJ:'+id]=a.stageName||a.name||id;});}catch(ignore){}
+  getAdminSecurityContext_(auth.session.userName).admins.forEach(function(a){var n=cleanStr_(a.name||a.adminName||a.username);if(n)users['ADMIN:'+n.toLowerCase()]=n;});
+  rows.forEach(function(r){if(r[1]&&!users[r[1]])users[r[1]]=r[1];});
+  return {success:true,draft:ACE_LEGAL_DRAFT_,versions:{privacy:state.privacy.version,terms:state.terms.version},users:Object.keys(users).sort().map(function(u){return {id:u,name:users[u],missing:aceLegalMissing_(u,state,rows)};}),history:rows.slice(-1000).reverse(),documents:docRows.map(function(r){return {id:r[0],type:r[1],version:r[2],date:r[9],status:r[10],reaccept:r[11],by:r[12],updatedAt:r[13]};})};
+}
+function publishAceLegalDocument(input,sessionToken,ipAddress) {
+  var auth=requireSuperAdminSession_(sessionToken,ipAddress);if(!auth.success)return auth;
+  var k=input&&input.kind,v=cleanStr_(input&&input.version);
+  if(ACE_LEGAL_KINDS_.indexOf(k)<0||!/^\d{1,4}(\.\d{1,4}){1,3}$/.test(v)||!input.content)return {success:false,message:'ข้อมูลเวอร์ชันไม่ถูกต้อง'};
+  var contents=['th','en','zh'].map(function(l){return String(input.content[l]||'').trim();});
+  if(contents.some(function(c){return c.length<200||c.length>49000||!/^# /.test(c);}))return {success:false,message:'ต้องระบุเอกสารทั้ง 3 ภาษา (200–49,000 ตัวอักษร)'};
+  return aceLegalWithLock_(function(){
+    var state=aceLegalState_(), sh=aceLegalSheet_('Legal_Documents',ACE_LEGAL_DOC_HEADERS_,true);aceLegalSeed_(sh);
+    var rows=aceLegalRows_(sh,14), id=aceLegalId_(k);
+    if(rows.some(function(r){return r[0]===id&&r[2]===v;}))return {success:false,message:'เวอร์ชันนี้มีอยู่แล้ว'};
+    var now=new Date().toISOString(), titles=aceLegalTitles_(k), renew=true;
+    aceLegalAppend_(sh,[id,k,v,titles[0],titles[1],titles[2],contents[0],contents[1],contents[2],now.slice(0,10),'PUBLISHED',renew?'TRUE':'FALSE',auth.session.userName,now]);
+    state[k]={version:v,eligible:[v]};
+    SpreadsheetApp.flush();aceScriptProps_().setProperty(aceLegalName_('ACE_LEGAL_ACTIVE_V1'),JSON.stringify(state));
+    rows.forEach(function(r,i){if(r[0]===id&&r[10]==='PUBLISHED')sh.getRange(i+2,11).setValue('ARCHIVED');});
+    if(!ACE_LEGAL_DRAFT_)writeLog_('ADMIN',auth.session.userName,'LEGAL_PUBLISHED',id+' '+v+' reaccept='+renew,ipAddress,'');
+    return {success:true};
+  });
+}
+// =====================================================================
+// 🎁 กฎโบนัส: Super Admin ตั้งเงื่อนไขเอง → HR/Finance คำนวณดูก่อน → เพิ่มเข้างวดเงินเดือนเป็นรายการ KPI_BONUS
+// กฎหนึ่งข้อ = เงื่อนไขหนึ่งแบบ + ขั้นบันไดหลายขั้น (steps) ได้เงินตามขั้นสูงสุดที่ถึง
+// ไม่มีกฎเริ่มต้น และไม่บันทึกยอดเองโดยไม่มีคนกดยืนยัน
+// คำนวณซ้ำได้: ยอดที่ระบบเคยเพิ่ม (source = BONUS_RULES) ถูกแทนที่ · ยอดที่คนกรอกเองไม่ถูกแตะ
+// =====================================================================
+var ACE_BONUS_RULES_PROPERTY_ = 'ACE_BONUS_RULES_V1';
+var ACE_BONUS_SOURCE_ = 'BONUS_RULES';
+var ACE_BONUS_MAX_RULES_ = 10; // Script Property เก็บได้ 9 KB ต่อค่า
+var ACE_BONUS_MAX_STEPS_ = 10;
+var ACE_BONUS_METRICS_ = ['DIAMONDS', 'TARGET_PCT', 'RANK'];
+// FIXED: เงินคงที่ของขั้นที่ถึง · PER_1000: เรตของขั้นที่ถึง × ยอดเพชรทั้งหมด · PROGRESSIVE: แต่ละช่วงใช้เรตของช่วงนั้น
+var ACE_BONUS_PAYS_ = ['FIXED', 'PER_1000', 'PROGRESSIVE'];
+
+function aceBonusReadRules_() {
+  var none = { combine: 'BEST', rules: [], rev: 0, updatedBy: '', updatedAt: '' };
+  try {
+    var v = JSON.parse(aceScriptProps_().getProperty(ACE_BONUS_RULES_PROPERTY_) || 'null');
+    if (!v || !Array.isArray(v.rules)) return none;
+    return { combine: v.combine === 'SUM' ? 'SUM' : 'BEST', rules: v.rules, rev: Number(v.rev) || 0, updatedBy: cleanStr_(v.updatedBy), updatedAt: cleanStr_(v.updatedAt) };
+  } catch (e) { return none; }
+}
+function aceBonusNumber_(v) {
+  var s = cleanStr_(v).replace(/[,\s]/g, '');
+  return /^\d+(\.\d{1,2})?$/.test(s) ? Number(s) : null;
+}
+/** ACE_BONUS_PURE: ตรวจกฎหนึ่งข้อ คืน {value} หรือ {error} */
+function aceBonusCleanRule_(r, index) {
+  r = r || {};
+  var at = 'กฎข้อ ' + (index + 1) + ': ';
+  var name = cleanStr_(r.name).slice(0, 40);
+  if (!name) return { error: at + 'ระบุชื่อกฎ' };
+  if (ACE_BONUS_METRICS_.indexOf(r.metric) < 0) return { error: at + 'เลือกเงื่อนไข' };
+  if (ACE_BONUS_PAYS_.indexOf(r.pay) < 0) return { error: at + 'เลือกวิธีจ่าย' };
+  if (r.pay === 'PROGRESSIVE' && r.metric !== 'DIAMONDS') return { error: at + 'การคิดแยกทีละช่วงใช้ได้กับเงื่อนไขยอดเพชรเท่านั้น' };
+  var steps = [], raw = Array.isArray(r.steps) ? r.steps : [];
+  if (!raw.length) return { error: at + 'ต้องมีอย่างน้อย 1 ขั้น' };
+  if (raw.length > ACE_BONUS_MAX_STEPS_) return { error: at + 'ตั้งได้สูงสุด ' + ACE_BONUS_MAX_STEPS_ + ' ขั้น' };
+  for (var i = 0; i < raw.length; i++) {
+    var sat = at + 'ขั้นที่ ' + (i + 1) + ' ', min = aceBonusNumber_((raw[i] || {}).min), amountMinor = aceHubParseMoney_((raw[i] || {}).amount);
+    if (min === null || (min <= 0 && r.pay !== 'PROGRESSIVE')) return { error: sat + 'เกณฑ์ต้องเป็นตัวเลขมากกว่า 0' };
+    if (r.metric === 'RANK' && min !== Math.floor(min)) return { error: sat + 'อันดับต้องเป็นจำนวนเต็ม' };
+    if (amountMinor === null || amountMinor <= 0 || amountMinor > 100000000) return { error: sat + 'จำนวนเงินต้องมากกว่า 0 และไม่เกิน 1,000,000 บาท' };
+    steps.push({ min: min, amountMinor: amountMinor });
+  }
+  // เรียงจากขั้นต่ำไปสูงเสมอ · อันดับ: เลขมาก = ขั้นต่ำกว่า
+  steps.sort(function(a, b) { return r.metric === 'RANK' ? b.min - a.min : a.min - b.min; });
+  for (var j = 1; j < steps.length; j++) {
+    if (steps[j].min === steps[j - 1].min) return { error: at + 'มีเกณฑ์ซ้ำกัน (' + steps[j].min + ')' };
+    if (r.pay !== 'PROGRESSIVE' && steps[j].amountMinor < steps[j - 1].amountMinor) return { error: at + 'ขั้นที่สูงกว่าต้องได้เงินไม่น้อยกว่าขั้นก่อนหน้า (เกณฑ์ ' + steps[j].min + ')' };
+  }
+  return { value: { name: name, metric: r.metric, pay: r.pay, steps: steps, team: cleanStr_(r.team).slice(0, 40), on: r.on !== false } };
+}
+/**
+ * ACE_BONUS_PURE: คำนวณโบนัสรายคน
+ * people: [{name, team, diamonds, target|null}] · ไม่มีเป้า = ไม่เข้ากฎ % ของเป้า (ไม่ใช้เป้าแทน 100,000)
+ * อันดับ: ยอดเท่ากันได้อันดับเดียวกัน · ยอด 0 ไม่ได้อันดับ · กฎที่ระบุทีมจัดอันดับภายในทีมนั้น
+ */
+function aceBonusCompute_(people, config) {
+  var rules = config.rules.filter(function(r) { return r.on; });
+  return people.map(function(p) {
+    var hits = [];
+    rules.forEach(function(r) {
+      var teamKey = normalizeMappingVjOwner_(r.team);
+      if (teamKey && normalizeMappingVjOwner_(p.team) !== teamKey) return;
+      var rank = 0;
+      if (r.metric === 'RANK') {
+        if (!(p.diamonds > 0)) return;
+        rank = 1 + people.filter(function(x) { return x.diamonds > p.diamonds && (!teamKey || normalizeMappingVjOwner_(x.team) === teamKey); }).length;
+      }
+      if (r.metric === 'TARGET_PCT' && !(p.target > 0)) return;
+      var level = 0; // ขั้นสูงสุดที่ถึง (steps เรียงต่ำไปสูงแล้ว)
+      r.steps.forEach(function(s, i) {
+        if (r.metric === 'DIAMONDS' ? p.diamonds >= s.min : r.metric === 'RANK' ? rank <= s.min : p.diamonds * 100 >= s.min * p.target) level = i + 1;
+      });
+      if (!level) return;
+      var amount = r.steps[level - 1].amountMinor;
+      if (r.pay === 'PER_1000') amount = Math.round(p.diamonds / 1000 * amount);
+      if (r.pay === 'PROGRESSIVE') {
+        amount = Math.round(r.steps.slice(0, level).reduce(function(sum, s, i) {
+          return sum + ((i + 1 < level ? r.steps[i + 1].min : p.diamonds) - s.min) / 1000 * s.amountMinor;
+        }, 0));
+      }
+      if (amount > 0) hits.push({ name: r.name + (r.steps.length > 1 ? ' (ขั้น ' + level + ')' : ''), amountMinor: amount });
+    });
+    if (config.combine !== 'SUM' && hits.length > 1) hits = [hits.reduce(function(best, h) { return h.amountMinor > best.amountMinor ? h : best; })];
+    return { person: p.name, team: p.team, diamonds: p.diamonds, target: p.target, rules: hits.map(function(h) { return h.name; }), amountMinor: hits.reduce(function(s, h) { return s + h.amountMinor; }, 0) };
+  });
+}
+// ACE_BONUS_PURE_END
+
+/** RPC: บันทึกกฎโบนัส (Super Admin) */
+function saveBonusRules(payload, sessionToken, ipAddress, deviceInfo) {
+  return aceSafeEndpoint_('บันทึกกฎโบนัส', function() {
+    var auth = aceHubAuth_(sessionToken, ipAddress);
+    if (!auth.success) return auth;
+    if (!auth.isSuperAdmin) return { success: false, message: 'เฉพาะ Super Admin' };
+    payload = payload || {};
+    if (!Array.isArray(payload.rules) || ['BEST', 'SUM'].indexOf(payload.combine) < 0) return { success: false, message: 'ข้อมูลกฎไม่ถูกต้อง' };
+    if (payload.rules.length > ACE_BONUS_MAX_RULES_) return { success: false, message: 'ตั้งกฎได้สูงสุด ' + ACE_BONUS_MAX_RULES_ + ' ข้อ' };
+    var rules = [];
+    for (var i = 0; i < payload.rules.length; i++) {
+      var c = aceBonusCleanRule_(payload.rules[i], i);
+      if (c.error) return { success: false, message: c.error };
+      rules.push(c.value);
+    }
+    return aceHubWithLock_(function() {
+      var before = aceBonusReadRules_();
+      if (Number(payload.rev) !== before.rev) return { success: false, stale: true, message: 'กฎถูกแก้โดยคนอื่นแล้ว กรุณาโหลดใหม่' };
+      var next = { combine: payload.combine, rules: rules, rev: before.rev + 1, updatedBy: auth.name, updatedAt: aceHubNow_() };
+      aceScriptProps_().setProperty(ACE_BONUS_RULES_PROPERTY_, JSON.stringify(next));
+      writeLog_('ADMIN', auth.name, 'BONUS_RULES', 'กฎ ' + before.rules.length + ' → ' + rules.length + ' ข้อ · ' + next.combine + ' · ' + rules.map(function(r) { return r.name + ' [' + r.steps.map(function(s) { return s.min + ':' + s.amountMinor / 100; }).join(' ') + ']' + (r.on ? '' : '(ปิด)'); }).join(', ').slice(0, 800), ipAddress, deviceInfo);
+      return { success: true, rules: next, message: 'บันทึกกฎโบนัสแล้ว' };
+    });
+  });
+}
+
+/** คำนวณของงวดหนึ่ง: คืน {rows, ...} หรือ {error} · all = รายการใน Hub ทั้งหมด */
+function aceBonusCalculate_(auth, periodId, all) {
+  if (!aceHubModuleAllowed_(auth, 'payroll')) return { error: 'บัญชีนี้ไม่มีสิทธิ์จัดการเงินเดือน' };
+  var block = aceBonusWriteBlock_(auth);
+  if (block) return { error: block };
+  var period = all.filter(function(x) { return x.id === cleanStr_(periodId) && x.module === 'payroll' && x.kind === 'PERIOD'; })[0];
+  if (!period) return { error: 'ไม่พบงวด' };
+  if (period.status !== 'OPEN') return { error: 'งวดนี้ไม่ได้เปิดแก้ไข' };
+  var config = aceBonusReadRules_();
+  if (!config.rules.some(function(r) { return r.on; })) return { error: 'ยังไม่มีกฎโบนัสที่เปิดใช้' };
+  var ss = SpreadsheetApp.getActiveSpreadsheet(), want = period.data.period;
+  var month = getAvailableMonths_(ss).filter(function(n) { var k = aceSmartKpiMonthKey_(n); return !!k && k.year === +want.slice(0, 4) && k.month === +want.slice(5, 7); })[0];
+  if (!month) return { error: 'ไม่พบชีตยอดเพชรของเดือน ' + want };
+  var data = getAllMonthData_(month, { spreadsheet: ss });
+  if (!data || data.success === false) return { error: (data && data.message) || 'อ่านยอดเพชรไม่สำเร็จ' };
+  var targets = getKPIMap_(month, ss), roster = {}, counts = {}, skipped = [], status = {};
+  aceReadRoster_().forEach(function(p) { roster[normalizeMappingVjOwner_(p.stageName)] = p; });
+  data.list.forEach(function(it) { var k = normalizeMappingVjOwner_(it.vjName); counts[k] = (counts[k] || 0) + 1; });
+  var people = data.list.filter(function(it) {
+    var k = normalizeMappingVjOwner_(it.vjName);
+    if (!roster[k]) { skipped.push(it.vjName + ': ไม่พบใน vj mc all'); return false; }
+    if (counts[k] > 1) { if (counts[k] !== Infinity) { skipped.push(it.vjName + ': ชื่อซ้ำในชีตเดือน'); counts[k] = Infinity; } return false; }
+    status[k] = isActiveVjStatus_(it.employmentStatus);
+    return true;
+  }).map(function(it) {
+    var p = roster[normalizeMappingVjOwner_(it.vjName)], t = targets[cleanStr_(it.vjName).toLowerCase()];
+    return { name: p.stageName, team: p.team, diamonds: Number(it.currentDiamond) || 0, target: t > 0 ? t : null };
+  });
+  var manual = {}, auto = {};
+  all.forEach(function(x) {
+    if (!aceBonusIsLine_(x) || x.status !== 'LINE' || x.data.periodId !== period.id) return;
+    var k = normalizeMappingVjOwner_(x.person);
+    if (x.data.source === ACE_BONUS_SOURCE_) (auto[k] = auto[k] || []).push(x); else manual[k] = (manual[k] || 0) + (x.amountMinor || 0);
+  });
+  // จัดอันดับจากทุกคนก่อน แล้วค่อยกรองทีมที่แอดมินคนนี้ดูแล
+  var computed = aceBonusCompute_(people, config).filter(function(r) { return aceHubTeamOk_(auth, r.team); });
+  var rows = computed.filter(function(r) { return r.amountMinor > 0; }).map(function(r) {
+    var k = normalizeMappingVjOwner_(r.person);
+    r.active = status[k]; r.manualMinor = manual[k] || 0;
+    return r;
+  }).sort(function(a, b) { return b.amountMinor - a.amountMinor || a.person.localeCompare(b.person); });
+  var stamp = JSON.stringify([period.id, config.rev, rows.map(function(r) { return [r.person, r.amountMinor, r.manualMinor]; })]);
+  var version = Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, stamp)).slice(0, 24);
+  var info = aceSmartKpiPeriod_(month);
+  return { period: period, month: month, rows: rows, auto: auto, version: version, checked: computed.length, monthClosed: !!info && info.state === 'closed',
+    lastDayReady: !!info && data.list.some(function(it) { return aceSmartKpiParseDay_((it.dailyEarnings || [])[info.daysInMonth - 1]) !== null; }),
+    noTarget: config.rules.some(function(r) { return r.on && r.metric === 'TARGET_PCT'; }) ? computed.filter(function(r) { return !r.target; }).length : 0, skipped: skipped };
+}
+
+/** RPC: คำนวณให้ดูก่อน (ไม่บันทึก) */
+function previewBonusRules(periodId, sessionToken, ipAddress) {
+  return aceSafeEndpoint_('คำนวณโบนัส', function() {
+    var auth = aceHubAuth_(sessionToken, ipAddress);
+    if (!auth.success) return auth;
+    var c = aceBonusCalculate_(auth, periodId, aceHubReadRecords_(false));
+    if (c.error) return { success: false, message: c.error };
+    var previous = 0;
+    Object.keys(c.auto).forEach(function(k) { c.auto[k].forEach(function(x) { if (aceHubTeamOk_(auth, x.team)) previous++; }); });
+    return { success: true, periodId: c.period.id, period: c.period.data.period, month: c.month, monthClosed: c.monthClosed, version: c.version, rows: c.rows, checked: c.checked, noTarget: c.noTarget, skipped: c.skipped.slice(0, 50), previous: previous };
+  });
+}
+
+/** เขียนโบนัสของ chosen ลงงวด แทนที่ยอดเดิมที่มาจากกฎ (ต้องเรียกภายในล็อก) */
+function aceBonusApplyRows_(auth, c, chosen, ipAddress, deviceInfo) {
+  var now = aceHubNow_(), idBase = aceHubId_('PB'), created = [], updated = 0, removed = 0, kept = {};
+  chosen.forEach(function(r, i) {
+    var title = r.rules.join(' + ').slice(0, 160), old = (c.auto[normalizeMappingVjOwner_(r.person)] || [])[0];
+    if (old) {
+      kept[old.id] = true;
+      if (old.amountMinor === r.amountMinor && old.title === title) return;
+      old.amountMinor = r.amountMinor; old.title = title; old.team = r.team; old.rev++; old.updatedBy = auth.name; old.updatedAt = now;
+      aceHubWriteRecord_(old); updated++;
+      return;
+    }
+    created.push(aceHubRecordToRow_({ id: idBase + '-' + (i + 1), module: 'payroll', kind: ACE_BONUS_KIND_, status: 'LINE', title: title, person: r.person, team: r.team, amountMinor: r.amountMinor,
+      data: { periodId: c.period.id, source: ACE_BONUS_SOURCE_ }, step: 0, rev: 1, createdBy: auth.userKey, createdAt: now, updatedBy: auth.name, updatedAt: now }));
+  });
+  Object.keys(c.auto).forEach(function(k) {
+    c.auto[k].forEach(function(x) {
+      if (kept[x.id] || !aceHubTeamOk_(auth, x.team)) return;
+      x.status = 'VOID'; x.rev++; x.updatedBy = auth.name; x.updatedAt = now;
+      aceHubWriteRecord_(x); removed++;
+    });
+  });
+  if (created.length) {
+    var sheet = aceHubSheet_(ACE_HUB_RECORD_SHEET_, ACE_HUB_RECORD_HEADERS_, true);
+    sheet.getRange(sheet.getLastRow() + 1, 1, created.length, ACE_HUB_RECORD_HEADERS_.length).setValues(created);
+  }
+  var summary = 'เพิ่ม ' + created.length + ' · แก้ ' + updated + ' · เอาออก ' + removed + ' รายการ';
+  aceHubLogAction_(c.period, auth.name, 'BONUS_RULES', c.period.status, c.period.status, summary);
+  writeLog_('ADMIN', auth.name, 'BONUS_APPLY', c.period.data.period + ' · ' + summary, ipAddress, deviceInfo);
+  return { added: created.length, updated: updated, removed: removed, summary: summary };
+}
+
+/** RPC: เพิ่มโบนัสของคนที่เลือกเข้างวด แทนที่ยอดที่ระบบเคยเพิ่มไว้ในงวดนี้ */
+function applyBonusRules(periodId, persons, version, sessionToken, ipAddress, deviceInfo) {
+  return aceSafeEndpoint_('เพิ่มโบนัสเข้างวด', function() {
+    var auth = aceHubAuth_(sessionToken, ipAddress);
+    if (!auth.success) return auth;
+    var pick = {};
+    (Array.isArray(persons) ? persons : []).forEach(function(n) { pick[normalizeMappingVjOwner_(n)] = true; });
+    return aceHubWithLock_(function() {
+      var c = aceBonusCalculate_(auth, periodId, aceHubReadRecords_(true));
+      if (c.error) return { success: false, message: c.error };
+      if (cleanStr_(version) !== c.version) return { success: false, stale: true, message: 'ยอดหรือกฎเปลี่ยนไปหลังคำนวณ กรุณาคำนวณใหม่ก่อนบันทึก' };
+      var chosen = c.rows.filter(function(r) { return pick[normalizeMappingVjOwner_(r.person)]; });
+      var res = aceBonusApplyRows_(auth, c, chosen, ipAddress, deviceInfo);
+      return { success: true, added: res.added, updated: res.updated, removed: res.removed, message: 'บันทึกโบนัสงวด ' + c.period.data.period + ' แล้ว: ' + res.summary };
+    });
+  });
+}
+// =====================================================================
+// 🎁 โบนัสอัตโนมัติรายเดือน: หลังจบเดือน คำนวณตามกฎและเพิ่มเข้างวดเงินเดือนของเดือนก่อนให้เอง
+// - ปิดไว้เป็นค่าเริ่มต้น Super Admin เปิดและเลือกวันที่ · ทำงาน 1 ครั้งต่องวด ถ้ายังทำไม่ได้จะลองใหม่ทุกวัน
+// - ใส่เฉพาะคนสถานะ Active ที่ยังไม่มีโบนัสกรอกเอง · งวดยังเป็น OPEN เสมอ คนยังต้องตรวจ อนุมัติ และเผยแพร่
+// - ไม่แตะงวดที่ปิดแก้ไขแล้ว หรืองวดที่มีคนเพิ่มโบนัสจากกฎไปแล้ว
+// =====================================================================
+var ACE_BONUS_AUTO_PROPERTY_ = 'ACE_BONUS_AUTO_V1';
+var ACE_BONUS_AUTO_HANDLER_ = 'runAceBonusAuto';
+var ACE_BONUS_AUTO_HOUR_ = 6;
+
+function aceBonusReadAuto_() {
+  var v = {};
+  try { v = JSON.parse(aceScriptProps_().getProperty(ACE_BONUS_AUTO_PROPERTY_) || '{}') || {}; } catch (e) { v = {}; }
+  var day = Math.floor(Number(v.day));
+  return { enabled: v.enabled === true, day: day >= 1 && day <= 28 ? day : 3, hour: ACE_BONUS_AUTO_HOUR_, lastPeriod: cleanStr_(v.lastPeriod), lastAt: cleanStr_(v.lastAt), lastMessage: cleanStr_(v.lastMessage) };
+}
+function aceBonusWriteAuto_(v) {
+  aceScriptProps_().setProperty(ACE_BONUS_AUTO_PROPERTY_, JSON.stringify({ enabled: v.enabled, day: v.day, lastPeriod: v.lastPeriod, lastAt: v.lastAt, lastMessage: v.lastMessage }));
+}
+
+/** RPC: เปิด/ปิดและเลือกวันที่คำนวณอัตโนมัติ (Super Admin) */
+function saveBonusAuto(payload, sessionToken, ipAddress, deviceInfo) {
+  return aceSafeEndpoint_('บันทึกโบนัสอัตโนมัติ', function() {
+    var auth = aceHubAuth_(sessionToken, ipAddress);
+    if (!auth.success) return auth;
+    if (!auth.isSuperAdmin) return { success: false, message: 'เฉพาะ Super Admin' };
+    payload = payload || {};
+    var day = Number(payload.day);
+    if (typeof payload.enabled !== 'boolean' || !(day >= 1 && day <= 28 && day === Math.floor(day))) return { success: false, message: 'เลือกวันที่ 1–28' };
+    return aceHubWithLock_(function() {
+      var next = aceBonusReadAuto_();
+      next.enabled = payload.enabled; next.day = day;
+      aceSyncDailyTrigger_(ACE_BONUS_AUTO_HANDLER_, next.enabled, ACE_BONUS_AUTO_HOUR_);
+      aceBonusWriteAuto_(next);
+      writeLog_('ADMIN', auth.name, 'BONUS_AUTO', (next.enabled ? 'เปิด' : 'ปิด') + ' · วันที่ ' + day, ipAddress, deviceInfo);
+      return { success: true, auto: next, message: 'บันทึกโบนัสอัตโนมัติแล้ว' };
+    });
+  });
+}
+
+/** Trigger รายวัน: เรียกซ้ำได้โดยไม่เพิ่มยอดซ้ำ */
+function runAceBonusAuto() {
+  aceSafeEndpoint_('คำนวณโบนัสอัตโนมัติ', function() { return aceBonusRunAuto_(Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd')); });
+}
+
+function aceBonusRunAuto_(today) {
+  var cfg = aceBonusReadAuto_(), y = +today.slice(0, 4), m = +today.slice(5, 7);
+  var target = m === 1 ? (y - 1) + '-12' : y + '-' + ('0' + (m - 1)).slice(-2);
+  if (!cfg.enabled || +today.slice(8, 10) < cfg.day || cfg.lastPeriod === target) return { success: true, ran: false };
+  return aceHubWithLock_(function() {
+    cfg = aceBonusReadAuto_(); // อ่านใหม่ในล็อก กันสองรอบทำงานพร้อมกัน
+    if (!cfg.enabled || cfg.lastPeriod === target) return { success: true, ran: false };
+    var finish = function(message, done) {
+      if (done) cfg.lastPeriod = target;
+      cfg.lastAt = aceHubNow_(); cfg.lastMessage = 'งวด ' + target + ': ' + message;
+      aceBonusWriteAuto_(cfg);
+      return { success: true, ran: !!done, message: cfg.lastMessage };
+    };
+    var auth = { success: true, type: 'ADMIN', isSuperAdmin: true, name: 'ระบบอัตโนมัติ', userKey: 'ADMIN:ระบบอัตโนมัติ', hubRoles: [], policy: null };
+    var all = aceHubReadRecords_(true), created = null;
+    var period = all.filter(function(x) { return x.module === 'payroll' && x.kind === 'PERIOD' && x.data.period === target; })[0];
+    if (period && period.status !== 'OPEN') return finish('งวดไม่ได้เปิดแก้ไขแล้ว จึงไม่เพิ่มโบนัส', true);
+    if (!period) {
+      var built = aceHubBuildRecord_(auth, 'payroll', { kind: 'PERIOD', period: target }, null, all);
+      if (built.error) return finish(built.error, false);
+      period = created = built.value;
+      all.push(period); // ยังไม่เขียนลงชีตจนกว่าจะมีคนได้โบนัส
+    }
+    var c = aceBonusCalculate_(auth, period.id, all);
+    if (c.error) return finish(c.error + ' จะลองใหม่พรุ่งนี้', false);
+    if (Object.keys(c.auto).length) return finish('มีการเพิ่มโบนัสจากกฎไว้แล้ว จึงไม่คำนวณทับ', true);
+    if (!c.lastDayReady) return finish('ยังไม่มียอดเพชรวันสุดท้ายของเดือน จะลองใหม่พรุ่งนี้', false);
+    var chosen = c.rows.filter(function(r) { return r.active && !r.manualMinor; }), left = c.rows.length - chosen.length;
+    if (!chosen.length) return finish('ไม่มีรายการที่เพิ่มได้' + (left ? ' (รอตรวจเอง ' + left + ' คน)' : ''), true);
+    if (created) { aceHubWriteRecord_(created); aceHubLogAction_(created, auth.name, 'CREATE', '', created.status, ''); }
+    var res = aceBonusApplyRows_(auth, c, chosen, '', 'AUTO');
+    var out = finish('เพิ่มโบนัส ' + res.added + ' คน' + (left ? ' · ข้าม ' + left + ' คน ให้ตรวจเอง' : ''), true);
+    try {
+      // แจ้งเฉพาะผู้ที่ดูโบนัสได้ และไม่ใส่ยอดเงิน (Super Admin ได้รับเสมอ)
+      var groups = aceBonusConfigFor_(auth).groups, keys = aceHubApproverKeys_('NONE', '');
+      ['HR', 'FINANCE'].forEach(function(g) { if (groups.indexOf(g) >= 0) keys = keys.concat(aceHubApproverKeys_(g, '')); });
+      aceHubNotify_(keys, 'BONUS_AUTO', 'ระบบเพิ่มโบนัสงวด ' + target + ' ให้แล้ว รอตรวจสอบ', period.id);
+    } catch (err) { aceCaptureServerError_(err, 'แจ้งเตือนโบนัสอัตโนมัติ'); }
+    return out;
+  });
 }
 
 /* =====================================================================

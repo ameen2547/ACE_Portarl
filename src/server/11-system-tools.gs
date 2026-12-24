@@ -5,11 +5,13 @@
 // ---------- ตั้งค่า ID ของ Spreadsheet / โฟลเดอร์ Drive ----------
 // ค่าเริ่มต้นยังเป็น ID เดิมในโค้ด ระบบจะใช้ค่าที่ Super Admin บันทึกไว้ใน
 // Script Properties ก่อน ทำให้เปลี่ยนไฟล์หรือแยกไฟล์ทดสอบได้โดยไม่ต้องแก้โค้ด
+var ACE_VJ_ROSTER_SOURCE_ID_ = '1V1RN0Vk9j_cSNVjenbidmY22x8V5SyXGSVvylW0yGic';
 var ACE_RESOURCE_CONFIG_PROPERTY_ = 'ACE_RESOURCE_IDS_V1';
 var ACE_RESOURCE_OVERRIDES_ = null;
 
 function aceResourceDefinitions_() {
   return [
+    { key: 'vjRoster', label: 'แหล่งบัญชี VJ / MC (vj mc all)', type: 'spreadsheet', defaultId: ACE_VJ_ROSTER_SOURCE_ID_ },
     { key: 'userMapping', label: 'ฐานข้อมูล User Mapping และ Gift_Details', type: 'spreadsheet', defaultId: USER_MAPPING_DATABASE_ID },
     { key: 'attendance', label: 'ไฟล์เวลาเข้า–ออกงาน (Attendance_Logs)', type: 'spreadsheet', defaultId: ATTENDANCE_SOURCE_SPREADSHEET_ID },
     { key: 'teamStatus', label: 'สถานะทีมและรายชื่อทีมปัจจุบัน', type: 'spreadsheet', defaultId: ACE_TEAM_STATUS_DATABASE_ID_ },
@@ -68,6 +70,15 @@ function aceProbeResource_(def, id) {
   try {
     if (def.type === 'folder') return { ok: true, name: DriveApp.getFolderById(id).getName() };
     var ss = SpreadsheetApp.openById(id);
+    if (def.key === 'vjRoster') {
+      var roster = ss.getSheetByName('vj mc all');
+      if (!roster || roster.getLastColumn() < 14) return { ok: false, message: 'ไม่พบชีต vj mc all หรือคอลัมน์บัญชีไม่ครบ' };
+      var headers = roster.getRange(1, 1, 1, roster.getLastColumn()).getDisplayValues()[0];
+      var schema = getVJAccountSchema_(headers);
+      if (schema.password < 0 || schema.employeeId < 0 || !headers.some(function(h) { return cleanStr_(h).toUpperCase().replace(/[\s_-]+/g, '') === 'EMPLOYMENTSTATUS'; })) {
+        return { ok: false, message: 'ต้องมีหัวคอลัมน์ PASSWORD, EMPLOYEE ID และ EMPLOYMENT_STATUS' };
+      }
+    }
     return { ok: true, name: ss.getName(), sheetCount: ss.getSheets().length };
   } catch (err) {
     return { ok: false, message: 'เปิดไม่ได้ ตรวจสอบว่า ID ถูกต้องและบัญชีเจ้าของสคริปต์มีสิทธิ์เข้าถึง' };
@@ -142,7 +153,7 @@ var ACE_BACKUP_SETTINGS_PROPERTY_ = 'ACE_BACKUP_SETTINGS_V1';
 var ACE_BACKUP_TRIGGER_HANDLER_ = 'runAceNightlyBackup';
 var ACE_BACKUP_FILE_PREFIX_ = 'ACE Backup ';
 var ACE_BACKUP_FOLDER_NAME_ = 'ACE Content Portal Backups';
-var ACE_BACKUP_SOURCES_ = ['main', 'userMapping', 'teamStatus', 'accountSound', 'opReport', 'attendance'];
+var ACE_BACKUP_SOURCES_ = ['main', 'vjRoster', 'userMapping', 'teamStatus', 'accountSound', 'opReport', 'attendance'];
 
 function aceDefaultBackupSettings_() {
   return { enabled: false, hour: 2, retentionDays: 30, folderId: '', sources: ['main', 'userMapping', 'teamStatus'], lastRunAt: '', lastStatus: '', lastMessage: '' };
