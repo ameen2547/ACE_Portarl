@@ -488,7 +488,7 @@
       var html = '<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>' + esc(s.title) + ' · ' + esc(page) + '</title><style>body{font-family:Sarabun,Tahoma,sans-serif;margin:24px;color:#0f172a}h1{margin:0;font-size:20px}.bar{height:8px;border-radius:8px;margin:8px 0 16px;background:linear-gradient(90deg,' + th.primary + ',' + th.secondary + ',' + th.accent + ')}table{width:100%;border-collapse:collapse;font-size:12px}th,td{border:1px solid #cbd5e1;padding:6px;vertical-align:top;text-align:left}th{background:' + th.primary + ';color:#fff}.d{white-space:pre-line;color:#475569;margin-top:2px}@media print{button{display:none}}</style></head><body><button onclick="print()">🖨️ พิมพ์ / บันทึกเป็น PDF</button><h1>' + esc(s.title) + '</h1><p>' + esc(page) + ' · พิมพ์เมื่อ ' + esc(new Date().toLocaleString('th-TH')) + '</p><div class="bar"></div><table><thead><tr><th>#</th><th>วัน/เวลา</th><th>หมวดงาน</th><th>สาย</th><th>งาน</th><th>ผู้รับผิดชอบ</th><th>สถานะ</th></tr></thead><tbody>' + (rows || '<tr><td colspan="7">ไม่มีรายการ</td></tr>') + '</tbody></table></body></html>';
       var w = window.open('', '_blank');
       if (!w) { showCustomAlert('เบราว์เซอร์บล็อกหน้าต่างใหม่ กรุณาอนุญาตป๊อปอัป', 'ส่งออก PDF'); return; }
-      w.document.open(); w.document.write(html); w.document.close();
+      w.document.open(); w.document.write((typeof aceWatermarkHtml==='function'?aceWatermarkHtml(html):html)); w.document.close();
     }
 
     // ---------- ⬇️ ส่งออก (Excel / PDF) ----------
@@ -517,7 +517,7 @@
         XLSX.utils.book_append_sheet(wb, ws, sh.name.slice(0, 31));
       });
       if (typeof writeWorkbookForDevice === 'function') writeWorkbookForDevice(wb, acePkFileBase_(s) + '.xlsx');
-      else XLSX.writeFile(wb, acePkFileBase_(s) + '.xlsx');
+      else showCustomAlert('ไม่สามารถเตรียมไฟล์พร้อมลายน้ำได้','ACE');
     }
     function acePkExportPdf_(onlyTab) {
       var s = acePkSeason_();
@@ -529,7 +529,7 @@
       var html = '<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>' + esc(acePkFileBase_(s)) + '</title><style>body{font-family:Sarabun,Tahoma,sans-serif;margin:24px;color:#0f172a}h1{margin:0;font-size:20px}h2{font-size:15px;margin:18px 0 6px;color:' + th.primary + '}.bar{height:8px;border-radius:8px;margin:8px 0 8px;background:linear-gradient(90deg,' + th.primary + ',' + th.secondary + ',' + th.accent + ')}table{width:100%;border-collapse:collapse;font-size:12px;page-break-inside:auto}tr{page-break-inside:avoid}th,td{border:1px solid #cbd5e1;padding:5px;vertical-align:top;text-align:left;white-space:pre-line}th{background:' + th.primary + ';color:#fff}@media print{button{display:none}}</style></head><body><button onclick="print()">🖨️ พิมพ์ / บันทึกเป็น PDF</button><h1>' + esc(s.title) + '</h1><p>' + esc(s.subtitle || '') + ' · ส่งออกเมื่อ ' + esc(new Date().toLocaleString('th-TH')) + '</p><div class="bar"></div>' + body + '</body></html>';
       var w = window.open('', '_blank');
       if (!w) { showCustomAlert('เบราว์เซอร์บล็อกหน้าต่างใหม่ กรุณาอนุญาตป๊อปอัป', 'ส่งออก PDF'); return; }
-      w.document.open(); w.document.write(html); w.document.close();
+      w.document.open(); w.document.write((typeof aceWatermarkHtml==='function'?aceWatermarkHtml(html):html)); w.document.close();
     }
     // Excel ต้องรอ SheetJS (โหลดเมื่อใช้)
     ['acePkExportExcel_'].forEach(function(name){

@@ -291,7 +291,7 @@ test('Super Admin password lookup is role-gated, disambiguates accounts, audits 
   const sheets = { Admins: sheet(adminRows), 'vj mc all': sheet(vjRows), Logs: sheet(logRows) };
   const context = appsScriptGlobals({
     Logger: { log: value => auditEntries.push(String(value)) },
-    SpreadsheetApp: { getActiveSpreadsheet: () => ({ getId: () => 'test-spreadsheet', getSheetByName: name => sheets[name] || null }) }
+    SpreadsheetApp: { getActiveSpreadsheet: () => ({ getId: () => 'test-spreadsheet', getSheetByName: name => sheets[name] || null }), openById: () => ({ getSheetByName: name => sheets[name] || null }) }
   });
   vm.createContext(context);
   vm.runInContext(backendSource, context, { filename: 'code.gs', timeout: 2000 });
@@ -396,8 +396,7 @@ test('login accepts the unchanged stored password and rejects a different passwo
     ['Kim Full', 'Kim', 'Team A', 'MC', '09:00-18:00', '@kim', '0042', 'E001', 'Active']
   ];
   const logs = [];
-  const context = appsScriptGlobals({
-    SpreadsheetApp: { getActiveSpreadsheet: () => ({ getId: () => 'test-spreadsheet', getSheetByName: name => name === 'vj mc all' ? {
+  const roster = { getId: () => 'test-spreadsheet', getSheetByName: name => name === 'vj mc all' ? {
       getDataRange: () => ({ getValues: () => accounts, getDisplayValues: () => accounts }),
       getLastRow: () => accounts.length,
       getLastColumn: () => accounts[0].length,
@@ -405,10 +404,13 @@ test('login accepts the unchanged stored password and rejects a different passwo
         const slice = () => accounts.slice(row - 1, row - 1 + rowCount).map(values => values.slice(column - 1, column - 1 + columnCount));
         return { getValues: slice, getDisplayValues: slice };
       }
-    } : null }) }
+    } : null };
+  const context = appsScriptGlobals({
+    SpreadsheetApp: { getActiveSpreadsheet: () => roster, openById: () => roster }
   });
   vm.createContext(context);
   vm.runInContext(backendSource, context, { filename: 'code.gs', timeout: 2000 });
+  vm.runInContext('aceLegalMissing_ = function(){ return []; };', context); // legal gate: tests/legal-agreements.test.js
   context.isLoginRateLimited_ = () => false;
   context.checkAccessPermission_ = () => ({ allowed: true });
   context.recordLoginFailure_ = () => {};

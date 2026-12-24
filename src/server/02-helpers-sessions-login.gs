@@ -331,7 +331,7 @@ function getCurrentActiveMonthList_(items, currentTeamMap) {
 /** Current roster identity lookup used to exclude gifts credited to former VJs or dissolved teams. */
 function getCurrentVjRosterMap_(spreadsheet, currentTeamMap) {
   var ss = spreadsheet || SpreadsheetApp.getActiveSpreadsheet();
-  var sheet = aceSheetByName_(ss, 'vj mc all') || aceSheetByName_(ss, 'VJ MC ALL') || aceSheetByName_(ss, 'vj_mc_all');
+  var sheet = aceVjSheet_();
   if (!sheet) return null;
   var rows = getCachedSheetValues_(sheet, 'vj_roster', 13, 120);
   if (!rows || rows.length < 2) return null;
@@ -375,7 +375,7 @@ function isCurrentRosterVj_(name, rosterMap) {
 
 function getVJEmploymentStatusMap_(spreadsheet) {
   var ss = spreadsheet || SpreadsheetApp.getActiveSpreadsheet();
-  var sheet = aceSheetByName_(ss, 'vj mc all') || aceSheetByName_(ss, 'VJ MC ALL') || aceSheetByName_(ss, 'vj_mc_all');
+  var sheet = aceVjSheet_();
   if (!sheet) return Object.create(null);
   var rows = getCachedSheetValues_(sheet, 'vj_roster', 13, 120);
   if (!rows || rows.length < 2) return Object.create(null);
@@ -407,7 +407,7 @@ function getVJEmploymentStatusMap_(spreadsheet) {
 function getVjRosterCounts_(spreadsheet, permissionPolicy) {
   var ss = spreadsheet || SpreadsheetApp.getActiveSpreadsheet();
   var currentTeams = getCurrentTeamNameMap_(ss);
-  var sheet = aceSheetByName_(ss, 'vj mc all') || aceSheetByName_(ss, 'VJ MC ALL') || aceSheetByName_(ss, 'vj_mc_all');
+  var sheet = aceVjSheet_();
   if (!sheet) return { currentVjCount: 0, allVjCount: 0, employeeCount: 0 };
   var rows = getCachedSheetValues_(sheet, 'vj_roster', 13, 120);
   if (!rows || rows.length < 2) return { currentVjCount: 0, allVjCount: 0, employeeCount: 0 };
@@ -713,7 +713,7 @@ function getLoginTrackingForAdmin(sessionToken, ipAddress) {
   var cached=CacheService.getScriptCache().get(ACE_LOGIN_TRACKING_CACHE_KEY_);
   if(cached){try{var snap=JSON.parse(cached);if(Date.now()-Number(snap.at)<30000)return{success:true,policy:snap.policy,summary:snap.summary,list:snap.list,alerts:snap.alerts,teams:snap.teams,serverTime:loginTrackingFormatDate_(new Date()),cached:true};}catch(ignore){}}
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var roster = aceSheetByName_(ss, 'vj mc all') || aceSheetByName_(ss, 'vjmcall') || aceSheetByName_(ss, 'VJ MC ALL') || aceSheetByName_(ss, 'vj_mc_all');
+  var roster = aceVjSheet_();
   if (!roster || roster.getLastRow() < 2) return { success: true, policy: getInactiveBlockPolicy_(), summary: { total: 0, active: 0, warning: 0, blocked: 0, disabled:0, scheduled:0 }, list: [], teams:[], alerts:[],serverTime:loginTrackingFormatDate_(new Date()) };
   var values = roster.getRange(1, 1, roster.getLastRow(), Math.min(14, Math.max(13, roster.getLastColumn()))).getValues();
   var headers = values[0] || [], idx = { name: 1, team: 2, role: 3, status: 12, employee: 13 };
@@ -883,8 +883,10 @@ function issueSession_(userType, userName, deviceType, employeeId, team, meta) {
     issuedAt: now,
     lastActivityAt: now,
     device: cleanStr_(meta && meta.device).slice(0, 160),
+    legalStamp: cleanStr_(meta && meta.legalStamp),
     ip: cleanStr_(meta && meta.ip).slice(0, 64)
   };
+  if (session.userType === 'VJ') session.vjRosterSource = aceResourceId_('vjRoster');
   CacheService.getScriptCache().put('ACE_SESSION_' + token, JSON.stringify(session), sessionTtlSeconds_(session.deviceType));
   try { aceRegisterSession_(token, session); } catch (indexErr) { aceCaptureServerError_(indexErr, 'aceRegisterSession_'); }
   return token;
@@ -899,6 +901,10 @@ function readSession_(token, expectedType, deviceTypeHint) {
     var session = JSON.parse(raw);
     if (!session.userName || !session.userType) return null;
     if (expectedType && session.userType !== cleanStr_(expectedType).toUpperCase()) return null;
+    if (session.userType === 'VJ' && session.vjRosterSource !== aceResourceId_('vjRoster')) {
+      CacheService.getScriptCache().remove('ACE_SESSION_' + cleanToken);
+      return null;
+    }
     var now = Date.now();
     // Existing sessions without a device marker use the current client hint once,
     // then persist it so following requests use the same lifetime policy.
@@ -921,7 +927,7 @@ function readSession_(token, expectedType, deviceTypeHint) {
   }
 }
 
-function requireSession_(token, expectedType, ipAddress, deviceTypeHint) {
+function requireSession_(token, expectedType, ipAddress, deviceTypeHint, allowLegalPending) {
   var session = readSession_(token, expectedType, deviceTypeHint);
   if (!session) return { success: false, message: 'เซสชันหมดอายุหรือไม่มีสิทธิ์ กรุณาเข้าสู่ระบบใหม่' };
   var permission = checkAccessPermission_(session.userName, ipAddress);
@@ -942,6 +948,7 @@ function requireSession_(token, expectedType, ipAddress, deviceTypeHint) {
       return { success:false,code:trackingState.status,blockedInfo:{status:trackingState.status,stageName:cleanStr_(session.userName),employeeId:cleanStr_(session.employeeId),team:cleanStr_(session.team),reason:messages[trackingState.status]||trackingState.reason,maxInactiveDays:trackingState.policy.maxInactiveDays,lastLogin:last,nextReset:loginTrackingFormatDate_(trackingState.nextReset),scheduledOpenAt:loginTrackingFormatDate_(loginTrackingDate_(schedule.openAt||teamRule.openAt||trackingState.policy.systemScheduleStart)),scheduledCloseAt:loginTrackingFormatDate_(loginTrackingDate_(schedule.closeAt||teamRule.closeAt||trackingState.policy.systemScheduleEnd)),contactMessage:trackingState.policy.blockedContactMessage,contactChannels:trackingState.policy.blockedContactChannels||[]},message:'บัญชีของคุณถูกระงับการเข้าใช้งานชั่วคราว: '+(messages[trackingState.status]||trackingState.reason||'กรุณาติดต่อผู้ดูแลระบบ') };
     }
   }
+  if (allowLegalPending !== true) { var legalRequired = aceLegalCheckSession_(session,token); if (legalRequired) return legalRequired; }
   return { success: true, session: session, loginTrackingState: session.userType === 'VJ' ? trackingState : null };
 }
 

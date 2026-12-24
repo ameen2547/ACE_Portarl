@@ -3,19 +3,19 @@
     // Runs after all other menu wrappers so items they add are grouped too.
     (function() {
       var ADMIN_GROUPS = [
-        { title: 'ภาพรวม', keys: ['overall', 'team', 'individual', 'vjRanking', 'mgmtReport'] },
-        { title: 'ยอดและ KPI', keys: ['kpiCompare', 'kpiReport', 'smartKpi', 'staffReport', 'dailyReview', 'opSummary', 'tiktokLive', 'assistantSummary', 'pkSeason', 'legacyCompetition'] },
-        { title: 'ตารางงานและเวลา', keys: ['shiftCalendar', 'liveQueue', 'attendance', 'leaveRequests', 'summary'] },
-        { title: 'ข้อมูลพนักงาน', keys: ['opsHub', 'employeeHistory', 'accountSound', 'userMap', 'password'] },
-        { title: 'ประกาศข่าวสาร', keys: ['annCreate', 'annStats', 'lineOa'] },
-        { title: 'ระบบและความปลอดภัย', keys: ['accessControl', 'loginTracker', 'version', 'portalContent', 'logs', 'systemTools'] },
-        { title: 'บัญชีและแอป', keys: ['myAccount', 'desktopInstall', 'versionCheck', 'install', 'theme', 'logout'] }
+        { title: 'ภาพรวม', icon: '📊', keys: ['overall', 'team', 'individual', 'vjRanking', 'mgmtReport'] },
+        { title: 'ยอดและ KPI', icon: '📈', keys: ['kpiCompare', 'kpiReport', 'smartKpi', 'staffReport', 'dailyReview', 'opSummary', 'tiktokLive', 'assistantSummary', 'pkSeason', 'legacyCompetition'] },
+        { title: 'ตารางงานและเวลา', icon: '🗓️', keys: ['shiftCalendar', 'liveQueue', 'attendance', 'leaveRequests', 'summary'] },
+        { title: 'ข้อมูลพนักงาน', icon: '👥', keys: ['opsHub', 'employeeHistory', 'accountSound', 'userMap', 'password'] },
+        { title: 'ประกาศข่าวสาร', icon: '📣', keys: ['annCreate', 'annStats', 'lineOa'] },
+        { title: 'ระบบและความปลอดภัย', icon: '🛡️', keys: ['accessControl', 'loginTracker', 'activation', 'version', 'portalContent', 'logs', 'systemTools'] },
+        { title: 'บัญชีและแอป', icon: '⚙️', keys: ['myAccount', 'desktopInstall', 'versionCheck', 'install', 'theme', 'logout'] }
       ];
       var VJ_GROUPS = [
-        { title: 'ภาพรวม', keys: ['perf', 'dailyTarget', 'ranking', 'pkSeason', 'assistantSummary'] },
-        { title: 'ตารางงานและเวลา', keys: ['shifts', 'liveQueue', 'att', 'leave'] },
-        { title: 'ข้อมูลของฉัน', keys: ['profile', 'opsHub', 'userMap', 'ann', 'lineOa'] },
-        { title: 'บัญชีและแอป', keys: ['myAccount', 'desktopInstall', 'versionCheck', 'install', 'theme', 'logout'] }
+        { title: 'ภาพรวม', icon: '📊', keys: ['perf', 'dailyTarget', 'ranking', 'pkSeason', 'assistantSummary'] },
+        { title: 'ตารางงานและเวลา', icon: '🗓️', keys: ['shifts', 'liveQueue', 'att', 'leave'] },
+        { title: 'ข้อมูลของฉัน', icon: '🙋', keys: ['profile', 'opsHub', 'userMap', 'ann', 'lineOa'] },
+        { title: 'บัญชีและแอป', icon: '⚙️', keys: ['myAccount', 'desktopInstall', 'versionCheck', 'install', 'theme', 'logout'] }
       ];
       var OTHER_TITLE = 'อื่นๆ';
 
@@ -23,8 +23,8 @@
 
       // Returns [{title, nodes}] in group order; unknown keys go to "อื่นๆ" before the account group.
       function bucket_(entries) {
-        var groups = (isAdmin_() ? ADMIN_GROUPS : VJ_GROUPS).map(function(g) { return { title: g.title, keys: g.keys, nodes: [] }; });
-        var other = { title: OTHER_TITLE, keys: [], nodes: [] };
+        var groups = (isAdmin_() ? ADMIN_GROUPS : VJ_GROUPS).map(function(g) { return { title: g.title, icon: g.icon, keys: g.keys, nodes: [] }; });
+        var other = { title: OTHER_TITLE, icon: '🧩', keys: [], nodes: [] };
         entries.forEach(function(entry) {
           var target = groups.filter(function(g) { return g.keys.indexOf(entry.key) >= 0; })[0] || other;
           target.nodes.push(entry);
@@ -44,10 +44,28 @@
           var buttons = Array.prototype.slice.call(nav.querySelectorAll('.ace-nav-btn'));
           if (!buttons.length) return result;
           var groups = bucket_(buttons.map(function(b) { return { key: b.dataset.view, node: b }; }));
+          var closed = {}; try { closed = JSON.parse(localStorage.getItem('aceNavGroupsClosed') || '{}') || {}; } catch (e) {}
           nav.replaceChildren();
           groups.forEach(function(g) {
-            var heading = document.createElement('div'); heading.className = 'ace-group-title'; heading.textContent = g.title; nav.appendChild(heading);
-            g.nodes.forEach(function(entry) { nav.appendChild(entry.node); });
+            var box = document.createElement('section'); box.className = 'ace-nav-group';
+            var hasActive = g.nodes.some(function(entry) { return entry.node.classList.contains('active'); });
+            if (closed[g.title] && !hasActive) box.classList.add('is-closed');
+            if (hasActive) box.classList.add('has-active');
+            var heading = document.createElement('button'); heading.type = 'button'; heading.className = 'ace-group-title ace-nav-group-head';
+            heading.setAttribute('aria-expanded', box.classList.contains('is-closed') ? 'false' : 'true');
+            var ic = document.createElement('span'); ic.className = 'ace-nav-group-icon'; ic.setAttribute('aria-hidden', 'true'); ic.textContent = g.icon || '•';
+            var tx = document.createElement('span'); tx.className = 'ace-nav-group-text'; tx.textContent = g.title;
+            var ct = document.createElement('span'); ct.className = 'ace-nav-group-count'; ct.textContent = g.nodes.length;
+            var chev = document.createElement('span'); chev.className = 'ace-nav-group-chev'; chev.setAttribute('aria-hidden', 'true'); chev.textContent = '▾';
+            heading.appendChild(ic); heading.appendChild(tx); heading.appendChild(ct); heading.appendChild(chev);
+            heading.addEventListener('click', function() {
+              var isClosed = box.classList.toggle('is-closed');
+              heading.setAttribute('aria-expanded', isClosed ? 'false' : 'true');
+              try { var st = JSON.parse(localStorage.getItem('aceNavGroupsClosed') || '{}') || {}; if (isClosed) st[g.title] = 1; else delete st[g.title]; localStorage.setItem('aceNavGroupsClosed', JSON.stringify(st)); } catch (e) {}
+            });
+            var body = document.createElement('div'); body.className = 'ace-nav-group-body';
+            g.nodes.forEach(function(entry) { body.appendChild(entry.node); });
+            box.appendChild(heading); box.appendChild(body); nav.appendChild(box);
           });
           return result;
         };
@@ -86,4 +104,23 @@
     .ace-more-menu-group-title { color:#7c7189; font-size:.62rem; font-weight:900; margin:0 0 .4rem .15rem; }
     #aceSidebar .ace-group-title { letter-spacing:.02em; font-size:.68rem; }
     html.ace-dark .ace-more-menu-group-title { color:#a9b7ce; }
+    #aceSidebarNav .ace-nav-group { margin:.2rem .35rem .45rem; border-radius:1rem; background:rgba(167,139,250,.05); border:1px solid rgba(167,139,250,.14); overflow:hidden; }
+    #aceSidebarNav .ace-nav-group.has-active { background:rgba(139,92,246,.08); border-color:rgba(139,92,246,.22); }
+    #aceSidebar .ace-nav-group-head { display:flex!important; align-items:center; gap:.5rem; width:100%; padding:.55rem .65rem!important; margin:0!important; background:transparent; border:0; cursor:pointer; text-align:left; color:#ddd6fe!important; font-size:.74rem!important; font-weight:900!important; letter-spacing:.01em!important; text-transform:none!important; }
+    #aceSidebar .ace-nav-group-head:hover { background:rgba(139,92,246,.08); }
+    #aceSidebar .ace-nav-group-head:focus-visible { outline:2px solid #a78bfa; outline-offset:-2px; }
+    .ace-nav-group-icon { flex:none; width:1.6rem; height:1.6rem; border-radius:.55rem; display:flex; align-items:center; justify-content:center; background:linear-gradient(135deg,rgba(139,92,246,.35),rgba(168,85,247,.18)); font-size:.85rem; box-shadow:inset 0 0 0 1px rgba(196,181,253,.25); }
+    .ace-nav-group-text { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .ace-nav-group-count { flex:none; min-width:1.25rem; padding:0 .35rem; border-radius:999px; background:rgba(167,139,250,.2); color:#ede9fe; font-size:.62rem; line-height:1.15rem; text-align:center; }
+    .ace-nav-group-chev { flex:none; transition:transform .2s; color:#c4b5fd; }
+    .ace-nav-group.is-closed .ace-nav-group-chev { transform:rotate(-90deg); }
+    .ace-nav-group-body { padding:0 .3rem .35rem; display:grid; grid-template-rows:1fr; transition:grid-template-rows .2s; }
+    .ace-nav-group.is-closed .ace-nav-group-body { display:none; }
+    body.ace-sidebar-collapsed #aceSidebarNav .ace-nav-group { margin:.15rem .2rem; background:transparent; border-color:transparent; }
+    body.ace-sidebar-collapsed #aceSidebarNav .ace-nav-group-head { display:none!important; }
+    body.ace-sidebar-collapsed #aceSidebarNav .ace-nav-group.is-closed .ace-nav-group-body { display:grid; }
+    html.ace-dark #aceSidebarNav .ace-nav-group { background:rgba(167,139,250,.06); border-color:rgba(167,139,250,.14); }
+    html.ace-dark #aceSidebar .ace-nav-group-head { color:#c4b5fd!important; }
+    html.ace-dark .ace-nav-group-icon { background:#2e1f4d; }
+    html.ace-dark .ace-nav-group-count { background:#2e1f4d; color:#ddd6fe; }
   </style>

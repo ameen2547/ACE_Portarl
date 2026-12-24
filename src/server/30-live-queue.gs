@@ -110,6 +110,9 @@ function aceQueueContext_(dates) {
   return { leave: leave, off: off };
 }
 
+/** ห้อง = ชื่อทีม (ค่าจากการจัดอัตโนมัติ) ไม่ใช่ห้องจริง คนในทีมทำงานพร้อมกันได้ */
+function aceQueueIsTeamRoom_(q) { return !!q.room && cleanStr_(q.room).toLowerCase() === cleanStr_(q.team).toLowerCase(); }
+
 /** ACE_QUEUE_PURE: หาเหตุชนของคิว candidate เทียบกับคิวที่มีอยู่ (ไม่มี I/O) */
 function aceQueueConflicts_(existing, candidate, ctx) {
   ctx = ctx || { leave: {}, off: {} };
@@ -121,7 +124,7 @@ function aceQueueConflicts_(existing, candidate, ctx) {
     if (!ACE_QUEUE_ACTIVE_[q.status] || q.id === candidate.id || (candidate.replacesId && q.id === candidate.replacesId)) return;
     if (!aceQueueOverlap_(q, candidate)) return;
     if (aceQueueKey_(q.person) === pk) out.push({ code: 'PERSON_OVERLAP', queueId: q.id, message: candidate.person + ' มีคิวซ้อนที่ห้อง ' + q.room + ' ' + q.date + ' ' + q.start + '–' + q.end });
-    else if (q.room && candidate.room && q.room.toLowerCase() === candidate.room.toLowerCase() && q.role === candidate.role) out.push({ code: 'ROOM_OVERLAP', queueId: q.id, message: 'ห้อง ' + q.room + ' มี ' + q.role + ' (' + q.person + ') อยู่แล้วช่วง ' + q.start + '–' + q.end });
+    else if (q.room && candidate.room && q.room.toLowerCase() === candidate.room.toLowerCase() && q.role === candidate.role && !aceQueueIsTeamRoom_(q)) out.push({ code: 'ROOM_OVERLAP', queueId: q.id, message: 'ห้อง ' + q.room + ' มี ' + q.role + ' (' + q.person + ') อยู่แล้วช่วง ' + q.start + '–' + q.end });
   });
   return out;
 }
