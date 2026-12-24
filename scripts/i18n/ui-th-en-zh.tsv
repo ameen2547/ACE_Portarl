@@ -3254,3 +3254,27 @@ Smart KPI: ปิด	Smart KPI: off	Smart KPI：关闭
 =ได้	gets	可得
 =ลบขั้น	Delete tier	删除等级
 =บาท	THB	泰铢
+⏰ คำนวณอัตโนมัติทุกเดือน	⏰ Automatic monthly calculation	⏰ 每月自动计算
+เพิ่มโบนัสเข้างวดให้เองหลังจบเดือน	Add bonuses to the period automatically after month end	月末后自动将奖金加入周期
+ใช้กฎด้านบนกับยอดของเดือนก่อน ถ้ายังไม่มีงวดจะสร้างให้ งวดยังต้องตรวจและอนุมัติก่อนจ่ายเหมือนเดิม	Applies the rules above to last month's totals and creates the period if missing. The period still needs review and approval before paying	将上方规则应用于上月数据，若无周期则自动创建。发放前仍需审核和批准
+เริ่มคำนวณวันที่	Calculate from day	计算日期：
+ของเดือนถัดไป	of the next month	（次月）
+บันทึกการตั้งเวลา	Save schedule	保存计划
+ข้ามคนที่สถานะไม่ใช่ Active หรือมีโบนัสที่กรอกเองแล้ว ถ้ายอดวันสุดท้ายของเดือนยังไม่เข้า จะรอและลองใหม่ทุกวัน	Skips people who are not Active or already have a manual bonus. If the last day's totals are missing, it waits and retries daily	跳过非 Active 或已有手动奖金的人员。若月末最后一天数据未录入，将等待并每天重试
+ผลล่าสุด:	Last result:	最近结果：
+⚡ สร้างขั้นอัตโนมัติ	⚡ Generate tiers	⚡ 自动生成等级
+ขั้นแรกเริ่มที่	First tier starts at	第一级起点
+ขั้นต่อไปเพิ่มทีละ	Each next tier adds	之后每级增加
+ขั้นต่อไปลดลงทีละ	Each next tier lowers by	之后每级减少
+ขั้นแรกได้	First tier pays	第一级金额
+เงินเพิ่มขั้นละ	Pay increase per tier	每级金额增加
+=จำนวนขั้น	Number of tiers	等级数量
+ขั้น (สูงสุด 10)	tiers (max 10)	级（最多 10）
+=สร้างขั้น	Generate	生成
+ขั้นที่มีอยู่ในกฎนี้จะถูกแทนที่ แก้ทีละขั้นต่อได้ก่อนบันทึก	Replaces this rule's current tiers. You can edit each tier before saving	将替换此规则现有等级，保存前可逐级修改
+กรอกตัวเลขให้ครบทุกช่องก่อนสร้างขั้น	Fill in every number before generating	请先填写所有数字
+จำนวนขั้นต้องเป็น 1–10	Number of tiers must be 1–10	等级数量须为 1–10
+ระยะห่างของแต่ละขั้นต้องมากกว่า 0	The gap between tiers must be above 0	等级间隔须大于 0
+อันดับของขั้นสุดท้ายต่ำกว่า 1 ลดจำนวนขั้นหรือระยะห่างลง	The last tier goes below rank 1; use fewer tiers or a smaller gap	最后一级低于第 1 名，请减少等级或间隔
+สร้างขั้นแล้ว ตรวจตัวเลขแล้วกดบันทึกกฎโบนัส	Tiers generated. Check them, then save the bonus rules	等级已生成，请检查后保存奖金规则
+✓ บันทึกโบนัสอัตโนมัติแล้ว	✓ Automatic bonus saved	✓ 自动奖金设置已保存

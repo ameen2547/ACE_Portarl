@@ -160,6 +160,7 @@ function aceBonusCalculate_(auth, periodId, all) {
   var version = Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, stamp)).slice(0, 24);
   var info = aceSmartKpiPeriod_(month);
   return { period: period, month: month, rows: rows, auto: auto, version: version, checked: computed.length, monthClosed: !!info && info.state === 'closed',
+    lastDayReady: !!info && data.list.some(function(it) { return aceSmartKpiParseDay_((it.dailyEarnings || [])[info.daysInMonth - 1]) !== null; }),
     noTarget: config.rules.some(function(r) { return r.on && r.metric === 'TARGET_PCT'; }) ? computed.filter(function(r) { return !r.target; }).length : 0, skipped: skipped };
 }
 
@@ -176,6 +177,38 @@ function previewBonusRules(periodId, sessionToken, ipAddress) {
   });
 }
 
+/** เขียนโบนัสของ chosen ลงงวด แทนที่ยอดเดิมที่มาจากกฎ (ต้องเรียกภายในล็อก) */
+function aceBonusApplyRows_(auth, c, chosen, ipAddress, deviceInfo) {
+  var now = aceHubNow_(), idBase = aceHubId_('PB'), created = [], updated = 0, removed = 0, kept = {};
+  chosen.forEach(function(r, i) {
+    var title = r.rules.join(' + ').slice(0, 160), old = (c.auto[normalizeMappingVjOwner_(r.person)] || [])[0];
+    if (old) {
+      kept[old.id] = true;
+      if (old.amountMinor === r.amountMinor && old.title === title) return;
+      old.amountMinor = r.amountMinor; old.title = title; old.team = r.team; old.rev++; old.updatedBy = auth.name; old.updatedAt = now;
+      aceHubWriteRecord_(old); updated++;
+      return;
+    }
+    created.push(aceHubRecordToRow_({ id: idBase + '-' + (i + 1), module: 'payroll', kind: ACE_BONUS_KIND_, status: 'LINE', title: title, person: r.person, team: r.team, amountMinor: r.amountMinor,
+      data: { periodId: c.period.id, source: ACE_BONUS_SOURCE_ }, step: 0, rev: 1, createdBy: auth.userKey, createdAt: now, updatedBy: auth.name, updatedAt: now }));
+  });
+  Object.keys(c.auto).forEach(function(k) {
+    c.auto[k].forEach(function(x) {
+      if (kept[x.id] || !aceHubTeamOk_(auth, x.team)) return;
+      x.status = 'VOID'; x.rev++; x.updatedBy = auth.name; x.updatedAt = now;
+      aceHubWriteRecord_(x); removed++;
+    });
+  });
+  if (created.length) {
+    var sheet = aceHubSheet_(ACE_HUB_RECORD_SHEET_, ACE_HUB_RECORD_HEADERS_, true);
+    sheet.getRange(sheet.getLastRow() + 1, 1, created.length, ACE_HUB_RECORD_HEADERS_.length).setValues(created);
+  }
+  var summary = 'เพิ่ม ' + created.length + ' · แก้ ' + updated + ' · เอาออก ' + removed + ' รายการ';
+  aceHubLogAction_(c.period, auth.name, 'BONUS_RULES', c.period.status, c.period.status, summary);
+  writeLog_('ADMIN', auth.name, 'BONUS_APPLY', c.period.data.period + ' · ' + summary, ipAddress, deviceInfo);
+  return { added: created.length, updated: updated, removed: removed, summary: summary };
+}
+
 /** RPC: เพิ่มโบนัสของคนที่เลือกเข้างวด แทนที่ยอดที่ระบบเคยเพิ่มไว้ในงวดนี้ */
 function applyBonusRules(periodId, persons, version, sessionToken, ipAddress, deviceInfo) {
   return aceSafeEndpoint_('เพิ่มโบนัสเข้างวด', function() {
@@ -188,34 +221,8 @@ function applyBonusRules(periodId, persons, version, sessionToken, ipAddress, de
       if (c.error) return { success: false, message: c.error };
       if (cleanStr_(version) !== c.version) return { success: false, stale: true, message: 'ยอดหรือกฎเปลี่ยนไปหลังคำนวณ กรุณาคำนวณใหม่ก่อนบันทึก' };
       var chosen = c.rows.filter(function(r) { return pick[normalizeMappingVjOwner_(r.person)]; });
-      var now = aceHubNow_(), idBase = aceHubId_('PB'), created = [], updated = 0, removed = 0, kept = {};
-      chosen.forEach(function(r, i) {
-        var title = r.rules.join(' + ').slice(0, 160), old = (c.auto[normalizeMappingVjOwner_(r.person)] || [])[0];
-        if (old) {
-          kept[old.id] = true;
-          if (old.amountMinor === r.amountMinor && old.title === title) return;
-          old.amountMinor = r.amountMinor; old.title = title; old.team = r.team; old.rev++; old.updatedBy = auth.name; old.updatedAt = now;
-          aceHubWriteRecord_(old); updated++;
-          return;
-        }
-        created.push(aceHubRecordToRow_({ id: idBase + '-' + (i + 1), module: 'payroll', kind: ACE_BONUS_KIND_, status: 'LINE', title: title, person: r.person, team: r.team, amountMinor: r.amountMinor,
-          data: { periodId: c.period.id, source: ACE_BONUS_SOURCE_ }, step: 0, rev: 1, createdBy: auth.userKey, createdAt: now, updatedBy: auth.name, updatedAt: now }));
-      });
-      Object.keys(c.auto).forEach(function(k) {
-        c.auto[k].forEach(function(x) {
-          if (kept[x.id] || !aceHubTeamOk_(auth, x.team)) return;
-          x.status = 'VOID'; x.rev++; x.updatedBy = auth.name; x.updatedAt = now;
-          aceHubWriteRecord_(x); removed++;
-        });
-      });
-      if (created.length) {
-        var sheet = aceHubSheet_(ACE_HUB_RECORD_SHEET_, ACE_HUB_RECORD_HEADERS_, true);
-        sheet.getRange(sheet.getLastRow() + 1, 1, created.length, ACE_HUB_RECORD_HEADERS_.length).setValues(created);
-      }
-      var summary = 'เพิ่ม ' + created.length + ' · แก้ ' + updated + ' · เอาออก ' + removed + ' รายการ';
-      aceHubLogAction_(c.period, auth.name, 'BONUS_RULES', c.period.status, c.period.status, summary);
-      writeLog_('ADMIN', auth.name, 'BONUS_APPLY', c.period.data.period + ' · ' + summary, ipAddress, deviceInfo);
-      return { success: true, added: created.length, updated: updated, removed: removed, message: 'บันทึกโบนัสงวด ' + c.period.data.period + ' แล้ว: ' + summary };
+      var res = aceBonusApplyRows_(auth, c, chosen, ipAddress, deviceInfo);
+      return { success: true, added: res.added, updated: res.updated, removed: res.removed, message: 'บันทึกโบนัสงวด ' + c.period.data.period + ' แล้ว: ' + res.summary };
     });
   });
 }

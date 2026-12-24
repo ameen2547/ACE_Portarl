@@ -75,6 +75,7 @@ function getBonusOverview(period, sessionToken, ipAddress) {
       totalMinor: rows.reduce(function(s, r) { return s + r.amountMinor; }, 0) };
     if (aceHubModuleAllowed_(auth, 'payroll')) {
       out.rules = aceBonusReadRules_();
+      out.auto = aceBonusReadAuto_();
       out.canCalculate = !aceBonusWriteBlock_(auth);
       out.openPeriods = Object.keys(periods).map(function(id) { return periods[id]; }).filter(function(p) { return p.status === 'OPEN'; })
         .map(function(p) { return { id: p.id, period: p.data.period }; }).sort(function(a, b) { return a.period < b.period ? 1 : -1; });
