@@ -1,0 +1,48 @@
+<script>
+  // ลายน้ำ: user id + รหัสพนักงาน + โลโก้ ทแยงซ้ำทั่วหน้า (เหมือน TikTok Backstage)
+  (function() {
+    var lastKey = null;
+    function esc(s) { return String(s || '').replace(/[&<>"']/g, function(c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+    function identity() {
+      var user = '', emp = '';
+      if (typeof currentAdminUser !== 'undefined' && currentAdminUser) {
+        user = currentAdminUser; emp = (typeof currentAdminEmployeeId !== 'undefined' && currentAdminEmployeeId) || '';
+      } else if (typeof currentSessionVJ !== 'undefined' && currentSessionVJ) {
+        user = currentSessionVJ;
+        try { var s = typeof readStoredPortalSession_ === 'function' ? readStoredPortalSession_() : null; emp = (s && s.employeeId) || ''; } catch (e) {}
+      }
+      return { user: String(user), emp: String(emp) };
+    }
+    function svgFor(id) {
+      var dark = document.documentElement.classList.contains('dark') || document.body.classList.contains('dark');
+      var fill = dark ? 'rgba(255,255,255,0.09)' : 'rgba(100,116,139,0.13)';
+      var logo = window.ACE_APP_LOGO_DATA_URI || '';
+      var text = esc(id.user) + (id.emp ? ' · ' + esc(id.emp) : '');
+      var svg = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="300" height="170">' +
+        '<g transform="rotate(-22 150 85)" font-family="sans-serif" font-size="14" fill="' + fill + '">' +
+        (logo ? '<image x="30" y="66" width="22" height="22" opacity="0.14" href="' + logo + '" xlink:href="' + logo + '"/>' : '') +
+        '<text x="' + (logo ? 58 : 30) + '" y="82">' + text + '</text></g></svg>';
+      return 'url("data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg) + '")';
+    }
+    function apply() {
+      var id = identity();
+      var dark = document.documentElement.classList.contains('dark') || document.body.classList.contains('dark');
+      var key = id.user + '|' + id.emp + '|' + dark + '|' + !!window.ACE_APP_LOGO_DATA_URI;
+      if (key === lastKey) return;
+      lastKey = key;
+      var el = document.getElementById('aceWatermark');
+      if (!id.user) { if (el) el.remove(); return; }
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'aceWatermark';
+        el.setAttribute('aria-hidden', 'true');
+        el.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:2147483000;background-repeat:repeat;user-select:none;';
+        document.body.appendChild(el);
+      }
+      el.style.backgroundImage = svgFor(id);
+    }
+    window.aceRefreshWatermark = function() { lastKey = null; apply(); };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', apply); else apply();
+    setInterval(apply, 1500);
+  })();
+</script>

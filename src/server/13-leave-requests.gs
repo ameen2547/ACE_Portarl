@@ -55,6 +55,7 @@ function aceSafeEndpoint_(label, work) {
   var started = Date.now();
   try {
     var result = work();
+    try { if (typeof aceLineFlush_ === 'function') aceLineFlush_(); } catch (ignoreLine) {}
     try { aceRecordServerPerf_(label, Date.now() - started, !!(result && result.success === false)); } catch (ignore) {}
     return result;
   } catch (err) {
@@ -275,6 +276,7 @@ function reviewLeaveRequestImpl_(requestId, decision, note, sessionToken, ipAddr
   } finally {
     lock.releaseLock();
   }
+  try { aceLineNotifyLeaveDecision_(request, status, note); } catch (lineErr) { aceCaptureServerError_(lineErr); }
   var result = getLeaveRequestsForAdmin({ status: 'PENDING' }, sessionToken, ipAddress);
   result.message = decision === 'APPROVE' ? 'อนุมัติแล้ว ผลจะแสดงในหน้าเวลาเข้า–ออกงาน' : 'บันทึกว่าไม่อนุมัติแล้ว';
   return result;

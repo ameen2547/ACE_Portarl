@@ -23,6 +23,16 @@ function doGet(e) {
   }
 }
 
+/** รับ webhook จาก LINE OA (URL ต้องมี ?line=<กุญแจลับ>) */
+function doPost(e) {
+  try {
+    if (e && e.parameter && e.parameter.line) return aceHandleLineWebhook_(e);
+  } catch (error) {
+    aceLog_('doPost failed: ' + error.toString());
+  }
+  return ContentService.createTextOutput('OK');
+}
+
 /**
  * Translate bounded interface copy that is not yet in the client dictionary.
  * This endpoint is intentionally limited to short UI strings and never logs input.

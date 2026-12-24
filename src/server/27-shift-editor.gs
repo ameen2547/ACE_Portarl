@@ -96,6 +96,7 @@ function saveShiftSchedule(payload, sessionToken, ipAddress, deviceInfo) {
       if (result.rows.length) sheet.getRange(2, 1, result.rows.length, 4).setValues(result.rows);
       aceTouchSheet_(sheet);
     } finally { lock.releaseLock(); }
+    try { aceLineFromShiftEdit_(names, dates, mode, payload.shift, payload.note); } catch (lineErr) { aceCaptureServerError_(lineErr); }
     var summary = names.length + ' คน × ' + dates.length + ' วัน (' + dates[0] + (dates.length > 1 ? ' ถึง ' + dates[dates.length - 1] : '') + ')';
     writeLog_('ADMIN', auth.session.userName, mode === 'SET' ? 'SHIFT_SCHEDULE_SET' : 'SHIFT_SCHEDULE_CLEAR',
       (mode === 'SET' ? 'ตั้งกะ ' + cleanStr_(payload.shift) + ' · ' : 'ล้างกะรายวัน · ') + summary + ' · ' + names.slice(0, 10).join(', ') + (names.length > 10 ? ' …' : ''), ipAddress, deviceInfo);

@@ -1,0 +1,304 @@
+  <script>
+    // =====================================================================
+    // 💚 LINE OA รายบุคคล
+    // - ทุกคน (VJ/แอดมิน): ผูก LINE ของตัวเอง เปิด/ปิดแจ้งเตือน เลิกผูก
+    // - แอดมินที่มีสิทธิ์ lineOa: แท็บ "สรุปทั้งหมด" ใครผูก/ยังไม่ผูก รายทีม ประวัติข้อความ ส่งข้อความ ตั้งค่า
+    // =====================================================================
+    var aceLine_ = { tab: 'me', me: null, admin: null };
+    function aceLineToken_() {
+      if (typeof currentAdminToken !== 'undefined' && currentAdminToken && !currentSessionVJ) return currentAdminToken;
+      return typeof currentSessionToken !== 'undefined' ? currentSessionToken : '';
+    }
+    function aceLineIsAdmin_() { return typeof currentAdminUser !== 'undefined' && !!currentAdminUser && !currentSessionVJ; }
+    function aceLineCanAdmin_() {
+      if (!aceLineIsAdmin_()) return false;
+      return currentAdminRole === 'SUPER_ADMIN' || (currentAdminAllowedViews || []).indexOf('lineOa') >= 0;
+    }
+    function aceLineBtn_(text, cls, onclick) {
+      var b = aceEl_('button', 'min-h-10 rounded-xl px-4 text-xs font-bold ' + (cls || 'bg-slate-100 text-slate-700'), text);
+      b.type = 'button'; b.onclick = onclick; return b;
+    }
+    function closeAceLineOa() { var m = document.getElementById('aceLineModal'); if (m) m.classList.add('hidden'); }
+    function openAceLineOa(tab) {
+      var modal = document.getElementById('aceLineModal');
+      if (!modal) {
+        modal = aceEl_('div', 'fixed inset-0 z-[120] flex items-end justify-center bg-slate-900/50 p-0 sm:items-center sm:p-3');
+        modal.id = 'aceLineModal'; modal.setAttribute('role', 'dialog'); modal.setAttribute('aria-modal', 'true'); modal.setAttribute('aria-labelledby', 'aceLineTitle');
+        modal.onclick = function(ev) { if (ev.target === modal) closeAceLineOa(); };
+        document.body.appendChild(modal);
+      }
+      aceLine_.tab = tab || (aceLineCanAdmin_() ? 'admin' : 'me');
+      modal.classList.remove('hidden');
+      aceLineRender_();
+      if (aceLine_.tab === 'admin') aceLineLoadAdmin_(); else aceLineLoadMe_();
+    }
+    function aceLineRender_() {
+      var modal = document.getElementById('aceLineModal'); if (!modal) return;
+      modal.replaceChildren();
+      var card = aceEl_('div', 'max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl');
+      var head = aceEl_('div', 'flex items-start gap-3');
+      var title = aceEl_('div', 'flex-1');
+      var h = aceEl_('h3', 'text-base font-extrabold text-slate-800', '💚 LINE OA'); h.id = 'aceLineTitle';
+      title.appendChild(h);
+      title.appendChild(aceEl_('p', 'mt-1 text-xs text-slate-500', 'ผูก LINE ของคุณเพื่อรับแจ้งเตือนส่วนตัว และพิมพ์ "ยอด" ในแชทเพื่อดูยอดของตัวเอง'));
+      head.appendChild(title);
+      var x = aceEl_('button', 'min-h-9 min-w-9 rounded-xl bg-slate-100 text-slate-600', '✕'); x.type = 'button'; x.setAttribute('aria-label', 'ปิด'); x.onclick = closeAceLineOa;
+      head.appendChild(x); card.appendChild(head);
+      if (aceLineCanAdmin_()) {
+        var tabs = aceEl_('div', 'mt-3 flex gap-2');
+        [['admin', '📊 สรุปทั้งหมด'], ['me', '👤 LINE ของฉัน']].forEach(function(t) {
+          tabs.appendChild(aceLineBtn_(t[1], aceLine_.tab === t[0] ? 'bg-emerald-600 text-white' : 'bg-slate-100 text-slate-700', function() { openAceLineOa(t[0]); }));
+        });
+        card.appendChild(tabs);
+      }
+      var body = aceEl_('div', 'mt-4'); body.id = 'aceLineBody';
+      card.appendChild(body);
+      modal.appendChild(card);
+      if (aceLine_.tab === 'admin') aceLineRenderAdmin_(); else aceLineRenderMe_();
+    }
+
+    // ---------- LINE ของฉัน ----------
+    function aceLineLoadMe_() {
+      aceCall_('getMyLineLink', [aceLineToken_(), clientIpAddress], function(r, failed) {
+        if (failed) { aceLine_.me = { error: (r && r.message) || 'โหลดไม่สำเร็จ' }; } else aceLine_.me = r;
+        if (aceLine_.tab === 'me') aceLineRenderMe_();
+      });
+    }
+    function aceLineRenderMe_() {
+      var body = document.getElementById('aceLineBody'); if (!body) return;
+      body.replaceChildren();
+      var me = aceLine_.me;
+      if (!me) { body.appendChild(aceEl_('p', 'text-sm text-slate-500', 'กำลังโหลด…')); return; }
+      if (me.error) { body.appendChild(aceEl_('p', 'text-sm text-rose-600', me.error)); return; }
+      if (!me.configured) { body.appendChild(aceEl_('p', 'rounded-2xl bg-slate-50 p-3 text-sm text-slate-600', 'แอดมินยังไม่ได้เชื่อม LINE OA กับระบบ')); return; }
+      var box = aceEl_('section', 'rounded-2xl border p-4 ' + (me.linked ? 'border-emerald-300 bg-emerald-50' : 'border-slate-200 bg-slate-50'));
+      if (me.linked) {
+        box.appendChild(aceEl_('p', 'text-sm font-extrabold text-emerald-800', '✓ ผูก LINE แล้ว' + (me.lineName ? ' · ' + me.lineName : '')));
+        box.appendChild(aceEl_('p', 'mt-1 text-[11px] text-slate-500', 'ผูกเมื่อ ' + (me.linkedAt || '-')));
+        var prefs = me.prefs || {};
+        var mk = function(label, checked, key) {
+          var row = aceEl_('label', 'mt-3 flex items-center gap-2 text-sm text-slate-700');
+          var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = checked; cb.className = 'h-4 w-4';
+          cb.onchange = function() {
+            var next = { muted: !!prefs.muted, digest: prefs.digest !== false, off: (prefs.off || []).slice() };
+            if (key === 'on') next.muted = !cb.checked;
+            else if (key === 'digest') next.digest = cb.checked;
+            else { next.off = next.off.filter(function(k) { return k !== key; }); if (!cb.checked) next.off.push(key); }
+            aceCall_('saveMyLinePrefs', [next, aceLineToken_(), clientIpAddress], function(r, f) { if (!f) { aceLine_.me = r; aceLineRenderMe_(); } }, 'aceLineMeStatus', 'กำลังบันทึก…');
+          };
+          row.appendChild(cb); row.appendChild(aceEl_('span', '', label)); return row;
+        };
+        box.appendChild(mk('รับแจ้งเตือนทาง LINE', !prefs.muted, 'on'));
+        box.appendChild(mk('รับสรุปยอดประจำวัน', prefs.digest !== false, 'digest'));
+        Object.keys(me.categories || {}).forEach(function(k) { box.appendChild(mk('รับแจ้งเตือน: ' + me.categories[k], (prefs.off || []).indexOf(k) < 0, k)); });
+        var row = aceEl_('div', 'mt-3 flex flex-wrap gap-2');
+        row.appendChild(aceLineBtn_('เลิกผูก LINE', 'bg-rose-50 text-rose-700', function() {
+          if (!window.confirm('เลิกผูก LINE กับบัญชีนี้?')) return;
+          aceCall_('unlinkMyLine', [aceLineToken_(), clientIpAddress, typeof deviceInfo !== 'undefined' ? deviceInfo : ''], function(r, f) { if (!f) { aceLine_.me = r; aceLineRenderMe_(); } }, 'aceLineMeStatus', 'กำลังดำเนินการ…');
+        }));
+        box.appendChild(row);
+      } else {
+        box.appendChild(aceEl_('p', 'text-sm font-extrabold text-slate-800', 'ยังไม่ได้ผูก LINE'));
+        var steps = aceEl_('ol', 'mt-2 list-decimal space-y-1 pl-5 text-sm text-slate-700');
+        steps.appendChild(aceEl_('li', '', 'แอดเพื่อน LINE OA' + (me.oaId ? ' ' + me.oaId : ' ของ ACE')));
+        steps.appendChild(aceEl_('li', '', 'กดปุ่มด้านล่างเพื่อสร้างรหัส 6 หลัก'));
+        steps.appendChild(aceEl_('li', '', 'พิมพ์รหัสส่งในแชท LINE OA ภายใน 15 นาที'));
+        box.appendChild(steps);
+        if (me.oaId) {
+          var a = aceEl_('a', 'mt-3 inline-flex min-h-10 items-center rounded-xl bg-emerald-600 px-4 text-xs font-bold text-white', '➕ แอดเพื่อน ' + me.oaId);
+          a.href = 'https://line.me/R/ti/p/' + encodeURIComponent(me.oaId); a.target = '_blank'; a.rel = 'noopener';
+          box.appendChild(a);
+        }
+        if (me.code) {
+          var c = aceEl_('div', 'mt-3 rounded-2xl border border-emerald-300 bg-white p-3 text-center');
+          c.appendChild(aceEl_('p', 'text-xs text-slate-500', 'รหัสผูก LINE ของคุณ (ใช้ได้ ' + me.expiresInMinutes + ' นาที)'));
+          c.appendChild(aceEl_('p', 'mt-1 text-3xl font-extrabold tracking-widest text-emerald-700', me.code));
+          box.appendChild(c);
+        }
+        var row2 = aceEl_('div', 'mt-3 flex flex-wrap gap-2');
+        row2.appendChild(aceLineBtn_(me.code ? '🔄 สร้างรหัสใหม่' : '🔑 สร้างรหัสผูก LINE', 'bg-emerald-600 text-white', function() {
+          aceCall_('createMyLineLinkCode', [aceLineToken_(), clientIpAddress], function(r, f) { if (!f) { aceLine_.me = r; aceLineRenderMe_(); } }, 'aceLineMeStatus', 'กำลังสร้างรหัส…');
+        }));
+        if (me.code) row2.appendChild(aceLineBtn_('ส่งรหัสแล้ว ตรวจสถานะ', 'bg-slate-100 text-slate-700', aceLineLoadMe_));
+        box.appendChild(row2);
+      }
+      body.appendChild(box);
+      var st = aceEl_('p', 'mt-2 text-xs text-slate-500', ''); st.id = 'aceLineMeStatus'; body.appendChild(st);
+      body.appendChild(aceEl_('p', 'mt-3 text-[11px] text-slate-500', 'คำสั่งในแชท: ยอด · กะ · คิว · คำขอ · แจ้งเตือน · เสี่ยง (แอดมิน) · PK · สถานะ · ยกเลิก'));
+    }
+
+    // ---------- สรุปทั้งหมด (แอดมิน) ----------
+    function aceLineLoadAdmin_() {
+      aceCall_('getLineOaAdminSummary', [aceLineToken_(), clientIpAddress], function(r, failed) {
+        aceLine_.admin = failed ? { error: (r && r.message) || 'โหลดไม่สำเร็จ' } : r;
+        if (aceLine_.tab === 'admin') aceLineRenderAdmin_();
+      });
+    }
+    function aceLineStat_(label, value, cls) {
+      var s = aceEl_('div', 'rounded-2xl border p-3 ' + (cls || 'border-slate-200 bg-slate-50'));
+      s.appendChild(aceEl_('p', 'text-[11px] text-slate-500', label));
+      s.appendChild(aceEl_('p', 'text-lg font-extrabold text-slate-800', String(value)));
+      return s;
+    }
+    function aceLineSection_(body, title) {
+      var sec = aceEl_('section', 'mt-4 rounded-2xl border border-slate-200 p-3');
+      sec.appendChild(aceEl_('p', 'text-sm font-extrabold text-slate-800', title));
+      body.appendChild(sec); return sec;
+    }
+    function aceLineRenderAdmin_() {
+      var body = document.getElementById('aceLineBody'); if (!body) return;
+      body.replaceChildren();
+      var d = aceLine_.admin;
+      if (!d) { body.appendChild(aceEl_('p', 'text-sm text-slate-500', 'กำลังโหลด…')); return; }
+      if (d.error) { body.appendChild(aceEl_('p', 'text-sm text-rose-600', d.error)); return; }
+      var s = d.summary || {};
+      if (!d.configured) body.appendChild(aceEl_('p', 'mb-3 rounded-2xl bg-amber-50 p-3 text-sm text-amber-800', 'ยังไม่ได้ใส่ Channel access token ของ LINE OA' + (d.isSuperAdmin ? ' ใส่ได้ในส่วน "ตั้งค่า" ด้านล่าง' : ' (ให้ Super Admin ตั้งค่า)')));
+      var grid = aceEl_('div', 'grid grid-cols-2 gap-2 sm:grid-cols-4');
+      grid.appendChild(aceLineStat_('ผูกแล้วทั้งหมด', s.linkedTotal || 0, 'border-emerald-300 bg-emerald-50'));
+      grid.appendChild(aceLineStat_('VJ ผูกแล้ว', (s.linkedVj || 0) + ' / ' + (s.rosterTotal || 0)));
+      grid.appendChild(aceLineStat_('แอดมินผูกแล้ว', s.linkedAdmin || 0));
+      var q = d.quota;
+      grid.appendChild(aceLineStat_('ข้อความ push เดือนนี้', q && q.used !== null && q.used !== undefined ? q.used + (q.limit ? ' / ' + q.limit : '') : '-'));
+      body.appendChild(grid);
+
+      var teams = aceLineSection_(body, '👥 การผูก LINE รายทีม');
+      (s.teams || []).forEach(function(t) {
+        var row = aceEl_('div', 'mt-2');
+        row.appendChild(aceEl_('p', 'text-xs text-slate-700', t.team + ' · ' + t.linked + '/' + t.total + ' (' + t.percent + '%)'));
+        var bar = aceEl_('div', 'mt-1 h-2 w-full rounded-full bg-slate-100'); var fill = aceEl_('div', 'h-2 rounded-full bg-emerald-500'); fill.style.width = t.percent + '%';
+        bar.appendChild(fill); row.appendChild(bar); teams.appendChild(row);
+      });
+
+      var linked = aceLineSection_(body, '✓ ผูกแล้ว (' + (d.links || []).length + ')');
+      var filter = document.createElement('input'); filter.type = 'search'; filter.placeholder = 'ค้นหาชื่อ / ทีม'; filter.className = 'mt-2 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm';
+      linked.appendChild(filter);
+      var list = aceEl_('div', 'mt-2 max-h-72 overflow-y-auto divide-y divide-slate-100');
+      var selected = {};
+      var drawLinks = function() {
+        list.replaceChildren();
+        var term = filter.value.trim().toLowerCase();
+        (d.links || []).filter(function(l) { return !term || (l.name + ' ' + l.team + ' ' + l.lineName).toLowerCase().indexOf(term) >= 0; }).forEach(function(l) {
+          var row = aceEl_('div', 'flex items-center gap-2 py-2 text-xs');
+          var cb = document.createElement('input'); cb.type = 'checkbox'; cb.className = 'h-4 w-4'; cb.checked = !!selected[l.key];
+          cb.onchange = function() { if (cb.checked) selected[l.key] = true; else delete selected[l.key]; };
+          row.appendChild(cb);
+          var info = aceEl_('div', 'flex-1');
+          info.appendChild(aceEl_('p', 'font-bold text-slate-800', (l.userType === 'ADMIN' ? '🛡️ ' : '') + l.name + (l.team ? ' · ' + l.team : '') + (l.muted ? ' · 🔕 ปิดแจ้งเตือน' : '')));
+          info.appendChild(aceEl_('p', 'text-[11px] text-slate-500', 'LINE: ' + (l.lineName || '-') + ' · ผูก ' + (l.linkedAt || '-') + ' · แชทล่าสุด ' + (l.lastMessageAt || '-') + ' · ส่งแล้ว ' + (l.pushCount || 0)));
+          row.appendChild(info);
+          row.appendChild(aceLineBtn_('ยกเลิก', 'bg-rose-50 text-rose-700', function() {
+            if (!window.confirm('ยกเลิกการผูก LINE ของ ' + l.name + '?')) return;
+            aceCall_('adminUnlinkLine', [l.key, aceLineToken_(), clientIpAddress, typeof deviceInfo !== 'undefined' ? deviceInfo : ''], function(r, f) { if (!f) { aceLine_.admin = r; aceLineRenderAdmin_(); } });
+          }));
+          list.appendChild(row);
+        });
+      };
+      filter.oninput = drawLinks; drawLinks();
+      linked.appendChild(list);
+
+      var un = aceLineSection_(body, '✗ VJ ที่ยังไม่ผูก (' + (s.unlinked || []).length + ')');
+      var unList = aceEl_('p', 'mt-2 max-h-40 overflow-y-auto text-xs leading-6 text-slate-600', (s.unlinked || []).map(function(v) { return v.name + ' (' + v.team + ')'; }).join(' · ') || 'ผูกครบทุกคนแล้ว');
+      un.appendChild(unList);
+
+      var send = aceLineSection_(body, '📩 ส่งข้อความทาง LINE');
+      var mode = document.createElement('select'); mode.className = 'mt-2 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm';
+      [['all', 'VJ ทุกคนที่ผูกแล้ว'], ['keys', 'เฉพาะคนที่ติ๊กไว้ในรายชื่อด้านบน']].concat((s.teams || []).map(function(t) { return ['team:' + t.team, 'ทีม ' + t.team]; })).forEach(function(o) {
+        var op = document.createElement('option'); op.value = o[0]; op.textContent = o[1]; mode.appendChild(op);
+      });
+      var msg = document.createElement('textarea'); msg.rows = 3; msg.maxLength = 2000; msg.placeholder = 'พิมพ์ข้อความ'; msg.className = 'mt-2 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm';
+      var st = aceEl_('p', 'mt-2 text-xs text-slate-500', ''); st.id = 'aceLineSendStatus';
+      send.appendChild(mode); send.appendChild(msg);
+      send.appendChild(aceLineBtn_('ส่งข้อความ', 'mt-2 bg-emerald-600 text-white', function() {
+        var v = mode.value, target = v.indexOf('team:') === 0 ? { mode: 'team', team: v.slice(5) } : v === 'keys' ? { mode: 'keys', keys: Object.keys(selected) } : { mode: 'all' };
+        if (target.mode === 'keys' && !target.keys.length) { st.textContent = 'ยังไม่ได้ติ๊กเลือกผู้รับ'; return; }
+        if (!msg.value.trim()) { st.textContent = 'กรุณาพิมพ์ข้อความ'; return; }
+        if (!window.confirm('ส่งข้อความนี้ทาง LINE? (ใช้โควตาข้อความของ OA)')) return;
+        aceCall_('sendLineOaMessage', [target, msg.value, aceLineToken_(), clientIpAddress, typeof deviceInfo !== 'undefined' ? deviceInfo : ''], function(r, f) { if (!f) { st.textContent = r.message; msg.value = ''; aceLineLoadAdmin_(); } }, 'aceLineSendStatus', 'กำลังส่ง…');
+      }));
+      send.appendChild(st);
+
+      var log = aceLineSection_(body, '🧾 ประวัติข้อความล่าสุด');
+      var logBox = aceEl_('div', 'mt-2 max-h-72 overflow-y-auto divide-y divide-slate-100');
+      (d.log || []).forEach(function(e) {
+        var row = aceEl_('div', 'py-2 text-xs');
+        row.appendChild(aceEl_('p', 'font-bold ' + (e.dir === 'IN' ? 'text-sky-700' : 'text-emerald-700'), (e.dir === 'IN' ? '⬅️ ' : '➡️ ') + (e.name || '-') + ' · ' + e.kind + ' · ' + e.at + (e.result && e.result !== 'OK' ? ' · ' + e.result : '')));
+        if (e.text) row.appendChild(aceEl_('p', 'whitespace-pre-wrap text-slate-600', e.text));
+        logBox.appendChild(row);
+      });
+      if (!(d.log || []).length) logBox.appendChild(aceEl_('p', 'py-2 text-xs text-slate-500', 'ยังไม่มีข้อความ'));
+      log.appendChild(logBox);
+
+      if (d.isSuperAdmin) aceLineRenderSettings_(body, d);
+    }
+    function aceLineRenderSettings_(body, d) {
+      var sec = aceLineSection_(body, '⚙️ ตั้งค่า LINE OA (Super Admin)');
+      var set = d.settings || {};
+      var field = function(label, el) { var w = aceEl_('label', 'mt-2 block text-xs text-slate-600'); w.appendChild(aceEl_('span', 'block', label)); w.appendChild(el); sec.appendChild(w); return el; };
+      var token = document.createElement('input'); token.type = 'password'; token.autocomplete = 'off'; token.placeholder = d.configured ? 'ใส่แล้ว (เว้นว่างไว้ถ้าไม่เปลี่ยน)' : 'Channel access token (long-lived)'; token.className = 'mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm';
+      field('Channel access token', token);
+      var oa = document.createElement('input'); oa.value = d.oaId || ''; oa.placeholder = '@123abcd'; oa.className = 'mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm';
+      field('LINE OA ID (สำหรับปุ่มแอดเพื่อน)', oa);
+      var cbs = {};
+      [['digestEnabled', 'ส่งสรุปยอดส่วนตัวทุกวัน'], ['adminDigest', 'แอดมินที่ผูกแล้วได้สรุปทั้งระบบด้วย'], ['notifyLeave', 'แจ้งผลคำขอลา/สลับกะ'], ['notifyShift', 'แจ้งเมื่อตารางงาน (กะ) เปลี่ยน'], ['notifyQueue', 'แจ้งคิว LIVE (ประกาศ/ยกเลิก/แทนคิว)'], ['notifyHub', 'แจ้งเตือน Operations Hub (คำขอ/อนุมัติ/เอกสาร HR/สลิป)'], ['notifyAnnouncements', 'ส่งประกาศใหม่หา VJ ทุกคนที่ผูก (ใช้โควตามาก)']].forEach(function(o) {
+        var row = aceEl_('label', 'mt-2 flex items-center gap-2 text-sm text-slate-700');
+        var cb = document.createElement('input'); cb.type = 'checkbox'; cb.className = 'h-4 w-4'; cb.checked = !!set[o[0]]; cbs[o[0]] = cb;
+        row.appendChild(cb); row.appendChild(aceEl_('span', '', o[1])); sec.appendChild(row);
+      });
+      var hour = document.createElement('select'); hour.className = 'mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-sm';
+      for (var i = 0; i < 24; i++) { var op = document.createElement('option'); op.value = i; op.textContent = (i < 10 ? '0' : '') + i + ':00 น.'; if (i === set.digestHour) op.selected = true; hour.appendChild(op); }
+      field('เวลาส่งสรุปรายวัน', hour);
+      if (d.webhookUrl) {
+        var wh = aceEl_('div', 'mt-3 rounded-xl bg-slate-50 p-2');
+        wh.appendChild(aceEl_('p', 'text-[11px] font-bold text-slate-600', 'Webhook URL (วางใน LINE Developers > Messaging API > Webhook URL และเปิด Use webhook)'));
+        var inp = document.createElement('input'); inp.readOnly = true; inp.value = d.webhookUrl; inp.className = 'mt-1 w-full rounded-lg border border-slate-200 px-2 py-1 text-[11px]'; inp.onclick = function() { inp.select(); };
+        wh.appendChild(inp); sec.appendChild(wh);
+      }
+      var st = aceEl_('p', 'mt-2 text-xs text-slate-500', ''); st.id = 'aceLineSetStatus';
+      var row = aceEl_('div', 'mt-3 flex flex-wrap gap-2');
+      var save = function(extra) {
+        var payload = { token: token.value.trim(), oaId: oa.value.trim(), settings: { digestEnabled: cbs.digestEnabled.checked, adminDigest: cbs.adminDigest.checked, notifyLeave: cbs.notifyLeave.checked, notifyShift: cbs.notifyShift.checked, notifyQueue: cbs.notifyQueue.checked, notifyHub: cbs.notifyHub.checked, notifyAnnouncements: cbs.notifyAnnouncements.checked, digestHour: Number(hour.value) } };
+        Object.keys(extra || {}).forEach(function(k) { payload[k] = extra[k]; });
+        aceCall_('saveLineOaSettings', [payload, aceLineToken_(), clientIpAddress, typeof deviceInfo !== 'undefined' ? deviceInfo : ''], function(r, f) { if (!f) { aceLine_.admin = r; aceLineRenderAdmin_(); var n = document.getElementById('aceLineSetStatus'); if (n) n.textContent = r.message; } }, 'aceLineSetStatus', 'กำลังบันทึก…');
+      };
+      row.appendChild(aceLineBtn_('บันทึกตั้งค่า', 'bg-emerald-600 text-white', function() { save(); }));
+      row.appendChild(aceLineBtn_('ส่งสรุปรายวันตอนนี้', 'bg-slate-100 text-slate-700', function() {
+        if (!window.confirm('ส่งสรุปรายวันหาทุกคนที่ผูก LINE ตอนนี้?')) return;
+        aceCall_('sendLineDigestNowForAdmin', [aceLineToken_(), clientIpAddress, typeof deviceInfo !== 'undefined' ? deviceInfo : ''], function(r, f) { if (!f) st.textContent = r.message; }, 'aceLineSetStatus', 'กำลังส่ง…');
+      }));
+      row.appendChild(aceLineBtn_('เปลี่ยน Webhook URL ใหม่', 'bg-slate-100 text-slate-700', function() {
+        if (!window.confirm('สร้าง Webhook URL ใหม่? ต้องไปวาง URL ใหม่ใน LINE Developers อีกครั้ง')) return;
+        save({ rotateWebhookKey: true });
+      }));
+      sec.appendChild(row); sec.appendChild(st);
+    }
+
+    document.addEventListener('keydown', function(ev) { if (ev.key === 'Escape') closeAceLineOa(); });
+    // เพิ่มเมนู 💚 LINE OA ในแถบข้าง / เมนูเพิ่มเติม และให้ switch*Tab('lineOa') เปิดหน้าต่างนี้
+    (function() {
+      ['switchAdminTab', 'switchVJTab'].forEach(function(name) {
+        if (typeof window[name] !== 'function') return;
+        var prev = window[name];
+        window[name] = function(tab) { if (tab === 'lineOa') { openAceLineOa(); return; } return prev.apply(this, arguments); };
+      });
+      if (typeof getAceMoreMenuItems === 'function') {
+        var prevMore = getAceMoreMenuItems;
+        getAceMoreMenuItems = function() { var items = prevMore.apply(this, arguments); items.push({ icon: '💚', label: aceLineCanAdmin_() ? 'LINE OA · สรุป' : 'LINE ของฉัน', view: 'lineOa' }); return items; };
+      }
+      if (typeof renderAceSidebar === 'function') {
+        var prevSidebar = renderAceSidebar;
+        renderAceSidebar = function() {
+          var out = prevSidebar.apply(this, arguments);
+          var nav = document.getElementById('aceSidebarNav');
+          if (nav && (currentSessionVJ || aceLineIsAdmin_()) && !nav.querySelector('[data-view="lineOa"]')) {
+            var label = aceLineCanAdmin_() ? 'LINE OA · สรุป' : 'LINE ของฉัน';
+            var b = aceEl_('button', 'ace-nav-btn'); b.type = 'button'; b.dataset.view = 'lineOa'; b.title = label; b.setAttribute('aria-label', label);
+            var icon = aceEl_('span', 'ace-nav-icon inline-block w-7', '💚'); icon.setAttribute('aria-hidden', 'true');
+            b.appendChild(icon); b.appendChild(aceEl_('span', 'ace-nav-label', label));
+            b.onclick = function() { openAceLineOa(); if (typeof toggleAceSidebar === 'function') toggleAceSidebar(false); };
+            nav.appendChild(b);
+          }
+          return out;
+        };
+      }
+    })();
+  </script>
