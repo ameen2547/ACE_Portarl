@@ -119,7 +119,9 @@ function createSim(options) {
       Charset: { UTF_8: 'utf8' },
       computeDigest: (alg, text) => Array.from(crypto.createHash(alg === 'sha1' ? 'sha1' : 'sha256').update(String(text)).digest()).map(b => (b > 127 ? b - 256 : b)),
       base64EncodeWebSafe: bytes => Buffer.from(bytes.map(b => (b + 256) % 256)).toString('base64url'),
-      newBlob: text => ({ getBytes: () => Array.from(Buffer.from(String(text))) }),
+      base64DecodeWebSafe: text => { if (text.length % 4) throw new Error('Could not decode string.'); return Array.from(Buffer.from(text, 'base64url')).map(b => (b > 127 ? b - 256 : b)); },
+      computeHmacSha256Signature: (text, key) => Array.from(crypto.createHmac('sha256', key).update(text, 'utf8').digest()).map(b => (b > 127 ? b - 256 : b)),
+      newBlob: data => { const buffer = Array.isArray(data) ? Buffer.from(data.map(b => (b + 256) % 256)) : Buffer.from(String(data)); return { getBytes: () => Array.from(buffer), getDataAsString: () => buffer.toString('utf8') }; },
       sleep: () => {}
     }
   }, options.extra || {});

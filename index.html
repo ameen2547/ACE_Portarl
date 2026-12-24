@@ -8237,6 +8237,8 @@
     }
 
     function checkAndAutoLogin() {
+      // A sign-in from ACE WORK is in progress (39-zzzzz-work-sso): it decides which account opens.
+      if (window.ACE_WORK_SSO_PENDING) { window.ACE_WORK_SSO_PENDING = 'resume'; return; }
       // Desktop persistence is an explicit opt-in. Only server-issued sessions
       // are saved; passwords and PINs are never stored. Validate before cache use.
       var persistent = null, saved = '';
@@ -22766,6 +22768,109 @@ function deleteUserMapRow(rowIndex) {
     setInterval(apply, 1500);
   })();
 </script>
+  <!-- เข้าระบบต่อจาก ACE WORK ATTENDANCE (?sso=ตั๋วใช้ครั้งเดียว) ดู docs/WORK_SSO.md -->
+  <div id="aceWorkSso" role="dialog" aria-modal="false" aria-live="polite" class="hidden" style="position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:2147482000;max-width:460px;margin:0 auto;padding:16px;border-radius:18px;background:#fff;color:#1e1b3a;border:1px solid #ddd6fe;box-shadow:0 18px 50px rgba(30,16,56,.28);font-size:14px;line-height:1.6">
+    <p id="aceWorkSsoText" style="margin:0;font-weight:700"></p>
+    <input id="aceWorkSsoCode" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="9" aria-label="รหัสยืนยัน" class="hidden" style="width:100%;box-sizing:border-box;margin-top:10px;padding:10px 12px;border:1px solid #c4b5fd;border-radius:12px;font-size:16px;background:#fff;color:#1e1b3a">
+    <div style="display:flex;gap:8px;margin-top:12px">
+      <button type="button" id="aceWorkSsoOk" class="hidden" style="flex:1;min-height:44px;border:0;border-radius:12px;background:#6d28d9;color:#fff;font-weight:800"></button>
+      <button type="button" id="aceWorkSsoNo" class="hidden" style="min-height:44px;padding:0 16px;border:1px solid #ddd6fe;border-radius:12px;background:#fff;color:#4c1d95;font-weight:700">ปิด</button>
+    </div>
+  </div>
+  <script>
+    (function aceWorkSso() {
+      var box = function(id) { return document.getElementById(id); };
+      function panel(text, okText, onOk, withCode) {
+        box('aceWorkSso').classList.remove('hidden');
+        box('aceWorkSsoText').textContent = text;
+        box('aceWorkSsoCode').classList.toggle('hidden', !withCode);
+        box('aceWorkSsoOk').classList.toggle('hidden', !okText);
+        box('aceWorkSsoOk').textContent = okText || '';
+        box('aceWorkSsoOk').disabled = false;
+        box('aceWorkSsoOk').onclick = onOk || null;
+        box('aceWorkSsoNo').classList.remove('hidden');
+        if (withCode) box('aceWorkSsoCode').focus();
+      }
+      var watching = 0;
+      function close() { window.clearInterval(watching); box('aceWorkSso').classList.add('hidden'); }
+      box('aceWorkSsoNo').onclick = close;
+      function deviceType() { return isMobilePortalClient() ? 'mobile' : 'desktop'; }
+      function call(fn, args, done) {
+        google.script.run.withSuccessHandler(function(res) { done(res || { success: false, message: 'ไม่ได้รับคำตอบจากระบบ' }); })
+          .withFailureHandler(function(err) { done({ success: false, message: 'เชื่อมต่อระบบไม่สำเร็จ: ' + ((err && err.message) || err) }); })[fn].apply(null, args);
+      }
+      // บัญชีใน dropdown โหลดหลังเปิดหน้า: รอให้พร้อมก่อน แล้วใช้ทางเดียวกับการกลับเข้าเว็บด้วยเซสชันเดิม
+      function enter(res) {
+        saveSession(res.type, res.username, res.sessionToken, res.expiresIn, res.employeeId);
+        var select = box(res.type === 'vj' ? 'vjLoginSelect' : 'adminLoginSelect'), tries = 0;
+        var timer = window.setInterval(function() {
+          var ready = Array.prototype.some.call(select.options, function(o) { return o.value === res.username; });
+          if (!ready && ++tries < 150) return;
+          window.clearInterval(timer);
+          window.ACE_WORK_SSO_PENDING = false;
+          if (!ready) { panel('โหลดรายชื่อบัญชีไม่สำเร็จ กรุณาเปิดจาก ACE WORK ใหม่'); return; }
+          close();
+          checkAndAutoLogin();
+        }, 200);
+      }
+      // เข้าต่อไม่ได้: ปล่อยให้เซสชันเดิมของเครื่องนี้ทำงานตามปกติ
+      function release() {
+        var resume = window.ACE_WORK_SSO_PENDING === 'resume';
+        window.ACE_WORK_SSO_PENDING = false;
+        if (resume) checkAndAutoLogin();
+      }
+      function handle(res) {
+        if (res.success && res.status === 'SIGNED_IN') { enter(res); return; }
+        release();
+        if (!res.success) { panel(res.message); return; }
+        if (res.status === 'OTP') { askCode(res.otpToken, res.message); return; }
+        if (res.status === 'LINK') waitToLink(res);
+      }
+      function askCode(token, message) {
+        panel(message, 'ยืนยันรหัส', function() {
+          box('aceWorkSsoOk').disabled = true;
+          call('finishWorkSignInOtp', [token, box('aceWorkSsoCode').value.trim(), clientIpAddress, clientDeviceInfo, deviceType()], function(res) {
+            if (res.retry) { box('aceWorkSsoCode').value = ''; askCode(token, res.message); return; }
+            handle(res);
+          });
+        }, true);
+      }
+      // ครั้งแรก: ให้เจ้าของเข้าสู่ระบบ Portal เอง แล้วยืนยันก่อนเชื่อมเสมอ (กันคนอื่นส่งลิงก์มาให้เชื่อมบัญชีผิดคน)
+      function waitToLink(res) {
+        var kind = res.type === 'vj' ? 'VJ' : 'Admin';
+        panel('เชื่อมกับ ACE WORK ครั้งแรก: เข้าสู่ระบบด้วยบัญชี ' + kind + ' ของคุณตามปกติ 1 ครั้ง');
+        if (typeof switchLoginTab === 'function' && !currentSessionToken && !currentAdminToken) switchLoginTab(res.type);
+        var until = Date.now() + 9 * 60 * 1000;
+        watching = window.setInterval(function() {
+          if (Date.now() > until) { close(); return; }
+          var section = box('loginSection');
+          var token = res.type === 'vj' ? currentSessionToken : currentAdminToken, account = res.type === 'vj' ? currentSessionVJ : currentAdminUser;
+          if (!token || !account || !section.classList.contains('hidden')) return;
+          window.clearInterval(watching);
+          panel('เชื่อมบัญชี Portal "' + account + '" กับบัญชี ACE WORK "' + res.workName + '" ไหม? ผู้ใช้บัญชี ACE WORK นี้จะเข้าบัญชี Portal นี้ได้โดยไม่ต้องใช้รหัสผ่าน ถ้าไม่ใช่บัญชีของคุณ ให้กดปิด', 'ใช่ เชื่อมบัญชี', function() {
+            box('aceWorkSsoOk').disabled = true;
+            call('linkWorkAccount', [res.linkToken, token, clientIpAddress], function(done) { panel(done.message); });
+          });
+        }, 500);
+      }
+      if (!window.google || !google.script || !google.script.url) return;
+      google.script.url.getLocation(function(loc) {
+        var ticket = loc && loc.parameter && loc.parameter.sso;
+        if (!ticket) return;
+        try { google.script.history.replace(null, {}, ''); } catch (ignore) {}
+        // บนคอมฯ หน้านี้ถูกกั้นไว้ให้ใช้แอป: ใช้ตั๋วเมื่อหน้ากั้นเปิดแล้วเท่านั้น
+        var tries = 0, timer = 0, start = function() {
+          if (document.getElementById('aceAppGate')) { if (++tries > 300) window.clearInterval(timer); return; }
+          window.clearInterval(timer);
+          window.ACE_WORK_SSO_PENDING = true;
+          panel('กำลังเข้าสู่ระบบด้วยบัญชี ACE WORK...');
+          call('signInWithWorkTicket', [String(ticket), clientIpAddress, clientDeviceInfo, deviceType()], handle);
+        };
+        timer = window.setInterval(start, 300);
+        start();
+      });
+    })();
+  </script>
   <div id="acePasswordResetModal" class="fixed inset-0 z-[130] hidden items-center justify-center bg-slate-950/50 p-3 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="acePasswordResetTitle" onclick="if(event.target===this)closeAcePasswordReset()">
     <section class="w-full max-w-md rounded-3xl bg-white p-5 shadow-2xl">
       <div class="flex items-start justify-between gap-3"><div><h2 id="acePasswordResetTitle" class="text-lg font-extrabold text-slate-900">🔑 ลืมรหัสผ่าน</h2><p class="mt-1 text-xs text-slate-500">ระบบจะส่งลิงก์ตั้งรหัสใหม่ไปที่อีเมลในโปรไฟล์ของคุณ ไม่มีการส่งรหัสเดิมทางอีเมล</p></div><button type="button" onclick="closeAcePasswordReset()" aria-label="ปิด" class="min-h-10 min-w-10 rounded-xl bg-slate-100 text-lg font-bold text-slate-600">×</button></div>
