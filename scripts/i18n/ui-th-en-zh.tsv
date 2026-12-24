@@ -3208,18 +3208,13 @@ Smart KPI: ปิด	Smart KPI: off	Smart KPI：关闭
 สถานะงวด	Period status	周期状态
 ยอดในหน้านี้ไม่รวมโบนัส (ถ้ามี) เพราะบัญชีนี้ไม่มีสิทธิ์ดูโบนัส	Totals here exclude any bonus because this account cannot view bonuses	此处合计不含奖金（如有），因为该账号无权查看奖金
 🧮 กฎโบนัส	🧮 Bonus rules	🧮 奖金规则
-ตั้งเงื่อนไขและยอดเงินเอง ใช้ยอดเพชรรายเดือนและเป้าของแต่ละคน ผู้ที่ยังไม่มีเป้าจะไม่เข้ากฎแบบ % ของเป้า	Set your own conditions and amounts, based on each person's monthly diamonds and target. People without a target never match % of target rules	自行设置条件和金额，依据每人的月钻石数与目标计算。没有目标的人不适用按目标百分比的规则
 ยอดเพชรถึง	Diamonds reach	钻石数达到
 ทำได้ตามเป้าถึง	Target achievement reaches	目标完成率达到
 ติดอันดับ 1 ถึง	Ranked 1 to	排名第 1 至
 % ของเป้า	% of target	目标百分比
-บาท (จ่ายคงที่)	THB (fixed)	泰铢（固定）
 บาท ต่อ 1,000 เพชร	THB per 1,000 diamonds	泰铢 / 每 1,000 钻石
 =ชื่อกฎ	Rule name	规则名称
 =เงื่อนไข	Condition	条件
-เกณฑ์ (เพชร)	Threshold (diamonds)	标准（钻石）
-เกณฑ์ (% ของเป้า)	Threshold (% of target)	标准（目标百分比）
-เกณฑ์ (อันดับ)	Threshold (rank)	标准（排名）
 =วิธีจ่าย	Payment type	发放方式
 =ใช้กับทีม	Applies to team	适用团队
 =ใช้กฎนี้	Use this rule	启用此规则
@@ -3248,3 +3243,14 @@ Smart KPI: ปิด	Smart KPI: off	Smart KPI：关闭
 เพิ่มเข้างวดเงินเดือน	Add to payroll period	加入工资周期
 =รวมที่เลือก	Selected total	所选合计
 บันทึกกฎโบนัสก่อนคำนวณ	Save the bonus rules before calculating	请先保存奖金规则再计算
+ตั้งเป็นขั้นบันไดได้ ยิ่งถึงขั้นสูงยิ่งได้มาก ใช้ยอดเพชรรายเดือนและเป้าของแต่ละคน ผู้ที่ยังไม่มีเป้าจะไม่เข้ากฎแบบ % ของเป้า	Set tiers: higher tiers pay more. Uses each person's monthly diamonds and target. People without a target never match % of target rules	可设置阶梯：达到的等级越高奖金越多。依据每人的月钻石数与目标计算，没有目标的人不适用按目标百分比的规则
+เงินคงที่ตามขั้นที่ถึง	Fixed amount for the tier reached	按达到的等级发固定金额
+ต่อ 1,000 เพชร ใช้เรตขั้นที่ถึงกับยอดทั้งหมด	Per 1,000 diamonds, reached tier's rate on the full total	每 1,000 钻石，按达到等级的费率计算全部钻石
+ต่อ 1,000 เพชร คิดแยกทีละช่วง	Per 1,000 diamonds, each band at its own rate	每 1,000 钻石，各区间分别计算
+ได้เงินของขั้นสูงสุดที่ถึงขั้นเดียว	Pays only the highest tier reached	仅发放达到的最高等级金额
+เมื่อถึงขั้นไหน จะใช้เรตของขั้นนั้นคูณยอดเพชรทั้งหมด	The reached tier's rate applies to all diamonds	达到某等级后，该费率适用于全部钻石
+เพชรในแต่ละช่วงใช้เรตของช่วงนั้น แล้วรวมกัน เพชรที่ต่ำกว่าขั้นแรกจะไม่คิด (ใส่ 0 ถ้าต้องการคิดตั้งแต่เพชรแรก)	Diamonds in each band use that band's rate, then are added up. Diamonds below the first tier are not counted (enter 0 to count from the first diamond)	各区间钻石按该区间费率计算后相加，低于第一级的钻石不计（填 0 则从第一颗开始计算）
++ เพิ่มขั้น	+ Add tier	+ 添加等级
+=ได้	gets	可得
+=ลบขั้น	Delete tier	删除等级
+=บาท	THB	泰铢

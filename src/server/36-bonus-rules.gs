@@ -1,13 +1,16 @@
 // =====================================================================
 // 🎁 กฎโบนัส: Super Admin ตั้งเงื่อนไขเอง → HR/Finance คำนวณดูก่อน → เพิ่มเข้างวดเงินเดือนเป็นรายการ KPI_BONUS
+// กฎหนึ่งข้อ = เงื่อนไขหนึ่งแบบ + ขั้นบันไดหลายขั้น (steps) ได้เงินตามขั้นสูงสุดที่ถึง
 // ไม่มีกฎเริ่มต้น และไม่บันทึกยอดเองโดยไม่มีคนกดยืนยัน
 // คำนวณซ้ำได้: ยอดที่ระบบเคยเพิ่ม (source = BONUS_RULES) ถูกแทนที่ · ยอดที่คนกรอกเองไม่ถูกแตะ
 // =====================================================================
 var ACE_BONUS_RULES_PROPERTY_ = 'ACE_BONUS_RULES_V1';
 var ACE_BONUS_SOURCE_ = 'BONUS_RULES';
-var ACE_BONUS_MAX_RULES_ = 20;
+var ACE_BONUS_MAX_RULES_ = 10; // Script Property เก็บได้ 9 KB ต่อค่า
+var ACE_BONUS_MAX_STEPS_ = 10;
 var ACE_BONUS_METRICS_ = ['DIAMONDS', 'TARGET_PCT', 'RANK'];
-var ACE_BONUS_PAYS_ = ['FIXED', 'PER_1000'];
+// FIXED: เงินคงที่ของขั้นที่ถึง · PER_1000: เรตของขั้นที่ถึง × ยอดเพชรทั้งหมด · PROGRESSIVE: แต่ละช่วงใช้เรตของช่วงนั้น
+var ACE_BONUS_PAYS_ = ['FIXED', 'PER_1000', 'PROGRESSIVE'];
 
 function aceBonusReadRules_() {
   var none = { combine: 'BEST', rules: [], rev: 0, updatedBy: '', updatedAt: '' };
@@ -29,11 +32,24 @@ function aceBonusCleanRule_(r, index) {
   if (!name) return { error: at + 'ระบุชื่อกฎ' };
   if (ACE_BONUS_METRICS_.indexOf(r.metric) < 0) return { error: at + 'เลือกเงื่อนไข' };
   if (ACE_BONUS_PAYS_.indexOf(r.pay) < 0) return { error: at + 'เลือกวิธีจ่าย' };
-  var min = aceBonusNumber_(r.min), amountMinor = aceHubParseMoney_(r.amount);
-  if (min === null || min <= 0) return { error: at + 'เกณฑ์ต้องเป็นตัวเลขมากกว่า 0' };
-  if (r.metric === 'RANK' && min !== Math.floor(min)) return { error: at + 'อันดับต้องเป็นจำนวนเต็ม' };
-  if (amountMinor === null || amountMinor <= 0 || amountMinor > 100000000) return { error: at + 'จำนวนเงินต้องมากกว่า 0 และไม่เกิน 1,000,000 บาท' };
-  return { value: { name: name, metric: r.metric, min: min, pay: r.pay, amountMinor: amountMinor, team: cleanStr_(r.team).slice(0, 40), on: r.on !== false } };
+  if (r.pay === 'PROGRESSIVE' && r.metric !== 'DIAMONDS') return { error: at + 'การคิดแยกทีละช่วงใช้ได้กับเงื่อนไขยอดเพชรเท่านั้น' };
+  var steps = [], raw = Array.isArray(r.steps) ? r.steps : [];
+  if (!raw.length) return { error: at + 'ต้องมีอย่างน้อย 1 ขั้น' };
+  if (raw.length > ACE_BONUS_MAX_STEPS_) return { error: at + 'ตั้งได้สูงสุด ' + ACE_BONUS_MAX_STEPS_ + ' ขั้น' };
+  for (var i = 0; i < raw.length; i++) {
+    var sat = at + 'ขั้นที่ ' + (i + 1) + ' ', min = aceBonusNumber_((raw[i] || {}).min), amountMinor = aceHubParseMoney_((raw[i] || {}).amount);
+    if (min === null || (min <= 0 && r.pay !== 'PROGRESSIVE')) return { error: sat + 'เกณฑ์ต้องเป็นตัวเลขมากกว่า 0' };
+    if (r.metric === 'RANK' && min !== Math.floor(min)) return { error: sat + 'อันดับต้องเป็นจำนวนเต็ม' };
+    if (amountMinor === null || amountMinor <= 0 || amountMinor > 100000000) return { error: sat + 'จำนวนเงินต้องมากกว่า 0 และไม่เกิน 1,000,000 บาท' };
+    steps.push({ min: min, amountMinor: amountMinor });
+  }
+  // เรียงจากขั้นต่ำไปสูงเสมอ · อันดับ: เลขมาก = ขั้นต่ำกว่า
+  steps.sort(function(a, b) { return r.metric === 'RANK' ? b.min - a.min : a.min - b.min; });
+  for (var j = 1; j < steps.length; j++) {
+    if (steps[j].min === steps[j - 1].min) return { error: at + 'มีเกณฑ์ซ้ำกัน (' + steps[j].min + ')' };
+    if (r.pay !== 'PROGRESSIVE' && steps[j].amountMinor < steps[j - 1].amountMinor) return { error: at + 'ขั้นที่สูงกว่าต้องได้เงินไม่น้อยกว่าขั้นก่อนหน้า (เกณฑ์ ' + steps[j].min + ')' };
+  }
+  return { value: { name: name, metric: r.metric, pay: r.pay, steps: steps, team: cleanStr_(r.team).slice(0, 40), on: r.on !== false } };
 }
 /**
  * ACE_BONUS_PURE: คำนวณโบนัสรายคน
@@ -47,13 +63,25 @@ function aceBonusCompute_(people, config) {
     rules.forEach(function(r) {
       var teamKey = normalizeMappingVjOwner_(r.team);
       if (teamKey && normalizeMappingVjOwner_(p.team) !== teamKey) return;
-      var ok = false;
-      if (r.metric === 'DIAMONDS') ok = p.diamonds >= r.min;
-      else if (r.metric === 'TARGET_PCT') ok = p.target > 0 && p.diamonds * 100 >= r.min * p.target;
-      else if (p.diamonds > 0) {
-        ok = people.filter(function(x) { return x.diamonds > p.diamonds && (!teamKey || normalizeMappingVjOwner_(x.team) === teamKey); }).length < r.min;
+      var rank = 0;
+      if (r.metric === 'RANK') {
+        if (!(p.diamonds > 0)) return;
+        rank = 1 + people.filter(function(x) { return x.diamonds > p.diamonds && (!teamKey || normalizeMappingVjOwner_(x.team) === teamKey); }).length;
       }
-      if (ok) hits.push({ name: r.name, amountMinor: r.pay === 'PER_1000' ? Math.round(p.diamonds / 1000 * r.amountMinor) : r.amountMinor });
+      if (r.metric === 'TARGET_PCT' && !(p.target > 0)) return;
+      var level = 0; // ขั้นสูงสุดที่ถึง (steps เรียงต่ำไปสูงแล้ว)
+      r.steps.forEach(function(s, i) {
+        if (r.metric === 'DIAMONDS' ? p.diamonds >= s.min : r.metric === 'RANK' ? rank <= s.min : p.diamonds * 100 >= s.min * p.target) level = i + 1;
+      });
+      if (!level) return;
+      var amount = r.steps[level - 1].amountMinor;
+      if (r.pay === 'PER_1000') amount = Math.round(p.diamonds / 1000 * amount);
+      if (r.pay === 'PROGRESSIVE') {
+        amount = Math.round(r.steps.slice(0, level).reduce(function(sum, s, i) {
+          return sum + ((i + 1 < level ? r.steps[i + 1].min : p.diamonds) - s.min) / 1000 * s.amountMinor;
+        }, 0));
+      }
+      if (amount > 0) hits.push({ name: r.name + (r.steps.length > 1 ? ' (ขั้น ' + level + ')' : ''), amountMinor: amount });
     });
     if (config.combine !== 'SUM' && hits.length > 1) hits = [hits.reduce(function(best, h) { return h.amountMinor > best.amountMinor ? h : best; })];
     return { person: p.name, team: p.team, diamonds: p.diamonds, target: p.target, rules: hits.map(function(h) { return h.name; }), amountMinor: hits.reduce(function(s, h) { return s + h.amountMinor; }, 0) };
@@ -81,7 +109,7 @@ function saveBonusRules(payload, sessionToken, ipAddress, deviceInfo) {
       if (Number(payload.rev) !== before.rev) return { success: false, stale: true, message: 'กฎถูกแก้โดยคนอื่นแล้ว กรุณาโหลดใหม่' };
       var next = { combine: payload.combine, rules: rules, rev: before.rev + 1, updatedBy: auth.name, updatedAt: aceHubNow_() };
       aceScriptProps_().setProperty(ACE_BONUS_RULES_PROPERTY_, JSON.stringify(next));
-      writeLog_('ADMIN', auth.name, 'BONUS_RULES', 'กฎ ' + before.rules.length + ' → ' + rules.length + ' ข้อ · ' + next.combine + ' · ' + rules.map(function(r) { return r.name + '=' + r.amountMinor / 100 + (r.on ? '' : '(ปิด)'); }).join(', ').slice(0, 400), ipAddress, deviceInfo);
+      writeLog_('ADMIN', auth.name, 'BONUS_RULES', 'กฎ ' + before.rules.length + ' → ' + rules.length + ' ข้อ · ' + next.combine + ' · ' + rules.map(function(r) { return r.name + ' [' + r.steps.map(function(s) { return s.min + ':' + s.amountMinor / 100; }).join(' ') + ']' + (r.on ? '' : '(ปิด)'); }).join(', ').slice(0, 800), ipAddress, deviceInfo);
       return { success: true, rules: next, message: 'บันทึกกฎโบนัสแล้ว' };
     });
   });

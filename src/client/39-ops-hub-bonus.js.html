@@ -25,12 +25,16 @@
     }
     // ---------- กฎโบนัส ----------
     var ACE_BONUS_METRIC_TH_ = { DIAMONDS: ['ยอดเพชรถึง', 'เพชร'], TARGET_PCT: ['ทำได้ตามเป้าถึง', '% ของเป้า'], RANK: ['ติดอันดับ 1 ถึง', 'อันดับ'] };
-    var ACE_BONUS_PAY_TH_ = { FIXED: 'บาท (จ่ายคงที่)', PER_1000: 'บาท ต่อ 1,000 เพชร' };
+    var ACE_BONUS_PAY_TH_ = {
+      FIXED: ['เงินคงที่ตามขั้นที่ถึง', 'บาท', 'ได้เงินของขั้นสูงสุดที่ถึงขั้นเดียว'],
+      PER_1000: ['ต่อ 1,000 เพชร ใช้เรตขั้นที่ถึงกับยอดทั้งหมด', 'บาท ต่อ 1,000 เพชร', 'เมื่อถึงขั้นไหน จะใช้เรตของขั้นนั้นคูณยอดเพชรทั้งหมด'],
+      PROGRESSIVE: ['ต่อ 1,000 เพชร คิดแยกทีละช่วง', 'บาท ต่อ 1,000 เพชร', 'เพชรในแต่ละช่วงใช้เรตของช่วงนั้น แล้วรวมกัน เพชรที่ต่ำกว่าขั้นแรกจะไม่คิด (ใส่ 0 ถ้าต้องการคิดตั้งแต่เพชรแรก)']
+    };
     function aceBonusOpts_(map, value) { return Object.keys(map).map(function(k) { return '<option value="' + k + '"' + (k === value ? ' selected' : '') + '>' + (Array.isArray(map[k]) ? map[k][0] : map[k]) + '</option>'; }).join(''); }
     function aceBonusDraft_() {
       if (!aceHub_.bonusDraft) {
         var R = aceHub_.bonus.rules;
-        aceHub_.bonusDraft = { rev: R.rev, combine: R.combine, dirty: false, rules: R.rules.map(function(r) { return { name: r.name, metric: r.metric, min: String(r.min), pay: r.pay, amount: String(r.amountMinor / 100), team: r.team, on: r.on }; }) };
+        aceHub_.bonusDraft = { rev: R.rev, combine: R.combine, dirty: false, rules: R.rules.map(function(r) { return { name: r.name, metric: r.metric, pay: r.pay, team: r.team, on: r.on, steps: r.steps.map(function(s) { return { min: String(s.min), amount: String(s.amountMinor / 100) }; }) }; }) };
       }
       return aceHub_.bonusDraft;
     }
@@ -38,24 +42,26 @@
       var R = B.rules;
       if (!B.settings) {
         return '<div class="ace-hub-card"><h4>🧮 กฎโบนัส</h4>' + (R.rules.length ? R.rules.map(function(r) {
-          return '<p class="ace-hub-note"><b data-no-translate>' + aceHubE_(r.name) + '</b> · <span>' + ACE_BONUS_METRIC_TH_[r.metric][0] + '</span> ' + r.min.toLocaleString() + ' <span>' + ACE_BONUS_METRIC_TH_[r.metric][1] + '</span> → ' + (r.amountMinor / 100).toLocaleString() + ' <span>' + ACE_BONUS_PAY_TH_[r.pay] + '</span>' + (r.team ? ' · <span data-no-translate>' + aceHubE_(r.team) + '</span>' : '') + (r.on ? '' : ' · <span>ปิดอยู่</span>') + '</p>';
+          return '<div class="ace-hub-note"><b data-no-translate>' + aceHubE_(r.name) + '</b>' + (r.team ? ' · <span data-no-translate>' + aceHubE_(r.team) + '</span>' : '') + (r.on ? '' : ' · <span>ปิดอยู่</span>') + ' · <span>' + ACE_BONUS_PAY_TH_[r.pay][0] + '</span>' +
+            r.steps.map(function(s) { return '<div><span>' + ACE_BONUS_METRIC_TH_[r.metric][0] + '</span> ' + s.min.toLocaleString() + ' <span>' + ACE_BONUS_METRIC_TH_[r.metric][1] + '</span> → <b>' + (s.amountMinor / 100).toLocaleString() + '</b> <span>' + ACE_BONUS_PAY_TH_[r.pay][1] + '</span></div>'; }).join('') + '</div>';
         }).join('') : '<p class="ace-hub-note">ยังไม่มีกฎโบนัส ให้ Super Admin เป็นผู้ตั้ง</p>') + '</div>';
       }
       var D = aceBonusDraft_();
-      return '<div class="ace-hub-card"><h4>🧮 กฎโบนัส</h4><p class="ace-hub-note">ตั้งเงื่อนไขและยอดเงินเอง ใช้ยอดเพชรรายเดือนและเป้าของแต่ละคน ผู้ที่ยังไม่มีเป้าจะไม่เข้ากฎแบบ % ของเป้า</p>' +
+      return '<div class="ace-hub-card"><h4>🧮 กฎโบนัส</h4><p class="ace-hub-note">ตั้งเป็นขั้นบันไดได้ ยิ่งถึงขั้นสูงยิ่งได้มาก ใช้ยอดเพชรรายเดือนและเป้าของแต่ละคน ผู้ที่ยังไม่มีเป้าจะไม่เข้ากฎแบบ % ของเป้า</p>' +
         D.rules.map(function(r, i) {
           var teams = [''].concat(B.teams || []); if (r.team && teams.indexOf(r.team) < 0) teams.push(r.team);
           var f = function(k, label, input) { return '<label><span>' + label + '</span>' + input + '</label>'; };
           return '<div class="ace-bonus-rule" data-bonus-rule="' + i + '"><div class="ace-hub-grid">' +
             f('name', 'ชื่อกฎ', '<input data-r="name" maxlength="40" value="' + aceHubE_(r.name) + '">') +
             f('metric', 'เงื่อนไข', '<select data-r="metric">' + aceBonusOpts_(ACE_BONUS_METRIC_TH_, r.metric) + '</select>') +
-            f('min', 'เกณฑ์ (' + ACE_BONUS_METRIC_TH_[r.metric][1] + ')', '<input data-r="min" inputmode="decimal" value="' + aceHubE_(r.min) + '">') +
-            f('amount', 'จำนวนเงิน (บาท)', '<input data-r="amount" inputmode="decimal" value="' + aceHubE_(r.amount) + '">') +
             f('pay', 'วิธีจ่าย', '<select data-r="pay">' + aceBonusOpts_(ACE_BONUS_PAY_TH_, r.pay) + '</select>') +
             f('team', 'ใช้กับทีม', '<select data-r="team">' + teams.map(function(t) { return '<option value="' + aceHubE_(t) + '"' + (t === r.team ? ' selected' : '') + '>' + (t ? aceHubE_(t) : 'ทุกทีม') + '</option>'; }).join('') + '</select>') +
-            '</div><div class="ace-hub-row"><label class="ace-hub-check"><input type="checkbox" data-r="on"' + (r.on ? ' checked' : '') + '> <span>ใช้กฎนี้</span></label><button type="button" class="ace-hub-mini" data-bonus-rule-del="' + i + '">ลบกฎ</button></div></div>';
+            '</div><p class="ace-hub-note">' + ACE_BONUS_PAY_TH_[r.pay][2] + '</p><div class="ace-bonus-steps">' + r.steps.map(function(s, j) {
+              return '<div class="ace-bonus-step" data-bonus-step="' + j + '"><b>' + (j + 1) + '</b><label><span>' + ACE_BONUS_METRIC_TH_[r.metric][0] + '</span><input data-s="min" inputmode="decimal" value="' + aceHubE_(s.min) + '"><span>' + ACE_BONUS_METRIC_TH_[r.metric][1] + '</span></label><label><span>ได้</span><input data-s="amount" inputmode="decimal" value="' + aceHubE_(s.amount) + '"><span>' + ACE_BONUS_PAY_TH_[r.pay][1] + '</span></label>' + (r.steps.length > 1 ? '<button type="button" class="ace-hub-mini" data-bonus-step-del="' + i + ':' + j + '" aria-label="ลบขั้น">✕</button>' : '') + '</div>';
+            }).join('') + '</div>' + (r.steps.length < 10 ? '<button type="button" class="ace-hub-btn" data-bonus-step-add="' + i + '">+ เพิ่มขั้น</button>' : '') +
+            '<div class="ace-hub-row"><label class="ace-hub-check"><input type="checkbox" data-r="on"' + (r.on ? ' checked' : '') + '> <span>ใช้กฎนี้</span></label><button type="button" class="ace-hub-mini" data-bonus-rule-del="' + i + '">ลบกฎ</button></div></div>';
         }).join('') +
-        '<div class="ace-hub-row"><button type="button" class="ace-hub-btn" data-bonus-rule-add>+ เพิ่มกฎ</button></div>' +
+        (D.rules.length < 10 ? '<div class="ace-hub-row"><button type="button" class="ace-hub-btn" data-bonus-rule-add>+ เพิ่มกฎ</button></div>' : '') +
         '<div class="ace-hub-row"><label class="ace-hub-check"><span>ถ้าเข้าหลายกฎ</span> <select data-bonus-combine><option value="BEST"' + (D.combine === 'BEST' ? ' selected' : '') + '>จ่ายเฉพาะกฎที่ได้มากที่สุด</option><option value="SUM"' + (D.combine === 'SUM' ? ' selected' : '') + '>จ่ายรวมทุกกฎ</option></select></label></div>' +
         '<div class="ace-hub-row"><button type="button" class="ace-hub-btn p" data-bonus-rules-save>บันทึกกฎโบนัส</button>' + (D.dirty ? '<span class="ace-hub-note">มีการแก้ไขที่ยังไม่บันทึก</span>' : '') + '</div></div>';
     }
@@ -91,6 +97,7 @@
       modal.querySelectorAll('[data-bonus-rule]').forEach(function(box) {
         var r = D.rules[+box.getAttribute('data-bonus-rule')];
         box.querySelectorAll('[data-r]').forEach(function(x) { r[x.getAttribute('data-r')] = x.type === 'checkbox' ? x.checked : x.value; });
+        box.querySelectorAll('[data-bonus-step]').forEach(function(row) { row.querySelectorAll('[data-s]').forEach(function(x) { r.steps[+row.getAttribute('data-bonus-step')][x.getAttribute('data-s')] = x.value; }); });
       });
     }
 
@@ -108,9 +115,11 @@
     }
     function aceHubBonusBind_(modal, on) {
       var redraw = function() { aceBonusCollect_(modal); if (aceHub_.bonusDraft) aceHub_.bonusDraft.dirty = true; };
-      on('[data-r], [data-bonus-combine]', function() { redraw(); }, 'change');
-      on('[data-r="metric"]', function() { redraw(); aceHubRender_(); }, 'change');
-      on('[data-bonus-rule-add]', function() { redraw(); aceHub_.bonusDraft.rules.push({ name: '', metric: 'DIAMONDS', min: '', pay: 'FIXED', amount: '', team: '', on: true }); aceHubRender_(); });
+      on('[data-r], [data-s], [data-bonus-combine]', function() { redraw(); }, 'change');
+      on('[data-r="metric"], [data-r="pay"]', function() { redraw(); aceHubRender_(); }, 'change');
+      on('[data-bonus-step-add]', function(el) { redraw(); aceHub_.bonusDraft.rules[+el.getAttribute('data-bonus-step-add')].steps.push({ min: '', amount: '' }); aceHubRender_(); });
+      on('[data-bonus-step-del]', function(el) { redraw(); var at = el.getAttribute('data-bonus-step-del').split(':'); aceHub_.bonusDraft.rules[+at[0]].steps.splice(+at[1], 1); aceHubRender_(); });
+      on('[data-bonus-rule-add]', function() { redraw(); aceHub_.bonusDraft.rules.push({ name: '', metric: 'DIAMONDS', pay: 'FIXED', team: '', on: true, steps: [{ min: '', amount: '' }, { min: '', amount: '' }, { min: '', amount: '' }] }); aceHubRender_(); });
       on('[data-bonus-rule-del]', function(el) { redraw(); aceHub_.bonusDraft.rules.splice(+el.getAttribute('data-bonus-rule-del'), 1); aceHubRender_(); });
       on('[data-bonus-rules-save]', function(button) {
         aceBonusCollect_(modal); button.disabled = true;
@@ -170,6 +179,10 @@
     .ace-bonus-opt { display:flex; gap:.5rem; align-items:flex-start; border:1px solid #ddd6fe; border-radius:.8rem; padding:.55rem .7rem; background:#fff; cursor:pointer; } .ace-bonus-opt input { margin-top:.2rem; accent-color:#6d28d9; }
     html.ace-dark .ace-bonus-opt { background:#1c2238; border-color:#2b3350; } html.ace-dark .ace-bonus-set legend { color:#c4b5fd; } html.ace-dark .ace-bonus-switch small, html.ace-dark .ace-bonus-opt small { color:#a5b4cf; }
     .ace-bonus-rule { border:1px solid #ddd6fe; border-radius:.8rem; padding:.1rem .7rem .3rem; margin:.5rem 0; background:#fff; } html.ace-dark .ace-bonus-rule { background:#1c2238; border-color:#2b3350; }
+    .ace-bonus-steps { display:flex; flex-direction:column; gap:.35rem; margin:.4rem 0; }
+    .ace-bonus-step { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem .8rem; background:#faf5ff; border-radius:.7rem; padding:.4rem .6rem; font-size:.76rem; font-weight:700; } html.ace-dark .ace-bonus-step { background:#151a2b; }
+    .ace-bonus-step > b { flex-shrink:0; width:1.5rem; height:1.5rem; line-height:1.5rem; text-align:center; border-radius:50%; background:#6d28d9; color:#fff; font-size:.72rem; }
+    .ace-bonus-step label { display:flex; align-items:center; gap:.4rem; flex-wrap:wrap; } .ace-bonus-step input { width:7.5rem; border:1px solid #ddd6fe; border-radius:.6rem; padding:.32rem .55rem; font-size:.8rem; background:#fff; color:inherit; } html.ace-dark .ace-bonus-step input { background:#1c2238; border-color:#2b3350; }
     .ace-bonus-scroll { overflow-x:auto; } .ace-bonus-scroll .ace-hub-table { background:#fff; min-width:560px; } html.ace-dark .ace-bonus-scroll .ace-hub-table { background:#151a2b; }
     .ace-bonus-flag { display:block; color:#a16207; font-weight:700; font-size:.68rem; } .ace-bonus-warn { background:#fef9c3; color:#854d0e; border-radius:.7rem; padding:.45rem .7rem; font-size:.75rem; font-weight:700; margin:.4rem 0; } html.ace-dark .ace-bonus-flag { color:#facc15; }
   </style>
