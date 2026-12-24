@@ -38,7 +38,7 @@ function aceResetExecutionMemo_(keepObjects) {
   ACE_EXEC_MEMO_ = {};
   ACE_SHEET_GEN_MEMO_ = {};
   ACE_GEN_PREFETCHED_ = {};
-  if (!keepObjects) { ACE_SHEET_OBJ_MEMO_ = {}; ACE_PROPS_MEMO_ = {}; ACE_MISSING_SHEETS_ = {}; }
+  if (!keepObjects) { ACE_VJ_ROSTER_SHEET_MEMO_ = undefined; ACE_SHEET_OBJ_MEMO_ = {}; ACE_PROPS_MEMO_ = {}; ACE_MISSING_SHEETS_ = {}; }
 }
 
 /**
@@ -481,7 +481,7 @@ function warmPortalCache(selectedMonth) {
     var month = cleanStr_(selectedMonth).slice(0, 60);
     if (month && isMonthlyDataSheetName_(month)) list.push([month, false, 90]);
     list.forEach(function(entry) {
-      var sheet = aceSheetByName_(ss, entry[0]);
+      var sheet = entry[0] === 'vj mc all' ? aceVjSheet_() : aceSheetByName_(ss, entry[0]);
       if (sheet) getCachedSheetValues_(sheet, 'warm', 0, entry[2], entry[1]);
     });
     getSystemVersionInfo();

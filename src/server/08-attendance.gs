@@ -71,7 +71,7 @@ function getVJShiftMap_(selectedMonth, attendanceSpreadsheet) {
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
 
-    var vjSheet = aceSheetByName_(ss, 'vj mc all') || aceSheetByName_(ss, 'VJ MC ALL') || aceSheetByName_(ss, 'vj_mc_all');
+    var vjSheet = aceVjSheet_();
     if (vjSheet) {
       var vValues = getCachedSheetValues_(vjSheet, 'vj_roster', 13, 120);
       var hRow = vValues[0] || [];

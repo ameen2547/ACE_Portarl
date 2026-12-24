@@ -15,7 +15,7 @@ function getAllMonthData_(selectedMonth, sharedContext) {
 
   var kpiMap = getKPIMap_(selectedMonth, ss, sharedContext && sharedContext.kpiValues);
   var employmentStatusMap = getVJEmploymentStatusMap_(ss);
-  var vjSheet = aceSheetByName_(ss, 'vj mc all') || aceSheetByName_(ss, 'VJ MC ALL') || aceSheetByName_(ss, 'vj_mc_all');
+  var vjSheet = aceVjSheet_();
   var vjProfileMap = sharedContext && sharedContext.vjProfileMap ? sharedContext.vjProfileMap : {};
 
   if (vjSheet && !(sharedContext && sharedContext.vjProfileMap)) {

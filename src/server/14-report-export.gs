@@ -98,7 +98,8 @@ function aceWriteExportDocument_(doc, report, generatedBy) {
   var fontSize = maxColumns > 14 ? 7 : maxColumns > 9 ? 8 : 10;
 
   var first = body.getNumChildren() ? body.getChild(0) : null;
-  var brand = first && first.getType && first.getType() === DocumentApp.ElementType.PARAGRAPH ? first.asParagraph().setText('ACE CONTENT PORTAL') : body.appendParagraph('ACE CONTENT PORTAL');
+  var brand = first && first.getType && first.getType() === DocumentApp.ElementType.PARAGRAPH ? first.asParagraph() : body.appendParagraph('');
+  brand.setText('ACE CONTENT PORTAL');
   aceStyleExportParagraph_(brand, 9, true, '#6d28d9');
   aceStyleExportParagraph_(body.appendParagraph(report.title).setHeading(DocumentApp.ParagraphHeading.HEADING1), 18, true, '#172033');
   if (report.subtitle) aceStyleExportParagraph_(body.appendParagraph(report.subtitle), 10, false, '#475569');

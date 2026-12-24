@@ -127,6 +127,10 @@ function createSim(options) {
   vm.createContext(context);
   vm.runInContext(source, context, { filename: 'code.gs', timeout: 10000 });
 
+  // Other suites log in as users who already accepted the legal documents.
+  // Pass legalGate: true to exercise the agreement step itself.
+  if (!options.legalGate) vm.runInContext('aceLegalMissing_ = function(){ return []; };', context);
+
   function reset() { Object.keys(counts).forEach(k => { counts[k] = 0; }); }
   function snapshot() {
     const c = Object.assign({}, counts);

@@ -20,6 +20,8 @@
       <button type="button" data-ace-theme-toggle onclick="toggleAceTheme()" class="ace-theme-toggle">☀️ ธีม: สว่าง</button>
       <button id="aceInstallGuideButton" type="button" onclick="openMobileInstallGuide()" aria-label="ติดตั้ง ACE Content Portal บนมือถือ" title="ติดตั้งบนมือถือ / วิธีใช้" class="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-xs font-bold text-indigo-200 hover:bg-white/5"><span aria-hidden="true">📲</span><span>ติดตั้งบนมือถือ / วิธีใช้</span></button>
       <button id="aceUserGuideButton" type="button" onclick="openAceUserGuide()" aria-label="คู่มือการใช้งานระบบ" title="คู่มือการใช้งาน" class="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-xs font-bold text-indigo-200 hover:bg-white/5"><span aria-hidden="true">📖</span><span>คู่มือการใช้งานระบบ</span></button>
+      <button id="aceLegalAdminBtn" hidden data-no-translate type="button" onclick="openAceLegalAdmin()" class="ace-policy-sidebar"><span aria-hidden="true">📋</span><span data-ace-legal-text="adminTitle">จัดการเอกสารและการยอมรับ</span></button>
+      <button data-ace-policy-entry data-no-translate type="button" onclick="openAcePolicy('privacy')" class="ace-policy-sidebar"><span aria-hidden="true">🛡</span><span data-ace-policy-text="privacy">นโยบายความเป็นส่วนตัว</span></button>
       <button id="aceSidebarLogout" type="button" onclick="confirmLogout(currentAdminUser ? 'admin' : 'vj')" class="hidden w-full text-left px-3 py-2.5 rounded-xl text-xs font-bold text-rose-200 hover:bg-rose-500/10 transition">↪ ออกจากระบบ</button>
       <div class="ace-footer-label px-3 pt-2 text-[10px] text-slate-500">ACE Content Portal</div>
     </div>
@@ -223,6 +225,12 @@
         </button>
       </form>
 
+      <section class="ace-policy-notice" data-no-translate aria-labelledby="ace-policy-notice-title">
+        <h3 id="ace-policy-notice-title" data-ace-policy-text="noticeTitle">การคุ้มครองข้อมูลส่วนบุคคล</h3>
+        <p data-ace-policy-text="noticeBody">ระบบ ACE Operations Hub มีการเก็บรวบรวมและประมวลผลข้อมูลส่วนบุคคล ประวัติการเข้าสู่ระบบ และกิจกรรมการใช้งาน เพื่อการบริหารจัดการภายในองค์กร การประเมินผลการปฏิบัติงาน และการรักษาความปลอดภัยของระบบ</p>
+        <div class="ace-policy-links"><span data-ace-policy-text="readBefore">กรุณาอ่านก่อนเข้าใช้งานระบบ</span><button type="button" onclick="openAcePolicy('privacy')" data-ace-policy-text="privacy">นโยบายความเป็นส่วนตัว</button><span aria-hidden="true">·</span><button type="button" onclick="openAcePolicy('terms')" data-ace-policy-text="terms">ข้อกำหนดการใช้บริการ</button></div>
+        <button id="aceLegalPreviewBtn" type="button" hidden data-no-translate data-ace-legal-text="preview" class="ace-legal-link" onclick="aceLegalPreview_()">ทดลองหน้าต่างยืนยัน (DEV)</button>
+      </section>
       </div></div>
   </section>
 

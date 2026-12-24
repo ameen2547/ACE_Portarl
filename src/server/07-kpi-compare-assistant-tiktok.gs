@@ -333,7 +333,7 @@ function getTikTokVjDirectory(sessionToken, ipAddress, searchText, teamFilter, r
   if (!auth.success) return { success: false, message: auth.message || 'ไม่มีสิทธิ์เข้าถึง', rows: [] };
   try {
     var ss = SpreadsheetApp.getActiveSpreadsheet();
-    var sheet = aceSheetByName_(ss, 'vj mc all') || aceSheetByName_(ss, 'VJ MC ALL') || aceSheetByName_(ss, 'vj_mc_all');
+    var sheet = aceVjSheet_();
     if (!sheet || sheet.getLastRow() < 2) return { success: true, rows: [], total: 0, teams: [], roles: [] };
     var values = getCachedSheetValues_(sheet, 'vj_roster', 14, 120, true);
     var head = values[0] || [], idx = { name: 0, stage: 1, team: 2, role: 3, handle: 7, status: 12, employeeId: 13 };

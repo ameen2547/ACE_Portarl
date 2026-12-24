@@ -517,7 +517,7 @@
         XLSX.utils.book_append_sheet(wb, ws, sh.name.slice(0, 31));
       });
       if (typeof writeWorkbookForDevice === 'function') writeWorkbookForDevice(wb, acePkFileBase_(s) + '.xlsx');
-      else XLSX.writeFile(wb, acePkFileBase_(s) + '.xlsx');
+      else showCustomAlert('ไม่สามารถเตรียมไฟล์พร้อมลายน้ำได้','ACE');
     }
     function acePkExportPdf_(onlyTab) {
       var s = acePkSeason_();

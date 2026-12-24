@@ -35,29 +35,28 @@
       return out;
     }
     // วาดลายน้ำทแยงซ้ำบน canvas ขนาด w x h (พื้นโปร่งใส)
-    function drawTiles(ctx, w, h, id, when, logo) {
-      var line1 = label(id), line2 = 'ACE · ' + when;
-      ctx.fillStyle = 'rgba(100,116,139,0.30)';
-      ctx.textBaseline = 'middle';
-      for (var y = -80; y < h + 160; y += 170) {
-        for (var x = -120 + ((y / 170) % 2 ? 160 : 0); x < w + 200; x += 320) {
-          ctx.save();
-          ctx.translate(x, y);
-          ctx.rotate(-22 * Math.PI / 180);
-          if (logo) { ctx.globalAlpha = 0.22; ctx.drawImage(logo, 0, -14, 28, 28); ctx.globalAlpha = 1; }
-          ctx.font = 'bold 15px sans-serif';
-          ctx.fillText(line1, logo ? 34 : 0, -2);
-          ctx.font = '11px sans-serif';
-          ctx.fillText(line2, logo ? 34 : 0, 14);
-          ctx.restore();
-        }
-      }
+    // One centered mark per page. The Excel background uses a large 1600 x 1130 tile.
+    function markLines(id,when) {
+      var lang=window.acePortalLanguage || 'th';
+      var copy=({th:['เอกสารสำหรับใช้ภายในองค์กร · ห้ามเผยแพร่','ออกโดย '],en:['Internal use only · Do not distribute','Issued by '],zh:['仅限内部使用 · 禁止外传','导出人 ']})[lang]||['Internal use only',''];
+      return ['ACE OPERATIONS HUB',copy[0],(id.user?copy[1]+label(id)+' · ':'')+when];
+    }
+    function drawMark(ctx,w,h,id,when,logo) {
+      var lines=markLines(id,when), scale=Math.min(w/1600,h/1130);
+      ctx.save();ctx.translate(w/2,h/2);ctx.scale(scale,scale);ctx.rotate(-28*Math.PI/180);
+      ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.globalAlpha=.13;ctx.fillStyle='#6744ad';
+      if(logo){ctx.save();ctx.beginPath();ctx.arc(0,-202,108,0,Math.PI*2);ctx.clip();ctx.drawImage(logo,-108,-310,216,216);ctx.restore();}
+      ctx.font='bold 116px Arial,sans-serif';ctx.fillText(lines[0],0,0,1410);
+      ctx.font='bold 50px Tahoma,sans-serif';ctx.fillText(lines[1],0,107,1230);
+      ctx.font='40px Tahoma,sans-serif';ctx.fillText(lines[2],0,179,1370);
+      ctx.restore();
     }
     function makePng(w, h, id, when) {
       return loadImage(window.ACE_APP_LOGO_DATA_URI || '').then(function(logo) {
         var c = document.createElement('canvas');
         c.width = w; c.height = h;
-        drawTiles(c.getContext('2d'), w, h, id, when, logo);
+        drawMark(c.getContext('2d'), w, h, id, when, logo);
         return canvasBytes(c);
       });
     }
@@ -85,28 +84,50 @@
     }
     function xlsxSheetXml(xml, id, when) {
       xml = ensureNs(xml, 'worksheet', 'r', NS_R);
-      if (xml.indexOf('<headerFooter') < 0) {
+      if (xml.indexOf('<headerFooter') >= 0) {
+        var footer=xmlEsc('&LACE · '+label(id).replace(/&/g,'&&')+' · '+when);
+        xml=xml.replace(/<headerFooter([^>]*?)\s*\/>/,'<headerFooter$1></headerFooter>');
+        xml=xml.replace(/<oddFooter\s*\/>/,'<oddFooter></oddFooter>');
+        if(xml.includes('</oddFooter>'))xml=xml.replace('</oddFooter>',function(){return footer+'</oddFooter>';});
+        else xml=xml.replace(/<(evenHeader|evenFooter|firstHeader|firstFooter)\b|<\/headerFooter>/,function(tag){return '<oddFooter>'+footer+'</oddFooter>'+tag;});
+      } else {
         var hf = ('ACE · ' + label(id)).replace(/&/g, '&&');
         xml = insertBefore(xml, ['rowBreaks', 'colBreaks', 'customProperties', 'cellWatches', 'ignoredErrors', 'smartTags', 'drawing', 'legacyDrawing', 'legacyDrawingHF', 'drawingHF', 'picture', 'oleObjects', 'controls', 'webPublishItems', 'tableParts', 'extLst'],
-          '<headerFooter><oddHeader>' + xmlEsc('&C' + hf) + '</oddHeader><oddFooter>' + xmlEsc('&L' + hf + '&R' + when) + '</oddFooter></headerFooter>');
+          '<headerFooter><oddHeader></oddHeader><oddFooter>' + xmlEsc('&L' + hf + '&R' + when) + '</oddFooter></headerFooter>');
       }
+      xml=xml.replace(/<picture\b[^>]*\/>/g,'');
       if (xml.indexOf('<picture') < 0) xml = insertBefore(xml, ['oleObjects', 'controls', 'webPublishItems', 'tableParts', 'extLst'], '<picture r:id="rIdAceWm"/>');
+      if (!xml.includes('<legacyDrawingHF')) {
+        xml=xml.replace(/<oddHeader\s*\/>/,'<oddHeader></oddHeader>');
+        if(xml.includes('</oddHeader>'))xml=xml.replace('</oddHeader>','&amp;C&amp;G</oddHeader>');
+        else xml=xml.replace(/<headerFooter[^>]*>/,function(tag){return tag+'<oddHeader>&amp;C&amp;G</oddHeader>';});
+        xml=xml.replace('<picture ','<legacyDrawingHF r:id="rIdAcePrint"/><picture ');
+      }
       return xml;
     }
     function watermarkXlsx(bytes, id, when) {
-      return Promise.all([window.aceLoadLib('zip'), makePng(640, 340, id, when)]).then(function(r) {
+      return Promise.all([window.aceLoadLib('zip'), makePng(1600, 1130, id, when)]).then(function(r) {
         var JSZip = r[0], png = r[1];
         return JSZip.loadAsync(bytes).then(function(zip) {
           zip.file('xl/media/' + MEDIA, png);
           var sheets = Object.keys(zip.files).filter(function(n) { return /^xl\/worksheets\/[^\/]+\.xml$/.test(n); });
+          if(!sheets.length)throw Error('Missing workbook sheets');
           return Promise.all(sheets.map(function(name) {
             var relName = name.replace(/([^\/]+)$/, '_rels/$1.rels');
             var relFile = zip.file(relName);
             return Promise.all([zip.file(name).async('string'), relFile ? relFile.async('string') : '']).then(function(parts) {
+              if(!parts[0].includes('<legacyDrawingHF')){
+                var vml='acePrint'+name.split('/').pop().replace('.xml','.vml');
+                var shape='<xml xmlns:v="urn:schemas-microsoft-com:vml" xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><o:shapelayout v:ext="edit"><o:idmap v:ext="edit" data="1"/></o:shapelayout><v:shapetype id="_x0000_t75" coordsize="21600,21600" o:spt="75" filled="f" stroked="f"><v:path o:extrusionok="f" gradientshapeok="t" o:connecttype="rect"/><o:lock v:ext="edit" aspectratio="t"/></v:shapetype><v:shape id="CH" o:spid="_x0000_s1025" type="#_x0000_t75" style="position:absolute;margin-left:0;margin-top:0;width:520pt;height:367pt;z-index:1"><v:imagedata o:relid="rId1" o:title="ACE watermark"/><o:lock v:ext="edit" rotation="t"/></v:shape></xml>';
+                zip.file('xl/drawings/'+vml,shape);
+                zip.file('xl/drawings/_rels/'+vml+'.rels',addRel('','rId1',REL_IMAGE,'../media/'+MEDIA));
+                parts[1]=addRel(parts[1],'rIdAcePrint',NS_R+'/vmlDrawing','../drawings/'+vml);
+              }
               zip.file(name, xlsxSheetXml(parts[0], id, when));
               zip.file(relName, addRel(parts[1], 'rIdAceWm', REL_IMAGE, '../media/' + MEDIA));
             });
           })).then(function() { return zip.file('[Content_Types].xml').async('string'); }).then(function(ct) {
+            if(!/Extension="vml"/i.test(ct))ct=ct.replace('</Types>','<Default Extension="vml" ContentType="application/vnd.openxmlformats-officedocument.vmlDrawing"/></Types>');
             zip.file('[Content_Types].xml', ensurePngType(ct));
             return zip.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
           });
@@ -122,22 +143,22 @@
       r: NS_R,
       w: 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
     };
-    function docxAnchorParagraph(relId) {
-      var cx = 7560310, cy = 10692130; // A4 เต็มหน้า (EMU)
+    function docxAnchorParagraph(relId,wide) {
+      var cx = wide ? 10692130 : 7560310, cy = Math.round(cx*1130/1600); // A4 เต็มหน้า (EMU)
       return '<w:p><w:r><w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="0" behindDoc="1" locked="1" layoutInCell="1" allowOverlap="1">' +
-        '<wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="page"><wp:posOffset>0</wp:posOffset></wp:positionH><wp:positionV relativeFrom="page"><wp:posOffset>0</wp:posOffset></wp:positionV>' +
+        '<wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="page"><wp:align>center</wp:align></wp:positionH><wp:positionV relativeFrom="page"><wp:align>center</wp:align></wp:positionV>' +
         '<wp:extent cx="' + cx + '" cy="' + cy + '"/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/><wp:docPr id="9901" name="ACE Watermark"/><wp:cNvGraphicFramePr/>' +
         '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="9901" name="' + MEDIA + '"/><pic:cNvPicPr/></pic:nvPicPr>' +
         '<pic:blipFill><a:blip r:embed="' + relId + '"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' + cx + '" cy="' + cy + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic>' +
         '</wp:anchor></w:drawing></w:r></w:p>';
     }
-    function injectIntoHeader(xml) {
+    function injectIntoHeader(xml,wide) {
       Object.keys(WP_NS).forEach(function(p) { xml = ensureNs(xml, 'w:hdr', p, WP_NS[p]); });
       var open = xml.indexOf('<w:hdr'), end = xml.indexOf('>', open);
-      return xml.slice(0, end + 1) + docxAnchorParagraph('rIdAceWmImg') + xml.slice(end + 1);
+      return xml.slice(0, end + 1) + docxAnchorParagraph('rIdAceWmImg',wide) + xml.slice(end + 1);
     }
     function watermarkDocx(bytes, id, when) {
-      return Promise.all([window.aceLoadLib('zip'), makePng(1240, 1754, id, when)]).then(function(r) {
+      return Promise.all([window.aceLoadLib('zip'), makePng(1600, 1130, id, when)]).then(function(r) {
         var JSZip = r[0], png = r[1];
         return JSZip.loadAsync(bytes).then(function(zip) {
           zip.file('word/media/' + MEDIA, png);
@@ -153,6 +174,7 @@
             doc.replace(/<w:headerReference\b[^>]*r:id="([^"]+)"[^>]*>/g, function(_, rid) { if (targets[rid]) used[targets[rid]] = true; return _; });
             // section ที่ไม่มี header ปกติ: ใส่ header ลายน้ำของเราเอง
             var needOwn = false;
+            if(!/<w:sectPr\b/.test(doc))doc=doc.replace('</w:body>','<w:sectPr/></w:body>');
             doc = doc.replace(/<w:sectPr\b([^>]*)>([\s\S]*?)<\/w:sectPr>|<w:sectPr\b([^>]*)\/>/g, function(all, a1, body, a3) {
               if (body !== undefined && /<w:headerReference\b[^>]*w:type="default"/.test(body)) return all;
               needOwn = true;
@@ -167,13 +189,14 @@
               ct = ct.replace('</Types>', '<Override PartName="/' + own + '" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/></Types>');
               used[own] = true;
             }
+            if(!Object.keys(used).length)throw Error('Word header unavailable');
             zip.file('word/document.xml', doc);
             zip.file('word/_rels/document.xml.rels', rels);
             zip.file('[Content_Types].xml', ct);
             return Promise.all(Object.keys(used).map(function(h) {
               var relName = h.replace(/([^\/]+)$/, '_rels/$1.rels'), relFile = zip.file(relName);
               return Promise.all([zip.file(h).async('string'), relFile ? relFile.async('string') : '']).then(function(p) {
-                zip.file(h, injectIntoHeader(p[0]));
+                zip.file(h, injectIntoHeader(p[0],doc.includes('w:orient="landscape"')));
                 zip.file(relName, addRel(p[1], 'rIdAceWmImg', REL_IMAGE, 'media/' + MEDIA));
               });
             }));
@@ -184,13 +207,14 @@
 
     // ---------- PDF: วาดลายน้ำทับทุกหน้า ----------
     function watermarkPdf(bytes, id, when) {
-      return Promise.all([window.aceLoadLib('pdflib'), makePng(640, 340, id, when)]).then(function(r) {
+      return Promise.all([window.aceLoadLib('pdflib'), makePng(1600, 1130, id, when)]).then(function(r) {
         var PDFLib = r[0], png = r[1];
         return PDFLib.PDFDocument.load(bytes, { ignoreEncryption: true }).then(function(pdf) {
           return pdf.embedPng(png).then(function(img) {
             pdf.getPages().forEach(function(page) {
-              var size = page.getSize(), tw = 320, th = 170; // หน่วย pt ≈ ครึ่งหนึ่งของภาพ
-              for (var y = 0; y < size.height; y += th) for (var x = 0; x < size.width; x += tw) page.drawImage(img, { x: x, y: y, width: tw, height: th });
+              var box=page.getCropBox(),scale=Math.min(box.width/1600,box.height/1130);
+              var w=1600*scale,h=1130*scale;
+              page.drawImage(img,{x:box.x+(box.width-w)/2,y:box.y+(box.height-h)/2,width:w,height:h});
             });
             pdf.setKeywords(['ACE watermark', label(id)]);
             return pdf.save();
@@ -200,32 +224,32 @@
     }
 
     // ---------- HTML (Word .doc แบบ HTML / หน้าพิมพ์ PDF) ----------
-    function svgTile(id, when) {
-      var logo = window.ACE_APP_LOGO_DATA_URI || '';
-      var e = function(s) { return String(s).replace(/[&<>"']/g, function(c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); };
-      var svg = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="320" height="170">' +
-        '<g transform="rotate(-22 160 85)" font-family="sans-serif" fill="rgba(100,116,139,0.28)">' +
-        (logo ? '<image x="30" y="64" width="26" height="26" opacity="0.22" href="' + logo + '" xlink:href="' + logo + '"/>' : '') +
-        '<text x="' + (logo ? 62 : 30) + '" y="78" font-size="15" font-weight="bold">' + e(label(id)) + '</text>' +
-        '<text x="' + (logo ? 62 : 30) + '" y="94" font-size="11">ACE · ' + e(when) + '</text></g></svg>';
-      return 'url("data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg) + '")';
+    function svgTile(id,when) {
+      var lines=markLines(id,when),logo=window.ACE_APP_LOGO_DATA_URI||'';
+      var svg='<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1130" viewBox="0 0 1600 1130"><g transform="translate(800 565) rotate(-28)" opacity=".13" fill="#6744ad" font-family="Arial,Tahoma,sans-serif" text-anchor="middle">'+
+        (logo?'<clipPath id="roundAce"><circle cx="0" cy="-202" r="108"/></clipPath><image clip-path="url(#roundAce)" x="-108" y="-310" width="216" height="216" href="'+xmlEsc(logo)+'"/>':'')+
+        '<text y="40" font-size="116" font-weight="bold">'+lines[0]+'</text><text y="122" font-size="50" font-weight="bold">'+xmlEsc(lines[1])+'</text><text y="191" font-size="'+Math.min(40,Math.floor(2080/lines[2].length))+'">'+xmlEsc(lines[2])+'</text></g></svg>';
+      return 'url("data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)+'")';
     }
+    window.aceDocumentMark=function(id){return svgTile(id,stamp());};
     /** ใส่ลายน้ำลงใน HTML ที่จะเปิดพิมพ์ / บันทึก PDF / เปิดใน Word */
     window.aceWatermarkHtml = function(html, forWord) {
       var id = identity();
-      if (!id.user || typeof html !== 'string' || html.indexOf('data-ace-wm') >= 0) return html;
+      if(!id.user)id.user='ACE Operations Hub';
+      if (typeof html !== 'string' || html.indexOf('data-ace-wm') >= 0) return html;
       var when = stamp(), text = 'ACE · ' + label(id) + ' · ' + when;
       var esc = function(s) { return String(s).replace(/[&<>"']/g, function(c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); };
       var top = '<p data-ace-wm style="margin:0 0 6px;font-size:9px;color:#94a3b8;text-align:right">' + esc(text) + '</p>';
       var bottom = '<p data-ace-wm style="margin:6px 0 0;font-size:9px;color:#94a3b8;text-align:right">' + esc(text) + '</p>';
-      var layer = forWord ? '' : '<div data-ace-wm aria-hidden="true" style="position:fixed;inset:0;pointer-events:none;z-index:2147483000;background-repeat:repeat;background-image:' + svgTile(id, when).replace(/"/g, '&quot;') + ';-webkit-print-color-adjust:exact;print-color-adjust:exact"></div>';
+      var layer = '<div data-ace-wm aria-hidden="true" style="position:fixed;inset:0;pointer-events:none;z-index:2147483000;background-position:center;background-size:contain;background-repeat:no-repeat;background-image:' + svgTile(id, when).replace(/"/g, '&quot;') + ';-webkit-print-color-adjust:exact;print-color-adjust:exact"></div>';
       var openBody = html.match(/<body\b[^>]*>/i);
-      if (openBody) html = html.replace(openBody[0], openBody[0] + layer + top); else html = layer + top + html;
-      return /<\/body>/i.test(html) ? html.replace(/<\/body>/i, bottom + '</body>') : html + bottom;
+      if (openBody) html = html.replace(openBody[0], function(){return openBody[0]+layer+top;}); else html = layer + top + html;
+      return /<\/body>/i.test(html) ? html.replace(/<\/body>/i,function(){return bottom+'</body>';}) : html + bottom;
     };
 
     function kindOf(blob, filename) {
       var name = String(filename || '').toLowerCase(), type = String(blob && blob.type || '').toLowerCase();
+      if(name.endsWith('.csv') || type.indexOf('text/csv')===0)return 'csv';
       if (/\.xlsx$/.test(name) || type.indexOf('spreadsheetml') >= 0) return 'xlsx';
       if (/\.docx$/.test(name) || type.indexOf('wordprocessingml') >= 0) return 'docx';
       if (/\.pdf$/.test(name) || type === 'application/pdf') return 'pdf';
@@ -235,7 +259,29 @@
     /** คืน Promise<Blob> ที่ใส่ลายน้ำแล้ว (ถ้าไม่มีผู้ใช้ล็อกอินหรือไม่รู้จักชนิดไฟล์ จะคืนไฟล์เดิม) */
     window.aceWatermarkExportBlob = function(blob, filename) {
       var id = identity(), kind = kindOf(blob, filename), when = stamp();
-      if (!id.user || !kind || !blob) return Promise.resolve(blob);
+      if(!kind || !blob)return Promise.resolve(blob);
+      if(!id.user)id.user='ACE Operations Hub';
+      if(kind==='csv'){
+        return blob.text().then(function(text){
+          var mark='ACE · '+label(id)+' · '+when;
+          var out=[],quoted=false,start=0;
+          function append(end){
+            var line=text.slice(start,end);
+            if(!line)return;
+            var field=out.length?mark:'ACE Watermark';
+            out.push(line+',"'+field.replace(/"/g,'""')+'"');
+          }
+          for(var i=0;i<text.length;i++){
+            if(text[i]==='"')quoted=!quoted;
+            if(!quoted&&(text.charCodeAt(i)===10||text.charCodeAt(i)===13)){
+              append(i);start=i+1;
+            }
+          }
+          if(quoted)throw Error('Invalid CSV');
+          append(text.length);
+          return new Blob([String.fromCharCode(65279),out.join(String.fromCharCode(13,10))],{type:blob.type});
+        });
+      }
       var type = blob.type;
       if (kind === 'html') {
         return blob.text().then(function(t) {
@@ -258,7 +304,9 @@
           return original.apply(this, args);
         }, function(err) {
           report(err, filename);
-          return original.apply(this, args);
+          var errors={th:'ใส่ลายน้ำไม่สำเร็จ จึงยังไม่ได้ดาวน์โหลดไฟล์ กรุณาลองอีกครั้ง',en:'Could not add the watermark. Download stopped. Please retry.',zh:'无法添加水印，下载已停止。请重试。'};
+          showCustomAlert(errors[window.acePortalLanguage]||errors.th,'ACE');
+          return false;
         });
       };
       wrapped.__aceWm = true;

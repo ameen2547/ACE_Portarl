@@ -260,6 +260,7 @@
       if(rememberWrap)rememberWrap.classList.toggle('hidden',!isAceDesktopClient_());
       if(rememberTitle)rememberTitle.textContent=({th:'จำการเข้าสู่ระบบบนเครื่องนี้',en:'Remember this desktop sign-in',zh:'在此桌面设备上记住登录'})[acePortalLanguage];
       if(rememberHelp)rememberHelp.textContent=({th:'เก็บ session ที่เซิร์ฟเวอร์ออกให้ในโปรไฟล์แอป เพื่อเปิดข้อมูลแคชได้เร็วขึ้นจนกว่า session จะหมดอายุ ผู้ใช้เครื่องที่เข้าถึงโปรไฟล์แอปได้อาจใช้บัญชีนี้ได้',en:'Keep the server-issued session in this app profile so cached data opens faster until it expires. Anyone with access to this app profile may use this account.',zh:'在应用配置中保存服务器签发的会话，以便更快打开缓存数据，直到会话过期。能够访问此应用配置的人可能使用此账号。'})[acePortalLanguage];
+      if (typeof acePolicyRefreshLanguage_ === 'function') acePolicyRefreshLanguage_();
       aceEnsureUiTranslations_(acePortalLanguage);
     }
 
@@ -735,6 +736,7 @@
     }
 
     function clearSession() {
+      if (typeof acePolicyResetLogin_ === 'function') acePolicyResetLogin_();
       var previous = null;
       try { previous = JSON.parse(sessionStorage.getItem('ace_session') || 'null'); } catch (e) {}
       if (!previous || !previous.token) {
@@ -904,6 +906,7 @@
         if(isAceDesktopClient_()&&session.persistent===true){
           google.script.run.withSuccessHandler(function(result){
             if(result&&result.success){resume(result);return;}
+            if(result&&result.code==='LEGAL_REQUIRED'){aceLegalOpenAgreement_(session.type,result,session.token);return;}
             clearSession();
           }).withFailureHandler(function(){clearSession();showPortalToast('ACE Content Portal','ตรวจสอบ session ไม่สำเร็จ กรุณาเข้าสู่ระบบใหม่','error');})
             .validatePortalSession(session.token,session.type==='admin'?'ADMIN':'VJ',clientIpAddress,sessionDeviceType);

@@ -31,7 +31,8 @@ test('warm dashboard reuses sheet objects, sizes and settings within a request',
   const warm = sim.snapshot();
   assert.equal(warm.sheetRead, 0);
   assert.ok(warm.sheetMeta <= 14, 'sheet lookups on a warm dashboard: ' + warm.sheetMeta);
-  assert.ok(warm.propsCall <= 3, 'settings reads on a warm dashboard: ' + warm.propsCall);
+  // 4 since v100: the active legal document version is read once per request.
+  assert.ok(warm.propsCall <= 4, 'settings reads on a warm dashboard: ' + warm.propsCall);
 });
 
 test('a missing sheet is remembered, and creating it is seen straight away', () => {

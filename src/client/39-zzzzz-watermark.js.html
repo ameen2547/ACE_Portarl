@@ -1,4 +1,27 @@
 <script>
+  document.addEventListener('click',function(event){
+    var trigger=event.target.closest('[data-ace-document]');
+    if(!trigger)return;
+    var url;
+    try{url=new URL(trigger.dataset.aceDocument);}catch(e){return;}
+    if(url.protocol!=='https:'||url.username||url.password)return;
+    var copy=({th:['เอกสาร HR','ปิด','หากดูไม่ได้ ให้เปิดต้นฉบับภายนอก (ไม่มีลายน้ำ ACE)'],en:['HR document','Close','If unavailable, open external original (no ACE watermark)'],zh:['人事文件','关闭','若无法预览，请打开外部原件（无 ACE 水印）']})[window.acePortalLanguage]||['HR','Close','External original (no ACE watermark)'];
+    var d=document.createElement('dialog'),head=document.createElement('header'),frame=document.createElement('iframe');
+    d.className='ace-hr-preview';d.setAttribute('data-no-translate','');d.setAttribute('aria-label',copy[0]);
+    var close=document.createElement('button'),original=document.createElement('a');
+    close.type='button';close.textContent=copy[1];close.onclick=function(){d.close();};
+    original.textContent=copy[2];original.target='_blank';original.rel='noopener noreferrer';original.href=url.href;
+    head.append(original,close);
+    var drive=url.hostname==='drive.google.com' && url.pathname.match(/^\/file\/d\/([\w-]+)/);
+    if(drive)url.pathname='/file/d/'+drive[1]+'/preview';
+    if(url.hostname==='docs.google.com')url.pathname=url.pathname.replace(/\/(edit|view)$/,'/preview');
+    frame.title=copy[0];frame.referrerPolicy='no-referrer';
+    frame.setAttribute('sandbox','allow-scripts allow-same-origin');
+    frame.src=url.href;d.append(head,frame);document.body.appendChild(d);
+    d.addEventListener('close',function(){d.remove();trigger.focus();},{once:true});
+    d.showModal();aceMarkDialog(d);
+  });
+
   // ลายน้ำ: user id + รหัสพนักงาน + โลโก้ ทแยงซ้ำทั่วหน้า (เหมือน TikTok Backstage)
   (function() {
     var lastKey = null;
@@ -15,9 +38,9 @@
     }
     function svgFor(id) {
       var dark = document.documentElement.classList.contains('dark') || document.body.classList.contains('dark');
-      var fill = dark ? 'rgba(255,255,255,0.09)' : 'rgba(100,116,139,0.13)';
+      var fill = (dark || document.documentElement.classList.contains('ace-dark')) ? 'rgba(255,255,255,0.09)' : 'rgba(100,116,139,0.13)';
       var logo = window.ACE_APP_LOGO_DATA_URI || '';
-      var text = esc(id.user) + (id.emp ? ' · ' + esc(id.emp) : '');
+      var text = esc(id.user || 'ACE Operations Hub') + (id.emp ? ' · ' + esc(id.emp) : '');
       var svg = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="300" height="170">' +
         '<g transform="rotate(-22 150 85)" font-family="sans-serif" font-size="14" fill="' + fill + '">' +
         (logo ? '<image x="30" y="66" width="22" height="22" opacity="0.14" href="' + logo + '" xlink:href="' + logo + '"/>' : '') +
@@ -27,7 +50,7 @@
     function apply() {
       var id = identity();
       var dark = document.documentElement.classList.contains('dark') || document.body.classList.contains('dark');
-      var key = id.user + '|' + id.emp + '|' + dark + '|' + !!window.ACE_APP_LOGO_DATA_URI;
+      var key = id.user + '|' + id.emp + '|' + document.documentElement.classList.contains('ace-dark') + '|' + dark + '|' + !!window.ACE_APP_LOGO_DATA_URI;
       if (key === lastKey) return;
       lastKey = key;
       var el = document.getElementById('aceWatermark');
@@ -41,7 +64,29 @@
       }
       el.style.backgroundImage = svgFor(id);
     }
+    
     window.aceWatermarkIdentity = identity;
+    window.aceMarkDialog = function(d,owner) {
+      var pending=document.getElementById('aceLegalAgreementDialog');
+      var who=owner || (pending && pending.open && pending.aceMarkOwner) || identity();
+      d.aceMarkOwner=who;
+      d.style.setProperty('--ace-document-pattern',window.aceDocumentMark(who));
+      d.classList.add('ace-mark-dialog');
+      if(!d.querySelector('.ace-mark-pin')){
+        var pin=document.createElement('div');
+        pin.className='ace-mark-pin';
+        pin.setAttribute('aria-hidden','true');
+        d.prepend(pin);
+        var resize=function(){pin.style.setProperty('--ace-mark-height',d.clientHeight+'px');};
+        if(typeof ResizeObserver!=='undefined'){
+          var observer=new ResizeObserver(resize);
+          observer.observe(d);
+          d.addEventListener('close',function(){observer.disconnect();pin.remove();d.aceMarkOwner=null;d.style.removeProperty('--ace-document-pattern');},{once:true});
+        }
+        requestAnimationFrame(resize);
+      }
+    };
+
     window.aceRefreshWatermark = function() { lastKey = null; apply(); };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', apply); else apply();
     setInterval(apply, 1500);

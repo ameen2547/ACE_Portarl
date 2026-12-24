@@ -68,7 +68,7 @@ function aceSafeEndpoint_(label, work) {
 /** รายชื่อพนักงานจากชีต vj mc all (หาแถวหัวตารางอัตโนมัติ) */
 function aceReadRoster_() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var sheet = aceSheetByName_(ss, 'vj mc all') || aceSheetByName_(ss, 'VJ MC ALL') || aceSheetByName_(ss, 'vj_mc_all');
+  var sheet = aceVjSheet_();
   if (!sheet) return [];
   var rows = getCachedSheetValues_(sheet, 'vj_roster', 14, 120) || [];
   var headerRow = 0, idx = { stage: 1, name: 0, team: 2, role: 3, shift: 5, status: 12, employeeId: 13 };

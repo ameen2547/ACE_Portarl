@@ -63,7 +63,7 @@
             checkAndShowAnnouncementsPopup(currentAnnouncements, admName, 'ADMIN');
             maybeShowMobileInstallNotice();
       };
-      var snapshot = isAuto ? aceReadDashboardSnapshot_('admin', admName, month) : null;
+      var snapshot = null; // Legal status must be checked before rendering cached personal data.
       if (snapshot) { applyAdminResult(snapshot, true); renderedFromSnapshot = true; }
       else showLoading('กำลังเข้าสู่ระบบ Admin...');
 
@@ -73,7 +73,8 @@
           if (res.success) {
             aceSaveDashboardSnapshot_('admin', admName, res.month || month, res);
             applyAdminResult(res, false);
-            if (res.must2faSetup && typeof aceForce2faSetup_ === 'function') aceForce2faSetup_();
+            if ((res.must2faSetup||window.aceLegalMust2faSetup_) && typeof aceForce2faSetup_ === 'function') {window.aceLegalMust2faSetup_=false;aceForce2faSetup_();}
+          } else if (res && res.code === 'LEGAL_REQUIRED') { aceLegalOpenAgreement_('admin',res,isAuto ? currentAdminToken : '');
           } else if (!isAuto && res && (res.code === 'OTP_REQUIRED' || res.code === 'OTP_INVALID') && typeof aceAskAdminOtp_ === 'function') {
             // 🔐 บัญชีนี้เปิดยืนยันตัวตน 2 ชั้น: ถามรหัส 6 หลักแล้วเข้าสู่ระบบอีกครั้ง (คงรหัสผ่านไว้)
             aceAskAdminOtp_(res.code === 'OTP_INVALID' ? res.message : '');

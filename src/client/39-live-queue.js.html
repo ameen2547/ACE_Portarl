@@ -104,8 +104,7 @@
         }).join(',');
       }));
       var blob = new Blob(['\ufeff' + lines.join('\n')], { type: 'text/csv;charset=utf-8' });
-      var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'ACE_LiveQueue_' + d.start + '_' + d.end + '.csv';
-      document.body.appendChild(a); a.click(); setTimeout(function() { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+      saveExportFile(blob,'ACE_LiveQueue_' + d.start + '_' + d.end + '.csv');
     }
     function aceLqRows_() {
       var d = aceLq_.data; if (!d) return [];

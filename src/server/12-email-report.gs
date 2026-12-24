@@ -275,7 +275,8 @@ function aceRenderReportHtml_(data) {
 }
 
 /** สร้างไฟล์ Excel แนบ: ใช้ Google Sheet ชั่วคราวแล้ว export เป็น .xlsx */
-function aceBuildReportExcel_(data, fileName) {
+function aceBuildReportExcel_(data, fileName, actor) {
+  var mark='ACE · '+String(actor||'SYSTEM').replace(/[\r\n]/g,' ')+' · '+Utilities.formatDate(new Date(),'Asia/Bangkok','yyyy-MM-dd HH:mm')+' ICT';
   var temp = null;
   try {
     temp = SpreadsheetApp.create(fileName);
@@ -298,6 +299,10 @@ function aceBuildReportExcel_(data, fileName) {
       var sheet = index === 0 ? first.setName(entry[0]) : aceInsertSheet_(temp, entry[0]);
       sheet.getRange(1, 1, entry[1].length, entry[1][0].length).setValues(entry[1]);
       sheet.getRange(1, 1, 1, entry[1][0].length).setFontWeight('bold');
+      var col=entry[1][0].length+1;
+      sheet.setColumnWidth(col,340);
+      sheet.getRange(1,col,entry[1].length,1).setValues(entry[1].map(function(_,i){return [i===0||i%12===0?mark:''];})).setFontSize(9).setFontColor('#8291a6').setWrap(true);
+      sheet.setFrozenRows(1);
     });
     SpreadsheetApp.flush();
     var response = UrlFetchApp.fetch('https://docs.google.com/spreadsheets/d/' + temp.getId() + '/export?format=xlsx', { headers: { Authorization: 'Bearer ' + ScriptApp.getOAuthToken() }, muteHttpExceptions: true });
@@ -317,7 +322,7 @@ function aceSendReport_(settings, todayKey, actor) {
   var subject = 'ACE Content Portal · รายงานสรุป' + freqLabel + ' · ' + data.period.label;
   var options = { to: settings.recipients.join(','), subject: subject, htmlBody: aceRenderReportHtml_(data), name: 'ACE Content Portal' };
   if (settings.attachExcel) {
-    var blob = aceBuildReportExcel_(data, 'ACE-Report-' + data.period.start + '_' + data.period.end);
+    var blob = aceBuildReportExcel_(data, 'ACE-Report-' + data.period.start + '_' + data.period.end, actor);
     if (blob) options.attachments = [blob];
   }
   // MailApp นับโควตาตามจำนวนผู้รับ: ถ้าไม่พอ แจ้งเหตุผลให้ชัดแทน Error ภาษาอังกฤษ
