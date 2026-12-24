@@ -3186,3 +3186,25 @@ Smart KPI: ปิด	Smart KPI: off	Smart KPI：关闭
 ไม่สามารถเปิดชีต vj mc all จากแหล่งบัญชี VJ ที่กำหนด	Cannot open vj mc all from the configured VJ account source	无法从指定的 VJ 账号来源打开 vj mc all 工作表
 แหล่งบัญชีเปลี่ยน กรุณาขอลิงก์ใหม่	Account source changed; please request a new link	账号来源已变更，请重新申请链接
 กรุณารับทราบนโยบายความเป็นส่วนตัวและยอมรับข้อกำหนดการใช้งานก่อนเข้าสู่ระบบ	Please acknowledge the Privacy Policy and accept the Terms of Use before signing in.	登录前请确认已知悉隐私政策并同意使用条款。
+=โบนัส	Bonus	奖金
+⚙️ ตั้งค่าระบบโบนัส	⚙️ Bonus settings	⚙️ 奖金设置
+เปิดใช้ระบบโบนัส	Enable the bonus system	启用奖金系统
+ถ้าปิด จะไม่มีใครเห็นหรือเพิ่มโบนัสได้ ยกเว้น Super Admin ที่ยังดูรายการเดิมได้	When off, nobody can see or add bonuses; only Super Admin can still view existing ones	关闭后任何人都无法查看或添加奖金，仅超级管理员仍可查看已有记录
+ใครดูโบนัสได้บ้าง	Who can see bonuses	谁可以查看奖金
+เห็นทั้งหมดเสมอ	Always sees everything	始终可查看全部
+แอดมินที่มีบทบาท HR · เห็นทุกงวด	Admins with the HR role · all periods	拥有 HR 角色的管理员 · 所有周期
+การเงิน (Finance)	Finance	财务
+แอดมินที่มีบทบาท FINANCE · เห็นทุกงวด	Admins with the FINANCE role · all periods	拥有 FINANCE 角色的管理员 · 所有周期
+หัวหน้าทีม / แอดมินทุกคน	Team leads / all admins	组长 / 所有管理员
+เห็นเฉพาะทีมที่ดูแล ในงวดที่อนุมัติแล้ว	Only their own teams, in approved periods	仅限所管团队的已批准周期
+เห็นเฉพาะโบนัสของตัวเอง หลังเผยแพร่สลิป	Only their own bonus, after payslips are published	仅本人奖金，工资单发布后可见
+เพิ่มแอดมินเป็นรายคน	Add individual admins	单独添加管理员
+บันทึกสิทธิ์โบนัส	Save bonus access	保存奖金权限
+✓ บันทึกสิทธิ์โบนัสแล้ว	✓ Bonus access saved	✓ 奖金权限已保存
+🔒 ระบบโบนัสปิดอยู่ มีเพียง Super Admin ที่เห็นรายการด้านล่าง	🔒 The bonus system is off. Only Super Admin sees the items below	🔒 奖金系统已关闭，仅超级管理员可见以下记录
+ยังไม่มีรายการโบนัสที่ดูได้	No bonuses to show yet	暂无可查看的奖金
+เพิ่มยอดโบนัสได้ที่แท็บเตรียมเงินเดือน เลือกงวด แล้วเพิ่มรายการหมวดโบนัส KPI	Add bonus amounts in the payroll tab: pick a period, then add a KPI bonus line	在工资准备标签页添加：选择周期后新增 KPI 奖金项目
+โบนัสของฉัน	My bonus	我的奖金
+โบนัสรวม	Total bonus	奖金合计
+สถานะงวด	Period status	周期状态
+ยอดในหน้านี้ไม่รวมโบนัส (ถ้ามี) เพราะบัญชีนี้ไม่มีสิทธิ์ดูโบนัส	Totals here exclude any bonus because this account cannot view bonuses	此处合计不含奖金（如有），因为该账号无权查看奖金
