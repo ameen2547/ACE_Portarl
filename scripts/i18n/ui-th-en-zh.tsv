@@ -3203,8 +3203,48 @@ Smart KPI: ปิด	Smart KPI: off	Smart KPI：关闭
 ✓ บันทึกสิทธิ์โบนัสแล้ว	✓ Bonus access saved	✓ 奖金权限已保存
 🔒 ระบบโบนัสปิดอยู่ มีเพียง Super Admin ที่เห็นรายการด้านล่าง	🔒 The bonus system is off. Only Super Admin sees the items below	🔒 奖金系统已关闭，仅超级管理员可见以下记录
 ยังไม่มีรายการโบนัสที่ดูได้	No bonuses to show yet	暂无可查看的奖金
-เพิ่มยอดโบนัสได้ที่แท็บเตรียมเงินเดือน เลือกงวด แล้วเพิ่มรายการหมวดโบนัส KPI	Add bonus amounts in the payroll tab: pick a period, then add a KPI bonus line	在工资准备标签页添加：选择周期后新增 KPI 奖金项目
 โบนัสของฉัน	My bonus	我的奖金
 โบนัสรวม	Total bonus	奖金合计
 สถานะงวด	Period status	周期状态
 ยอดในหน้านี้ไม่รวมโบนัส (ถ้ามี) เพราะบัญชีนี้ไม่มีสิทธิ์ดูโบนัส	Totals here exclude any bonus because this account cannot view bonuses	此处合计不含奖金（如有），因为该账号无权查看奖金
+🧮 กฎโบนัส	🧮 Bonus rules	🧮 奖金规则
+ตั้งเงื่อนไขและยอดเงินเอง ใช้ยอดเพชรรายเดือนและเป้าของแต่ละคน ผู้ที่ยังไม่มีเป้าจะไม่เข้ากฎแบบ % ของเป้า	Set your own conditions and amounts, based on each person's monthly diamonds and target. People without a target never match % of target rules	自行设置条件和金额，依据每人的月钻石数与目标计算。没有目标的人不适用按目标百分比的规则
+ยอดเพชรถึง	Diamonds reach	钻石数达到
+ทำได้ตามเป้าถึง	Target achievement reaches	目标完成率达到
+ติดอันดับ 1 ถึง	Ranked 1 to	排名第 1 至
+% ของเป้า	% of target	目标百分比
+บาท (จ่ายคงที่)	THB (fixed)	泰铢（固定）
+บาท ต่อ 1,000 เพชร	THB per 1,000 diamonds	泰铢 / 每 1,000 钻石
+=ชื่อกฎ	Rule name	规则名称
+=เงื่อนไข	Condition	条件
+เกณฑ์ (เพชร)	Threshold (diamonds)	标准（钻石）
+เกณฑ์ (% ของเป้า)	Threshold (% of target)	标准（目标百分比）
+เกณฑ์ (อันดับ)	Threshold (rank)	标准（排名）
+=วิธีจ่าย	Payment type	发放方式
+=ใช้กับทีม	Applies to team	适用团队
+=ใช้กฎนี้	Use this rule	启用此规则
+=ลบกฎ	Delete rule	删除规则
++ เพิ่มกฎ	+ Add rule	+ 添加规则
+ถ้าเข้าหลายกฎ	If several rules match	若符合多条规则
+จ่ายเฉพาะกฎที่ได้มากที่สุด	Pay only the highest one	仅发放金额最高的一条
+จ่ายรวมทุกกฎ	Pay all of them added up	所有规则累计发放
+บันทึกกฎโบนัส	Save bonus rules	保存奖金规则
+✓ บันทึกกฎโบนัสแล้ว	✓ Bonus rules saved	✓ 奖金规则已保存
+มีการแก้ไขที่ยังไม่บันทึก	Unsaved changes	有未保存的更改
+ยังไม่มีกฎโบนัส ให้ Super Admin เป็นผู้ตั้ง	No bonus rules yet. A Super Admin sets them	暂无奖金规则，由超级管理员设置
+💸 คำนวณและเพิ่มเข้างวด	💸 Calculate and add to period	💸 计算并加入周期
+เปิดใช้ระบบโบนัสก่อนจึงจะคำนวณได้	Enable the bonus system to calculate	请先启用奖金系统再计算
+ยังไม่มีงวดที่เปิดแก้ไข สร้างงวดได้ที่แท็บเตรียมเงินเดือน	No open period. Create one in the payroll tab	暂无可编辑的周期，请在工资准备标签页创建
+คำนวณให้ดูก่อน	Preview calculation	预览计算
+ขั้นนี้ยังไม่บันทึกอะไร	Nothing is saved at this step	此步骤不会保存任何内容
+⚠️ เดือนนี้ยังไม่จบ ยอดและอันดับอาจเปลี่ยน ควรคำนวณอีกครั้งหลังปิดเดือน	⚠️ This month is not over. Totals and ranks may change; recalculate after month end	⚠️ 本月尚未结束，数据和排名可能变化，请在月末后重新计算
+คนที่ยังไม่มีเป้า จึงไม่เข้ากฎ % ของเป้า:	People without a target, so % of target rules do not apply:	没有目标、不适用目标百分比规则的人数：
+รายชื่อที่คำนวณไม่ได้	Names that could not be calculated	无法计算的名单
+งวดนี้เคยเพิ่มโบนัสจากกฎแล้ว การบันทึกรอบนี้จะแทนที่ของเดิม ส่วนยอดที่กรอกเองจะไม่ถูกแตะ	Rule-based bonuses were already added to this period. Saving replaces them; manually entered amounts are untouched	该周期已按规则添加过奖金，本次保存将替换原有记录，手动输入的金额不受影响
+ไม่มีใครเข้าเงื่อนไขโบนัสในงวดนี้	Nobody qualifies for a bonus in this period	本周期无人符合奖金条件
+=เข้ากฎ	Matched rule	符合规则
+สถานะไม่ใช่ Active	Status is not Active	状态非 Active
+มีโบนัสที่กรอกเองแล้ว	Already has a manual bonus	已有手动输入的奖金
+เพิ่มเข้างวดเงินเดือน	Add to payroll period	加入工资周期
+=รวมที่เลือก	Selected total	所选合计
+บันทึกกฎโบนัสก่อนคำนวณ	Save the bonus rules before calculating	请先保存奖金规则再计算

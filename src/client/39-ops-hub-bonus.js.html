@@ -23,11 +23,83 @@
         '<div class="ace-hub-row"><button type="button" class="ace-hub-btn p" data-bonus-save>บันทึกสิทธิ์โบนัส</button>' +
         (s.updatedAt ? '<span class="ace-hub-note"><span>แก้ล่าสุด</span> <span data-no-translate>' + aceHubE_(s.updatedAt + ' · ' + s.updatedBy) + '</span></span>' : '') + '</div></div>';
     }
+    // ---------- กฎโบนัส ----------
+    var ACE_BONUS_METRIC_TH_ = { DIAMONDS: ['ยอดเพชรถึง', 'เพชร'], TARGET_PCT: ['ทำได้ตามเป้าถึง', '% ของเป้า'], RANK: ['ติดอันดับ 1 ถึง', 'อันดับ'] };
+    var ACE_BONUS_PAY_TH_ = { FIXED: 'บาท (จ่ายคงที่)', PER_1000: 'บาท ต่อ 1,000 เพชร' };
+    function aceBonusOpts_(map, value) { return Object.keys(map).map(function(k) { return '<option value="' + k + '"' + (k === value ? ' selected' : '') + '>' + (Array.isArray(map[k]) ? map[k][0] : map[k]) + '</option>'; }).join(''); }
+    function aceBonusDraft_() {
+      if (!aceHub_.bonusDraft) {
+        var R = aceHub_.bonus.rules;
+        aceHub_.bonusDraft = { rev: R.rev, combine: R.combine, dirty: false, rules: R.rules.map(function(r) { return { name: r.name, metric: r.metric, min: String(r.min), pay: r.pay, amount: String(r.amountMinor / 100), team: r.team, on: r.on }; }) };
+      }
+      return aceHub_.bonusDraft;
+    }
+    function aceHubBonusRulesHtml_(B) {
+      var R = B.rules;
+      if (!B.settings) {
+        return '<div class="ace-hub-card"><h4>🧮 กฎโบนัส</h4>' + (R.rules.length ? R.rules.map(function(r) {
+          return '<p class="ace-hub-note"><b data-no-translate>' + aceHubE_(r.name) + '</b> · <span>' + ACE_BONUS_METRIC_TH_[r.metric][0] + '</span> ' + r.min.toLocaleString() + ' <span>' + ACE_BONUS_METRIC_TH_[r.metric][1] + '</span> → ' + (r.amountMinor / 100).toLocaleString() + ' <span>' + ACE_BONUS_PAY_TH_[r.pay] + '</span>' + (r.team ? ' · <span data-no-translate>' + aceHubE_(r.team) + '</span>' : '') + (r.on ? '' : ' · <span>ปิดอยู่</span>') + '</p>';
+        }).join('') : '<p class="ace-hub-note">ยังไม่มีกฎโบนัส ให้ Super Admin เป็นผู้ตั้ง</p>') + '</div>';
+      }
+      var D = aceBonusDraft_();
+      return '<div class="ace-hub-card"><h4>🧮 กฎโบนัส</h4><p class="ace-hub-note">ตั้งเงื่อนไขและยอดเงินเอง ใช้ยอดเพชรรายเดือนและเป้าของแต่ละคน ผู้ที่ยังไม่มีเป้าจะไม่เข้ากฎแบบ % ของเป้า</p>' +
+        D.rules.map(function(r, i) {
+          var teams = [''].concat(B.teams || []); if (r.team && teams.indexOf(r.team) < 0) teams.push(r.team);
+          var f = function(k, label, input) { return '<label><span>' + label + '</span>' + input + '</label>'; };
+          return '<div class="ace-bonus-rule" data-bonus-rule="' + i + '"><div class="ace-hub-grid">' +
+            f('name', 'ชื่อกฎ', '<input data-r="name" maxlength="40" value="' + aceHubE_(r.name) + '">') +
+            f('metric', 'เงื่อนไข', '<select data-r="metric">' + aceBonusOpts_(ACE_BONUS_METRIC_TH_, r.metric) + '</select>') +
+            f('min', 'เกณฑ์ (' + ACE_BONUS_METRIC_TH_[r.metric][1] + ')', '<input data-r="min" inputmode="decimal" value="' + aceHubE_(r.min) + '">') +
+            f('amount', 'จำนวนเงิน (บาท)', '<input data-r="amount" inputmode="decimal" value="' + aceHubE_(r.amount) + '">') +
+            f('pay', 'วิธีจ่าย', '<select data-r="pay">' + aceBonusOpts_(ACE_BONUS_PAY_TH_, r.pay) + '</select>') +
+            f('team', 'ใช้กับทีม', '<select data-r="team">' + teams.map(function(t) { return '<option value="' + aceHubE_(t) + '"' + (t === r.team ? ' selected' : '') + '>' + (t ? aceHubE_(t) : 'ทุกทีม') + '</option>'; }).join('') + '</select>') +
+            '</div><div class="ace-hub-row"><label class="ace-hub-check"><input type="checkbox" data-r="on"' + (r.on ? ' checked' : '') + '> <span>ใช้กฎนี้</span></label><button type="button" class="ace-hub-mini" data-bonus-rule-del="' + i + '">ลบกฎ</button></div></div>';
+        }).join('') +
+        '<div class="ace-hub-row"><button type="button" class="ace-hub-btn" data-bonus-rule-add>+ เพิ่มกฎ</button></div>' +
+        '<div class="ace-hub-row"><label class="ace-hub-check"><span>ถ้าเข้าหลายกฎ</span> <select data-bonus-combine><option value="BEST"' + (D.combine === 'BEST' ? ' selected' : '') + '>จ่ายเฉพาะกฎที่ได้มากที่สุด</option><option value="SUM"' + (D.combine === 'SUM' ? ' selected' : '') + '>จ่ายรวมทุกกฎ</option></select></label></div>' +
+        '<div class="ace-hub-row"><button type="button" class="ace-hub-btn p" data-bonus-rules-save>บันทึกกฎโบนัส</button>' + (D.dirty ? '<span class="ace-hub-note">มีการแก้ไขที่ยังไม่บันทึก</span>' : '') + '</div></div>';
+    }
+    function aceHubBonusCalcHtml_(B) {
+      var P = aceHub_.bonusPreview, html = '<div class="ace-hub-card"><h4>💸 คำนวณและเพิ่มเข้างวด</h4>';
+      if (!B.canCalculate) return html + '<p class="ace-hub-note">เปิดใช้ระบบโบนัสก่อนจึงจะคำนวณได้</p></div>';
+      if (!B.openPeriods.length) return html + '<p class="ace-hub-note">ยังไม่มีงวดที่เปิดแก้ไข สร้างงวดได้ที่แท็บเตรียมเงินเดือน</p></div>';
+      html += '<div class="ace-hub-row"><label class="ace-hub-check"><span>งวด</span> <select data-bonus-calc-period>' + B.openPeriods.map(function(p) { return '<option value="' + aceHubE_(p.id) + '"' + (P && P.periodId === p.id ? ' selected' : '') + '>' + aceHubE_(p.period) + '</option>'; }).join('') + '</select></label><button type="button" class="ace-hub-btn p" data-bonus-preview>คำนวณให้ดูก่อน</button></div>';
+      if (!P) return html + '<p class="ace-hub-note">ขั้นนี้ยังไม่บันทึกอะไร</p></div>';
+      if (!P.monthClosed) html += '<p class="ace-bonus-warn">⚠️ เดือนนี้ยังไม่จบ ยอดและอันดับอาจเปลี่ยน ควรคำนวณอีกครั้งหลังปิดเดือน</p>';
+      if (P.noTarget) html += '<p class="ace-hub-note"><span>คนที่ยังไม่มีเป้า จึงไม่เข้ากฎ % ของเป้า:</span> <b>' + P.noTarget + '</b></p>';
+      if (P.skipped.length) html += '<details class="ace-hub-note"><summary><span>รายชื่อที่คำนวณไม่ได้</span> (' + P.skipped.length + ')</summary><div data-no-translate>' + P.skipped.map(aceHubE_).join('<br>') + '</div></details>';
+      if (P.previous) html += '<p class="ace-hub-note">งวดนี้เคยเพิ่มโบนัสจากกฎแล้ว การบันทึกรอบนี้จะแทนที่ของเดิม ส่วนยอดที่กรอกเองจะไม่ถูกแตะ</p>';
+      if (!P.rows.length) html += '<p class="ace-hub-note">ไม่มีใครเข้าเงื่อนไขโบนัสในงวดนี้</p>';
+      else html += '<div class="ace-bonus-scroll"><table class="ace-hub-table" data-no-mobile-table><thead><tr><th>เลือก</th><th>พนักงาน</th><th>ยอดเพชร</th><th>% ของเป้า</th><th>เข้ากฎ</th><th>โบนัส</th></tr></thead><tbody>' + P.rows.map(function(r, i) {
+        var warn = (r.active ? '' : '<small class="ace-bonus-flag">สถานะไม่ใช่ Active</small>') + (r.manualMinor ? '<small class="ace-bonus-flag"><span>มีโบนัสที่กรอกเองแล้ว</span> ' + aceHubMoney_(r.manualMinor) + '</small>' : '');
+        return '<tr><td><input type="checkbox" data-bonus-pick="' + i + '" aria-label="' + aceHubE_(r.person) + '"' + (r.picked ? ' checked' : '') + '></td><td><b data-no-translate>' + aceHubE_(r.person) + '</b> <small data-no-translate>' + aceHubE_(r.team) + '</small>' + warn + '</td><td>' + r.diamonds.toLocaleString() + '</td><td>' + (r.target ? (Math.floor(r.diamonds / r.target * 1000) / 10).toLocaleString() + '%' : '-') + '</td><td data-no-translate>' + aceHubE_(r.rules.join(' + ')) + '</td><td><b>' + aceHubMoney_(r.amountMinor) + '</b></td></tr>';
+      }).join('') + '</tbody></table></div>';
+      if (P.rows.length || P.previous) html += '<div class="ace-hub-row"><button type="button" class="ace-hub-btn p" data-bonus-apply>เพิ่มเข้างวดเงินเดือน</button><span class="ace-hub-note"><span>รวมที่เลือก</span> <b data-bonus-total>' + aceHubMoney_(aceBonusPickedTotal_()) + '</b></span></div>';
+      return html + '</div>';
+    }
+    function aceBonusPickedTotal_() { return aceHub_.bonusPreview.rows.reduce(function(s, r) { return s + (r.picked ? r.amountMinor : 0); }, 0); }
+    /** เก็บค่าที่พิมพ์ค้างไว้ก่อนวาดหน้าใหม่ */
+    function aceBonusCollect_(modal) {
+      var S = aceHub_.bonus && aceHub_.bonus.settings, D = aceHub_.bonusDraft;
+      if (S) {
+        S.enabled = modal.querySelector('[data-bonus-enabled]').checked;
+        S.groups = Array.prototype.slice.call(modal.querySelectorAll('[data-bonus-group]')).filter(function(x) { return x.checked; }).map(function(x) { return x.getAttribute('data-bonus-group'); });
+        modal.querySelectorAll('[data-bonus-admin]').forEach(function(x) { S.admins[+x.getAttribute('data-bonus-admin')].allowed = x.checked; });
+      }
+      if (!S || !D) return;
+      D.combine = modal.querySelector('[data-bonus-combine]').value;
+      modal.querySelectorAll('[data-bonus-rule]').forEach(function(box) {
+        var r = D.rules[+box.getAttribute('data-bonus-rule')];
+        box.querySelectorAll('[data-r]').forEach(function(x) { r[x.getAttribute('data-r')] = x.type === 'checkbox' ? x.checked : x.value; });
+      });
+    }
+
     function aceHubBonusHtml_() {
       var B = aceHub_.bonus; if (!B) return aceHub_.busy ? '<p class="ace-hub-note">กำลังโหลด…</p>' : '';
       var html = B.settings ? aceHubBonusSettingsHtml_(B.settings) : '';
+      if (B.rules) html += aceHubBonusRulesHtml_(B) + aceHubBonusCalcHtml_(B);
       if (!B.enabled) html += '<p class="ace-hub-note">🔒 ระบบโบนัสปิดอยู่ มีเพียง Super Admin ที่เห็นรายการด้านล่าง</p>';
-      if (!B.rows.length) return html + '<p class="ace-hub-note">ยังไม่มีรายการโบนัสที่ดูได้</p>' + (B.settings ? '<p class="ace-hub-note">เพิ่มยอดโบนัสได้ที่แท็บเตรียมเงินเดือน เลือกงวด แล้วเพิ่มรายการหมวดโบนัส KPI</p>' : '');
+      if (!B.rows.length) return html + '<p class="ace-hub-note">ยังไม่มีรายการโบนัสที่ดูได้</p>' + '';
       html += '<div class="ace-hub-row"><label class="ace-hub-check"><span>งวด</span> <select data-bonus-month>' + B.months.map(function(m) { return '<option' + (m === B.month ? ' selected' : '') + '>' + aceHubE_(m) + '</option>'; }).join('') + '</select></label></div>' +
         '<div class="ace-hub-stats"><div><small>' + (B.mine ? 'โบนัสของฉัน' : 'โบนัสรวม') + '</small><b>' + aceHubMoney_(B.totalMinor) + '</b></div>' + (B.mine ? '' : '<div><small>จำนวนรายการ</small><b>' + B.rows.length + '</b></div>') + '</div>';
       return html + '<table class="ace-hub-table"><thead><tr><th>พนักงาน</th><th>ทีม</th><th>โบนัส</th><th>หมายเหตุ</th><th>สถานะงวด</th></tr></thead><tbody>' + B.rows.map(function(r) {
@@ -35,6 +107,41 @@
       }).join('') + '</tbody></table>';
     }
     function aceHubBonusBind_(modal, on) {
+      var redraw = function() { aceBonusCollect_(modal); if (aceHub_.bonusDraft) aceHub_.bonusDraft.dirty = true; };
+      on('[data-r], [data-bonus-combine]', function() { redraw(); }, 'change');
+      on('[data-r="metric"]', function() { redraw(); aceHubRender_(); }, 'change');
+      on('[data-bonus-rule-add]', function() { redraw(); aceHub_.bonusDraft.rules.push({ name: '', metric: 'DIAMONDS', min: '', pay: 'FIXED', amount: '', team: '', on: true }); aceHubRender_(); });
+      on('[data-bonus-rule-del]', function(el) { redraw(); aceHub_.bonusDraft.rules.splice(+el.getAttribute('data-bonus-rule-del'), 1); aceHubRender_(); });
+      on('[data-bonus-rules-save]', function(button) {
+        aceBonusCollect_(modal); button.disabled = true;
+        aceCall_('saveBonusRules', [aceHub_.bonusDraft, aceHubTok_(), clientIpAddress, clientDeviceInfo], function(res, failed) {
+          if (failed || !res || !res.success) aceHub_.msg = (res && res.message) || 'บันทึกไม่สำเร็จ';
+          else { aceHub_.msg = '✓ บันทึกกฎโบนัสแล้ว'; aceHub_.bonus.rules = res.rules; aceHub_.bonusDraft = null; aceHub_.bonusPreview = null; }
+          aceHubRender_();
+        });
+      });
+      on('[data-bonus-calc-period]', function() { aceBonusCollect_(modal); }, 'change');
+      on('[data-bonus-preview]', function(button) {
+        aceBonusCollect_(modal);
+        if (aceHub_.bonusDraft && aceHub_.bonusDraft.dirty) { aceHub_.msg = 'บันทึกกฎโบนัสก่อนคำนวณ'; aceHubRender_(); return; }
+        button.disabled = true;
+        aceCall_('previewBonusRules', [modal.querySelector('[data-bonus-calc-period]').value, aceHubTok_(), clientIpAddress], function(res, failed) {
+          aceHub_.bonusPreview = null; aceHub_.msg = '';
+          if (failed || !res || !res.success) aceHub_.msg = (res && res.message) || 'คำนวณไม่สำเร็จ';
+          else { res.rows.forEach(function(r) { r.picked = r.active && !r.manualMinor; }); aceHub_.bonusPreview = res; }
+          aceHubRender_();
+        });
+      });
+      on('[data-bonus-pick]', function(el) { aceHub_.bonusPreview.rows[+el.getAttribute('data-bonus-pick')].picked = el.checked; modal.querySelector('[data-bonus-total]').textContent = aceHubMoney_(aceBonusPickedTotal_()); }, 'change');
+      on('[data-bonus-apply]', function(button) {
+        var P = aceHub_.bonusPreview; button.disabled = true;
+        aceCall_('applyBonusRules', [P.periodId, P.rows.filter(function(r) { return r.picked; }).map(function(r) { return r.person; }), P.version, aceHubTok_(), clientIpAddress, clientDeviceInfo], function(res, failed) {
+          aceHub_.msg = failed || !res || !res.success ? (res && res.message) || 'บันทึกไม่สำเร็จ' : '✓ ' + res.message;
+          if (res && res.success) { aceHub_.bonusMonth = P.period; aceHub_.bonusPreview = null; aceHubLoadTab_(); return; }
+          if (res && res.stale) aceHub_.bonusPreview = null;
+          aceHubRender_();
+        });
+      });
       on('[data-bonus-month]', function(el) { aceHub_.bonusMonth = el.value; aceHubLoadTab_(); }, 'change');
       on('[data-bonus-save]', function(button) {
         var checked = function(attr) { return Array.prototype.slice.call(modal.querySelectorAll('[' + attr + ']')).filter(function(x) { return x.checked; }).map(function(x) { return x.getAttribute(attr); }); };
@@ -62,4 +169,7 @@
     .ace-bonus-groups { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:.45rem; margin-top:.35rem; }
     .ace-bonus-opt { display:flex; gap:.5rem; align-items:flex-start; border:1px solid #ddd6fe; border-radius:.8rem; padding:.55rem .7rem; background:#fff; cursor:pointer; } .ace-bonus-opt input { margin-top:.2rem; accent-color:#6d28d9; }
     html.ace-dark .ace-bonus-opt { background:#1c2238; border-color:#2b3350; } html.ace-dark .ace-bonus-set legend { color:#c4b5fd; } html.ace-dark .ace-bonus-switch small, html.ace-dark .ace-bonus-opt small { color:#a5b4cf; }
+    .ace-bonus-rule { border:1px solid #ddd6fe; border-radius:.8rem; padding:.1rem .7rem .3rem; margin:.5rem 0; background:#fff; } html.ace-dark .ace-bonus-rule { background:#1c2238; border-color:#2b3350; }
+    .ace-bonus-scroll { overflow-x:auto; } .ace-bonus-scroll .ace-hub-table { background:#fff; min-width:560px; } html.ace-dark .ace-bonus-scroll .ace-hub-table { background:#151a2b; }
+    .ace-bonus-flag { display:block; color:#a16207; font-weight:700; font-size:.68rem; } .ace-bonus-warn { background:#fef9c3; color:#854d0e; border-radius:.7rem; padding:.45rem .7rem; font-size:.75rem; font-weight:700; margin:.4rem 0; } html.ace-dark .ace-bonus-flag { color:#facc15; }
   </style>

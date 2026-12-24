@@ -9,7 +9,7 @@
     var ACE_HUB_STATUS_TH_ = { DRAFT: 'ร่าง', SUBMITTED: 'ส่งแล้ว', IN_REVIEW: 'กำลังพิจารณา', APPROVED: 'อนุมัติ', REJECTED: 'ไม่อนุมัติ', RETURNED: 'ส่งกลับแก้', CANCELLED: 'ยกเลิก', ISSUED: 'ออกแล้ว', ACKNOWLEDGED: 'รับทราบแล้ว', APPEALED: 'อุทธรณ์', UPHELD: 'ยืนตามเดิม', WITHDRAWN: 'ยกเลิกเอกสาร', VOID: 'โมฆะ', OPEN: 'เปิดแก้ไข', REVIEW: 'รอตรวจ', LOCKED: 'ล็อก', LINE: 'รายการ', APPLIED: 'สมัครแล้ว', SCREENING: 'คัดกรอง', AUDITION: 'ออดิชัน', INTERVIEW: 'สัมภาษณ์', OFFER: 'เสนองาน', HIRED: 'รับเข้าทำงาน', AVAILABLE: 'ว่าง', ASSIGNED: 'ถูกยืม', MAINTENANCE: 'ซ่อม', LOST: 'สูญหาย', RETIRED: 'ปลดระวาง', ACTIVE: 'ใช้งาน', CLOSED: 'ปิด' };
     var ACE_HUB_TONE_ = { APPROVED: 'g', HIRED: 'g', ACKNOWLEDGED: 'g', AVAILABLE: 'g', LOCKED: 'i', REJECTED: 'r', LOST: 'r', CANCELLED: 'm', VOID: 'm', RETURNED: 'y', APPEALED: 'y', IN_REVIEW: 'b', SUBMITTED: 'b', REVIEW: 'b', ASSIGNED: 'b', MAINTENANCE: 'y' };
     var ACE_HUB_PAY_TH_ = { SALARY: 'เงินเดือน', COMMISSION: 'คอมมิชชัน', KPI_BONUS: 'โบนัส KPI', QUEUE_PAY: 'ค่าคิว', OVERTIME: 'OT', ADDITIONAL: 'รายได้อื่น', DEDUCTION: 'รายการหัก' };
-    var aceHub_ = { boot: null, tab: '', list: null, sel: null, history: null, form: null, msg: '', busy: false, error: '', filter: { inbox: false, status: '' }, periodId: '', health: null, roles: null, notify: null, bonus: null, bonusMonth: '' };
+    var aceHub_ = { boot: null, tab: '', list: null, sel: null, history: null, form: null, msg: '', busy: false, error: '', filter: { inbox: false, status: '' }, periodId: '', health: null, roles: null, notify: null, bonus: null, bonusMonth: '', bonusDraft: null, bonusPreview: null };
 
     function aceHubTok_() {
       if (typeof currentSessionVJ !== 'undefined' && currentSessionVJ && typeof currentSessionToken !== 'undefined' && currentSessionToken) return currentSessionToken;
@@ -250,7 +250,7 @@
       var on = function(sel, fn, ev) { modal.querySelectorAll(sel).forEach(function(el) { el.addEventListener(ev || 'click', function() { fn(el); }); }); };
       on('[data-hub-close]', closeAceOpsHub);
       aceHubBonusBind_(modal, on);
-      on('[data-hub-tab]', function(el) { aceHub_.tab = el.getAttribute('data-hub-tab'); aceHub_.msg = ''; aceHub_.periodId = ''; aceHub_.list = null; aceHubLoadTab_(); });
+      on('[data-hub-tab]', function(el) { aceHub_.tab = el.getAttribute('data-hub-tab'); aceHub_.bonusDraft = null; aceHub_.bonusPreview = null; aceHub_.msg = ''; aceHub_.periodId = ''; aceHub_.list = null; aceHubLoadTab_(); });
       on('[data-hub-sel]', function(el) { aceHubSelect_(el.getAttribute('data-hub-sel')); });
       on('[data-hub-period]', function(el) { aceHub_.periodId = el.getAttribute('data-hub-period'); aceHubLoadTab_(); });
       on('[data-hub-close-detail]', function() { aceHub_.sel = null; aceHubRender_(); });

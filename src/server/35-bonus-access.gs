@@ -73,7 +73,14 @@ function getBonusOverview(period, sessionToken, ipAddress) {
     }).sort(function(a, b) { return b.amountMinor - a.amountMinor || a.person.localeCompare(b.person); });
     var out = { success: true, enabled: cfg.enabled, mine: auth.type === 'VJ', months: months, month: month, rows: rows,
       totalMinor: rows.reduce(function(s, r) { return s + r.amountMinor; }, 0) };
+    if (aceHubModuleAllowed_(auth, 'payroll')) {
+      out.rules = aceBonusReadRules_();
+      out.canCalculate = !aceBonusWriteBlock_(auth);
+      out.openPeriods = Object.keys(periods).map(function(id) { return periods[id]; }).filter(function(p) { return p.status === 'OPEN'; })
+        .map(function(p) { return { id: p.id, period: p.data.period }; }).sort(function(a, b) { return a.period < b.period ? 1 : -1; });
+    }
     if (auth.isSuperAdmin) {
+      out.teams = aceReadRoster_().map(function(p) { return cleanStr_(p.team); }).filter(function(t, i, a) { return t && t !== '-' && a.indexOf(t) === i; }).sort();
       out.settings = { enabled: cfg.enabled, groups: cfg.groups, updatedBy: cfg.updatedBy, updatedAt: cfg.updatedAt,
         admins: aceBonusAdminNames_().filter(function(a) { return !a.isSuper; }).map(function(a) { return { name: a.name, allowed: cfg.admins.indexOf(normalizeMappingVjOwner_(a.name)) >= 0 }; }) };
     }

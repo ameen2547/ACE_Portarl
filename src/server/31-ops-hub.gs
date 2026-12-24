@@ -353,7 +353,7 @@ function aceHubBuildRecord_(auth, module, p, existing, all) {
         var who = rosterPerson(person); if (!who) return { error: 'ไม่พบชื่อพนักงาน' };
         var amt = aceHubParseMoney_(p.amount); if (amt === null) return { error: 'จำนวนเงินไม่ถูกต้อง' };
         r.kind = kind; r.status = 'LINE'; r.person = who.stageName; r.team = who.team; r.amountMinor = kind === 'DEDUCTION' ? -Math.abs(amt) : amt;
-        data.periodId = period.id; data.source = existing ? data.source : 'MANUAL'; title = title || kind;
+        data.periodId = period.id; data.source = existing && data.source !== ACE_BONUS_SOURCE_ ? data.source : 'MANUAL'; // แก้ยอดที่คำนวณไว้เอง = ไม่ให้การคำนวณรอบใหม่ทับ title = title || kind;
       }
     } else if (module === 'recruitment') {
       r.kind = 'CANDIDATE'; if (!existing) r.status = 'APPLIED';
