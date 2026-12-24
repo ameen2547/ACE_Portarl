@@ -1,5 +1,4 @@
-# Privacy Policy / Terms of Use (TH, EN, ZH)
+# Privacy Policy 1.1 (TH, EN, ZH)
 
-Texts for the login page and the legal pages. `code-draft/` is an untested draft that is not part of the build:
-the live `/exec` already has its own legal pages whose source is not in git yet. Bring that source in first,
-then apply these texts to it instead of adding the draft next to it.
+Based on version 1.0 as served by `/exec` v104. Changes: removed a stray link in section 12 (Thai) and updated the date and version.
+Nothing to build or deploy: a Super Admin publishes a version from the legal documents window, and every user confirms again.
