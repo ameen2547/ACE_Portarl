@@ -7388,7 +7388,99 @@
       ["แหล่งบัญชี VJ / MC (vj mc all)","VJ / MC account source (vj mc all)","VJ / MC 账号来源（vj mc all）"],
       ["ไม่สามารถเปิดชีต vj mc all จากแหล่งบัญชี VJ ที่กำหนด","Cannot open vj mc all from the configured VJ account source","无法从指定的 VJ 账号来源打开 vj mc all 工作表"],
       ["แหล่งบัญชีเปลี่ยน กรุณาขอลิงก์ใหม่","Account source changed; please request a new link","账号来源已变更，请重新申请链接"],
-      ["กรุณารับทราบนโยบายความเป็นส่วนตัวและยอมรับข้อกำหนดการใช้งานก่อนเข้าสู่ระบบ","Please acknowledge the Privacy Policy and accept the Terms of Use before signing in.","登录前请确认已知悉隐私政策并同意使用条款。"]
+      ["กรุณารับทราบนโยบายความเป็นส่วนตัวและยอมรับข้อกำหนดการใช้งานก่อนเข้าสู่ระบบ","Please acknowledge the Privacy Policy and accept the Terms of Use before signing in.","登录前请确认已知悉隐私政策并同意使用条款。"],
+      ["โบนัส","Bonus","奖金",1],
+      ["⚙️ ตั้งค่าระบบโบนัส","⚙️ Bonus settings","⚙️ 奖金设置"],
+      ["เปิดใช้ระบบโบนัส","Enable the bonus system","启用奖金系统"],
+      ["ถ้าปิด จะไม่มีใครเห็นหรือเพิ่มโบนัสได้ ยกเว้น Super Admin ที่ยังดูรายการเดิมได้","When off, nobody can see or add bonuses; only Super Admin can still view existing ones","关闭后任何人都无法查看或添加奖金，仅超级管理员仍可查看已有记录"],
+      ["ใครดูโบนัสได้บ้าง","Who can see bonuses","谁可以查看奖金"],
+      ["เห็นทั้งหมดเสมอ","Always sees everything","始终可查看全部"],
+      ["แอดมินที่มีบทบาท HR · เห็นทุกงวด","Admins with the HR role · all periods","拥有 HR 角色的管理员 · 所有周期"],
+      ["การเงิน (Finance)","Finance","财务"],
+      ["แอดมินที่มีบทบาท FINANCE · เห็นทุกงวด","Admins with the FINANCE role · all periods","拥有 FINANCE 角色的管理员 · 所有周期"],
+      ["หัวหน้าทีม / แอดมินทุกคน","Team leads / all admins","组长 / 所有管理员"],
+      ["เห็นเฉพาะทีมที่ดูแล ในงวดที่อนุมัติแล้ว","Only their own teams, in approved periods","仅限所管团队的已批准周期"],
+      ["เห็นเฉพาะโบนัสของตัวเอง หลังเผยแพร่สลิป","Only their own bonus, after payslips are published","仅本人奖金，工资单发布后可见"],
+      ["เพิ่มแอดมินเป็นรายคน","Add individual admins","单独添加管理员"],
+      ["บันทึกสิทธิ์โบนัส","Save bonus access","保存奖金权限"],
+      ["✓ บันทึกสิทธิ์โบนัสแล้ว","✓ Bonus access saved","✓ 奖金权限已保存"],
+      ["🔒 ระบบโบนัสปิดอยู่ มีเพียง Super Admin ที่เห็นรายการด้านล่าง","🔒 The bonus system is off. Only Super Admin sees the items below","🔒 奖金系统已关闭，仅超级管理员可见以下记录"],
+      ["ยังไม่มีรายการโบนัสที่ดูได้","No bonuses to show yet","暂无可查看的奖金"],
+      ["โบนัสของฉัน","My bonus","我的奖金"],
+      ["โบนัสรวม","Total bonus","奖金合计"],
+      ["สถานะงวด","Period status","周期状态"],
+      ["ยอดในหน้านี้ไม่รวมโบนัส (ถ้ามี) เพราะบัญชีนี้ไม่มีสิทธิ์ดูโบนัส","Totals here exclude any bonus because this account cannot view bonuses","此处合计不含奖金（如有），因为该账号无权查看奖金"],
+      ["🧮 กฎโบนัส","🧮 Bonus rules","🧮 奖金规则"],
+      ["ยอดเพชรถึง","Diamonds reach","钻石数达到"],
+      ["ทำได้ตามเป้าถึง","Target achievement reaches","目标完成率达到"],
+      ["ติดอันดับ 1 ถึง","Ranked 1 to","排名第 1 至"],
+      ["% ของเป้า","% of target","目标百分比"],
+      ["บาท ต่อ 1,000 เพชร","THB per 1,000 diamonds","泰铢 / 每 1,000 钻石"],
+      ["ชื่อกฎ","Rule name","规则名称",1],
+      ["เงื่อนไข","Condition","条件",1],
+      ["วิธีจ่าย","Payment type","发放方式",1],
+      ["ใช้กับทีม","Applies to team","适用团队",1],
+      ["ใช้กฎนี้","Use this rule","启用此规则",1],
+      ["ลบกฎ","Delete rule","删除规则",1],
+      ["+ เพิ่มกฎ","+ Add rule","+ 添加规则"],
+      ["ถ้าเข้าหลายกฎ","If several rules match","若符合多条规则"],
+      ["จ่ายเฉพาะกฎที่ได้มากที่สุด","Pay only the highest one","仅发放金额最高的一条"],
+      ["จ่ายรวมทุกกฎ","Pay all of them added up","所有规则累计发放"],
+      ["บันทึกกฎโบนัส","Save bonus rules","保存奖金规则"],
+      ["✓ บันทึกกฎโบนัสแล้ว","✓ Bonus rules saved","✓ 奖金规则已保存"],
+      ["มีการแก้ไขที่ยังไม่บันทึก","Unsaved changes","有未保存的更改"],
+      ["ยังไม่มีกฎโบนัส ให้ Super Admin เป็นผู้ตั้ง","No bonus rules yet. A Super Admin sets them","暂无奖金规则，由超级管理员设置"],
+      ["💸 คำนวณและเพิ่มเข้างวด","💸 Calculate and add to period","💸 计算并加入周期"],
+      ["เปิดใช้ระบบโบนัสก่อนจึงจะคำนวณได้","Enable the bonus system to calculate","请先启用奖金系统再计算"],
+      ["ยังไม่มีงวดที่เปิดแก้ไข สร้างงวดได้ที่แท็บเตรียมเงินเดือน","No open period. Create one in the payroll tab","暂无可编辑的周期，请在工资准备标签页创建"],
+      ["คำนวณให้ดูก่อน","Preview calculation","预览计算"],
+      ["ขั้นนี้ยังไม่บันทึกอะไร","Nothing is saved at this step","此步骤不会保存任何内容"],
+      ["⚠️ เดือนนี้ยังไม่จบ ยอดและอันดับอาจเปลี่ยน ควรคำนวณอีกครั้งหลังปิดเดือน","⚠️ This month is not over. Totals and ranks may change; recalculate after month end","⚠️ 本月尚未结束，数据和排名可能变化，请在月末后重新计算"],
+      ["คนที่ยังไม่มีเป้า จึงไม่เข้ากฎ % ของเป้า:","People without a target, so % of target rules do not apply:","没有目标、不适用目标百分比规则的人数："],
+      ["รายชื่อที่คำนวณไม่ได้","Names that could not be calculated","无法计算的名单"],
+      ["งวดนี้เคยเพิ่มโบนัสจากกฎแล้ว การบันทึกรอบนี้จะแทนที่ของเดิม ส่วนยอดที่กรอกเองจะไม่ถูกแตะ","Rule-based bonuses were already added to this period. Saving replaces them; manually entered amounts are untouched","该周期已按规则添加过奖金，本次保存将替换原有记录，手动输入的金额不受影响"],
+      ["ไม่มีใครเข้าเงื่อนไขโบนัสในงวดนี้","Nobody qualifies for a bonus in this period","本周期无人符合奖金条件"],
+      ["เข้ากฎ","Matched rule","符合规则",1],
+      ["สถานะไม่ใช่ Active","Status is not Active","状态非 Active"],
+      ["มีโบนัสที่กรอกเองแล้ว","Already has a manual bonus","已有手动输入的奖金"],
+      ["เพิ่มเข้างวดเงินเดือน","Add to payroll period","加入工资周期"],
+      ["รวมที่เลือก","Selected total","所选合计",1],
+      ["บันทึกกฎโบนัสก่อนคำนวณ","Save the bonus rules before calculating","请先保存奖金规则再计算"],
+      ["ตั้งเป็นขั้นบันไดได้ ยิ่งถึงขั้นสูงยิ่งได้มาก ใช้ยอดเพชรรายเดือนและเป้าของแต่ละคน ผู้ที่ยังไม่มีเป้าจะไม่เข้ากฎแบบ % ของเป้า","Set tiers: higher tiers pay more. Uses each person's monthly diamonds and target. People without a target never match % of target rules","可设置阶梯：达到的等级越高奖金越多。依据每人的月钻石数与目标计算，没有目标的人不适用按目标百分比的规则"],
+      ["เงินคงที่ตามขั้นที่ถึง","Fixed amount for the tier reached","按达到的等级发固定金额"],
+      ["ต่อ 1,000 เพชร ใช้เรตขั้นที่ถึงกับยอดทั้งหมด","Per 1,000 diamonds, reached tier's rate on the full total","每 1,000 钻石，按达到等级的费率计算全部钻石"],
+      ["ต่อ 1,000 เพชร คิดแยกทีละช่วง","Per 1,000 diamonds, each band at its own rate","每 1,000 钻石，各区间分别计算"],
+      ["ได้เงินของขั้นสูงสุดที่ถึงขั้นเดียว","Pays only the highest tier reached","仅发放达到的最高等级金额"],
+      ["เมื่อถึงขั้นไหน จะใช้เรตของขั้นนั้นคูณยอดเพชรทั้งหมด","The reached tier's rate applies to all diamonds","达到某等级后，该费率适用于全部钻石"],
+      ["เพชรในแต่ละช่วงใช้เรตของช่วงนั้น แล้วรวมกัน เพชรที่ต่ำกว่าขั้นแรกจะไม่คิด (ใส่ 0 ถ้าต้องการคิดตั้งแต่เพชรแรก)","Diamonds in each band use that band's rate, then are added up. Diamonds below the first tier are not counted (enter 0 to count from the first diamond)","各区间钻石按该区间费率计算后相加，低于第一级的钻石不计（填 0 则从第一颗开始计算）"],
+      ["+ เพิ่มขั้น","+ Add tier","+ 添加等级"],
+      ["ได้","gets","可得",1],
+      ["ลบขั้น","Delete tier","删除等级",1],
+      ["บาท","THB","泰铢",1],
+      ["⏰ คำนวณอัตโนมัติทุกเดือน","⏰ Automatic monthly calculation","⏰ 每月自动计算"],
+      ["เพิ่มโบนัสเข้างวดให้เองหลังจบเดือน","Add bonuses to the period automatically after month end","月末后自动将奖金加入周期"],
+      ["ใช้กฎด้านบนกับยอดของเดือนก่อน ถ้ายังไม่มีงวดจะสร้างให้ งวดยังต้องตรวจและอนุมัติก่อนจ่ายเหมือนเดิม","Applies the rules above to last month's totals and creates the period if missing. The period still needs review and approval before paying","将上方规则应用于上月数据，若无周期则自动创建。发放前仍需审核和批准"],
+      ["เริ่มคำนวณวันที่","Calculate from day","计算日期："],
+      ["ของเดือนถัดไป","of the next month","（次月）"],
+      ["บันทึกการตั้งเวลา","Save schedule","保存计划"],
+      ["ข้ามคนที่สถานะไม่ใช่ Active หรือมีโบนัสที่กรอกเองแล้ว ถ้ายอดวันสุดท้ายของเดือนยังไม่เข้า จะรอและลองใหม่ทุกวัน","Skips people who are not Active or already have a manual bonus. If the last day's totals are missing, it waits and retries daily","跳过非 Active 或已有手动奖金的人员。若月末最后一天数据未录入，将等待并每天重试"],
+      ["ผลล่าสุด:","Last result:","最近结果："],
+      ["⚡ สร้างขั้นอัตโนมัติ","⚡ Generate tiers","⚡ 自动生成等级"],
+      ["ขั้นแรกเริ่มที่","First tier starts at","第一级起点"],
+      ["ขั้นต่อไปเพิ่มทีละ","Each next tier adds","之后每级增加"],
+      ["ขั้นต่อไปลดลงทีละ","Each next tier lowers by","之后每级减少"],
+      ["ขั้นแรกได้","First tier pays","第一级金额"],
+      ["เงินเพิ่มขั้นละ","Pay increase per tier","每级金额增加"],
+      ["จำนวนขั้น","Number of tiers","等级数量",1],
+      ["ขั้น (สูงสุด 10)","tiers (max 10)","级（最多 10）"],
+      ["สร้างขั้น","Generate","生成",1],
+      ["ขั้นที่มีอยู่ในกฎนี้จะถูกแทนที่ แก้ทีละขั้นต่อได้ก่อนบันทึก","Replaces this rule's current tiers. You can edit each tier before saving","将替换此规则现有等级，保存前可逐级修改"],
+      ["กรอกตัวเลขให้ครบทุกช่องก่อนสร้างขั้น","Fill in every number before generating","请先填写所有数字"],
+      ["จำนวนขั้นต้องเป็น 1–10","Number of tiers must be 1–10","等级数量须为 1–10"],
+      ["ระยะห่างของแต่ละขั้นต้องมากกว่า 0","The gap between tiers must be above 0","等级间隔须大于 0"],
+      ["อันดับของขั้นสุดท้ายต่ำกว่า 1 ลดจำนวนขั้นหรือระยะห่างลง","The last tier goes below rank 1; use fewer tiers or a smaller gap","最后一级低于第 1 名，请减少等级或间隔"],
+      ["สร้างขั้นแล้ว ตรวจตัวเลขแล้วกดบันทึกกฎโบนัส","Tiers generated. Check them, then save the bonus rules","等级已生成，请检查后保存奖金规则"],
+      ["✓ บันทึกโบนัสอัตโนมัติแล้ว","✓ Automatic bonus saved","✓ 自动奖金设置已保存"]
     ];
   </script>
   <script>
@@ -23208,16 +23300,252 @@ var qrcode = function() {
   </style>
   <script>
     // =====================================================================
+    // 🎁 แท็บโบนัสใน Operations Hub: ยอดโบนัสตามสิทธิ์ + สวิตช์/สิทธิ์ดู (Super Admin)
+    // สิทธิ์ทั้งหมดตรวจที่เซิร์ฟเวอร์ (src/server/35-bonus-access.gs)
+    // =====================================================================
+    var ACE_BONUS_GROUP_TH_ = [
+      ['HR', 'HR', 'แอดมินที่มีบทบาท HR · เห็นทุกงวด'],
+      ['FINANCE', 'การเงิน (Finance)', 'แอดมินที่มีบทบาท FINANCE · เห็นทุกงวด'],
+      ['ADMIN', 'หัวหน้าทีม / แอดมินทุกคน', 'เห็นเฉพาะทีมที่ดูแล ในงวดที่อนุมัติแล้ว'],
+      ['VJ', 'VJ / MC', 'เห็นเฉพาะโบนัสของตัวเอง หลังเผยแพร่สลิป']
+    ];
+    function aceHubBonusSettingsHtml_(s) {
+      var admins = s.admins.map(function(a, i) {
+        return '<label class="ace-hub-check"><input type="checkbox" data-bonus-admin="' + i + '"' + (a.allowed ? ' checked' : '') + '> <span data-no-translate>' + aceHubE_(a.name) + '</span></label>';
+      }).join('');
+      return '<div class="ace-hub-card"><h4>⚙️ ตั้งค่าระบบโบนัส</h4>' +
+        '<label class="ace-bonus-switch"><input type="checkbox" role="switch" data-bonus-enabled' + (s.enabled ? ' checked' : '') + '><span class="ace-bonus-track" aria-hidden="true"></span><span><b>เปิดใช้ระบบโบนัส</b><small>ถ้าปิด จะไม่มีใครเห็นหรือเพิ่มโบนัสได้ ยกเว้น Super Admin ที่ยังดูรายการเดิมได้</small></span></label>' +
+        '<fieldset class="ace-bonus-set"><legend>ใครดูโบนัสได้บ้าง</legend><div class="ace-bonus-groups">' +
+        '<label class="ace-bonus-opt"><input type="checkbox" checked disabled><span><b>Super Admin</b><small>เห็นทั้งหมดเสมอ</small></span></label>' +
+        ACE_BONUS_GROUP_TH_.map(function(g) { return '<label class="ace-bonus-opt"><input type="checkbox" data-bonus-group="' + g[0] + '"' + (s.groups.indexOf(g[0]) >= 0 ? ' checked' : '') + '><span><b>' + g[1] + '</b><small>' + g[2] + '</small></span></label>'; }).join('') +
+        '</div></fieldset>' +
+        (admins ? '<fieldset class="ace-bonus-set"><legend>เพิ่มแอดมินเป็นรายคน</legend><div class="ace-hub-row">' + admins + '</div></fieldset>' : '') +
+        '<div class="ace-hub-row"><button type="button" class="ace-hub-btn p" data-bonus-save>บันทึกสิทธิ์โบนัส</button>' +
+        (s.updatedAt ? '<span class="ace-hub-note"><span>แก้ล่าสุด</span> <span data-no-translate>' + aceHubE_(s.updatedAt + ' · ' + s.updatedBy) + '</span></span>' : '') + '</div></div>';
+    }
+    // ---------- กฎโบนัส ----------
+    var ACE_BONUS_METRIC_TH_ = { DIAMONDS: ['ยอดเพชรถึง', 'เพชร'], TARGET_PCT: ['ทำได้ตามเป้าถึง', '% ของเป้า'], RANK: ['ติดอันดับ 1 ถึง', 'อันดับ'] };
+    var ACE_BONUS_PAY_TH_ = {
+      FIXED: ['เงินคงที่ตามขั้นที่ถึง', 'บาท', 'ได้เงินของขั้นสูงสุดที่ถึงขั้นเดียว'],
+      PER_1000: ['ต่อ 1,000 เพชร ใช้เรตขั้นที่ถึงกับยอดทั้งหมด', 'บาท ต่อ 1,000 เพชร', 'เมื่อถึงขั้นไหน จะใช้เรตของขั้นนั้นคูณยอดเพชรทั้งหมด'],
+      PROGRESSIVE: ['ต่อ 1,000 เพชร คิดแยกทีละช่วง', 'บาท ต่อ 1,000 เพชร', 'เพชรในแต่ละช่วงใช้เรตของช่วงนั้น แล้วรวมกัน เพชรที่ต่ำกว่าขั้นแรกจะไม่คิด (ใส่ 0 ถ้าต้องการคิดตั้งแต่เพชรแรก)']
+    };
+    function aceBonusOpts_(map, value) { return Object.keys(map).map(function(k) { return '<option value="' + k + '"' + (k === value ? ' selected' : '') + '>' + (Array.isArray(map[k]) ? map[k][0] : map[k]) + '</option>'; }).join(''); }
+    function aceBonusDraft_() {
+      if (!aceHub_.bonusDraft) {
+        var R = aceHub_.bonus.rules;
+        aceHub_.bonusDraft = { rev: R.rev, combine: R.combine, dirty: false, rules: R.rules.map(function(r) { return { name: r.name, metric: r.metric, pay: r.pay, team: r.team, on: r.on, steps: r.steps.map(function(s) { return { min: String(s.min), amount: String(s.amountMinor / 100) }; }) }; }) };
+      }
+      return aceHub_.bonusDraft;
+    }
+    function aceHubBonusRulesHtml_(B) {
+      var R = B.rules;
+      if (!B.settings) {
+        return '<div class="ace-hub-card"><h4>🧮 กฎโบนัส</h4>' + (R.rules.length ? R.rules.map(function(r) {
+          return '<div class="ace-hub-note"><b data-no-translate>' + aceHubE_(r.name) + '</b>' + (r.team ? ' · <span data-no-translate>' + aceHubE_(r.team) + '</span>' : '') + (r.on ? '' : ' · <span>ปิดอยู่</span>') + ' · <span>' + ACE_BONUS_PAY_TH_[r.pay][0] + '</span>' +
+            r.steps.map(function(s) { return '<div><span>' + ACE_BONUS_METRIC_TH_[r.metric][0] + '</span> ' + s.min.toLocaleString() + ' <span>' + ACE_BONUS_METRIC_TH_[r.metric][1] + '</span> → <b>' + (s.amountMinor / 100).toLocaleString() + '</b> <span>' + ACE_BONUS_PAY_TH_[r.pay][1] + '</span></div>'; }).join('') + '</div>';
+        }).join('') : '<p class="ace-hub-note">ยังไม่มีกฎโบนัส ให้ Super Admin เป็นผู้ตั้ง</p>') + '</div>';
+      }
+      var D = aceBonusDraft_();
+      return '<div class="ace-hub-card"><h4>🧮 กฎโบนัส</h4><p class="ace-hub-note">ตั้งเป็นขั้นบันไดได้ ยิ่งถึงขั้นสูงยิ่งได้มาก ใช้ยอดเพชรรายเดือนและเป้าของแต่ละคน ผู้ที่ยังไม่มีเป้าจะไม่เข้ากฎแบบ % ของเป้า</p>' +
+        D.rules.map(function(r, i) {
+          var teams = [''].concat(B.teams || []); if (r.team && teams.indexOf(r.team) < 0) teams.push(r.team);
+          var f = function(k, label, input) { return '<label><span>' + label + '</span>' + input + '</label>'; };
+          return '<div class="ace-bonus-rule" data-bonus-rule="' + i + '"><div class="ace-hub-grid">' +
+            f('name', 'ชื่อกฎ', '<input data-r="name" maxlength="40" value="' + aceHubE_(r.name) + '">') +
+            f('metric', 'เงื่อนไข', '<select data-r="metric">' + aceBonusOpts_(ACE_BONUS_METRIC_TH_, r.metric) + '</select>') +
+            f('pay', 'วิธีจ่าย', '<select data-r="pay">' + aceBonusOpts_(ACE_BONUS_PAY_TH_, r.pay) + '</select>') +
+            f('team', 'ใช้กับทีม', '<select data-r="team">' + teams.map(function(t) { return '<option value="' + aceHubE_(t) + '"' + (t === r.team ? ' selected' : '') + '>' + (t ? aceHubE_(t) : 'ทุกทีม') + '</option>'; }).join('') + '</select>') +
+            '</div><p class="ace-hub-note">' + ACE_BONUS_PAY_TH_[r.pay][2] + '</p>' + aceBonusGenHtml_(r, i) + '<div class="ace-bonus-steps">' + r.steps.map(function(s, j) {
+              return '<div class="ace-bonus-step" data-bonus-step="' + j + '"><b>' + (j + 1) + '</b><label><span>' + ACE_BONUS_METRIC_TH_[r.metric][0] + '</span><input data-s="min" inputmode="decimal" value="' + aceHubE_(s.min) + '"><span>' + ACE_BONUS_METRIC_TH_[r.metric][1] + '</span></label><label><span>ได้</span><input data-s="amount" inputmode="decimal" value="' + aceHubE_(s.amount) + '"><span>' + ACE_BONUS_PAY_TH_[r.pay][1] + '</span></label>' + (r.steps.length > 1 ? '<button type="button" class="ace-hub-mini" data-bonus-step-del="' + i + ':' + j + '" aria-label="ลบขั้น">✕</button>' : '') + '</div>';
+            }).join('') + '</div>' + (r.steps.length < 10 ? '<button type="button" class="ace-hub-btn" data-bonus-step-add="' + i + '">+ เพิ่มขั้น</button>' : '') +
+            '<div class="ace-hub-row"><label class="ace-hub-check"><input type="checkbox" data-r="on"' + (r.on ? ' checked' : '') + '> <span>ใช้กฎนี้</span></label><button type="button" class="ace-hub-mini" data-bonus-rule-del="' + i + '">ลบกฎ</button></div></div>';
+        }).join('') +
+        (D.rules.length < 10 ? '<div class="ace-hub-row"><button type="button" class="ace-hub-btn" data-bonus-rule-add>+ เพิ่มกฎ</button></div>' : '') +
+        '<div class="ace-hub-row"><label class="ace-hub-check"><span>ถ้าเข้าหลายกฎ</span> <select data-bonus-combine><option value="BEST"' + (D.combine === 'BEST' ? ' selected' : '') + '>จ่ายเฉพาะกฎที่ได้มากที่สุด</option><option value="SUM"' + (D.combine === 'SUM' ? ' selected' : '') + '>จ่ายรวมทุกกฎ</option></select></label></div>' +
+        '<div class="ace-hub-row"><button type="button" class="ace-hub-btn p" data-bonus-rules-save>บันทึกกฎโบนัส</button>' + (D.dirty ? '<span class="ace-hub-note">มีการแก้ไขที่ยังไม่บันทึก</span>' : '') + '</div></div>';
+    }
+    function aceHubBonusCalcHtml_(B) {
+      var P = aceHub_.bonusPreview, html = '<div class="ace-hub-card"><h4>💸 คำนวณและเพิ่มเข้างวด</h4>';
+      if (!B.canCalculate) return html + '<p class="ace-hub-note">เปิดใช้ระบบโบนัสก่อนจึงจะคำนวณได้</p></div>';
+      if (!B.openPeriods.length) return html + '<p class="ace-hub-note">ยังไม่มีงวดที่เปิดแก้ไข สร้างงวดได้ที่แท็บเตรียมเงินเดือน</p></div>';
+      html += '<div class="ace-hub-row"><label class="ace-hub-check"><span>งวด</span> <select data-bonus-calc-period>' + B.openPeriods.map(function(p) { return '<option value="' + aceHubE_(p.id) + '"' + (P && P.periodId === p.id ? ' selected' : '') + '>' + aceHubE_(p.period) + '</option>'; }).join('') + '</select></label><button type="button" class="ace-hub-btn p" data-bonus-preview>คำนวณให้ดูก่อน</button></div>';
+      if (!P) return html + '<p class="ace-hub-note">ขั้นนี้ยังไม่บันทึกอะไร</p></div>';
+      if (!P.monthClosed) html += '<p class="ace-bonus-warn">⚠️ เดือนนี้ยังไม่จบ ยอดและอันดับอาจเปลี่ยน ควรคำนวณอีกครั้งหลังปิดเดือน</p>';
+      if (P.noTarget) html += '<p class="ace-hub-note"><span>คนที่ยังไม่มีเป้า จึงไม่เข้ากฎ % ของเป้า:</span> <b>' + P.noTarget + '</b></p>';
+      if (P.skipped.length) html += '<details class="ace-hub-note"><summary><span>รายชื่อที่คำนวณไม่ได้</span> (' + P.skipped.length + ')</summary><div data-no-translate>' + P.skipped.map(aceHubE_).join('<br>') + '</div></details>';
+      if (P.previous) html += '<p class="ace-hub-note">งวดนี้เคยเพิ่มโบนัสจากกฎแล้ว การบันทึกรอบนี้จะแทนที่ของเดิม ส่วนยอดที่กรอกเองจะไม่ถูกแตะ</p>';
+      if (!P.rows.length) html += '<p class="ace-hub-note">ไม่มีใครเข้าเงื่อนไขโบนัสในงวดนี้</p>';
+      else html += '<div class="ace-bonus-scroll"><table class="ace-hub-table" data-no-mobile-table><thead><tr><th>เลือก</th><th>พนักงาน</th><th>ยอดเพชร</th><th>% ของเป้า</th><th>เข้ากฎ</th><th>โบนัส</th></tr></thead><tbody>' + P.rows.map(function(r, i) {
+        var warn = (r.active ? '' : '<small class="ace-bonus-flag">สถานะไม่ใช่ Active</small>') + (r.manualMinor ? '<small class="ace-bonus-flag"><span>มีโบนัสที่กรอกเองแล้ว</span> ' + aceHubMoney_(r.manualMinor) + '</small>' : '');
+        return '<tr><td><input type="checkbox" data-bonus-pick="' + i + '" aria-label="' + aceHubE_(r.person) + '"' + (r.picked ? ' checked' : '') + '></td><td><b data-no-translate>' + aceHubE_(r.person) + '</b> <small data-no-translate>' + aceHubE_(r.team) + '</small>' + warn + '</td><td>' + r.diamonds.toLocaleString() + '</td><td>' + (r.target ? (Math.floor(r.diamonds / r.target * 1000) / 10).toLocaleString() + '%' : '-') + '</td><td data-no-translate>' + aceHubE_(r.rules.join(' + ')) + '</td><td><b>' + aceHubMoney_(r.amountMinor) + '</b></td></tr>';
+      }).join('') + '</tbody></table></div>';
+      if (P.rows.length || P.previous) html += '<div class="ace-hub-row"><button type="button" class="ace-hub-btn p" data-bonus-apply>เพิ่มเข้างวดเงินเดือน</button><span class="ace-hub-note"><span>รวมที่เลือก</span> <b data-bonus-total>' + aceHubMoney_(aceBonusPickedTotal_()) + '</b></span></div>';
+      return html + '</div>';
+    }
+    function aceHubBonusAutoHtml_(B) {
+      var A = B.auto, days = '', last = A.lastMessage ? '<p class="ace-hub-note"><span>ผลล่าสุด:</span> ' + aceHubE_(A.lastMessage + ' · ' + A.lastAt) + '</p>' : '';
+      if (!B.settings) return '<div class="ace-hub-card"><h4>⏰ คำนวณอัตโนมัติทุกเดือน</h4><p class="ace-hub-note">' + (A.enabled ? 'เปิดอยู่ · ทำงานวันที่ ' + A.day + ' ของเดือนถัดไป' : 'ปิดอยู่') + '</p>' + last + '</div>';
+      for (var d = 1; d <= 28; d++) days += '<option' + (d === A.day ? ' selected' : '') + '>' + d + '</option>';
+      return '<div class="ace-hub-card"><h4>⏰ คำนวณอัตโนมัติทุกเดือน</h4>' +
+        '<label class="ace-bonus-switch"><input type="checkbox" role="switch" data-bonus-auto-on' + (A.enabled ? ' checked' : '') + '><span class="ace-bonus-track" aria-hidden="true"></span><span><b>เพิ่มโบนัสเข้างวดให้เองหลังจบเดือน</b><small>ใช้กฎด้านบนกับยอดของเดือนก่อน ถ้ายังไม่มีงวดจะสร้างให้ งวดยังต้องตรวจและอนุมัติก่อนจ่ายเหมือนเดิม</small></span></label>' +
+        '<div class="ace-hub-row"><label class="ace-hub-check"><span>เริ่มคำนวณวันที่</span> <select data-bonus-auto-day>' + days + '</select> <span>ของเดือนถัดไป</span></label><button type="button" class="ace-hub-btn p" data-bonus-auto-save>บันทึกการตั้งเวลา</button></div>' +
+        '<p class="ace-hub-note">ข้ามคนที่สถานะไม่ใช่ Active หรือมีโบนัสที่กรอกเองแล้ว ถ้ายอดวันสุดท้ายของเดือนยังไม่เข้า จะรอและลองใหม่ทุกวัน</p>' + last + '</div>';
+    }
+    // ---------- สร้างขั้นอัตโนมัติ ----------
+    function aceBonusGenHtml_(r, i) {
+      var g = r.gen || {}, unit = ACE_BONUS_METRIC_TH_[r.metric][1];
+      var f = function(k, label, tail) { return '<label><span>' + label + '</span><input data-g="' + k + '" inputmode="decimal" value="' + aceHubE_(g[k] || '') + '"><span>' + tail + '</span></label>'; };
+      return '<details class="ace-bonus-gen"' + (g.open ? ' open' : '') + '><summary>⚡ สร้างขั้นอัตโนมัติ</summary><div class="ace-bonus-step">' +
+        f('min', 'ขั้นแรกเริ่มที่', unit) + f('minStep', r.metric === 'RANK' ? 'ขั้นต่อไปลดลงทีละ' : 'ขั้นต่อไปเพิ่มทีละ', unit) + f('amount', 'ขั้นแรกได้', ACE_BONUS_PAY_TH_[r.pay][1]) + f('amountStep', 'เงินเพิ่มขั้นละ', ACE_BONUS_PAY_TH_[r.pay][1]) + f('count', 'จำนวนขั้น', 'ขั้น (สูงสุด 10)') +
+        '<button type="button" class="ace-hub-btn p" data-bonus-gen="' + i + '">สร้างขั้น</button></div><p class="ace-hub-note">ขั้นที่มีอยู่ในกฎนี้จะถูกแทนที่ แก้ทีละขั้นต่อได้ก่อนบันทึก</p></details>';
+    }
+    /** คืนขั้นที่สร้าง หรือข้อความผิดพลาด */
+    function aceBonusGenerate_(g, metric) {
+      var n = {}, bad = false;
+      ['min', 'minStep', 'amount', 'amountStep', 'count'].forEach(function(k) { var s = String(g[k] || '').replace(/[,\s]/g, ''); n[k] = Number(s); if (s === '' || !(n[k] >= 0)) bad = true; });
+      if (bad) return 'กรอกตัวเลขให้ครบทุกช่องก่อนสร้างขั้น';
+      if (n.count < 1 || n.count > 10 || n.count !== Math.floor(n.count)) return 'จำนวนขั้นต้องเป็น 1–10';
+      if (!n.minStep && n.count > 1) return 'ระยะห่างของแต่ละขั้นต้องมากกว่า 0';
+      var round = function(v) { return String(Math.round(v * 100) / 100); }, steps = [];
+      for (var i = 0; i < n.count; i++) {
+        var min = metric === 'RANK' ? n.min - n.minStep * i : n.min + n.minStep * i;
+        if (metric === 'RANK' && min < 1) return 'อันดับของขั้นสุดท้ายต่ำกว่า 1 ลดจำนวนขั้นหรือระยะห่างลง';
+        steps.push({ min: round(min), amount: round(n.amount + n.amountStep * i) });
+      }
+      return steps;
+    }
+    function aceBonusPickedTotal_() { return aceHub_.bonusPreview.rows.reduce(function(s, r) { return s + (r.picked ? r.amountMinor : 0); }, 0); }
+    /** เก็บค่าที่พิมพ์ค้างไว้ก่อนวาดหน้าใหม่ */
+    function aceBonusCollect_(modal) {
+      var S = aceHub_.bonus && aceHub_.bonus.settings, D = aceHub_.bonusDraft;
+      if (S) {
+        S.enabled = modal.querySelector('[data-bonus-enabled]').checked;
+        S.groups = Array.prototype.slice.call(modal.querySelectorAll('[data-bonus-group]')).filter(function(x) { return x.checked; }).map(function(x) { return x.getAttribute('data-bonus-group'); });
+        modal.querySelectorAll('[data-bonus-admin]').forEach(function(x) { S.admins[+x.getAttribute('data-bonus-admin')].allowed = x.checked; });
+      }
+      if (S) { aceHub_.bonus.auto.enabled = modal.querySelector('[data-bonus-auto-on]').checked; aceHub_.bonus.auto.day = +modal.querySelector('[data-bonus-auto-day]').value; }
+      if (!S || !D) return;
+      D.combine = modal.querySelector('[data-bonus-combine]').value;
+      modal.querySelectorAll('[data-bonus-rule]').forEach(function(box) {
+        var r = D.rules[+box.getAttribute('data-bonus-rule')];
+        box.querySelectorAll('[data-r]').forEach(function(x) { r[x.getAttribute('data-r')] = x.type === 'checkbox' ? x.checked : x.value; });
+        r.gen = { open: box.querySelector('.ace-bonus-gen').open };
+        box.querySelectorAll('[data-g]').forEach(function(x) { r.gen[x.getAttribute('data-g')] = x.value; });
+        box.querySelectorAll('[data-bonus-step]').forEach(function(row) { row.querySelectorAll('[data-s]').forEach(function(x) { r.steps[+row.getAttribute('data-bonus-step')][x.getAttribute('data-s')] = x.value; }); });
+      });
+    }
+
+    function aceHubBonusHtml_() {
+      var B = aceHub_.bonus; if (!B) return aceHub_.busy ? '<p class="ace-hub-note">กำลังโหลด…</p>' : '';
+      var html = B.settings ? aceHubBonusSettingsHtml_(B.settings) : '';
+      if (B.rules) html += aceHubBonusRulesHtml_(B) + aceHubBonusCalcHtml_(B) + aceHubBonusAutoHtml_(B);
+      if (!B.enabled) html += '<p class="ace-hub-note">🔒 ระบบโบนัสปิดอยู่ มีเพียง Super Admin ที่เห็นรายการด้านล่าง</p>';
+      if (!B.rows.length) return html + '<p class="ace-hub-note">ยังไม่มีรายการโบนัสที่ดูได้</p>' + '';
+      html += '<div class="ace-hub-row"><label class="ace-hub-check"><span>งวด</span> <select data-bonus-month>' + B.months.map(function(m) { return '<option' + (m === B.month ? ' selected' : '') + '>' + aceHubE_(m) + '</option>'; }).join('') + '</select></label></div>' +
+        '<div class="ace-hub-stats"><div><small>' + (B.mine ? 'โบนัสของฉัน' : 'โบนัสรวม') + '</small><b>' + aceHubMoney_(B.totalMinor) + '</b></div>' + (B.mine ? '' : '<div><small>จำนวนรายการ</small><b>' + B.rows.length + '</b></div>') + '</div>';
+      return html + '<table class="ace-hub-table"><thead><tr><th>พนักงาน</th><th>ทีม</th><th>โบนัส</th><th>หมายเหตุ</th><th>สถานะงวด</th></tr></thead><tbody>' + B.rows.map(function(r) {
+        return '<tr><td data-no-translate>' + aceHubE_(r.person) + '</td><td data-no-translate>' + aceHubE_(r.team) + '</td><td><b>' + aceHubMoney_(r.amountMinor) + '</b></td><td data-no-translate>' + aceHubE_(r.note || '-') + '</td><td>' + aceHubChip_(r.periodStatus) + '</td></tr>';
+      }).join('') + '</tbody></table>';
+    }
+    function aceHubBonusBind_(modal, on) {
+      var redraw = function() { aceBonusCollect_(modal); if (aceHub_.bonusDraft) aceHub_.bonusDraft.dirty = true; };
+      on('[data-r], [data-s], [data-bonus-combine]', function() { redraw(); }, 'change');
+      on('[data-r="metric"], [data-r="pay"]', function() { redraw(); aceHubRender_(); }, 'change');
+      on('[data-bonus-gen]', function(el) {
+        redraw(); var r = aceHub_.bonusDraft.rules[+el.getAttribute('data-bonus-gen')], made = aceBonusGenerate_(r.gen, r.metric);
+        if (typeof made === 'string') aceHub_.msg = made; else { r.steps = made; r.gen.open = false; aceHub_.msg = 'สร้างขั้นแล้ว ตรวจตัวเลขแล้วกดบันทึกกฎโบนัส'; }
+        aceHubRender_();
+      });
+      on('[data-bonus-auto-save]', function(button) {
+        aceBonusCollect_(modal); button.disabled = true;
+        aceCall_('saveBonusAuto', [{ enabled: aceHub_.bonus.auto.enabled, day: aceHub_.bonus.auto.day }, aceHubTok_(), clientIpAddress, clientDeviceInfo], function(res, failed) {
+          if (failed || !res || !res.success) aceHub_.msg = (res && res.message) || 'บันทึกไม่สำเร็จ'; else { aceHub_.bonus.auto = res.auto; aceHub_.msg = '✓ บันทึกโบนัสอัตโนมัติแล้ว'; }
+          aceHubRender_();
+        });
+      });
+      on('[data-bonus-step-add]', function(el) { redraw(); aceHub_.bonusDraft.rules[+el.getAttribute('data-bonus-step-add')].steps.push({ min: '', amount: '' }); aceHubRender_(); });
+      on('[data-bonus-step-del]', function(el) { redraw(); var at = el.getAttribute('data-bonus-step-del').split(':'); aceHub_.bonusDraft.rules[+at[0]].steps.splice(+at[1], 1); aceHubRender_(); });
+      on('[data-bonus-rule-add]', function() { redraw(); aceHub_.bonusDraft.rules.push({ name: '', metric: 'DIAMONDS', pay: 'FIXED', team: '', on: true, steps: [{ min: '', amount: '' }, { min: '', amount: '' }, { min: '', amount: '' }] }); aceHubRender_(); });
+      on('[data-bonus-rule-del]', function(el) { redraw(); aceHub_.bonusDraft.rules.splice(+el.getAttribute('data-bonus-rule-del'), 1); aceHubRender_(); });
+      on('[data-bonus-rules-save]', function(button) {
+        aceBonusCollect_(modal); button.disabled = true;
+        aceCall_('saveBonusRules', [aceHub_.bonusDraft, aceHubTok_(), clientIpAddress, clientDeviceInfo], function(res, failed) {
+          if (failed || !res || !res.success) aceHub_.msg = (res && res.message) || 'บันทึกไม่สำเร็จ';
+          else { aceHub_.msg = '✓ บันทึกกฎโบนัสแล้ว'; aceHub_.bonus.rules = res.rules; aceHub_.bonusDraft = null; aceHub_.bonusPreview = null; }
+          aceHubRender_();
+        });
+      });
+      on('[data-bonus-calc-period]', function() { aceBonusCollect_(modal); }, 'change');
+      on('[data-bonus-preview]', function(button) {
+        aceBonusCollect_(modal);
+        if (aceHub_.bonusDraft && aceHub_.bonusDraft.dirty) { aceHub_.msg = 'บันทึกกฎโบนัสก่อนคำนวณ'; aceHubRender_(); return; }
+        button.disabled = true;
+        aceCall_('previewBonusRules', [modal.querySelector('[data-bonus-calc-period]').value, aceHubTok_(), clientIpAddress], function(res, failed) {
+          aceHub_.bonusPreview = null; aceHub_.msg = '';
+          if (failed || !res || !res.success) aceHub_.msg = (res && res.message) || 'คำนวณไม่สำเร็จ';
+          else { res.rows.forEach(function(r) { r.picked = r.active && !r.manualMinor; }); aceHub_.bonusPreview = res; }
+          aceHubRender_();
+        });
+      });
+      on('[data-bonus-pick]', function(el) { aceHub_.bonusPreview.rows[+el.getAttribute('data-bonus-pick')].picked = el.checked; modal.querySelector('[data-bonus-total]').textContent = aceHubMoney_(aceBonusPickedTotal_()); }, 'change');
+      on('[data-bonus-apply]', function(button) {
+        var P = aceHub_.bonusPreview; button.disabled = true;
+        aceCall_('applyBonusRules', [P.periodId, P.rows.filter(function(r) { return r.picked; }).map(function(r) { return r.person; }), P.version, aceHubTok_(), clientIpAddress, clientDeviceInfo], function(res, failed) {
+          aceHub_.msg = failed || !res || !res.success ? (res && res.message) || 'บันทึกไม่สำเร็จ' : '✓ ' + res.message;
+          if (res && res.success) { aceHub_.bonusMonth = P.period; aceHub_.bonusPreview = null; aceHubLoadTab_(); return; }
+          if (res && res.stale) aceHub_.bonusPreview = null;
+          aceHubRender_();
+        });
+      });
+      on('[data-bonus-month]', function(el) { aceHub_.bonusMonth = el.value; aceHubLoadTab_(); }, 'change');
+      on('[data-bonus-save]', function(button) {
+        var checked = function(attr) { return Array.prototype.slice.call(modal.querySelectorAll('[' + attr + ']')).filter(function(x) { return x.checked; }).map(function(x) { return x.getAttribute(attr); }); };
+        var admins = aceHub_.bonus.settings.admins;
+        var settings = { enabled: modal.querySelector('[data-bonus-enabled]').checked, groups: checked('data-bonus-group'), admins: checked('data-bonus-admin').map(function(i) { return admins[i].name; }) };
+        button.disabled = true;
+        aceCall_('setBonusAccess', [settings, aceHubTok_(), clientIpAddress, clientDeviceInfo], function(res, failed) {
+          if (failed || !res || !res.success) { aceHub_.msg = (res && res.message) || 'บันทึกไม่สำเร็จ'; aceHub_.bonus.settings = Object.assign({}, aceHub_.bonus.settings, { enabled: settings.enabled, groups: settings.groups, admins: admins.map(function(a) { return { name: a.name, allowed: settings.admins.indexOf(a.name) >= 0 }; }) }); aceHubRender_(); return; }
+          aceHub_.msg = '✓ บันทึกสิทธิ์โบนัสแล้ว';
+          // โหลดหมวดเงินเดือนใหม่ เพราะหมวดโบนัสหายไปเมื่อปิดระบบ
+          aceCall_('getHubBootstrap', [aceHubTok_(), clientIpAddress], function(boot) { if (boot && boot.success) aceHub_.boot = boot; aceHubLoadTab_(); });
+        });
+      });
+    }
+  </script>
+  <style>
+    .ace-bonus-switch { display:flex; gap:.7rem; align-items:center; margin:.6rem 0; cursor:pointer; }
+    .ace-bonus-switch input { position:absolute; opacity:0; width:1px; height:1px; }
+    .ace-bonus-track { flex-shrink:0; width:2.9rem; height:1.6rem; border-radius:999px; background:#94a3b8; position:relative; transition:background .15s; }
+    .ace-bonus-track::after { content:''; position:absolute; top:.2rem; left:.2rem; width:1.2rem; height:1.2rem; border-radius:50%; background:#fff; transition:transform .15s; }
+    .ace-bonus-switch input:checked + .ace-bonus-track { background:#6d28d9; } .ace-bonus-switch input:checked + .ace-bonus-track::after { transform:translateX(1.3rem); }
+    .ace-bonus-switch input:focus-visible + .ace-bonus-track { outline:3px solid #a78bfa; outline-offset:2px; }
+    .ace-bonus-switch b, .ace-bonus-opt b { display:block; font-size:.82rem; } .ace-bonus-switch small, .ace-bonus-opt small { display:block; font-size:.7rem; color:#6b6185; }
+    .ace-bonus-set { border:0; padding:0; margin:.7rem 0 0; } .ace-bonus-set legend { font-size:.76rem; font-weight:900; color:#4c1d95; padding:0; }
+    .ace-bonus-groups { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:.45rem; margin-top:.35rem; }
+    .ace-bonus-opt { display:flex; gap:.5rem; align-items:flex-start; border:1px solid #ddd6fe; border-radius:.8rem; padding:.55rem .7rem; background:#fff; cursor:pointer; } .ace-bonus-opt input { margin-top:.2rem; accent-color:#6d28d9; }
+    html.ace-dark .ace-bonus-opt { background:#1c2238; border-color:#2b3350; } html.ace-dark .ace-bonus-set legend { color:#c4b5fd; } html.ace-dark .ace-bonus-switch small, html.ace-dark .ace-bonus-opt small { color:#a5b4cf; }
+    .ace-bonus-rule { border:1px solid #ddd6fe; border-radius:.8rem; padding:.1rem .7rem .3rem; margin:.5rem 0; background:#fff; } html.ace-dark .ace-bonus-rule { background:#1c2238; border-color:#2b3350; }
+    .ace-bonus-steps { display:flex; flex-direction:column; gap:.35rem; margin:.4rem 0; }
+    .ace-bonus-step { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem .8rem; background:#faf5ff; border-radius:.7rem; padding:.4rem .6rem; font-size:.76rem; font-weight:700; } html.ace-dark .ace-bonus-step { background:#151a2b; }
+    .ace-bonus-step > b { flex-shrink:0; width:1.5rem; height:1.5rem; line-height:1.5rem; text-align:center; border-radius:50%; background:#6d28d9; color:#fff; font-size:.72rem; }
+    .ace-bonus-step label { display:flex; align-items:center; gap:.4rem; flex-wrap:wrap; } .ace-bonus-step input { width:7.5rem; border:1px solid #ddd6fe; border-radius:.6rem; padding:.32rem .55rem; font-size:.8rem; background:#fff; color:inherit; } html.ace-dark .ace-bonus-step input { background:#1c2238; border-color:#2b3350; }
+    .ace-bonus-gen { margin:.4rem 0; } .ace-bonus-gen summary { cursor:pointer; font-size:.76rem; font-weight:800; color:#6d28d9; margin-bottom:.3rem; } html.ace-dark .ace-bonus-gen summary { color:#c4b5fd; }
+    .ace-bonus-scroll { overflow-x:auto; } .ace-bonus-scroll .ace-hub-table { background:#fff; min-width:560px; } html.ace-dark .ace-bonus-scroll .ace-hub-table { background:#151a2b; }
+    .ace-bonus-flag { display:block; color:#a16207; font-weight:700; font-size:.68rem; } .ace-bonus-warn { background:#fef9c3; color:#854d0e; border-radius:.7rem; padding:.45rem .7rem; font-size:.75rem; font-weight:700; margin:.4rem 0; } html.ace-dark .ace-bonus-flag { color:#facc15; }
+  </style>
+  <script>
+    // =====================================================================
     // 🏢 ACE OPERATIONS HUB V2.1 · Phase 3–6 (หน้าต่างเดียว หลายแท็บ)
     // คำขอ/อนุมัติ · เอกสาร HR · เตรียมเงินเดือน · รับสมัครงาน · ทรัพย์สิน · ยูนิฟอร์ม · งบประมาณ
     // · 🔔 แจ้งเตือน · 🩺 สถานะระบบ · 👥 บทบาท (Super Admin)
     // ทุกสิทธิ์ตรวจที่เซิร์ฟเวอร์ ปุ่มที่ซ่อนในหน้านี้มีไว้เพื่อความสะดวกเท่านั้น
     // =====================================================================
-    var ACE_HUB_ICON_ = { requests: '📝', hrdocs: '📄', payroll: '💰', recruitment: '🧑‍🎤', assets: '🎙️', uniforms: '👗', budget: '🏦', notify: '🔔', health: '🩺', roles: '👥' };
+    var ACE_HUB_ICON_ = { requests: '📝', hrdocs: '📄', payroll: '💰', bonus: '🎁', recruitment: '🧑‍🎤', assets: '🎙️', uniforms: '👗', budget: '🏦', notify: '🔔', health: '🩺', roles: '👥' };
     var ACE_HUB_STATUS_TH_ = { DRAFT: 'ร่าง', SUBMITTED: 'ส่งแล้ว', IN_REVIEW: 'กำลังพิจารณา', APPROVED: 'อนุมัติ', REJECTED: 'ไม่อนุมัติ', RETURNED: 'ส่งกลับแก้', CANCELLED: 'ยกเลิก', ISSUED: 'ออกแล้ว', ACKNOWLEDGED: 'รับทราบแล้ว', APPEALED: 'อุทธรณ์', UPHELD: 'ยืนตามเดิม', WITHDRAWN: 'ยกเลิกเอกสาร', VOID: 'โมฆะ', OPEN: 'เปิดแก้ไข', REVIEW: 'รอตรวจ', LOCKED: 'ล็อก', LINE: 'รายการ', APPLIED: 'สมัครแล้ว', SCREENING: 'คัดกรอง', AUDITION: 'ออดิชัน', INTERVIEW: 'สัมภาษณ์', OFFER: 'เสนองาน', HIRED: 'รับเข้าทำงาน', AVAILABLE: 'ว่าง', ASSIGNED: 'ถูกยืม', MAINTENANCE: 'ซ่อม', LOST: 'สูญหาย', RETIRED: 'ปลดระวาง', ACTIVE: 'ใช้งาน', CLOSED: 'ปิด' };
     var ACE_HUB_TONE_ = { APPROVED: 'g', HIRED: 'g', ACKNOWLEDGED: 'g', AVAILABLE: 'g', LOCKED: 'i', REJECTED: 'r', LOST: 'r', CANCELLED: 'm', VOID: 'm', RETURNED: 'y', APPEALED: 'y', IN_REVIEW: 'b', SUBMITTED: 'b', REVIEW: 'b', ASSIGNED: 'b', MAINTENANCE: 'y' };
     var ACE_HUB_PAY_TH_ = { SALARY: 'เงินเดือน', COMMISSION: 'คอมมิชชัน', KPI_BONUS: 'โบนัส KPI', QUEUE_PAY: 'ค่าคิว', OVERTIME: 'OT', ADDITIONAL: 'รายได้อื่น', DEDUCTION: 'รายการหัก' };
-    var aceHub_ = { boot: null, tab: '', list: null, sel: null, history: null, form: null, msg: '', busy: false, error: '', filter: { inbox: false, status: '' }, periodId: '', health: null, roles: null, notify: null };
+    var aceHub_ = { boot: null, tab: '', list: null, sel: null, history: null, form: null, msg: '', busy: false, error: '', filter: { inbox: false, status: '' }, periodId: '', health: null, roles: null, notify: null, bonus: null, bonusMonth: '', bonusDraft: null, bonusPreview: null };
 
     function aceHubTok_() {
       if (typeof currentSessionVJ !== 'undefined' && currentSessionVJ && typeof currentSessionToken !== 'undefined' && currentSessionToken) return currentSessionToken;
@@ -23243,6 +23571,7 @@ var qrcode = function() {
       aceCall_('getHubBootstrap', [aceHubTok_(), clientIpAddress], function(res, failed) {
         if (failed || !res || !res.success) { aceHub_.error = (res && res.message) || 'โหลดไม่สำเร็จ'; aceHubRender_(); return; }
         aceHub_.boot = res; aceHub_.error = '';
+        if (aceHub_.tab === 'bonus' && !res.modules.some(function(m) { return m.key === 'bonus'; })) aceHub_.tab = '';
         if (!aceHub_.tab) aceHub_.tab = 'requests';
         aceHubLoadTab_();
       });
@@ -23255,6 +23584,7 @@ var qrcode = function() {
       if (t === 'notify') return aceCall_('getHubNotifications', [aceHubTok_(), clientIpAddress], done('notify'));
       if (t === 'health') return aceCall_('getHubHealth', [aceHubTok_(), clientIpAddress], done('health'));
       if (t === 'roles') return aceCall_('getHubRoles', [aceHubTok_(), clientIpAddress], done('roles'));
+      if (t === 'bonus') return aceCall_('getBonusOverview', [aceHub_.bonusMonth, aceHubTok_(), clientIpAddress], done('bonus'));
       var filter = { inbox: aceHub_.filter.inbox, status: aceHub_.filter.status };
       if (t === 'payroll' && aceHub_.periodId) filter.periodId = aceHub_.periodId;
       aceCall_('listHubRecords', [t, filter, aceHubTok_(), clientIpAddress], done('list'));
@@ -23402,6 +23732,7 @@ var qrcode = function() {
           var period = recs.filter(function(r) { return r.kind === 'PERIOD'; })[0];
           recs = recs.filter(function(r) { return r.kind !== 'PERIOD' && r.status !== 'VOID'; });
           if (period) extra += '<div class="ace-hub-card"><b>' + aceHubE_(period.title) + '</b> ' + aceHubChip_(period.status) + ' <button type="button" class="ace-hub-mini" data-hub-sel="' + aceHubE_(period.id) + '">จัดการงวด</button></div>';
+          if (L.bonusHidden) extra += '<p class="ace-hub-note">ยอดในหน้านี้ไม่รวมโบนัส (ถ้ามี) เพราะบัญชีนี้ไม่มีสิทธิ์ดูโบนัส</p>';
           if (L.summary) extra += '<div class="ace-hub-stats"><div><small>รายได้รวม</small><b>' + aceHubMoney_(L.summary.totalIncomeMinor) + '</b></div><div><small>รายการหักรวม</small><b>' + aceHubMoney_(L.summary.totalDeductionMinor) + '</b></div><div><small>สุทธิ</small><b>' + aceHubMoney_(L.summary.totalNetMinor) + '</b></div><div><small>จำนวนคน</small><b>' + L.summary.people.length + '</b></div></div>' +
             '<table class="ace-hub-table"><thead><tr><th>พนักงาน</th><th>ทีม</th><th>รายได้</th><th>หัก</th><th>สุทธิ</th></tr></thead><tbody>' + L.summary.people.map(function(p) { return '<tr><td>' + aceHubE_(p.person) + '</td><td>' + aceHubE_(p.team) + '</td><td>' + aceHubMoney_(p.incomeMinor) + '</td><td>' + aceHubMoney_(p.deductionMinor) + '</td><td><b>' + aceHubMoney_(p.netMinor) + '</b></td></tr>'; }).join('') + '</tbody></table>';
           if (L.manage && period && period.status === 'OPEN') extra += '<div class="ace-hub-card"><h4>📥 นำเข้ารายการ (วางจาก Excel)</h4><p class="ace-hub-note">คอลัมน์: ชื่อ, หมวด (' + (b.payCategories || []).join(' / ') + '), จำนวนเงิน (บาท), หมายเหตุ · แถวที่ซ้ำจะถูกข้าม</p><textarea data-hub-import rows="4" placeholder="VJ1,SALARY,15000,เงินเดือน ธ.ค."></textarea><div class="ace-hub-row"><button type="button" class="ace-hub-btn p" data-hub-import-go>นำเข้า</button></div></div>';
@@ -23444,7 +23775,7 @@ var qrcode = function() {
       var tabs = b ? b.modules.map(function(m) { return [m.key, m.label]; }) : [];
       if (b) { tabs.push(['notify', 'แจ้งเตือน' + (b.unread ? ' (' + b.unread + ')' : '')]); if (b.me.type === 'ADMIN') tabs.push(['health', 'สถานะระบบ']); if (b.me.isSuperAdmin) tabs.push(['roles', 'บทบาท']); }
       var body = aceHub_.error ? '<div class="ace-hub-err">' + aceHubE_(aceHub_.error) + '</div>' : !b ? '<p class="ace-hub-note">กำลังโหลด…</p>'
-        : aceHub_.tab === 'notify' ? aceHubNotifyHtml_() : aceHub_.tab === 'health' ? aceHubHealthHtml_() : aceHub_.tab === 'roles' ? aceHubRolesHtml_() : aceHubListHtml_();
+        : aceHub_.tab === 'notify' ? aceHubNotifyHtml_() : aceHub_.tab === 'health' ? aceHubHealthHtml_() : aceHub_.tab === 'roles' ? aceHubRolesHtml_() : aceHub_.tab === 'bonus' ? aceHubBonusHtml_() : aceHubListHtml_();
       modal.innerHTML = '<div class="ace-hub-panel"><div class="ace-hub-head"><div><h3 id="aceHubTitle">🏢 ACE Operations Hub</h3><p>' + (b ? aceHubE_(b.me.name) + (b.me.roles.length ? ' · บทบาท ' + aceHubE_(b.me.roles.join(', ')) : '') + (b.me.isSuperAdmin ? ' · Super Admin' : '') : 'คำขอ · HR · เงินเดือน · รับสมัคร · ทรัพย์สิน · งบ') + '</p></div><button type="button" class="ace-hub-x" data-hub-close aria-label="ปิด">✕</button></div>' +
         '<div class="ace-hub-tabs" role="tablist">' + tabs.map(function(t) { return '<button type="button" role="tab" aria-selected="' + (t[0] === aceHub_.tab) + '" class="' + (t[0] === aceHub_.tab ? 'on' : '') + '" data-hub-tab="' + t[0] + '">' + (ACE_HUB_ICON_[t[0]] || '') + ' ' + aceHubE_(t[1]) + '</button>'; }).join('') + '</div>' +
         (aceHub_.msg ? '<div class="ace-hub-msg" role="status">' + aceHubE_(aceHub_.msg) + '</div>' : '') +
@@ -23454,7 +23785,8 @@ var qrcode = function() {
     function aceHubBind_(modal) {
       var on = function(sel, fn, ev) { modal.querySelectorAll(sel).forEach(function(el) { el.addEventListener(ev || 'click', function() { fn(el); }); }); };
       on('[data-hub-close]', closeAceOpsHub);
-      on('[data-hub-tab]', function(el) { aceHub_.tab = el.getAttribute('data-hub-tab'); aceHub_.msg = ''; aceHub_.periodId = ''; aceHub_.list = null; aceHubLoadTab_(); });
+      aceHubBonusBind_(modal, on);
+      on('[data-hub-tab]', function(el) { aceHub_.tab = el.getAttribute('data-hub-tab'); aceHub_.bonusDraft = null; aceHub_.bonusPreview = null; aceHub_.msg = ''; aceHub_.periodId = ''; aceHub_.list = null; aceHubLoadTab_(); });
       on('[data-hub-sel]', function(el) { aceHubSelect_(el.getAttribute('data-hub-sel')); });
       on('[data-hub-period]', function(el) { aceHub_.periodId = el.getAttribute('data-hub-period'); aceHubLoadTab_(); });
       on('[data-hub-close-detail]', function() { aceHub_.sel = null; aceHubRender_(); });

@@ -109,3 +109,9 @@ test('only Super Admin changes settings; bad input is refused; damaged settings 
   p.sim.props.set('ACE_BONUS_ACCESS_V1', '{broken');
   assert.equal(p.c.getBonusOverview('', p.vj1, IP).success, false);
 });
+
+test('payroll line without a note is titled with its category', () => {
+  const p = portal();
+  const lines = seedPeriod(p, false);
+  assert.equal(lines.salary.title, 'SALARY');
+});
