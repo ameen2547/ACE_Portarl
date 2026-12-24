@@ -1,0 +1,273 @@
+  <!-- 📜 หน้านโยบายความเป็นส่วนตัว / ข้อกำหนดการใช้งาน + ช่องยอมรับในหน้า Login (เนื้อหาอยู่ใน 39-legal-0-content) -->
+  <style>
+    #aceLegal{position:fixed;inset:0;z-index:2147482000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(15,8,30,.66);font-family:inherit;
+      --lg-bg:#fff;--lg-soft:#f8fafc;--lg-line:#e2e8f0;--lg-text:#334155;--lg-strong:#0f172a;--lg-muted:#64748b;--lg-accent:#4f46e5;--lg-tint:#eef2ff}
+    html.ace-dark #aceLegal{--lg-bg:#111827;--lg-soft:#0f172a;--lg-line:#263247;--lg-text:#cbd5e1;--lg-strong:#f1f5f9;--lg-muted:#94a3b8;--lg-accent:#a5b4fc;--lg-tint:rgba(99,102,241,.18)}
+    #aceLegal .lg-win{display:flex;flex-direction:column;width:min(100%,1040px);height:min(100%,860px);overflow:hidden;border-radius:22px;background:var(--lg-bg);color:var(--lg-text);box-shadow:0 30px 90px rgba(0,0,0,.35)}
+    #aceLegal .lg-head{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--lg-line)}
+    #aceLegal .lg-tabs{display:flex;flex:1;gap:6px;min-width:0}
+    #aceLegal button,#aceLegal select{min-height:44px;font:inherit;cursor:pointer}
+    #aceLegal .lg-tabs button{padding:8px 14px;border-radius:12px;font-size:14px;font-weight:700;color:var(--lg-muted);line-height:1.3}
+    #aceLegal .lg-tabs button[aria-pressed=true]{background:var(--lg-tint);color:var(--lg-accent)}
+    #aceLegal .lg-head select{padding:0 10px;border:1px solid var(--lg-line);border-radius:12px;background:var(--lg-bg);color:var(--lg-strong);font-size:14px;font-weight:700}
+    #aceLegal .lg-x{width:44px;border-radius:12px;background:var(--lg-soft);color:var(--lg-strong);font-size:18px}
+    #aceLegal .lg-body{display:grid;flex:1;grid-template-columns:270px minmax(0,1fr);min-height:0}
+    #aceLegal .lg-toc{overflow-y:auto;padding:16px 10px;border-right:1px solid var(--lg-line);background:var(--lg-soft)}
+    #aceLegal .lg-toc button{display:block;width:100%;min-height:38px;padding:8px 10px;border-radius:10px;text-align:left;font-size:13px;line-height:1.45;color:var(--lg-text)}
+    #aceLegal .lg-toc button:hover{background:var(--lg-tint);color:var(--lg-accent)}
+    #aceLegal .lg-jump{display:none}
+    #aceLegal .lg-doc{overflow-y:auto;overscroll-behavior:contain;padding:28px clamp(18px,4vw,44px) 40px;font-size:15px;line-height:1.75;outline:none}
+    #aceLegal .lg-doc>*{max-width:68ch}
+    #aceLegal h2{margin:0;font-size:26px;line-height:1.3;font-weight:800;color:var(--lg-strong)}
+    #aceLegal .lg-meta{margin:6px 0 22px;font-size:13px;color:var(--lg-muted)}
+    #aceLegal h3{margin:34px 0 10px;font-size:19px;line-height:1.4;font-weight:800;color:var(--lg-strong)}
+    #aceLegal h4{margin:22px 0 6px;font-size:15px;font-weight:700;color:var(--lg-strong)}
+    #aceLegal .lg-doc p{margin:0 0 12px}
+    #aceLegal .lg-doc ul{margin:0 0 14px;padding-left:22px;list-style:disc}
+    #aceLegal .lg-doc li{margin:3px 0}
+    #aceLegal .lg-doc li::marker{color:var(--lg-muted)}
+    #aceLegal table{width:100%;margin:6px 0 18px;border-collapse:collapse;font-size:14px;line-height:1.6}
+    #aceLegal th,#aceLegal td{padding:10px 12px;border-bottom:1px solid var(--lg-line);text-align:left;vertical-align:top}
+    #aceLegal thead th{font-size:13px;color:var(--lg-muted);font-weight:700}
+    #aceLegal tbody th{width:36%;font-weight:700;color:var(--lg-strong)}
+    #aceLegal .lg-foot{margin-top:34px;padding-top:16px;border-top:1px solid var(--lg-line);font-size:12px;color:var(--lg-muted)}
+    #aceLegal :focus-visible,.ace-legal-consent :focus-visible{outline:2px solid #6366f1;outline-offset:2px}
+    @media (max-width:767px){
+      #aceLegal{padding:0}
+      #aceLegal .lg-win{width:100%;height:100%;border-radius:0}
+      #aceLegal .lg-head{padding:calc(8px + env(safe-area-inset-top)) 12px 8px;gap:8px}
+      #aceLegal .lg-tabs{flex-basis:100%;order:2}
+      #aceLegal .lg-tabs button{flex:1;padding:6px 8px;font-size:13px}
+      #aceLegal .lg-head label{flex:1}
+      #aceLegal .lg-body{display:flex;flex-direction:column}
+      #aceLegal .lg-toc{display:none}
+      #aceLegal .lg-jump{display:block;margin:10px 12px 0;padding:0 10px;border:1px solid var(--lg-line);border-radius:12px;background:var(--lg-soft);color:var(--lg-strong);font-size:14px;max-width:calc(100% - 24px)}
+      #aceLegal .lg-doc{flex:1;padding:20px 18px calc(32px + env(safe-area-inset-bottom))}
+      #aceLegal h2{font-size:22px}
+    }
+    @media (prefers-reduced-motion:no-preference){#aceLegal .lg-doc{scroll-behavior:smooth}}
+    .ace-legal-consent{display:flex;align-items:flex-start;gap:10px;font-size:13px;line-height:1.6;color:#334155;cursor:pointer}
+    .ace-legal-consent input{flex:none;width:20px;height:20px;margin-top:1px;accent-color:#4f46e5;cursor:pointer}
+    .ace-legal-error{margin-top:6px;font-size:13px;font-weight:600;color:#be123c}
+    .ace-legal-note{padding-top:14px;border-top:1px solid #e2e8f0;font-size:12px;line-height:1.7;color:#64748b}
+    .ace-legal-note strong{display:block;margin-bottom:2px;font-size:13px;color:#334155}
+    .ace-legal-note button{padding:4px 0;font-weight:700;color:#4f46e5;text-decoration:underline;text-underline-offset:2px}
+    html.ace-dark .ace-legal-consent,html.ace-dark .ace-legal-note strong{color:#e2e8f0}
+    html.ace-dark .ace-legal-error{color:#fda4af}
+    html.ace-dark .ace-legal-note{border-color:#263247;color:#94a3b8}
+    html.ace-dark .ace-legal-note button{color:#a5b4fc}
+  </style>
+  <script>
+    (function() {
+      var UI = {
+        th: { privacy: 'นโยบายความเป็นส่วนตัว', terms: 'ข้อกำหนดการใช้งาน', updated: 'ปรับปรุงล่าสุด', version: 'ฉบับ', toc: 'สารบัญ', jump: 'ไปที่หัวข้อ…', close: 'ปิด', lang: 'ภาษา', menu: 'นโยบายและข้อกำหนด',
+          noteTitle: 'การคุ้มครองข้อมูลส่วนบุคคล',
+          note: 'ระบบ ACE Operations Hub มีการเก็บรวบรวมและประมวลผลข้อมูลส่วนบุคคล ประวัติการเข้าสู่ระบบ และกิจกรรมการใช้งาน เพื่อการบริหารจัดการภายในองค์กร การประเมินผลการปฏิบัติงาน และการรักษาความปลอดภัยของระบบ',
+          read: 'กรุณาอ่าน {privacy} และ {terms} ก่อนเข้าใช้งานระบบ',
+          consent: 'ข้าพเจ้าได้อ่านและรับทราบนโยบายความเป็นส่วนตัวของ ACE CONTENT ENTERTAINMENT และยอมรับข้อกำหนดการใช้งานระบบ',
+          error: 'กรุณาติ๊กยอมรับก่อนเข้าสู่ระบบ',
+          c: { company: 'ชื่อนิติบุคคล', dept: 'ฝ่ายที่รับผิดชอบ', website: 'เว็บไซต์', email: 'อีเมล', phone: 'โทรศัพท์', address: 'ที่อยู่' } },
+        en: { privacy: 'Privacy Policy', terms: 'Terms of Use', updated: 'Last updated', version: 'Version', toc: 'Contents', jump: 'Go to section…', close: 'Close', lang: 'Language', menu: 'Privacy & Terms',
+          noteTitle: 'Personal data protection',
+          note: 'ACE Operations Hub collects and processes personal data, login history and usage activity for internal management, performance evaluation and system security.',
+          read: 'Please read the {privacy} and {terms} before using the system.',
+          consent: 'I have read and acknowledged the Privacy Policy of ACE CONTENT ENTERTAINMENT, and I accept the Terms of Use of the system.',
+          error: 'Please tick the box to accept before logging in.',
+          c: { company: 'Legal entity', dept: 'Responsible department', website: 'Website', email: 'Email', phone: 'Phone', address: 'Address' } },
+        zh: { privacy: '隐私政策', terms: '使用条款', updated: '最近更新', version: '版本', toc: '目录', jump: '跳转到章节…', close: '关闭', lang: '语言', menu: '隐私政策与条款',
+          noteTitle: '个人数据保护',
+          note: 'ACE Operations Hub 系统会收集和处理个人数据、登录记录及使用活动，用于公司内部管理、工作绩效评估和系统安全保障。',
+          read: '使用本系统前，请阅读{privacy}和{terms}。',
+          consent: '本人已阅读并知悉 ACE CONTENT ENTERTAINMENT 的隐私政策，并接受系统使用条款。',
+          error: '请先勾选同意，然后再登录。',
+          c: { company: '法人名称', dept: '负责部门', website: '网站', email: '电子邮箱', phone: '电话', address: '地址' } }
+      };
+      var state = { doc: 'privacy', opener: null }, consent = { manual: false, pending: null, error: false };
+      function lang_() { return UI[acePortalLanguage] ? acePortalLanguage : 'th'; }
+
+      // ---------- หน้าเอกสาร ----------
+      function contactRows_(l) {
+        var c = ACE_LEGAL_CONTACT_, t = UI[l].c, ul = aceEl_('ul');
+        [[t.company, c.company], [t.dept, 'Human Resources & System Administration'], [t.website, c.website], [t.email, c.email], [t.phone, c.phone], [t.address, c.address[l] || c.address.th]].forEach(function(r) {
+          if (r[1]) ul.appendChild(aceEl_('li', '', r[0] + ': ' + r[1]));
+        });
+        return ul;
+      }
+      /** แปลงข้อความเป็น element ทั้งหมดผ่าน textContent คืนรายชื่อหัวข้อสำหรับสารบัญ */
+      function renderText_(root, text, l) {
+        var heads = [], list = null, body = null;
+        text.trim().split('\n').forEach(function(line) {
+          if (line.indexOf('- ') === 0) {
+            if (!list) { list = aceEl_('ul'); root.appendChild(list); }
+            list.appendChild(aceEl_('li', '', line.slice(2))); return;
+          }
+          list = null;
+          if (line.charAt(0) === '|') {
+            var cells = line.slice(1).split('|'), tr = aceEl_('tr');
+            if (!body) {
+              var table = aceEl_('table'), thead = aceEl_('thead'); table.setAttribute('data-no-mobile-table', '');
+              cells.forEach(function(x) { var th = aceEl_('th', '', x); th.scope = 'col'; tr.appendChild(th); });
+              thead.appendChild(tr); table.appendChild(thead); body = aceEl_('tbody'); table.appendChild(body); root.appendChild(table); return;
+            }
+            var rowHead = aceEl_('th', '', cells[0]); rowHead.scope = 'row';
+            tr.appendChild(rowHead); tr.appendChild(aceEl_('td', '', cells[1])); body.appendChild(tr); return;
+          }
+          body = null;
+          if (line === '@contact') {
+            var who = aceEl_('p'); who.appendChild(aceEl_('strong', '', 'ACE CONTENT ENTERTAINMENT')); who.appendChild(aceEl_('br')); who.appendChild(document.createTextNode('Personal Data Protection & System Administration'));
+            root.appendChild(who); root.appendChild(contactRows_(l));
+          } else if (line.indexOf('## ') === 0) root.appendChild(aceEl_('h4', '', line.slice(3)));
+          else if (line.indexOf('# ') === 0) { var h = aceEl_('h3', '', line.slice(2)); heads.push(h); root.appendChild(h); }
+          else root.appendChild(aceEl_('p', '', line));
+        });
+        return heads;
+      }
+      function render_() {
+        var root = document.getElementById('aceLegal'); if (!root) return;
+        var l = lang_(), u = UI[l], win = root.firstChild; win.replaceChildren();
+        root.setAttribute('aria-label', u[state.doc]); root.lang = l === 'zh' ? 'zh-CN' : l;
+        var head = aceEl_('header', 'lg-head'), tabs = aceEl_('div', 'lg-tabs');
+        ['privacy', 'terms'].forEach(function(k) {
+          var b = aceEl_('button', '', u[k]); b.type = 'button'; b.setAttribute('data-lg-doc', k); b.setAttribute('aria-pressed', String(state.doc === k));
+          b.onclick = function() { state.doc = k; render_(); root.querySelector('[data-lg-doc="' + k + '"]').focus(); };
+          tabs.appendChild(b);
+        });
+        var label = aceEl_('label'), sel = aceEl_('select'); sel.setAttribute('aria-label', u.lang);
+        [['th', 'ไทย'], ['en', 'English'], ['zh', '中文']].forEach(function(o) { var op = aceEl_('option', '', o[1]); op.value = o[0]; sel.appendChild(op); });
+        sel.value = l; sel.onchange = function() { setPortalLanguage(sel.value); root.querySelector('.lg-head select').focus(); };
+        label.appendChild(sel);
+        var x = aceEl_('button', 'lg-x', '✕'); x.type = 'button'; x.setAttribute('aria-label', u.close); x.onclick = close_;
+        head.appendChild(tabs); head.appendChild(label); head.appendChild(x);
+
+        var body = aceEl_('div', 'lg-body'), toc = aceEl_('nav', 'lg-toc'), jump = aceEl_('select', 'lg-jump'), doc = aceEl_('article', 'lg-doc');
+        toc.setAttribute('aria-label', u.toc); jump.setAttribute('aria-label', u.jump); doc.tabIndex = -1;
+        doc.appendChild(aceEl_('h2', '', u[state.doc]));
+        doc.appendChild(aceEl_('p', 'lg-meta', 'ACE CONTENT ENTERTAINMENT · ' + u.updated + ' ' + ACE_LEGAL_UPDATED_[l] + ' · ' + u.version + ' ' + ACE_LEGAL_VERSION_));
+        var heads = renderText_(doc, (state.doc === 'terms' ? ACE_LEGAL_TERMS_ : ACE_LEGAL_PRIVACY_)[l], l);
+        doc.appendChild(aceEl_('p', 'lg-foot', '© 2026 ACE CONTENT ENTERTAINMENT. All Rights Reserved. · ACE Operations Hub | ' + UI.en[state.doc] + ' | Version ' + ACE_LEGAL_VERSION_));
+        var go = function(h) { doc.scrollTop = h.offsetTop - doc.offsetTop - 12; };
+        var first = aceEl_('option', '', u.jump); first.value = ''; jump.appendChild(first);
+        heads.forEach(function(h, i) {
+          var b = aceEl_('button', '', h.textContent); b.type = 'button'; b.onclick = function() { go(h); }; toc.appendChild(b);
+          var op = aceEl_('option', '', h.textContent); op.value = String(i); jump.appendChild(op);
+        });
+        jump.onchange = function() { if (jump.value) go(heads[+jump.value]); jump.value = ''; };
+        body.appendChild(toc); body.appendChild(jump); body.appendChild(doc);
+        win.appendChild(head); win.appendChild(body);
+      }
+      function open_(which) {
+        close_();
+        state.doc = which === 'terms' ? 'terms' : 'privacy'; state.opener = document.activeElement;
+        var root = aceEl_('div'); root.id = 'aceLegal'; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); root.setAttribute('data-no-translate', '');
+        root.appendChild(aceEl_('section', 'lg-win'));
+        root.onclick = function(e) { if (e.target === root) close_(); };
+        root.onkeydown = function(e) {
+          if (e.key === 'Escape') { e.stopPropagation(); return close_(); }
+          if (e.key !== 'Tab') return;
+          var f = Array.prototype.filter.call(root.querySelectorAll('button,select'), function(n) { return n.offsetParent; });
+          if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); }
+          else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+        };
+        document.body.appendChild(root); render_();
+        root.querySelector('.lg-x').focus();
+      }
+      function close_() {
+        var root = document.getElementById('aceLegal'); if (!root) return;
+        root.remove();
+        if (state.opener && state.opener.isConnected) state.opener.focus();
+        state.opener = null;
+      }
+      window.openAceLegal = open_;
+      window.closeAceLegal = close_;
+
+      // ---------- ช่องยอมรับในหน้า Login ----------
+      // จำการยอมรับแยกตามบัญชี + ฉบับ เครื่องที่ใช้ร่วมกันจึงไม่ติ๊กแทนคนถัดไป
+      function account_(type) {
+        var sel = document.getElementById(type === 'admin' ? 'adminLoginSelect' : 'vjLoginSelect');
+        if (!sel || !sel.value) return '';
+        var opt = sel.selectedOptions[0];
+        return (type + '|' + sel.value + '|' + (type === 'vj' && opt && opt.dataset.employeeId || '')).toLowerCase();
+      }
+      function storeKey_(account) { return 'ACE_LEGAL_OK_' + ACE_LEGAL_VERSION_ + '_' + account; }
+      function isStored_(account) { try { return !!account && localStorage.getItem(storeKey_(account)) === '1'; } catch (e) { return false; } }
+      function box_(type) { return document.getElementById(type + 'LegalConsent'); }
+      function sync_() { ['vj', 'admin'].forEach(function(t) { var b = box_(t); if (b) b.checked = consent.manual || isStored_(account_(t)); }); }
+      function showError_(type, on) {
+        ['vj', 'admin'].forEach(function(t) {
+          var el = document.getElementById(t + 'LegalError'), b = box_(t); if (!el) return;
+          var bad = on && t === type;
+          el.textContent = bad ? UI[lang_()].error : ''; el.hidden = !bad; b.setAttribute('aria-invalid', String(bad));
+        });
+        consent.error = on ? type : '';
+      }
+      function link_(which) {
+        var b = aceEl_('button', '', UI[lang_()][which]); b.type = 'button'; b.onclick = function() { open_(which); }; return b;
+      }
+      function renderLogin_() {
+        var u = UI[lang_()];
+        ['vj', 'admin'].forEach(function(t) {
+          var text = document.getElementById(t + 'LegalConsentText'), note = document.getElementById(t + 'LegalNote'); if (!text || !note) return;
+          text.textContent = u.consent;
+          note.replaceChildren(aceEl_('strong', '', u.noteTitle), aceEl_('span', '', u.note));
+          var read = aceEl_('p');
+          u.read.split(/(\{privacy\}|\{terms\})/).forEach(function(part) {
+            var m = part.match(/^\{(\w+)\}$/); read.appendChild(m ? link_(m[1]) : document.createTextNode(part));
+          });
+          note.appendChild(read);
+        });
+        var menu = document.getElementById('aceLegalMenuText'); if (menu) { menu.textContent = u.menu; menu.parentNode.title = u.menu; menu.parentNode.setAttribute('aria-label', u.menu); }
+        if (consent.error) showError_(consent.error, true);
+      }
+      function mountLogin_() {
+        ['vj', 'admin'].forEach(function(t) {
+          var form = document.getElementById(t + 'LoginForm'), submit = form && form.querySelector('button[type="submit"]');
+          if (!submit || box_(t)) return;
+          var wrap = aceEl_('div'); wrap.setAttribute('data-no-translate', '');
+          var label = aceEl_('label', 'ace-legal-consent'), input = aceEl_('input'), span = aceEl_('span'), err = aceEl_('p', 'ace-legal-error');
+          input.type = 'checkbox'; input.id = t + 'LegalConsent'; input.setAttribute('aria-describedby', t + 'LegalError'); span.id = t + 'LegalConsentText';
+          err.id = t + 'LegalError'; err.hidden = true; err.setAttribute('role', 'alert');
+          input.onchange = function() { consent.manual = input.checked; if (input.checked) showError_(t, false); };
+          label.appendChild(input); label.appendChild(span); wrap.appendChild(label); wrap.appendChild(err);
+          form.insertBefore(wrap, submit);
+          var note = aceEl_('div', 'ace-legal-note'); note.id = t + 'LegalNote'; note.setAttribute('data-no-translate', ''); form.appendChild(note);
+          var sel = document.getElementById(t + 'LoginSelect'); if (sel) sel.addEventListener('change', function() { sync_(); if (box_(t).checked) showError_(t, false); });
+        });
+        // ลิงก์ในเมนูข้าง เปิดอ่านได้หลังเข้าสู่ระบบ
+        var guide = document.getElementById('aceUserGuideButton');
+        if (guide && !document.getElementById('aceLegalMenuButton')) {
+          var b = guide.cloneNode(false); b.id = 'aceLegalMenuButton'; b.removeAttribute('onclick'); b.setAttribute('data-no-translate', '');
+          var icon = aceEl_('span', '', '📜'); icon.setAttribute('aria-hidden', 'true'); var txt = aceEl_('span'); txt.id = 'aceLegalMenuText';
+          b.appendChild(icon); b.appendChild(txt); b.onclick = function() { open_('privacy'); };
+          guide.parentNode.insertBefore(b, guide.nextSibling);
+        }
+        renderLogin_(); sync_();
+      }
+
+      /** คืน true เมื่อเข้าสู่ระบบต่อได้ (การกลับเข้าด้วยเซสชันเดิมไม่ถามซ้ำ) */
+      function allowLogin_(type, isAuto) {
+        if (isAuto) { consent.pending = null; return true; }
+        var b = box_(type); if (!b) return true;
+        if (!b.checked) { consent.pending = null; showError_(type, true); b.focus(); return false; }
+        showError_(type, false); consent.pending = { type: type, account: account_(type) };
+        return true;
+      }
+      var prevVj = submitVJLogin, prevAdmin = submitAdminLogin, prevSave = saveSession, prevLang = applyPortalLanguage;
+      submitVJLogin = function(isAuto) { if (allowLogin_('vj', isAuto)) return prevVj.apply(this, arguments); };
+      submitAdminLogin = function(isAuto) { if (allowLogin_('admin', isAuto)) return prevAdmin.apply(this, arguments); };
+      saveSession = function(type, username, token) {
+        var out = prevSave.apply(this, arguments), p = consent.pending;
+        if (p && p.type === type && token) {
+          consent.pending = null; consent.manual = false;
+          if (!isStored_(p.account)) aceCall_('recordLegalAcceptance', [{ version: ACE_LEGAL_VERSION_, language: lang_() }, token, clientIpAddress, clientDeviceInfo], function(res, failed) {
+            // จำไว้เฉพาะเมื่อเซิร์ฟเวอร์บันทึกแล้ว ถ้าไม่สำเร็จจะถามอีกครั้งตอนเข้าสู่ระบบครั้งถัดไป
+            if (!failed) { try { localStorage.setItem(storeKey_(p.account), '1'); } catch (ignore) {} }
+            sync_();
+          });
+          sync_();
+        }
+        return out;
+      };
+      applyPortalLanguage = function() { var out = prevLang.apply(this, arguments); renderLogin_(); render_(); return out; };
+      mountLogin_();
+    })();
+  </script>
