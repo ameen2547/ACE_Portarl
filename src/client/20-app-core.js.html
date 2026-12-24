@@ -860,6 +860,8 @@
     }
 
     function checkAndAutoLogin() {
+      // A sign-in from ACE WORK is in progress (39-zzzzz-work-sso): it decides which account opens.
+      if (window.ACE_WORK_SSO_PENDING) { window.ACE_WORK_SSO_PENDING = 'resume'; return; }
       // Desktop persistence is an explicit opt-in. Only server-issued sessions
       // are saved; passwords and PINs are never stored. Validate before cache use.
       var persistent = null, saved = '';
