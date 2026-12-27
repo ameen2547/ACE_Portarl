@@ -5861,6 +5861,9 @@ function authorizeUserMappingAvatarCache_() {
   return 'Avatar cache authorization ready. Drive folder is private by default.';
 }
 
+var USER_MAPPING_AVATAR_MISS_PREFIX = 'ACE_AVATAR_MISS_';
+var USER_MAPPING_AVATAR_PAUSE_KEY = 'ACE_AVATAR_PAUSED';
+
 function getUserMappingAvatarData(avatarIds, userName, userType, sessionToken, ipAddress) {
   try {
     var auth = requireSession_(sessionToken, null, ipAddress);
@@ -5938,6 +5941,11 @@ function getUserMappingAvatarData(avatarIds, userName, userType, sessionToken, i
     }
     var result = {}, newCacheRows = [], updates = [];
     var folder = null;
+    // Pictures that could not be fetched are not asked for again for 6 hours: every call counts towards the daily
+    // UrlFetch quota, which all Apps Script projects of the owner account share.
+    var missCache = CacheService.getScriptCache(), missed = Object.create(null), newMisses = {};
+    try { missed = missCache.getAll([USER_MAPPING_AVATAR_PAUSE_KEY].concat(Object.keys(requested).map(function(key) { return USER_MAPPING_AVATAR_MISS_PREFIX + key; }))) || missed; } catch (ignoreMissRead) {}
+    var paused = !!missed[USER_MAPPING_AVATAR_PAUSE_KEY];
     Object.keys(requested).forEach(function(key) {
       var canonicalId = requested[key];
       // TikTok handles only; never let a cell value turn into an arbitrary UrlFetch target.
@@ -5950,8 +5958,19 @@ function getUserMappingAvatarData(avatarIds, userName, userType, sessionToken, i
       if (!blob) {
         var sourceUrl = getProfilePicUrl_(canonicalId, canonicalId);
         if (!sourceUrl || sourceUrl.indexOf('ui-avatars.com') !== -1) return;
-        var response = UrlFetchApp.fetch(sourceUrl, { muteHttpExceptions: true, followRedirects: true, headers: { 'User-Agent': 'Mozilla/5.0 ACEContentPortal/1.0' } });
-        var status = response.getResponseCode();
+        var missKey = USER_MAPPING_AVATAR_MISS_PREFIX + key;
+        if (paused || missed[missKey]) return;
+        var response;
+        try { response = UrlFetchApp.fetch(sourceUrl, { muteHttpExceptions: true, followRedirects: true, headers: { 'User-Agent': 'Mozilla/5.0 ACEContentPortal/1.0' } }); }
+        catch (fetchError) { aceLog_('Avatar lookup paused: ' + fetchError); response = null; }
+        var status = response ? response.getResponseCode() : 0;
+        // No answer (such as a used-up quota) or a rate limit: the next pictures would fail as well.
+        if (!response || status === 429) {
+          paused = true;
+          try { missCache.put(USER_MAPPING_AVATAR_PAUSE_KEY, '1', 3600); } catch (ignorePause) {}
+          return;
+        }
+        newMisses[missKey] = '1'; // removed below once the picture is stored
         var mimeType = cleanStr_(response.getHeaders()['Content-Type'] || response.getHeaders()['content-type']).split(';')[0].toLowerCase();
         if (status < 200 || status >= 300 || !/^image\/(jpeg|png|webp|gif)$/.test(mimeType)) return;
         blob = response.getBlob().setContentType(mimeType);
@@ -5959,12 +5978,14 @@ function getUserMappingAvatarData(avatarIds, userName, userType, sessionToken, i
         if (!folder) folder = getUserMappingAvatarFolder_();
         var safeName = canonicalId.replace(/[^a-zA-Z0-9._-]/g, '_').substring(0, 80) || 'avatar';
         var file = folder.createFile(blob.setName(safeName + '.' + (mimeType.split('/')[1] || 'img')));
+        delete newMisses[missKey];
         var cacheRow = [canonicalId, file.getId(), mimeType, Utilities.formatDate(new Date(), 'Asia/Bangkok', 'yyyy-MM-dd HH:mm:ss'), sourceUrl];
         if (cached) updates.push({ rowIndex: cached.rowIndex, row: cacheRow }); else newCacheRows.push(cacheRow);
       }
       var type = blob.getContentType() || (cached && cached.mimeType) || 'image/jpeg';
       result[key] = 'data:' + type + ';base64,' + Utilities.base64Encode(blob.getBytes());
     });
+    if (Object.keys(newMisses).length) { try { missCache.putAll(newMisses, 21600); } catch (ignoreMissWrite) {} }
     updates.forEach(function(item) { cacheSheet.getRange(item.rowIndex, 1, 1, item.row.length).setValues([item.row]); });
     if (newCacheRows.length) cacheSheet.getRange(cacheSheet.getLastRow() + 1, 1, newCacheRows.length, USER_MAPPING_AVATAR_HEADERS.length).setValues(newCacheRows);
     return { success: true, avatars: result };
