@@ -816,11 +816,25 @@ function createPortalShareLink(sessionToken, scope, view, ipAddress, deviceInfo)
     var page = ACE_PORTAL_SHARE_LABELS_[target.view] || target.view;
     CacheService.getScriptCache().put('ACE_PORTAL_SHARE_' + shareId, JSON.stringify({ fromType:auth.session.userType, from:auth.session.userName, scope:target.scope, view:target.view, page:page }), ACE_PORTAL_SHARE_TTL_SECONDS_);
     writeLog_(auth.session.userType, auth.session.userName, 'PAGE_LINK_SHARED', 'แชร์จาก ' + auth.session.userName + ' ไปหน้า ' + page, ipAddress, cleanStr_(deviceInfo).slice(0, 120));
-    return { success:true, shareId:shareId, from:auth.session.userName, page:page, scope:target.scope, view:target.view };
+    return { success:true, shareId:shareId, from:auth.session.userName, page:page, scope:target.scope, view:target.view, canShorten:!!aceConnectConfig_() };
   } catch (err) {
     aceLog_('Create portal share link failed: ' + err.toString());
     return { success:false, message:'สร้างลิงก์แชร์ไม่สำเร็จ กรุณาลองใหม่' };
   }
+}
+
+// Returns the ACE Connect short link of a share link made above, or ''. Only that link is accepted, so nobody can shorten another address.
+function shortenPortalShareLink(sessionToken, shareId, url, ipAddress) {
+  var auth = requireSession_(sessionToken, null, ipAddress);
+  if (!auth.success) return '';
+  shareId = cleanStr_(shareId);
+  var raw = /^[a-f0-9]{32}$/.test(shareId) ? CacheService.getScriptCache().get('ACE_PORTAL_SHARE_' + shareId) : '';
+  if (!raw) return '';
+  var record = JSON.parse(raw);
+  if (record.from !== auth.session.userName || record.fromType !== auth.session.userType) return '';
+  var parts = /^https:\/\/script\.google\.com\/(?:a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec\?aceShare=([a-f0-9]{32})#([\w-]+)\/([\w-]+)$/.exec(String(url || ''));
+  if (!parts || parts[1] !== shareId || parts[2] !== record.scope || parts[3] !== record.view) return '';
+  return aceConnectShort_(url, { title: 'ACE Portal: ' + record.page, tags: ['ace-portal'], days: 30 });
 }
 
 // Limited unauthenticated lookup used only by the desktop handoff screen.

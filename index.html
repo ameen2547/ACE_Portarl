@@ -16402,16 +16402,21 @@ function deleteUserMapRow(rowIndex) {
           var labels = { th:'แชร์จาก ' + result.from + ' → หน้า ' + result.page, en:'Shared by ' + result.from + ' → ' + result.page, zh:'由 ' + result.from + ' 分享 → ' + result.page };
           var shareText = labels[lang] || labels.th;
           var done = function() { showPortalToast('ACE Content Portal', shareText, 'success'); };
-          aceConfirmPortalShare_({from:result.from,page:result.page,scope:scope,url:url.toString()},function(){
+          // ACE Connect gives a shorter link when it is set up; otherwise the normal link is shared.
+          var openConfirm = function(shareUrl) { aceConfirmPortalShare_({from:result.from,page:result.page,scope:scope,url:shareUrl},function(){
             if (navigator.share) {
-              navigator.share({ title:shareText, text:shareText, url:url.toString() }).then(done).catch(function(error) {
+              navigator.share({ title:shareText, text:shareText, url:shareUrl }).then(done).catch(function(error) {
                 if (error && error.name === 'AbortError') return;
-                copyFallback(shareText + '\n' + url.toString(), done);
+                copyFallback(shareText + '\n' + shareUrl, done);
               });
             } else if (navigator.clipboard && navigator.clipboard.writeText) {
-              navigator.clipboard.writeText(shareText + '\n' + url.toString()).then(done).catch(function() { copyFallback(shareText + '\n' + url.toString(), done); });
-            } else copyFallback(shareText + '\n' + url.toString(), done);
-          });
+              navigator.clipboard.writeText(shareText + '\n' + shareUrl).then(done).catch(function() { copyFallback(shareText + '\n' + shareUrl, done); });
+            } else copyFallback(shareText + '\n' + shareUrl, done);
+          }); };
+          if (!result.canShorten) { openConfirm(url.toString()); return; }
+          google.script.run.withSuccessHandler(function(shortUrl) { openConfirm(shortUrl || url.toString()); })
+            .withFailureHandler(function() { openConfirm(url.toString()); })
+            .shortenPortalShareLink(token, result.shareId, url.toString(), clientIpAddress);
         } catch (error) { showCustomAlert('สร้างลิงก์แชร์ไม่สำเร็จ กรุณาลองใหม่', 'แชร์หน้านี้'); }
       }).withFailureHandler(function() { showCustomAlert('เชื่อมต่อเพื่อสร้างลิงก์แชร์ไม่สำเร็จ', 'แชร์หน้านี้'); })
         .createPortalShareLink(token, scope, view, clientIpAddress, clientDeviceInfo);
