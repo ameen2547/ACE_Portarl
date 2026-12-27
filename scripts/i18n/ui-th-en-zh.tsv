@@ -3278,3 +3278,27 @@ Smart KPI: ปิด	Smart KPI: off	Smart KPI：关闭
 อันดับของขั้นสุดท้ายต่ำกว่า 1 ลดจำนวนขั้นหรือระยะห่างลง	The last tier goes below rank 1; use fewer tiers or a smaller gap	最后一级低于第 1 名，请减少等级或间隔
 สร้างขั้นแล้ว ตรวจตัวเลขแล้วกดบันทึกกฎโบนัส	Tiers generated. Check them, then save the bonus rules	等级已生成，请检查后保存奖金规则
 ✓ บันทึกโบนัสอัตโนมัติแล้ว	✓ Automatic bonus saved	✓ 自动奖金设置已保存
+ส่ง KPI ไป ACE Connect	Send KPI to ACE Connect	将 KPI 发送到 ACE Connect
+ส่งชื่อ ทีม ตำแหน่ง Diamond เป้าหมาย วันทำงาน และวันลาของแต่ละคน เดือนนี้และเดือนก่อน ทุกชั่วโมง	Sends each person's name, team, role, diamonds, target, work days and leave days for this month and last month, every hour	每小时发送每个人本月和上月的姓名、团队、职位、钻石、目标、工作天数和请假天数
+ไม่ส่ง PIN เบอร์โทร เงินเดือน หรือโบนัส เฉพาะแอดมินของ ACE Connect ที่เปิดดูได้	PINs, phone numbers, pay and bonuses are not sent. Only ACE Connect admins can see it	不发送 PIN、电话、工资或奖金。仅 ACE Connect 管理员可查看
+ยังไม่ได้ตั้ง ACE_CONNECT_API_KEY ใน Script Properties	ACE_CONNECT_API_KEY is not set in Script Properties	尚未在 Script Properties 中设置 ACE_CONNECT_API_KEY
+เปิดส่ง KPI ของแต่ละคนไป ACE Connect ใช่หรือไม่?	Send each person's KPI to ACE Connect?	确定将每个人的 KPI 发送到 ACE Connect 吗？
+เปิดการส่งข้อมูล	Turn on sending	开启发送
+ปิดการส่งข้อมูล	Turn off sending	关闭发送
+กำลังส่งข้อมูลอยู่ ลองใหม่อีกครั้งในอีกสักครู่	Already sending. Try again in a moment	正在发送，请稍后再试
+กำลังส่งข้อมูล...	Sending...	正在发送…
+ข้อมูลตรงกันแล้ว	Already up to date	数据已是最新
+ส่งข้อมูลแล้ว	Sent data for	已发送
+ครั้งล่าสุด	Last run	最近一次
+API key ใช้ไม่ได้ หมดอายุ หรือถูกยกเลิก	The API key is wrong, expired or revoked	API key 无效、已过期或已撤销
+API key นี้จำกัด IP ไว้ ให้ลบรายการ IP ออก	This API key is limited to some IP addresses. Remove the IP list	此 API key 限制了 IP，请删除 IP 列表
+API key นี้ยังไม่ผูกกับ ACE Portal ในหน้า ระบบ ACE ของ ACE Connect	This API key is not linked to ACE Portal on the ACE systems page of ACE Connect	此 API key 尚未在 ACE Connect 的 ACE 系统页面关联 ACE Portal
+ต้องอัปเดต ACE Connect ก่อน รุ่นที่ใช้อยู่ยังรับข้อมูลรายคนไม่ได้	Update ACE Connect first. This version cannot take data per person	请先更新 ACE Connect，当前版本无法接收个人数据
+ส่งถี่เกินไป ระบบจะส่งใหม่ในรอบถัดไป	Sent too often. It will be sent again next time	发送过于频繁，下次将重新发送
+ACE Connect ใช้โควตาฟรีของวันนี้ครบแล้ว ระบบจะส่งใหม่ในรอบถัดไป	ACE Connect has used today's free quota. It will be sent again next time	ACE Connect 今日免费额度已用完，下次将重新发送
+เชื่อมต่อ ACE Connect ไม่ได้	Cannot reach ACE Connect	无法连接 ACE Connect
+ACE Connect ไม่รับข้อมูล	ACE Connect refused the data	ACE Connect 拒绝了数据
+อ่านข้อมูล KPI ไม่สำเร็จ	Could not read the KPI data	无法读取 KPI 数据
+ยังไม่ได้เปิดการส่งข้อมูล	Sending is not turned on	尚未开启发送
+เปิดอยู่	On	已开启
+ปิดอยู่	Off	已关闭
