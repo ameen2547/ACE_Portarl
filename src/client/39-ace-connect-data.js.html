@@ -1,0 +1,59 @@
+  <script>
+  // 🔗 ACE Connect: ส่ง KPI รายเดือนของแต่ละคนไปหน้า "ข้อมูลรายคน" (เซิร์ฟเวอร์: 42-ace-connect-data.gs)
+  (function aceConnectDataPanel() {
+    var STATUS_ID = 'sysConnectStatus';
+    function render(res) {
+      var host = document.getElementById('sysToolPanelConnect');
+      if (!host) return;
+      host.replaceChildren();
+      host.appendChild(aceEl_('h4', 'text-sm font-extrabold text-slate-800', '🔗 ส่ง KPI ไป ACE Connect'));
+      host.appendChild(aceEl_('p', 'text-xs text-slate-500', 'ส่งชื่อ ทีม ตำแหน่ง Diamond เป้าหมาย วันทำงาน และวันลาของแต่ละคน เดือนนี้และเดือนก่อน ทุกชั่วโมง'));
+      host.appendChild(aceEl_('p', 'text-xs text-slate-500', 'ไม่ส่ง PIN เบอร์โทร เงินเดือน หรือโบนัส เฉพาะแอดมินของ ACE Connect ที่เปิดดูได้'));
+      if (res.ready === false) host.appendChild(aceEl_('p', 'text-xs font-bold text-amber-700', 'ยังไม่ได้ตั้ง ACE_CONNECT_API_KEY ใน Script Properties'));
+      var actions = aceEl_('div', 'flex flex-wrap gap-2');
+      var button = function(text, action, primary) {
+        var b = aceEl_('button', 'min-h-10 rounded-xl px-4 text-xs font-bold ' + (primary ? 'bg-indigo-600 text-white' : 'border border-rose-200 text-rose-700'), text);
+        b.type = 'button';
+        b.onclick = function() {
+          if (action === 'on' && !window.confirm('เปิดส่ง KPI ของแต่ละคนไป ACE Connect ใช่หรือไม่?')) return;
+          actions.querySelectorAll('button').forEach(function(x) { x.disabled = true; });
+          aceCall_('setAceConnectDataForAdmin', [action, currentAdminToken, clientIpAddress, clientDeviceInfo], done, STATUS_ID, 'กำลังส่งข้อมูล...');
+        };
+        actions.appendChild(b);
+      };
+      if (res.on) { button('ส่งตอนนี้', 'send', true); button('ปิดการส่งข้อมูล', 'off', false); }
+      else if (res.ready) button('เปิดการส่งข้อมูล', 'on', true);
+      host.appendChild(actions);
+      var status = aceEl_('p', 'text-xs ' + (res.ok === false ? 'font-bold text-rose-700' : 'text-slate-500'));
+      status.id = STATUS_ID;
+      status.setAttribute('role', 'status');
+      [res.on ? 'เปิดอยู่' : 'ปิดอยู่', res.at ? 'ครั้งล่าสุด ' + res.at : '', res.message || ''].filter(Boolean).forEach(function(part, i) {
+        if (i) status.appendChild(document.createTextNode(' · '));
+        status.appendChild(aceEl_('span', '', part));
+      });
+      host.appendChild(status);
+    }
+    // The server says no: show why, with the buttons usable again.
+    function done(res, failed) {
+      if (!failed) { render(res); return; }
+      var host = document.getElementById('sysToolPanelConnect');
+      if (host) host.querySelectorAll('button').forEach(function(x) { x.disabled = false; });
+      aceSetText_(STATUS_ID, (res && res.message) || 'ทำรายการไม่สำเร็จ');
+    }
+    function load() {
+      var host = document.getElementById('sysToolPanelConnect');
+      if (!host) return;
+      host.replaceChildren();
+      var status = aceEl_('p', 'text-xs text-slate-500'); status.id = STATUS_ID; host.appendChild(status);
+      aceCall_('getAceConnectDataForAdmin', [currentAdminToken, clientIpAddress], done, STATUS_ID, 'กำลังโหลด...');
+    }
+    if (typeof switchSystemToolsPanel === 'function') {
+      var previous = switchSystemToolsPanel;
+      switchSystemToolsPanel = function(panel) {
+        var result = previous.apply(this, arguments);
+        if (panel === 'connect') load();
+        return result;
+      };
+    }
+  })();
+  </script>

@@ -1,4 +1,4 @@
-# ลิงก์สั้นจาก ACE Connect
+# ACE Connect: ลิงก์สั้นและ KPI รายคน
 
 ปุ่ม **แชร์หน้านี้** ส่งลิงก์สั้นจาก [ACE Connect](https://go.acecn.workers.dev) แทนลิงก์ยาวของ Apps Script และดูจำนวนคลิกได้ใน ACE Connect โค้ดอยู่ใน `src/server/41-ace-connect.gs`
 
@@ -17,4 +17,18 @@
 - ชื่อผู้แชร์ไม่ถูกส่งไป ACE Connect
 - ถ้า ACE Connect ไม่ตอบ จะได้ลิงก์ยาวตามเดิม และระบบเว้น 5 นาทีก่อนลองใหม่
 
-ทดสอบ: `npm run build && node --test tests/ace-connect.test.js`
+## ส่ง KPI รายคน
+
+ส่ง KPI รายเดือนของแต่ละคนไปหน้า **ข้อมูลรายคน** ใน ACE Connect โค้ดอยู่ใน `src/server/42-ace-connect-data.gs` ปิดไว้จนกว่า Super Admin จะเปิด
+
+1. ตั้ง `ACE_CONNECT_API_KEY` ตามหัวข้อด้านบน
+2. ใน ACE Connect เปิดหน้า **ระบบ ACE** แล้วผูก key นั้นกับ ACE Portal (ต้องใช้ ACE Connect รุ่นที่มีหน้านี้)
+3. ใน ACE Portal เปิด เครื่องมือระบบ > **🔗 ACE Connect** > **เปิดการส่งข้อมูล** ถ้าส่งครั้งแรกไม่สำเร็จจะยังไม่เปิดและบอกสาเหตุ
+
+- ส่ง: ชื่อในวงการ ทีม ตำแหน่ง Diamond เป้าหมาย ความคืบหน้า วันทำงาน วันลา และตัวเลขรวมของเดือน
+- ไม่ส่ง: PIN เบอร์โทร TikTok ID เงินเดือน โบนัส
+- trigger `runAceConnectData` ทำงานทุกชั่วโมง อ่านเดือนนี้และเดือนก่อน แล้วส่งเฉพาะเดือนที่เปลี่ยน แต่ละครั้งส่งทั้งเดือน คนที่ไม่อยู่ในชีตเดือนนั้นแล้วจะหายจาก ACE Connect ด้วย
+- แยกคนด้วยรหัสพนักงาน ถ้าไม่มีใช้ทีมกับชื่อ
+- ปิดแล้วข้อมูลที่ส่งไปแล้วยังอยู่ใน ACE Connect
+
+ทดสอบ: `npm run build && node --test tests/ace-connect.test.js tests/ace-connect-data.test.js`
